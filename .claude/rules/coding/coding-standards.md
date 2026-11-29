@@ -12,7 +12,7 @@ paths:
 1. **禁止原生 `Task`**——一律 `UniTask`。
 2. **禁止 Unity 协程 `Coroutine`**——一律 `UniTask`。
 3. **禁止 LINQ**——手写循环 + 缓存（`foreach`/`for` 替代 `Where/Select/Any`；频繁查用 `Dictionary` 缓存）。
-4. **运行时禁止反射**——Editor 程序集除外。
+4. **运行时禁止反射**——Editor 程序集除外。**唯一豁免**：`Hotfix/Framework/DeviceProbe/`（真机探针，功能定义本身就是 `Assembly.Load` + `Invoke`；整目录被 `#if UNITY_EDITOR || DEVELOPMENT_BUILD` 包裹，正式包不含这些代码）。新增豁免需重新评估，不得扩大范围。
 5. **异步链必须有生命周期所有者**——顶层对象持 `CancellationTokenIssuer` 并在生命周期结束 `Cancel`；helper 透传调用方的 `CancellationToken` 不自持；网络/资源类异步 API 的 `CancellationToken` 必须传且无默认值。详见 `framework/uni-task-async.md`。
 
 违反以上任一条即为阻塞性缺陷，不接受"以后再改"。

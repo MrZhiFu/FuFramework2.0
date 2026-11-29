@@ -13,3 +13,6 @@
 | 批量改名后出现莫名的类型名缺失 | `-replace` 大小写不敏感；改用 `-creplace` 并立即编译验证 |
 | 脚本里的中文变成乱码 | 无 BOM 脚本按 ANSI 读；字面量保持纯 ASCII |
 | 文件末尾反复出现换行 diff | 项目约定文件末尾**不**加换行；不要"修复" |
+| 网络异常逃过 `is SocketException` 判断，冒成未知错误 | `Task.Wait(ms)` 在任务故障时**抛 `AggregateException`** 而非返回 false；先 catch 再 `GetBaseException()` |
+| 错误消息尾部跟一大串不可见字符 | Unity Mono 的 `SocketException.Message` 尾部带 237 个 NUL（与文本长度无关）；嵌入消息前 `TrimEnd('\0')` |
+| bridge 里新加的处理器被 CLI 报 Unknown tool，或自定义工具注册被静默跳过 | 工具名清单由 bridge 提供给 CLI；自定义工具需 `[UnityCliTool]` + `public static` **同步**方法，名字须匹配 `[a-z][a-z0-9_]*` 且不得与路由表重名（见 `rules/tooling/unity-cli.md`） |

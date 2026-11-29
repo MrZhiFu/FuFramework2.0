@@ -16,6 +16,7 @@
 | 属性系统 | `Core/Property/` |
 | 引用池 | `Core/ReferencePool/` |
 | 任务池 | `Core/TaskPool/` |
+| 真机探针服务（仅编辑器/Development 构建） | `DeviceProbe/` |
 | 热更代码入口（模块注册顺序） | `Unity/Assets/Scripts/Hotfix/HotfixLauncher.cs` |
 | 事件模块 | `Event/EventModule*.cs`、`Event/EventRegister.cs` |
 | 定时器模块 | `Timer/TimerModule.cs`、`Timer/TimerRegister.cs`、`Timer/Base/`、`Timer/Sub/` |

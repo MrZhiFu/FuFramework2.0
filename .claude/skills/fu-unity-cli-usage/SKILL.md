@@ -70,7 +70,7 @@ Tools/UnityCli/unity-cli.exe tool call eval_csharp --json '{"code":"UnityEngine.
 5. **还原**：从快照逐字节还原，`md5sum` 比对确认。
 6. **清理**：删探针目录后一并删孤儿 `.meta`；`git status --porcelain -uall | grep -i "temp\|probe"` 复查。
 
-## 4. 常见阻断
+## 5. 常见阻断
 
 | 现象 | 处理 |
 |---|---|
@@ -80,6 +80,11 @@ Tools/UnityCli/unity-cli.exe tool call eval_csharp --json '{"code":"UnityEngine.
 | 加载时序复现不出 | 编辑器模拟模式恒约 1 帧，需切真实 PlayMode |
 | 命令卡很久 | 查 `UNITY_CLI_NO_AUTO_UPDATE` 与 `UNITY_CLI_HOST` 环境变量 |
 
-## 5. 报告
+## 6. Editor 复现不了时
+
+问题只在真机出现（平台差异、IL2CPP 裁剪、打包后行为）→ 走 `fu-device-probe`，在设备进程内跑 C#。
+两者取舍：`eval_csharp` 免编译免重启、最快；真机探针要 adb + Development 包，慢但唯一能反映真实构建。
+
+## 7. 报告
 
 给出**证据**：命令原文 + 关键输出片段 + 退出码。不要只说"验证通过"。

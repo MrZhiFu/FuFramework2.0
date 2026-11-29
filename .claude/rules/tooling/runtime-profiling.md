@@ -7,7 +7,7 @@ paths:
 
 本项目标榜性能（禁 LINQ、热路径不分配），但"感觉快"不算证据。这里给可复现的测量方法。
 
-**三层取数，从快到慢**：
+**四层取数，从快到慢**：
 
 **① `eval_csharp` 直接求值**（最快，免编译免改码）：
 
@@ -31,6 +31,12 @@ Tools/UnityCli/unity-cli.exe tool call profiler_stop --json '{}'
 **③ `[MenuItem]` 探针**（前两者都不够时——需要多次迭代、跨帧、或控制台门控）：
 
 只有 Profiler 给不出你要的粒度（例如某方法内的纳秒级对比、需要固定迭代次数取最小值）时，才写探针 + `execute_menu_item` 触发（见 `tooling/unity-cli.md`）。
+
+**④ 真机探针**（前三者都测不到真实环境时）：
+
+编辑器是 Mono + 未裁剪，**真机的 IL2CPP + 代码裁剪 + 真实帧率测不出来**。问题只在设备出现时走 `bash .claude/fu-device-probe.sh`，把 C# 投到设备进程内跑（只能同步、需 Development 包）。详见 `skills/fu-device-probe`。
+
+> 注意：真机探针经 HybridCLR 解释执行，**绝对耗时不能与编辑器 JIT 的数据对比**——它只适合测「真机上到底分配了多少 / 状态对不对」，不适合做性能基准。
 
 ## CPU 耗时（纳秒级）
 

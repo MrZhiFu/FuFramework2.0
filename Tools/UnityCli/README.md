@@ -23,19 +23,43 @@ Tools/UnityCli/unity-cli.exe tool call eval_csharp --json '{"code":"UnityEngine.
 
 CLI 与 Unity 侧 bridge 包的版本**必须一致**（不一致会警告甚至命令失败）。两者同处一个仓库，升级时一并提交，版本永远对齐。
 
-bridge 版本声明在 `Unity/Packages/manifest.json`：
+## bridge 包已改为本地嵌入包（带本项目补丁）
+
+bridge 不再是 Git 依赖，而是放在：
+
+```
+Unity/Packages/com.akiojin.unity-cli-bridge/
+```
+
+`manifest.json` 里对应：
 
 ```json
-"com.akiojin.unity-cli-bridge": "https://github.com/akiojin/unity-cli.git?path=UnityCliBridge/Packages/unity-cli-bridge#<commit>"
+"com.akiojin.unity-cli-bridge": "file:com.akiojin.unity-cli-bridge"
 ```
+
+**为什么改成本地**：上游 bridge 不含脚本执行能力，本项目在其上加了两个自定义工具（`script_execute` / `device_script_execute`，见 `Editor/Tools/ScriptExecutionTools.cs`）和设备侧探针服务。Git 依赖是只读缓存（`Library/PackageCache/`），改了会被覆盖，所以必须改成嵌入包才能打补丁。
+
+**代价**：升级时要手动重放补丁。
 
 ## 升级流程
 
 1. 从 [GitHub Releases](https://github.com/akiojin/unity-cli/releases/latest) 下载 `unity-cli-win-x64`，覆盖本目录的 `unity-cli.exe`
-2. 把 `manifest.json` 里 bridge 的 commit hash 改成同版本
-3. 删除 `Unity/Library/PackageCache` 下的旧 bridge 目录
-4. 重启 Unity，等它重新拉取并编译 bridge
-5. 验证：`Tools/UnityCli/unity-cli.exe system ping` 应返回 `"CLI and bridge are both <版本>"`
+2. 用同版本的 bridge 源码**整体替换** `Unity/Packages/com.akiojin.unity-cli-bridge/`（上游仓库 `UnityCliBridge/Packages/unity-cli-bridge`）
+3. **重放本项目补丁**，逐项对照：
+   - `Editor/Tools/ScriptExecutionTools.cs`（新增，两个 `[UnityCliTool]` 工具）
+   - `Editor/Handlers/ScriptExecutionHandler.*.cs`、`DeviceScriptExecutionHandler.*.cs`（新增文件）
+   - `Editor/Core/AsyncScriptTaskRegistry.cs`、`Editor/Helpers/FrameAwaiter.cs`、`Editor/Helpers/ScriptTaskContext.cs`（新增文件）
+   - `Runtime/Models/IScriptTask.cs`、`Runtime/Models/DeviceProbeProtocol.cs`（新增文件）
+   - `Editor/Handlers/ScriptExecutionHandler.Injection.cs`：`AutoUsings` 换成本项目命名空间（`AOT` / `Hotfix*`）
+   - `Editor/Helpers/PlayModeCommandPolicy.cs`：放行名单加 `script_execute`、`device_script_execute`
+4. 重启 Unity，等它重新编译
+5. 验证：
+   ```bash
+   Tools/UnityCli/unity-cli.exe system ping          # 应返回 "CLI and bridge are both <版本>"
+   Tools/UnityCli/unity-cli.exe tool list | wc -l    # 应比纯上游多 2 个（当前 156）
+   ```
+
+> `Tests/` 目录已从嵌入包中删除：上游的测试程序集会被当普通代码编译，往 `tool list` 里塞 4 个假的 `test_*` 工具。
 
 > 本机 GitHub release 下载常因网络中断失败，用 `curl -L -C -` 断点续传补救。
 

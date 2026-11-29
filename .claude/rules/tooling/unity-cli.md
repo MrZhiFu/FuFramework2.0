@@ -4,7 +4,9 @@
 
 **CLI 随仓库提供**：二进制在 `Tools/UnityCli/unity-cli.exe`（**进 git**），**不在 PATH 中**。下文命令均在**项目根**执行，克隆仓库即可用，无需安装。
 
-原因：CLI 版本必须与项目内 bridge 包版本一致，两者同处一个仓库一起提交，避免出现 `CLI 0.19.1 does not match bridge 0.12.0`。升级流程见 `Tools/UnityCli/README.md`。
+原因：CLI 版本必须与项目内 bridge 包版本一致，两者同处一个仓库一起提交，避免出现 `CLI 0.19.1 does not match bridge 0.12.0`。
+
+**bridge 包是本地嵌入包**（`Unity/Packages/com.akiojin.unity-cli-bridge/`），带上游没有的补丁（脚本执行 + 真机探针）。升级需重放补丁，清单见 `Tools/UnityCli/README.md`。
 
 ## 连接
 
@@ -166,7 +168,29 @@ tt.GetField("button").SetValue(touch, -1);
 
 **选择顺序**：`eval_csharp` 一句话能答 → 用它；需要结构化输出 → 专用工具；都不行 → 才写 `[MenuItem]` 探针 + `execute_menu_item`。
 
-CLI 侧 `Tools/UnityCli/unity-cli.exe tool list` 列出全部工具名（当前 154 个）。
+CLI 侧 `Tools/UnityCli/unity-cli.exe tool list` 列出全部工具名。
+
+### 扩展工具集：在 Unity 侧加，不在 CLI 侧加
+
+`tool list` 的清单**来自 bridge**：CLI 连上编辑器后向 bridge 要工具描述（连不上才回退内置的 154 条）。所以**不需要定制 CLI 二进制**，在 Unity 侧注册即可被 `unity-cli raw <名字>` 调用。
+
+在 `Unity/Packages/com.akiojin.unity-cli-bridge/Editor/Tools/` 下加：
+
+```csharp
+[UnityCliTool("my_command", Description = "说明")]
+public static object MyCommand(string code, int timeout_ms = 0) { ... }
+```
+
+四条硬约束（违反会被静默跳过，只在 Console 留一条 warning）：
+
+1. **必须 `public static`、同步、非泛型、不返回 `Task`/`IEnumerator`**——返回 `Task` 或带 `AsyncStateMachineAttribute` 一律拒绝
+2. **名字必须匹配 `[a-z][a-z0-9_]*`**——下划线开头非法
+3. **不能与路由表里的命令重名**——`BridgeCommandRouter.Handlers` 的 key 与 `BuiltinToolNames` 共同构成保留名，重名会报 `name is reserved by a builtin tool`
+4. **参数只支持 `string`/`bool`/`int`/`long`/`float`/`double`/枚举**，不支持 `JObject`
+
+自定义工具**在编辑器主线程同步执行**——耗时操作会冻结编辑器，长等待还会与同进程的其它服务互等（见 `Framework/DeviceProbe/README.md` 的死锁说明）。
+
+现有两个自定义工具：`script_execute`（编辑器内跑 C# 探针）、`device_script_execute`（投递到真机）。
 
 ## 运行时实测（插桩套路）
 
