@@ -1,3 +1,4 @@
+using AOT.Framework.Core.Log;
 using UnityEngine;
 using YooAsset;
 
@@ -100,6 +101,36 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// 加密密钥。
 		/// </summary>
 		[SerializeField] private string m_encryptKey = "FuFrameworkStorageKey";
+
+		#endregion
+
+		#region 服务器配置
+
+		/// <summary>
+		/// 当前运行环境。决定 <see cref="ServerUrl"/> 取哪个地址。
+		/// </summary>
+		[SerializeField] private EEnvironment m_environment = EEnvironment.Local;
+
+		/// <summary>
+		/// 本地调试服地址（编辑器与同一台 PC 上的模拟器实测用）。
+		/// 真机连本机时，要么用 adb reverse 把设备端口映射回来，要么改成本机局域网 IP。
+		/// </summary>
+		[SerializeField] private string m_localServerUrl = "http://127.0.0.1:28080";
+
+		/// <summary>
+		/// 测试服地址。
+		/// </summary>
+		[SerializeField] private string m_testServerUrl = "";
+
+		/// <summary>
+		/// 正式服地址。
+		/// </summary>
+		[SerializeField] private string m_releaseServerUrl = "";
+
+		/// <summary>
+		/// 是否已就"服务器地址未配置"报过错，避免每次取地址都刷一条日志。
+		/// </summary>
+		private bool m_warnedMissingServerUrl;
 
 		#endregion
 
@@ -229,6 +260,64 @@ namespace AOT.Framework.ModuleSetting.Runtime
 
 		#endregion
 
+		#region 服务器配置属性
+
+		/// <summary>
+		/// 当前运行环境。
+		/// </summary>
+		public EEnvironment Environment => m_environment;
+
+		/// <summary>
+		/// 当前环境对应的服务器根地址（不含末尾斜杠）。
+		/// 测试/正式地址留空时：编辑器与 Development 构建回落到本地地址（方便调试）；
+		/// 正式包不回落到本地，返回空串并报错——避免正式包静默连 127.0.0.1 导致"全员登录失败且看不出原因"。
+		/// </summary>
+		public string ServerUrl
+		{
+			get
+			{
+				switch (m_environment)
+				{
+					case EEnvironment.Test:
+						return ResolveServerUrl(m_testServerUrl, EEnvironment.Test);
+					case EEnvironment.Release:
+						return ResolveServerUrl(m_releaseServerUrl, EEnvironment.Release);
+					default:
+						return m_localServerUrl;
+				}
+			}
+		}
+
+		/// <summary>
+		/// 解析某个环境的服务器地址。
+		/// </summary>
+		/// <param name="configuredUrl">该环境配置的地址，可能为空</param>
+		/// <param name="environment">环境，仅用于日志</param>
+		/// <returns>可用地址；正式包未配置时返回空串</returns>
+		private string ResolveServerUrl(string configuredUrl, EEnvironment environment)
+		{
+			if (!string.IsNullOrEmpty(configuredUrl))
+			{
+				return configuredUrl;
+			}
+
+			// 编辑器与 Development 构建：回落到本地地址，调试时只填一个地址就够
+			if (Application.isEditor || UnityEngine.Debug.isDebugBuild)
+			{
+				return m_localServerUrl;
+			}
+
+			// 正式包：绝不回落，只报一次错
+			if (!m_warnedMissingServerUrl)
+			{
+				m_warnedMissingServerUrl = true;
+				FuLogger.LogError($"{environment} 环境未配置服务器地址，正式包不会回落到本地地址，请先在 GameSetting 面板填写。");
+			}
+			return string.Empty;
+		}
+
+		#endregion
+
 		#region 生命周期
 
 		private void Awake()
@@ -281,5 +370,26 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		}
 
 		#endregion
+	}
+
+	/// <summary>
+	/// 运行环境。决定 <see cref="GameSetting.ServerUrl"/> 取哪个服务器地址。
+	/// </summary>
+	public enum EEnvironment
+	{
+		/// <summary>
+		/// 编辑器 / 本地调试：连本机服务器。
+		/// </summary>
+		Local = 0,
+
+		/// <summary>
+		/// 测试环境：连测试服。
+		/// </summary>
+		Test = 1,
+
+		/// <summary>
+		/// 正式环境：连正式服。
+		/// </summary>
+		Release = 2,
 	}
 }

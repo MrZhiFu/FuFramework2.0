@@ -183,6 +183,10 @@ MonoBehaviour:
   m_autoSaveInterval: 300
   m_enableEncrypt: 0
   m_encryptKey: FuFrameworkStorageKey
+  m_environment: 0
+  m_localServerUrl: http://127.0.0.1:28080
+  m_testServerUrl: 
+  m_releaseServerUrl: 
 --- !u!114 &7148938655606090475
 MonoBehaviour:
   m_ObjectHideFlags: 0

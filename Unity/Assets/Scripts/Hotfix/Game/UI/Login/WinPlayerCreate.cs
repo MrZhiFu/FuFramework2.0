@@ -3,6 +3,7 @@ using System.Threading;
 using Hotfix.Game.UI;
 using Hotfix.Game.Config;
 using Hotfix.Game.Proto;
+using Hotfix.Game.Network;
 using Cysharp.Threading.Tasks;
 using FairyGUI;
 using Hotfix.Framework.Core;
@@ -103,7 +104,7 @@ namespace Hotfix.Game.UI
 
 			// 创建角色
 			var rspPlayerCreate =
-				await WebModule.Instance.Post<RspPlayerCreate>($"http://127.0.0.1:28080/game/api/{nameof(ReqPlayerCreate).ConvertToSnakeCase()}", req, Token);
+				await WebModule.Instance.Post<RspPlayerCreate>(GameApiUrl.Combine(nameof(ReqPlayerCreate)), req, Token);
 			if (rspPlayerCreate.ErrorCode > 0)
 			{
 				FuLogger.LogError("登录失败，错误信息:" + rspPlayerCreate.ErrorCode);
@@ -116,7 +117,7 @@ namespace Hotfix.Game.UI
 			// 获取角色列表
 			var reqPlayerList = new ReqPlayerList { Id = req.Id };
 			var rspPlayerList =
-				await WebModule.Instance.Post<RspPlayerList>($"http://127.0.0.1:28080/game/api/{nameof(ReqPlayerList).ConvertToSnakeCase()}",
+				await WebModule.Instance.Post<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)),
 					reqPlayerList, Token);
 			if (rspPlayerList.ErrorCode > 0)
 			{

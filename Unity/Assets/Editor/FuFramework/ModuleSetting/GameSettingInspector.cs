@@ -29,6 +29,11 @@ namespace AOT.Framework.ModuleSetting.Editor
 		private SerializedProperty m_enableEncrypt;               // 是否加密
 		private SerializedProperty m_encryptKey;                  // 加密密钥
 
+		private SerializedProperty m_environment;     // 运行环境
+		private SerializedProperty m_localServerUrl;  // 本地调试服地址
+		private SerializedProperty m_testServerUrl;   // 测试服地址
+		private SerializedProperty m_releaseServerUrl;// 正式服地址
+
 		private void OnEnable()
 		{
 			m_frameRate                   = serializedObject.FindProperty("m_frameRate");
@@ -46,6 +51,10 @@ namespace AOT.Framework.ModuleSetting.Editor
 			m_autoSaveInterval            = serializedObject.FindProperty("m_autoSaveInterval");
 			m_enableEncrypt               = serializedObject.FindProperty("m_enableEncrypt");
 			m_encryptKey                  = serializedObject.FindProperty("m_encryptKey");
+			m_environment                 = serializedObject.FindProperty("m_environment");
+			m_localServerUrl              = serializedObject.FindProperty("m_localServerUrl");
+			m_testServerUrl               = serializedObject.FindProperty("m_testServerUrl");
+			m_releaseServerUrl            = serializedObject.FindProperty("m_releaseServerUrl");
 		}
 
 		public override void OnInspectorGUI()
@@ -89,6 +98,18 @@ namespace AOT.Framework.ModuleSetting.Editor
 			EditorGUILayout.PropertyField(m_autoSaveInterval, new GUIContent("自动保存间隔（秒）"));
 			EditorGUILayout.PropertyField(m_enableEncrypt,    new GUIContent("是否加密"));
 			EditorGUILayout.PropertyField(m_encryptKey,       new GUIContent("加密密钥"));
+
+			// 服务器配置
+			EditorGUILayout.Space(20);
+			EditorGUILayout.LabelField("服务器配置", EditorStyles.boldLabel);
+			EditorGUILayout.PropertyField(m_environment,      new GUIContent("运行环境"));
+			EditorGUILayout.PropertyField(m_localServerUrl,   new GUIContent("本地调试服地址"));
+			EditorGUILayout.PropertyField(m_testServerUrl,    new GUIContent("测试服地址"));
+			EditorGUILayout.PropertyField(m_releaseServerUrl, new GUIContent("正式服地址"));
+
+			// 生效地址提示：测试/正式地址留空时会回落到本地地址，这里直接显示最终会连哪个
+			EditorGUILayout.Space(4);
+			EditorGUILayout.HelpBox($"当前生效地址：{gameSetting.ServerUrl}", MessageType.None);
 
 			serializedObject.ApplyModifiedProperties();
 		}
