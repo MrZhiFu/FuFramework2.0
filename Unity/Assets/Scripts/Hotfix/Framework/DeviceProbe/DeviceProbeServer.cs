@@ -66,14 +66,18 @@ namespace Hotfix.Framework.DeviceProbe
 			}
 			catch (Exception ex)
 			{
-				FuLogger.LogError($"[DeviceProbe] 监听 {LISTEN_PORT} 失败（端口可能被占用）：{ex.Message}");
+				FuLogger.LogError($"监听 {LISTEN_PORT} 失败（端口可能被占用）：{ex.Message}");
 				s_listener = null;
 				return;
 			}
 
 			s_issuer = new CancellationTokenIssuer();
 			s_started = true;
-			FuLogger.LogInfo($"[DeviceProbe] 真机探针服务已启动：127.0.0.1:{LISTEN_PORT}");
+			// 退出 Play 模式 / 退出游戏时释放监听端口，否则静态 TcpListener 会一直占着 6500：
+			// 本项目关闭了 Domain Reload，静态对象跨 Play 会话存活，端口不释放会让
+			// `adb forward tcp:6500` 报「每个套接字地址只允许使用一次 (10048)」。
+			Application.quitting += Stop;
+			FuLogger.LogInfo($"真机探针服务已启动：127.0.0.1:{LISTEN_PORT}");
 			AcceptLoopAsync(s_issuer.Token).Forget();
 		}
 
@@ -87,6 +91,7 @@ namespace Hotfix.Framework.DeviceProbe
 				return;
 			}
 
+			Application.quitting -= Stop;
 			s_started = false;
 			s_issuer?.Cancel();
 			s_issuer?.Dispose();
@@ -101,7 +106,7 @@ namespace Hotfix.Framework.DeviceProbe
 				// 停监听失败不影响后续，端口会随进程结束释放
 			}
 			s_listener = null;
-			FuLogger.LogInfo("[DeviceProbe] 真机探针服务已停止");
+			FuLogger.LogInfo("真机探针服务已停止");
 		}
 
 		/// <summary>
@@ -128,7 +133,7 @@ namespace Hotfix.Framework.DeviceProbe
 					{
 						return;
 					}
-					FuLogger.LogError($"[DeviceProbe] 接受连接失败：{ex.Message}");
+					FuLogger.LogError($"接受连接失败：{ex.Message}");
 					continue;
 				}
 
@@ -184,7 +189,7 @@ namespace Hotfix.Framework.DeviceProbe
 			}
 			catch (Exception ex)
 			{
-				FuLogger.LogError($"[DeviceProbe] 处理连接失败：{ex.Message}");
+				FuLogger.LogError($"处理连接失败：{ex.Message}");
 			}
 		}
 
@@ -205,7 +210,7 @@ namespace Hotfix.Framework.DeviceProbe
 			var length = (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3];
 			if (length <= 0 || length > MAX_FRAME_BYTES)
 			{
-				FuLogger.LogError($"[DeviceProbe] 非法帧长度：{length}");
+				FuLogger.LogError($"非法帧长度：{length}");
 				return null;
 			}
 
