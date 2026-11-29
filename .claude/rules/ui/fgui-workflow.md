@@ -48,6 +48,12 @@ fairygui-cli editor screenshot            # 编辑器/预览截图
 fairygui-cli editor start-test <包> <组件> --device <设备>
 ```
 
+**命令行约定**：
+
+- **`--project` 默认取 exe 所在目录**——所以 `fairygui-cli.exe` 必须留在 `FairyGUIProject/` 下，挪走就找不到工程。
+- **输出统一 JSON 走 stdout，错误走 stderr**——脚本里 `2>&1` 会把错误文本混进 JSON，判成败要 `grep '"error"'`，不能只看退出码。
+- 命令表与参数以 `fairygui-cli <命令> --help` 为准（每个子命令都有专属帮助）；本文件不抄命令表，避免漂移。
+
 **已知坑**：
 
 - `fairygui-cli status` 的 `editor_process` 对 `Game.fairy` 恒报 down（它按特定窗口特征匹配），**但插件实际正常**——判断在线要用实际命令探测，不要依赖 `status.overall`。
