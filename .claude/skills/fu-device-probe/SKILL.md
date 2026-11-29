@@ -26,8 +26,11 @@ description: 在 Android 真机/模拟器里运行中的游戏进程内执行 C#
 ```bash
 bash .claude/fu-device-probe.sh check             # 先自检：adb + forward + 端到端一条最简探针
 bash .claude/fu-device-probe.sh run probe.cs     # 投递执行
+bash .claude/fu-device-probe.sh reverse          # 设备→PC 反向转发（连本机 HTTP 服务用）
 bash .claude/fu-device-probe.sh doctor           # 出问题时看排查表
 ```
+
+设备上的 `127.0.0.1` 指设备自己。游戏里配成本机地址时，要么 `reverse` 映射回 PC，要么把 `GameSetting` 的 `Local` 地址填成 PC 局域网 IP。
 
 `check` 不通过就别急着写探针，按 `doctor` 的编号排查。
 
