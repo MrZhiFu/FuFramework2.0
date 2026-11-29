@@ -56,4 +56,5 @@ public class Probe
 
 ## 详细文档
 
-协议、错误码、反射豁免说明：`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/README.md`
+- 协议、错误码、反射豁免说明：`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/README.md`
+- 原理自学教程（8 篇，What/Why/How + 自测）：`Docs/脚本探针学习笔记/`
