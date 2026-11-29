@@ -105,6 +105,21 @@ UniTask<T> Post<T>(string url, MessageObject message, CancellationToken token) w
 > **`CancellationToken` 必传（无默认值）**：所有请求方法要求调用方提供取消令牌——窗口等生命周期所有者传 `Token`，模块内部传模块自身 `m_barrier.Token`。
 > 调用方取消（如界面关闭）或模块销毁时，在途请求随之中止（抛 `OperationCanceledException`，调用方按需捕获）。
 
+### 4.1.1 接口地址从哪来
+
+`WebModule` 只接收**成品 URL**，不负责拼地址。游戏接口统一用 `GameApiUrl.Combine` 生成：
+
+```csharp
+// Hotfix/Game/Network/GameApiUrl.cs
+GameApiUrl.Combine(nameof(ReqUserLogin))   // → http://127.0.0.1:28080/game/api/req_user_login
+```
+
+三段拼合：`GameSetting.ServerUrl`（根地址）+ `/game/api/`（前缀）+ 请求类型名转蛇形。
+
+**根地址按环境切换**：`GameSetting` 的 `EEnvironment` 决定取 `Local / Test / Release` 哪个地址；测试与正式地址留空时，**只有编辑器与 Development 构建**会回落到本地地址，正式包直接返回空串并报错。
+
+**禁止在业务代码里硬编码 IP/端口**——否则换环境、上真机时会出现"编辑器能连、设备连不上"。设备上的 `127.0.0.1` 指设备自己：本地调试用 `bash .claude/fu-device-probe.sh reverse`，或把本地地址改成 PC 局域网 IP。
+
 ### 4.2 WebDataBase（基类）
 
 Web 请求数据基类 `WebDataBase`，实现 `IDisposable`。包含请求的基本信息：`IsGet`（是否 GET）、`URL`、`UserData`、`Token`（调用方取消令牌），并定义**完成写回协议**：`Complete(UnityWebRequest)`（请求成功，按子类结果类型写回）、`CompleteCanceled()`（取消）、`CompleteError(Exception)`（失败）。`WebJsonDataBase` 与 `WebPbData` 继承自它并实现该协议。

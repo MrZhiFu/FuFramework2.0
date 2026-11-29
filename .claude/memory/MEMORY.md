@@ -21,12 +21,12 @@
 
 | 文件 | 覆盖域 | 核心内容 |
 |---|---|---|
-| `traps-framework.md` | 框架通用机制 | 委托并存双字典、Editor 反射三层炸点、探针统计互斥、常量收敛不碰区、优化前查调用方、文档漂移以代码为准、外部工具能力必须实测 |
+| `traps-framework.md` | 框架通用机制 | 委托并存双字典、Editor 反射三层炸点、探针统计互斥、FuLogger 前缀自动生成勿手写、常量收敛不碰区、优化前查调用方、文档漂移以代码为准、外部工具能力必须实测 |
 | `traps-ui.md` | UI / FairyGUI | 诊断表：组件 XML 未导入、事件未接线、插件未重载、层级顺序、子对象取错、包不释放 |
 | `traps-network.md` | 网络 / 协议 | 诊断表：消息没进注册表、导出器没重建、脚本不退出、推送不触发、重连丢推送、ID 对不上 |
 | `traps-config.md` | 配置表 / Luban | 诊断表：表生成了但没类、手写文件消失、改模板无效、脚本乱码、缺列中止、服务端集合异常 |
 | `traps-l10n.md` | 本地化 | 诊断表：AOT 文案串行、同名枚举冲突、启动语言不一致、文案空白、不刷新、输入被清空 |
-| `traps-tooling.md` | 工具链 | 诊断表：控制台二次读取为空、Play 阻断、探针轮询空转、模拟模式无时序、改名字段丢失、末尾换行 diff、网络异常逃逸（`Task.Wait` 抛 `AggregateException`）、`SocketException` 消息 NUL 尾巴、工具名不被 CLI 识别 |
+| `traps-tooling.md` | 工具链 | 诊断表：控制台二次读取为空、Play 阻断、探针轮询空转、模拟模式无时序、改名字段丢失、末尾换行 diff、网络异常逃逸（`Task.Wait` 抛 `AggregateException`）、`SocketException` 消息 NUL 尾巴、工具名不被 CLI 识别、真机连 localhost 连不上本机服务器、自定义 Inspector 下新字段不显示 |
 
 ## 其他索引
 

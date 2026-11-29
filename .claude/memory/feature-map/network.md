@@ -19,6 +19,8 @@
 | 客户端生成物 | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/{Proto,MessageIds,Tables}/` |
 | 推送注册表守卫 | `Unity/Assets/Editor/FuFramework/Network/NotifyRegistryGuard.cs` |
 | 网络菜单统一入口 | `Unity/Assets/Editor/FuFramework/Network/ProtoImporter.cs` |
+| HTTP 接口地址拼接 | `Unity/Assets/Scripts/Hotfix/Game/Network/GameApiUrl.cs`（`Combine(nameof(ReqXxx))`） |
+| 服务器地址与环境切换 | `Unity/Assets/Scripts/AOT/GameSetting.cs`（`EEnvironment` / `ServerUrl`） |
 | 游戏层会话流 / 重连 | `Hotfix/Game/Network/GameSessionFlow.cs`、`ReconnectManager.cs` |
 | 服务端协议与处理器 | `Server/`（含 `FuFramework.Proto`） |
 

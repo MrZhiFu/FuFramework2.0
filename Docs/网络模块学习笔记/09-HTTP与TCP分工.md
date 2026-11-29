@@ -19,15 +19,19 @@
 
 ```csharp
 // HTTP 侧 —— 登录、建角色、拉列表（低频一次性）
-var rspLogin = await WebModule.Instance.Post<RspUserLogin>(            // WinLogin.cs:138
-    "http://127.0.0.1:28080/game/api/req_user_login", req, Token);
-await WebModule.Instance.Post<RspPlayerCreate>(                          // WinPlayerCreate.cs:103
-    "http://127.0.0.1:28080/game/api/req_player_create", m_req, Token);
+var rspLogin = await WebModule.Instance.Post<RspUserLogin>(            // WinLogin.cs:108
+    GameApiUrl.Combine(nameof(ReqUserLogin)), req, Token);
+await WebModule.Instance.Post<RspPlayerCreate>(                          // WinPlayerCreate.cs:107
+    GameApiUrl.Combine(nameof(ReqPlayerCreate)), m_req, Token);
 var webBufferResult = await WebModule.Instance.GetToBytes(textureURL, ...); // CustomLoader.cs:308（下远程图片）
 
 // TCP 侧 —— 进游戏后的实时玩法
 await NetworkModule.Instance.Call<RspPlayerLogin>(new ReqPlayerLogin { ... }); // 06 篇的 RPC
 ```
+
+> **接口地址不再硬编码。** `GameApiUrl.Combine` 拼出「服务器根地址 + `/game/api/` + 请求类型蛇形名」，
+> 根地址来自 `GameSetting.ServerUrl`，按 `EEnvironment`（Local / Test / Release）选择。
+> 注意设备上的 `127.0.0.1` 指设备自己——本地调试要 `adb reverse` 或把地址改成 PC 局域网 IP。
 
 服务器也分成了**两个独立应用**（`Server/FuFramework.Apps/`，故障域与扩缩容分离）：
 

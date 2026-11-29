@@ -16,4 +16,10 @@
 | 网络异常逃过 `is SocketException` 判断，冒成未知错误 | `Task.Wait(ms)` 在任务故障时**抛 `AggregateException`** 而非返回 false；先 catch 再 `GetBaseException()` |
 | 错误消息尾部跟一大串不可见字符 | Unity Mono 的 `SocketException.Message` 尾部带 237 个 NUL（与文本长度无关）；嵌入消息前 `TrimEnd('\0')` |
 | bridge 里新加的处理器被 CLI 报 Unknown tool，或自定义工具注册被静默跳过 | 工具名清单由 bridge 提供给 CLI；自定义工具需 `[UnityCliTool]` + `public static` **同步**方法，名字须匹配 `[a-z][a-z0-9_]*` 且不得与路由表重名（见 `rules/tooling/unity-cli.md`） |
+| 编辑器里 HTTP 接口正常，**真机/模拟器**上点了没反应，日志 `Curl error 7` / `Cannot connect to destination host` | 设备上的 `127.0.0.1` 指设备自己，不是 PC。`bash .claude/fu-device-probe.sh reverse` 把端口映射回本机，或把 `GameSetting` 的「本地调试服地址」改成 PC 局域网 IP。地址来源见 `Hotfix/Game/Network/GameApiUrl.cs` |
+| MonoBehaviour 新增 `[SerializeField]` 字段后，Inspector 里看不到（编译却是 0 错误） | 该类有自定义 `[CustomEditor]`，面板是**手写逐字段绘制**的。新字段必须同步加到 Inspector 的 `FindProperty` + `PropertyField`，否则永远不显示。找 `Editor/**/*Inspector.cs` 里 `CustomEditor(typeof(该类))` |
+| `CopyHotfixCode` 报 `Could not find …Hotfix.dll` | asmdef 的 `excludePlatforms` 含 `Editor`——多为编辑器被强杀后 `finally` 没跑。调 `HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()` |
+| 打包报 `MethodBridge.cpp DEVELOPMENT flag:0 is inconsistent with EditorUserBuildSettings.development:1` | 打开/关闭了 Development Build 但没重跑生成。`HybridCLR/Generate/All`（后台跑，别等 CLI 响应） |
+| 设备启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem`，或 `Assembly.Load` 抛 `TypeLoadException` | 只被热更代码引用的 AOT 类型被 IL2CPP 裁掉。重跑 `HybridCLR/Generate/All` 刷新保留清单；关 Managed Stripping 也救不了 |
+| 热更代码改了、包也重装了，设备上行为没变 | 出包顺序反了：资源包早于 `Hotfix.dll.bytes` 复制 → 包里是旧 DLL。见 `skills/fu-device-build` |
 | 编辑器编译通过，**打 Player 包**却报 `CS0234 命名空间不存在` | 该命名空间整目录在某个 `#if` 里（如 `#if UNITY_EDITOR \|\| DEVELOPMENT_BUILD`），而文件顶部的 `using` 在 `#if` 外。Player 编译时符号没定义、目录被剔除，`using` 就悬空了。**必须把引用写成 `#if` 块内的全限定名**，不要靠顶部 using |

@@ -68,7 +68,7 @@ paths:
 - 卫语句早返回。
 - 参数校验用扩展方法 `FuGuardEx`（`value.NotNull(nameof(value))`、`value.NotNullOrEmpty(nameof(name))`）。
 - 异常用 BCL 内置类型（`InvalidOperationException` / `ArgumentNullException` / `OperationCanceledException`），中文消息带模块名前缀：`throw new InvalidOperationException($"[FsmModule] ...")`。
-- **禁止 `Debug.Log` 等裸日志**，一律 `FuLogger.LogInfo/LogError/LogWarning/LogFatal`，字符串插值 + 模块名前缀（`FuLogger` 位于 AOT/Framework/Log）。
+- **禁止 `Debug.Log` 等裸日志**，一律 `FuLogger.LogInfo/LogError/LogWarning/LogFatal`，字符串插值即可——**不要手写类名/模块名前缀**：`FuLogger` 经 `[CallerFilePath]` 自动加 `[源文件名]` 前缀，手写会变成双前缀（实现见 `AOT/Framework/Log/FuLogger.cs`）。（异常消息不受此限，见上一条，那里仍需手写模块名前缀。）
 
 ## 异步写法
 
