@@ -13,7 +13,6 @@ using Hotfix.Framework.Guide;
 using Hotfix.Framework.RedDot;
 using Hotfix.Framework.Network;
 using Hotfix.Framework.Core;
-using Hotfix.Framework.DeviceProbe;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Timer;
 using Hotfix.Framework.Mono;
@@ -78,7 +77,9 @@ namespace Hotfix
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			// 真机探针服务：监听 127.0.0.1:6500，接收 PC 侧投递的探针程序集。
 			// 仅编辑器与 Development 构建可用，正式包整段剔除（见 DeviceProbe/README.md）。
-			DeviceProbeServer.Start();
+			// 必须写全限定名：DeviceProbe 目录整体在 #if 内，正式包编译时该命名空间不存在，
+			// 顶部的 using 会让「打 Player 包」报 CS0234（编辑器编译发现不了）。
+			Hotfix.Framework.DeviceProbe.DeviceProbeServer.Start();
 #endif
 
 			// 进入游戏
