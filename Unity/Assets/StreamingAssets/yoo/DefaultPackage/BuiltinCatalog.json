@@ -1,87 +1,87 @@
 {
     "FileVersion": 1,
     "PackageName": "DefaultPackage",
-    "PackageVersion": "2026-11-29-1300",
+    "PackageVersion": "2026-11-30-52",
     "Entries": [
         {
-            "BundleGuid": "0b13bf157ef4da55b1ee83a241c3d68f",
-            "FileName": "0b13bf157ef4da55b1ee83a241c3d68f.bundle"
+            "BundleGuid": "91045ac1295248dff6da7e2d65d18170",
+            "FileName": "defaultpackage_assets_bundles_aotcode.bundle"
         },
         {
-            "BundleGuid": "0c1737bd54ab53de373b54b861c7675c",
-            "FileName": "0c1737bd54ab53de373b54b861c7675c.bundle"
-        },
-        {
-            "BundleGuid": "202831463b158f731656d4e2f7651e20",
-            "FileName": "202831463b158f731656d4e2f7651e20.bundle"
-        },
-        {
-            "BundleGuid": "279b4aed2527a891132471e9a32ddf53",
-            "FileName": "279b4aed2527a891132471e9a32ddf53.bundle"
-        },
-        {
-            "BundleGuid": "3fa840468bfdb40e3e9c9413ea1de153",
-            "FileName": "3fa840468bfdb40e3e9c9413ea1de153.bundle"
-        },
-        {
-            "BundleGuid": "55425ac2a147b6c36ba377108e40fbb3",
-            "FileName": "55425ac2a147b6c36ba377108e40fbb3.bundle"
-        },
-        {
-            "BundleGuid": "5de9e82631a8e93c460e265af5fc97b9",
-            "FileName": "5de9e82631a8e93c460e265af5fc97b9.bundle"
-        },
-        {
-            "BundleGuid": "663c86598b9aa75e275248f106fff686",
-            "FileName": "663c86598b9aa75e275248f106fff686.bundle"
-        },
-        {
-            "BundleGuid": "6b73e85eddd403f7394a2ad287c3fa31",
-            "FileName": "6b73e85eddd403f7394a2ad287c3fa31.bundle"
-        },
-        {
-            "BundleGuid": "79c4e48e617771bd4e969e4908dfff5f",
-            "FileName": "79c4e48e617771bd4e969e4908dfff5f.bundle"
-        },
-        {
-            "BundleGuid": "8b12188237016e64304e8ea6b9c02b0a",
-            "FileName": "8b12188237016e64304e8ea6b9c02b0a.bundle"
-        },
-        {
-            "BundleGuid": "8dbdabbe4245a130b1bab47bae458026",
-            "FileName": "8dbdabbe4245a130b1bab47bae458026.bundle"
-        },
-        {
-            "BundleGuid": "8fcd054cb229ef4abb652cf37c971552",
-            "FileName": "8fcd054cb229ef4abb652cf37c971552.bundle"
-        },
-        {
-            "BundleGuid": "9667b66f11f423bad0dbbc4f69f93dd2",
-            "FileName": "9667b66f11f423bad0dbbc4f69f93dd2.bundle"
-        },
-        {
-            "BundleGuid": "9f260369c6e6e849390e5d63b9586752",
-            "FileName": "9f260369c6e6e849390e5d63b9586752.bundle"
-        },
-        {
-            "BundleGuid": "b6580b7799be1fec9a2a406516465ced",
-            "FileName": "b6580b7799be1fec9a2a406516465ced.bundle"
+            "BundleGuid": "36df84b838bc75c2ff324ce75f1523e0",
+            "FileName": "defaultpackage_assets_bundles_code.bundle"
         },
         {
             "BundleGuid": "e1a9cc7ab9c18223246e5ac06e8a6291",
-            "FileName": "e1a9cc7ab9c18223246e5ac06e8a6291.bundle"
+            "FileName": "defaultpackage_assets_bundles_config_data.bundle"
         },
         {
-            "BundleGuid": "e5a62f60d56ca7afa80ee29a01d705bf",
-            "FileName": "e5a62f60d56ca7afa80ee29a01d705bf.bundle"
+            "BundleGuid": "79c4e48e617771bd4e969e4908dfff5f",
+            "FileName": "defaultpackage_assets_bundles_config_localization_tblocalization_chinesesimplified.bundle"
         },
         {
-            "BundleGuid": "f7deaf168296ec39562155d0ead65196",
-            "FileName": "f7deaf168296ec39562155d0ead65196.bundle"
+            "BundleGuid": "8b12188237016e64304e8ea6b9c02b0a",
+            "FileName": "defaultpackage_assets_bundles_config_localization_tblocalization_chinesetraditional.bundle"
+        },
+        {
+            "BundleGuid": "3fa840468bfdb40e3e9c9413ea1de153",
+            "FileName": "defaultpackage_assets_bundles_config_localization_tblocalization_english.bundle"
+        },
+        {
+            "BundleGuid": "b6580b7799be1fec9a2a406516465ced",
+            "FileName": "defaultpackage_assets_bundles_config_localization_tblocalization_japanese.bundle"
+        },
+        {
+            "BundleGuid": "5de9e82631a8e93c460e265af5fc97b9",
+            "FileName": "defaultpackage_assets_bundles_config_localization_tblocalization_korean.bundle"
+        },
+        {
+            "BundleGuid": "55425ac2a147b6c36ba377108e40fbb3",
+            "FileName": "defaultpackage_assets_bundles_config_localization_tblocalization_spanish.bundle"
+        },
+        {
+            "BundleGuid": "9f260369c6e6e849390e5d63b9586752",
+            "FileName": "defaultpackage_assets_bundles_scene_main.bundle"
+        },
+        {
+            "BundleGuid": "0c1737bd54ab53de373b54b861c7675c",
+            "FileName": "defaultpackage_assets_bundles_sound.bundle"
+        },
+        {
+            "BundleGuid": "0b13bf157ef4da55b1ee83a241c3d68f",
+            "FileName": "defaultpackage_assets_bundles_ui_bag.bundle"
         },
         {
             "BundleGuid": "ff76b609856527675c5a1383596eb1d8",
-            "FileName": "ff76b609856527675c5a1383596eb1d8.bundle"
+            "FileName": "defaultpackage_assets_bundles_ui_common.bundle"
+        },
+        {
+            "BundleGuid": "f7deaf168296ec39562155d0ead65196",
+            "FileName": "defaultpackage_assets_bundles_ui_guide.bundle"
+        },
+        {
+            "BundleGuid": "663c86598b9aa75e275248f106fff686",
+            "FileName": "defaultpackage_assets_bundles_ui_loading.bundle"
+        },
+        {
+            "BundleGuid": "6b73e85eddd403f7394a2ad287c3fa31",
+            "FileName": "defaultpackage_assets_bundles_ui_login.bundle"
+        },
+        {
+            "BundleGuid": "8fcd054cb229ef4abb652cf37c971552",
+            "FileName": "defaultpackage_assets_bundles_ui_main.bundle"
+        },
+        {
+            "BundleGuid": "279b4aed2527a891132471e9a32ddf53",
+            "FileName": "defaultpackage_assets_bundles_ui_popwin.bundle"
+        },
+        {
+            "BundleGuid": "9667b66f11f423bad0dbbc4f69f93dd2",
+            "FileName": "defaultpackage_assets_bundles_ui_tips.bundle"
+        },
+        {
+            "BundleGuid": "8dbdabbe4245a130b1bab47bae458026",
+            "FileName": "defaultpackage_unityshaders.bundle"
         }
     ]
 }
