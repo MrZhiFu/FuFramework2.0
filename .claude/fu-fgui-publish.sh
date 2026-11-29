@@ -1,12 +1,12 @@
 #!/bin/bash
-# publish-ui.sh - FairyGUI UI 包自动发布（本项目版）
+# fu-fgui-publish.sh - FairyGUI UI 包自动发布（本项目版）
 #
 # 流程：确保 FairyGUI 编辑器在线（未开则拉起、已开则复用）→ fairygui-cli 发布 → 落盘稳定门禁 → 产物自检
 #
 # 用法（在项目根执行）：
-#   bash .claude/publish-ui.sh                  发布全部 UI 包
-#   bash .claude/publish-ui.sh <包名> [包名...]  仅发布指定包
-#   bash .claude/publish-ui.sh --check          只自检编辑器链路，不发布
+#   bash .claude/fu-fgui-publish.sh                  发布全部 UI 包
+#   bash .claude/fu-fgui-publish.sh <包名> [包名...]  仅发布指定包
+#   bash .claude/fu-fgui-publish.sh --check          只自检编辑器链路，不发布
 #
 # 环境变量：
 #   FAIRYGUI_EDITOR         编辑器 exe 路径（默认 D:\Program Files\FairyGUI-Editor_6.1.4\...）

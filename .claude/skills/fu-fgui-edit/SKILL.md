@@ -26,8 +26,8 @@ description: FairyGUI 界面与插件的编辑操作流：改组件 → 发布 �
 ## 3. 发布（命令行，全自动）
 
 ```bash
-bash .claude/publish-ui.sh              # 全部包
-bash .claude/publish-ui.sh Login Login  # 指定包（可多个）
+bash .claude/fu-fgui-publish.sh              # 全部包
+bash .claude/fu-fgui-publish.sh Login Login  # 指定包（可多个）
 ```
 
 脚本会自动拉起 FairyGUI 编辑器、等工程就绪、发布、校验产物（FGUI 魔数 + mtime），跑完关闭它自己拉起的实例。**不需要你手动开编辑器点发布。**
@@ -49,7 +49,7 @@ FairyGUIProject/fairygui-cli.exe resources list Login
 ## 5. 插件开发
 
 - 插件源码：`FairyGUIProject/plugins/`（含 `MCPBridge`）
-- 改完插件后**重开 FairyGUI 编辑器**重载（`publish-ui.sh` 自动拉起时即加载最新）
+- 改完插件后**重开 FairyGUI 编辑器**重载（`fu-fgui-publish.sh` 自动拉起时即加载最新）
 - 面板源在 `Tools/FairyGUI-Editor-master/plugin/CustomInspector/UIProject/assets/` 时，注意同步
 
 ## 边界

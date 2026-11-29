@@ -24,9 +24,9 @@ CLI 与插件已随项目提供：`FairyGUIProject/fairygui-cli.exe` + `FairyGUI
 **发布（全自动，推荐）**：
 
 ```bash
-bash .claude/publish-ui.sh              # 发布全部包
-bash .claude/publish-ui.sh Login Main   # 只发布指定包
-bash .claude/publish-ui.sh --check      # 只自检编辑器链路
+bash .claude/fu-fgui-publish.sh              # 发布全部包
+bash .claude/fu-fgui-publish.sh Login Main   # 只发布指定包
+bash .claude/fu-fgui-publish.sh --check      # 只自检编辑器链路
 ```
 
 脚本会：拉起编辑器（未开时）→ 等工程就绪 → 发布 → 落盘稳定门禁 → 产物自检（FGUI 魔数 + mtime）→ 关闭自己拉起的编辑器（复用的不关）。
@@ -66,7 +66,7 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 | TS 声明（全量）| `Tools/FairyGUI-Editor-master/plugin/TsAPI/editor.d.ts` |
 | 编辑器自身界面工程 | `Tools/FairyGUI-Editor-master/ui/FairyGUI-Editor.fairy`（只有改编辑器 UI 才动）|
 
-改完插件必须**重开 FairyGUI 编辑器**才加载新版；`publish-ui.sh` 拉起编辑器时自然用的是最新版。
+改完插件必须**重开 FairyGUI 编辑器**才加载新版；`fu-fgui-publish.sh` 拉起编辑器时自然用的是最新版。
 
 ## CSharpCodeGen 架构决策（已定案，勿反向）
 
