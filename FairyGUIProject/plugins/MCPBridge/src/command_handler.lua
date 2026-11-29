@@ -261,6 +261,7 @@ local function cleanupBridgeArtifacts(bridgePath)
         end
     end
     sweep("results", "*.json", 600)
+    sweep("results", "*.tmp", 600)   -- 原子写的半成品（写盘中途崩溃才会残留）
     sweep("screenshots", "*.png", 86400)
     pcall(function()
         local audit = bridgePath .. "\\cmd_audit.log"
@@ -326,6 +327,16 @@ function CommandHandler.poll(bridgePath)
 
         -- 跳过已处理的命令
         if processedCommands[fileName] then
+            goto continue
+        end
+
+        -- 已执行完成但命令文件未及删除（上次崩溃 / 插件热重载）：
+        -- 结果文件的存在性就是持久化的「跑过了」标记，补删命令文件即可，绝不重跑。
+        -- 例如上次发布命令写完结果后编辑器被强杀，重启后这里直接把残留命令清掉。
+        if CS.System.IO.File.Exists(bridgePath:gsub("/", "\\") .. "\\results\\" .. fileName .. ".json") then
+            pcall(function()
+                CS.FairyEditor.IOUtil.DeleteFile(filePath, false)
+            end)
             goto continue
         end
 
@@ -400,7 +411,19 @@ function CommandHandler.poll(bridgePath)
                 if count > 100 then
                     processedCommands = {}
                 end
+            else
+                -- JSON 解析失败：必须回一条 error，否则文件被静默删掉、CLI 白等到超时
+                CommandHandler.writeResult(bridgePath, fileName, {
+                    status = "error",
+                    error = "invalid command json: " .. tostring(cmd)
+                })
             end
+        else
+            -- 读不到内容（文件被删 / 权限不足）：同上，回 error 而不是静默丢弃
+            CommandHandler.writeResult(bridgePath, fileName, {
+                status = "error",
+                error = "cannot read command file: " .. tostring(content)
+            })
         end
 
         -- 删除命令文件
@@ -554,15 +577,22 @@ function CommandHandler.writeResult(bridgePath, cmdId, result)
         end
     end
 
+    -- 原子写：先落 .tmp 再改名。CLI 是按「文件出现」判定的，
+    -- 直接覆写会让它读到写了一半的 JSON 而解析失败。
     local success, err = pcall(function()
         local content = tableToJson(result)
-        local f = io.open(resultPath, "w")
-        if f then
-            f:write(content)
-            f:close()
-        else
-            fprint("[MCPBridge] 无法写入结果文件: " .. resultPath)
+        local tmpPath = resultPath .. ".tmp"
+        local f = io.open(tmpPath, "w")
+        if not f then
+            fprint("[MCPBridge] 无法写入结果文件: " .. tmpPath)
+            return
         end
+        f:write(content)
+        f:close()
+        if CS.System.IO.File.Exists(resultPath) then
+            CS.System.IO.File.Delete(resultPath)
+        end
+        CS.System.IO.File.Move(tmpPath, resultPath)
     end)
 
     if not success then

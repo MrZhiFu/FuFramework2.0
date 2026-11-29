@@ -54,6 +54,16 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 - 同一工程开多个编辑器实例会互相抢 bridge 命令，发布结果不可信；脚本会检测并拒绝。
 - 发布后插件内部状态若卡在 `previous publish still in progress`，重启编辑器即可清除。
 
+## bridge 命令队列的可靠性契约
+
+`bridge/` 是一次性文件队列：CLI 写 `commands/<id>.json`，插件轮询执行，写 `results/<id>.json`，再删命令文件。三条不变量由 `command_handler.lua` 的 `poll` 保证：
+
+- **结果文件的存在性 = 「已执行」标记**：poll 见同名 `results/*.json` 已存在，只补删命令文件、**不重跑**（防崩溃/热重载后重复执行）。
+- **结果文件原子写**：先落 `.tmp` 再 `File.Move`，CLI 不会读到写了一半的 JSON。
+- **读失败 / JSON 解析失败都回 `status:"error"`**，不静默删命令（否则 CLI 白等到超时）。
+
+排查队列问题前**别手动删 `results/`**：结果被清掉后，若同名命令文件还在，会被重新执行。自动清理周期是 10 分钟（`cleanupBridgeArtifacts`），这条保护的有效窗口同样是 10 分钟。
+
 ## 编辑器插件开发
 
 改 / 扩展 `FairyGUIProject/plugins/` 下的插件（含 `MCPBridge`）时：
