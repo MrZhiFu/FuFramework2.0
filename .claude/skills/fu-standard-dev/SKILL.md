@@ -121,6 +121,10 @@ bash .claude/fu-unity-compile.sh
 
 发现 Critical/Important → 修；Minor → 记录后放行。
 
+### 2.6 行为验证（按改动内容选用）
+
+编译通过 ≠ 行为正确。技法表见 `fu-full-dev` Phase 10（数据链三层核对 / Golden Master / 边界值 / 状态机全转移 / 幂等重复调用 / 池化压力 / 负向注入 / 关后立即再开）。中等任务至少选一项与改动对应的技法实际跑一遍。
+
 ---
 
 ## Phase 3: 用户验收

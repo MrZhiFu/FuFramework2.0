@@ -59,6 +59,8 @@ Bug 现象里通常藏着一根**最强线索**——某个触发动作（选中
 
 **自检**：你正在查 shader / 渲染管线 / 相机，但现象里有"选中/点击/打开"触发词？停下，回到那个动作的处理代码。
 
+数值类异常用**数据链三层核对**：显示值、缓存值、配置表原始值三层顺序比对，锁定出错层。重构后怀疑行为变化用 **Golden Master**：改前用探针 dump 输出存档，改后 diff 比对（探针取数见 `rules/tooling/runtime-profiling.md`）。
+
 #### 运行时查证（可选）
 
 用 `Tools/UnityCli/unity-cli.exe tool call eval_csharp --json '{"code":"<C# 表达式>"}'` 直接求值取证——不停止游戏、不改代码、不重编译。查不出来再写 `[MenuItem]` 探针（见 `fu-unity-cli-usage` 技能与 `rules/tooling/runtime-profiling.md`）：

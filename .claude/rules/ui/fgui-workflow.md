@@ -127,3 +127,4 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 - UI 包经 `FuiPkgManager` 加载，支持引用计数与依赖自动加载。
 - 生命周期拆分：`InitUIComp → InitUIEvent → InitEvent → InitRedDot`。
 - 声明式多语言绑定见 `framework/localization.md`。
+- **Relation 禁绑定可能被隐藏的目标**——目标一旦 `visible=false`，relation 跟随失效，布局偏移且难排查。代码里用 `AddRelation` 的现有两处（`UIModule.UIGroup.cs`、`GObjectSafeAreaExt.cs`）都绑 `GRoot.inst`（永不隐藏），是正确形态；绑定普通子对象前先确认它不会被显隐控制。

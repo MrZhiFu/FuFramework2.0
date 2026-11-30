@@ -25,6 +25,7 @@ tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 - 改界面包前先看 `FairyGUIProject/assets/` 下的包结构。
 - 生成产物（`*.Gen.cs`）**不要手改**。
 - 需要改业务界面代码时（`Hotfix/Game/UI/`），遵守 `rules/coding/coding-standards.md`。
+- **不要跑 Unity 编译验证**（`fu-unity-compile.sh` / unity-cli）——编译验证收归主会话。
 
 ## 输出
 

@@ -51,3 +51,13 @@ feat: 新增背包道具排序功能
 docs: 更新红点系统README
 [AI]refactor: 拆分 FsmModule 为 partial class
 ```
+
+## 冲突处理
+
+| 对象 | 纪律 |
+|---|---|
+| 手写源文件 | 先三方比对（两侧改动 + 共同祖先）再定方案，**禁整边采纳**；`git diff` 两侧 hunk 对照后逐处决定 |
+| 生成产物（`AutoGen/**`、`*.Gen.cs`、`.bytes`、bin 产物） | **不逐 hunk merge**——取任一边后统一重新生成（跑对应 gen 脚本），再 diff 验证 |
+| `.meta` 文件 | 逐项核对 guid 不被改写；冲突行手工取舍，不整边覆盖 |
+| 分支权威侧 | **方向中立**——禁按分支名预设哪边权威，以内容与提交历史判定 |
+| 解完冲突后 | 必须跑 `bash .claude/fu-unity-compile.sh` 验证，0 错误才算解完 |

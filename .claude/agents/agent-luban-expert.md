@@ -24,6 +24,7 @@ tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 
 - 改表前先读表头确认列名与顺序。
 - 改完跑一次生成，确认产物出现且无报错。
+- **不要跑 Unity 编译验证**（`fu-unity-compile.sh` / unity-cli）——编译验证收归主会话。
 - **不要提交**；把生成命令与输出摘要报告给主会话。
 
 ## 输出
