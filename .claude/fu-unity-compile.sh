@@ -86,6 +86,9 @@ fi
 
 if [ "$errors" = "0" ]; then
   echo "[fu-unity-compile] PASS: no compile errors."
+  # 验收护栏：编译通过才清 pending 标记（PostToolUse 设、Stop 钩子查）。
+  # 编译是项目全局状态：一次通过覆盖所有会话的改动，故清全部会话 marker。
+  rm -f /tmp/.claude-cs-verify-pending /tmp/.claude-cs-verify-pending-*
   exit 0
 fi
 
