@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	自定义保留名单（UnityLinker 会合并 Assets 下所有 link.xml）。
+
+	为什么需要它：YooAsset 的 5 个文件系统实现都是 internal class，
+	由 FileSystemParameters 工厂以 typeof(x).FullName + 反射创建。
+	热更代码只调工厂、从不直接触碰这些类型，HybridCLR 自动生成名单
+	（Assets/HybridCLRData/Generated/link.xml）收集不到它们；
+	managedStrippingLevel=Low 时 UnityLinker 会把无外部调用点的
+	internal 构造函数裁掉 → 真机启动崩
+	「MissingMethodException: Default constructor not found for type YooAsset.XXX」。
+
+	不要依赖 Generate/All 自动包含：它只收集热更直接引用面，不递归包内部。
+-->
+<linker>
+	<assembly fullname="YooAsset">
+		<type fullname="YooAsset.BuiltinFileSystem" preserve="all" />
+		<type fullname="YooAsset.EditorFileSystem" preserve="all" />
+		<type fullname="YooAsset.SandboxFileSystem" preserve="all" />
+		<type fullname="YooAsset.WebNetworkFileSystem" preserve="all" />
+		<type fullname="YooAsset.WebServerFileSystem" preserve="all" />
+	</assembly>
+	<assembly fullname="UniTask">
+		<type fullname="Cysharp.Threading.Tasks.TaskTracker" preserve="all" />
+	</assembly>
+</linker>

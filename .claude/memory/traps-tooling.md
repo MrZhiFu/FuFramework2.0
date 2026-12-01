@@ -20,6 +20,7 @@
 | MonoBehaviour 新增 `[SerializeField]` 字段后，Inspector 里看不到（编译却是 0 错误） | 该类有自定义 `[CustomEditor]`，面板是**手写逐字段绘制**的。新字段必须同步加到 Inspector 的 `FindProperty` + `PropertyField`，否则永远不显示。找 `Editor/**/*Inspector.cs` 里 `CustomEditor(typeof(该类))` |
 | `CopyHotfixCode` 报 `Could not find …Hotfix.dll` | asmdef 的 `excludePlatforms` 含 `Editor`——多为编辑器被强杀后 `finally` 没跑。调 `HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()` |
 | 打包报 `MethodBridge.cpp DEVELOPMENT flag:0 is inconsistent with EditorUserBuildSettings.development:1` | 打开/关闭了 Development Build 但没重跑生成。`HybridCLR/Generate/All`（后台跑，别等 CLI 响应） |
-| 设备启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem`，或 `Assembly.Load` 抛 `TypeLoadException` | 只被热更代码引用的 AOT 类型被 IL2CPP 裁掉。重跑 `HybridCLR/Generate/All` 刷新保留清单；关 Managed Stripping 也救不了 |
+| 设备启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem`（反射构造被裁），或 `Assembly.Load` 抛 `TypeLoadException` | Managed 裁剪砍掉"热更 TypeRef 表里没有的类型"。正式解法：重跑 `HybridCLR/Generate/All` + 把反射创建的类型**手补进 `Assets/link.xml`**（生成器只收集热更直接引用面，YooAsset 内部工厂、编译器优化掉的调用都收集不到，10 包对照实验已实证 Low 下必崩、补名单后消失）。Stripping=Disabled 可整体绕开——仅限临时验证包，正式包不要关 |
+| 真机/模拟器启动崩 `il2cpp::os::CpuInfo::Create()`（native SIGABRT/CpuInfo） | **Debug 编译 + 模拟器 x86 转译 arm64 的组合问题，非业务代码**。换 Master/Release 编译（正式包配置）即消失；真机 arm64 原生无此问题。排查时先看 IL2CPP 编译等级 |
 | 热更代码改了、包也重装了，设备上行为没变 | 出包顺序反了：资源包早于 `Hotfix.dll.bytes` 复制 → 包里是旧 DLL。见 `skills/fu-device-build` |
 | 编辑器编译通过，**打 Player 包**却报 `CS0234 命名空间不存在` | 该命名空间整目录在某个 `#if` 里（如 `#if UNITY_EDITOR \|\| DEVELOPMENT_BUILD`），而文件顶部的 `using` 在 `#if` 外。Player 编译时符号没定义、目录被剔除，`using` 就悬空了。**必须把引用写成 `#if` 块内的全限定名**，不要靠顶部 using |
