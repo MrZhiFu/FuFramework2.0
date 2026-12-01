@@ -33,7 +33,7 @@ description: FuFramework 代码评审清单：六关扫描——五条铁律、�
 - 访问修饰符显式
 - 无魔法数字/字符串
 - 单文件 ≤ 500 行
-- 文件末尾无换行（约定，不是缺陷）
+- 文件末尾带换行（`insert_final_newline = true`；Rider 保存删掉换行产生的 diff 不是缺陷）
 
 ## 第 4 关：项目 traps 复核
 

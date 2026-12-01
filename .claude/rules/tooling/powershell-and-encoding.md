@@ -27,7 +27,7 @@ PowerShell 5.1 在中文 Windows 上按 **ANSI** 读取无 BOM 脚本 → 中文
 
 - **对策**：Tab/空格互转、批量缩进调整**一律用脚本做**（PowerShell/perl），做完 diff 验证。
 - 不要用 Edit 工具做整块空白调整。
-- 记住本项目缩进是 **Tab**，且 `.editorconfig` 固化 `insert_final_newline = false`——文件末尾无换行是约定形态。
+- 记住本项目缩进是 **Tab**，且 `.editorconfig` 固化 `insert_final_newline = true`——文件末尾**保留**换行；Rider 删末尾换行产生的 diff 不要反向"修复"。
 
 ## 4. 中文脚本的编码验证
 
