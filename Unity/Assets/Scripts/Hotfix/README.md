@@ -8,16 +8,16 @@ Game Hotfix 模块是游戏的可热更新代码部分，通过 HybridCLR 技术
 
 ### 2.1 HotfixLauncher - 热更代码入口
 
-热更代码的启动入口，由 AOT 部分的 `ProcedureCodeHotfix` 调用。
+热更代码的启动入口。AOT 侧 `LaunchProcess.LoadHotfixAndHandoffAsync()`（`AOT/Launch/LaunchProcess.cs`）完成 AOT 元数据补全与 `Hotfix.dll` 加载后，反射调用 `HotfixLauncher.MainAsync(ILaunchView)` 进入热更逻辑。
 
-**主要功能**：
-- 初始化协议消息处理器
-- 异步加载配置表
-- 加载初始 UI 资源
-- 绑定 FairyGUI 自定义组件
-- 注入多语言取词依赖（英语兜底表加载器 / 表重填回调 / FGUI 声明式解析委托）
-- 打开登录界面
-- 初始化引导系统
+**启动流程**（`HotfixLauncher.cs`）：
+1. `InitFGUI()` — 注册 FairyGUI 自定义加载器（`CustomLoader`）与自定义组件绑定（`CustomCompBind`）
+2. `HookGameDriven()` — 将 `ModuleManager` 生命周期挂接到 `GameDriven` 帧驱动委托
+3. `RegisterBaseModules()` — 注册基础模块（不依赖配置数据：Config/Fsm/Procedure/Event/ObjectPool/Mono/Timer/Asset/UI/Storage/Localization）
+4. `InitDependenciesAsync()` — 加载配置表与公共 UI 包、注入多语言取词依赖（英语兜底表加载器 / FGUI 声明式解析委托 / 表重填回调）
+5. `RegisterFeatureModules()` — 注册功能模块（配置已加载：RedDot/Guide/Model/Scene/Sound/Entity/Download/Web/Network）
+6. 编辑器与 Development 构建下启动真机探针服务（`DeviceProbeServer`，正式包整段剔除）
+7. `EnterGame()` — 打开登录界面、订阅断线重连、关闭启动界面、启动新手引导
 
 **入口方法**：
 ```csharp
@@ -36,14 +36,14 @@ proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部
 
 ### 3.1 添加新界面
 
-1. 在 FairyGUI 编辑器中设计界面
-2. 导出代码到 `UI/XXX/Gen/`
-3. 在 `UI/XXX/Impl/` 实现类中写具体的业务逻辑代码
+1. 在 FairyGUI 编辑器中设计界面并发布
+2. 生成代码到 `Game/AutoGen/UI/<包名>/WinXxx.Gen.cs`（FGUI 发布链自动产出，禁手改）
+3. 在 `Game/UI/<包名>/WinXxx.cs` 手写实现类中写业务逻辑（与 Gen 同名 partial）
 
 ### 3.2 添加配置表
 
-1. 在 Luban 配置表中定义数据结构
-2. 导出配置表代码到 `Config/Generate/`
+1. 在 `Config/Excels/` 下新建 xlsx（命名规则与生成流程见 `Config/README.md`）
+2. 跑 `Config/gen-client-bin.bat` 生成代码到 `Game/AutoGen/Tables/`
 3. 通过 `GlobalModule.ConfigModule.GetConfig<T>()` 获取
 
 ### 3.3 添加协议
@@ -55,28 +55,30 @@ proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部
 
 ### 3.4 添加红点
 
-1. 在 `ModuleSetting/RedDotSetting` 中定义新的红点节点后保存，自动生成 `RedDotKeys` 中的 Key
-2. 在适当时机调用 `RedDotModule.Instance.SetCount()` 更新状态
+红点节点由 Luban 配置表 `TbRedDot` 定义（静态节点树在 `RedDotModule.OnInit()` 自动构建），业务侧只需注册 Calculator：
+
+1. 在配置表 `TbRedDot` 中定义红点节点（Key 对应 `ERedDotKey` 枚举，由配置生成）
+2. 业务模块注册计算函数并声明触发事件：`RedDotModule.Instance.Register(ERedDotKey.Bag_Item, () => GetItemCount(), typeof(BagChangedEventArgs));`——只有叶子节点可注册，触发事件传**项目中真实存在的事件参数类型**（当前为 `BagChangedEventArgs`；注册参数类型是 `RedDotKey` struct，`ERedDotKey` 经隐式转换传入）。
+3. 业务数据变更时广播对应事件（`GlobalModule.EventModule.Broadcast(...)`），框架自动重算并批量广播 `RedDotChangedEventArgs` 通知 UI
+
+动态红点（如每封邮件）用 `SyncDynamicNode` 批量同步；已读持久化用 `MarkRead`（仅静态键）。完整 API 与约束见 `Framework/RedDot/README.md`。
 
 ## 4. 程序集定义
 
-`Game.HotFix.asmdef` 定义了热更程序集的引用关系：
+热更程序集为 `HotFix.asmdef`（程序集名 `Hotfix`），引用以 GUID 声明，共 8 个：
 
-- `FuFramework.Core`
-- `FuFramework.Launcher`
-- `FuFramework.UI`
-- `FuFramework.Network`
-- `FuFramework.Config`
-- `FuFramework.Localization`
-- `FuFramework.Guide`
-- `FuFramework.Event`
-- `FuFramework.Sound`
-- `FuFramework.ReferencePool`
-- `FairyGUI`
-- `YooAsset`
-- `UniTask`
-- `UnityEngine.CoreModule`
-- `Game.AOT` (AOT 程序集)
+| 引用程序集 | 来源 |
+|---|---|
+| `AOT` | `Scripts/AOT/AOT.asmdef`（项目 AOT 层） |
+| `FairyGUI` | `3rdPlugins/FairyGUI` |
+| `ProtoBuffer.Runtime` | `3rdPlugins/GoogleProtocolBuffers` |
+| `UnityWebSocket.Runtime` | `3rdPlugins/WebSocket` |
+| `UniTask` | PackageCache（com.cysharp.unitask） |
+| `YooAsset` | PackageCache（com.tuyoogame.yooasset） |
+| `Luban.Runtime` | PackageCache（com.code-philosophy.luban） |
+| `HybridCLR.Runtime` | PackageCache（com.code-philosophy.hybridclr） |
+
+框架模块本体（模块系统、事件、UI、网络等）全部在 `Hotfix` 程序集内（`Framework/` 目录），不按模块拆子程序集。程序集引用关系完整说明见 `.claude/rules/architecture/project-structure.md`。
 
 ## 5. 注意事项
 

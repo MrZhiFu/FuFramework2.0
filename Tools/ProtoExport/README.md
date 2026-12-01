@@ -89,6 +89,7 @@ outputDirectoryInfo.Create();
 | `ProtoBufMessageHandler.cs` | 主流程：删建输出目录 → 选生成器 → 遍历 proto 生成 → `Post` |
 | `MessageHelper.cs` | `.proto` 文本解析：`package` / `option module` / 枚举 / 消息 / 注释 / 消息 ID 分配 |
 | `MessageInfo.cs` | 解析结果模型（`MessageInfoList` / `MessageInfo` 等） |
+| `MessageIdsGenerator.cs` | `(module, opcode)` 全局唯一性校验与 `MessageIds.gen.cs` / `MessageIds.md` 生成 |
 | `IProtoGenerateHelper.cs` | 生成器接口（`Run` / `Post`） |
 | `ProtoBuffUnityHelper.cs` / `ProtoBuffServerHelper.cs` | 两个模式的生成实现 |
 | `Utility.cs` | 字符串等辅助 |

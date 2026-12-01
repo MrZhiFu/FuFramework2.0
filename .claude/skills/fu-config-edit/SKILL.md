@@ -38,7 +38,7 @@ description: >
 
 | 行 | 内容 |
 |---|---|
-| 1 | `##var`、`#Description`、`key`、`is_code`、16 个语言列（`ChineseSimplified` … `Vietnamese`） |
+| 1 | `##var`、`#Description`、`key`、`is_code`、6 个语言列（`ChineseSimplified`/`ChineseTraditional`/`English`/`Japanese`/`Korean`/`Spanish`，与 `ELanguage` 对齐；扩语言时加列） |
 | 2 | `##type`（key/语言列 = `string`，is_code = `bool`） |
 | 3 | `##` 中文说明 |
 | 4+ | 数据；key 前缀按模块（`common_*`、`aot_*` …） |
@@ -133,7 +133,7 @@ description: >
 
 ## 低频深水区 → 先读 `Config/README.md`
 
-- 扩语言（加一种语言列）：四步联动（枚举 → 各本地化表加列 → `L-LanguageDef` 加行 → 代码 switch）
+- 扩语言/删语种（纯数据零代码）：枚举 → 各本地化表加列 → `L-LanguageDef` 加行 → 重跑 `gen-client-bin`（注册表/拆分产物/收集器自动联动）
 - 新增多语言资源类型表：README「扩展：新增多语言资源类型」
 - 改生成格式/模板：动 `Tools/Luban/` → `build-luban.bat` 重建 → 再跑 gen
 - 自动注册/主键/分组实现细节：`Tools/Luban/source/src/Luban.Schema.Builtin/FuFrameworkTableImporter.cs`
