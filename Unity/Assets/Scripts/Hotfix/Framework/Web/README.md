@@ -56,10 +56,9 @@ FuFramework Web 模块是游戏框架的 HTTP 请求管理系统，基于 `Unity
 
 Web 管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异步对象）。通过 `ModuleManager.GetModule<WebModule>()` 获取实例。采用 **partial class 拆分**：`WebModule.cs`（字段/请求入队/生命周期/共享骨架）、`WebModule.Const.cs`（常量分部，单一事实源）、`WebModule.API.cs`（公共 API）、`WebModule.Json.cs`（JSON 请求处理）、`WebModule.Pb.cs`（Pb 请求处理）。请求队列在 `OnUpdate` 中轮询处理（经 `UpdateJsonReq`/`UpdatePbReq` 填满并发槽位，完成回调统一经共享骨架 `SendRequest` 写回）。
 
-> **可取消异步**：`WebModule` 实现 `ICancelAsync`（`Token` + `CancelAsync`）。
+> **可取消异步**：`WebModule` 实现 `ICancelAsync`。契约本体（接口语义、`CancellationBarrier` 实现方式、重启排水、与 `CancellationTokenIssuer` 的使用分界）见 `Framework/Core/README.md`「ICancelAsync 可取消异步对象」一节，此处只记模块级行为：
 > 模块销毁（`OnDispose`）时触发 `Token` 取消，在途请求随之中止；此后发起的新请求被入口检查拒绝
-> （`Token.ThrowIfCancellationRequested()` 抛 `OperationCanceledException`），杜绝旧生命周期请求写回。
-> 框架重启 `RestartGame` 会在重启前 `await` 各模块 `CancelAsync` 等待清理，保证重新初始化前旧生命周期零在途残留；
+> （`Token.ThrowIfCancellationRequested()` 抛 `OperationCanceledException`），杜绝旧生命周期请求写回；
 > `OnInit` 重建 `CancellationBarrier`（新 Token = 新生命周期），重启后可正常使用。
 
 **核心属性：**
@@ -514,7 +513,7 @@ Web/
 6. `WebBufferResult` / `WebStringResult` 使用 `Result` 属性（非 `Data`）
 7. 全平台统一使用 `UnityWebRequest`；请求结束在完成回调中调用 `Dispose` 释放原生资源（官方强制，成败皆需）
 8. GET 请求的 `queryString` 参数会通过 `NormalizeURL` 自动拼接到 URL 上
-9. **取消与重启**：模块销毁（`OnDispose`）后 `Token` 取消，在途请求随之中止，新请求被入口检查拒绝（`OperationCanceledException`）；`OnInit` 重建 `CancellationBarrier`（新 Token），重启后可正常使用
+9. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途请求、新请求被拒绝、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
 10. **超时契约**：`UnityWebRequest` 超时（`ConnectionError` + error 文本含 "timeout"）统一抛 `TimeoutException`（与旧 `HttpWebRequest` 行为一致），其余请求失败抛通用 `Exception`；超时粒度为整秒
 11. **`Post<T>` 协议契约**：`Post<T>` 不做静默失败——响应消息头解析失败（`MessageHttpObject` 为空/Id 无效）、响应类型与 `T` 不匹配、反序列化失败时均抛 `InvalidOperationException`（含 URL 与期望/实际类型），返回的 `T` 恒非 null；调用方应 try-catch 或交由上层统一处理
 12. **调用方取消令牌（必传）**：请求方法要求传入调用方 `CancellationToken`——窗口等生命周期所有者传 `WinBase.Token`，模块内部传模块自身 `m_barrier.Token`；调用方取消（如界面关闭）时在途请求抛 `OperationCanceledException`（与模块 `OnDispose` 取消同语义）

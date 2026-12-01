@@ -91,6 +91,13 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 - **事件白名单**在 `GenCommon.lua` 的 `COMP_EVENT_CONFIG`（数据驱动，加类型 = 加一行）。未收录类型（GImage 等纯展示）不生成事件。
 - 包级开关：未勾选「为本包生成代码」（`publishSettings.genCode`）则跳过生成。
 - 手写文件只在首次生成时创建，**之后永不覆盖**；孤儿文件由 `CleanupOrphanedFiles` 自动清理。
+- **控制器 Set/Get 命名规则**（详见 `FairyGUIProject/plugins/CSharpCodeGen/README.md`）：控制器页名转方法遵循去重规则（如 `BtnCtrl` → `SetBtnCtrl`、`CtrlSelected` → `SetCtrlSelectedCtrl`），以实际生成产物为准，勿凭名字猜。
+- **包依赖校验**：发布链要求被引用包必须在 Common 包或当前发布包内，发布前自动检查。
+
+## customData 约定（跨插件共用）
+
+- **分段格式**：`段名:内容|段名:内容`（如 `L10n:common_ok|red_dot:Bag_Item`），各插件读写自己的段互不干扰。
+- **写属性必须用 `docElement:SetProperty()`**——直接改 XML 属性会绕过撤销/重做栈（Ctrl+Z 失效或撤销错乱）。
 
 ## GetChild 不做索引化
 
@@ -111,6 +118,13 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 ```
 
 违反：组件不进发布产物 → 运行时 `AddItemFromPool` 取不到项（空白项或 NRE），而且**发布不会报任何错**。
+
+## XML 属性软规范（RuleCheck 插件自动检查）
+
+- **不要显式设置 `font="Microsoft YaHei"`**：字体在 Unity 侧 ConfigSetting 统一设置，编辑器内只需保留标记供生成/发布链识别——显式设置会被 `FairyGUIProject/plugins/RuleCheck/` 记录为错误。
+- **文本组件必须设 `autoClearText="true"`**：未设置会被 RuleCheck 记录为错误。
+
+手工编辑 XML 后跑 RuleCheck（编辑器菜单）自查；这两条是软规范，插件会尝试自动修复。
 
 为什么必须标：FairyGUI 发布时**只导出 `exported="true"` 的组件**；`defaultItem`/`GearIcon` 引用的组件不会被自动带入产物，也没有任何提示。
 

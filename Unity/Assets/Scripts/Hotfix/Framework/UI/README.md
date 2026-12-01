@@ -106,10 +106,9 @@ WinInfo (界面信息)
 
 UI 管理模块，继承自 ModuleBase，实现 `ICancelAsync`（可取消异步对象），负责所有 UI 界面的统一管理。
 
-> **可取消异步**：`UIModule` 实现 `ICancelAsync`（`Token` + `CancelAsync`，见 §3.12 背景模糊）。
+> **可取消异步**：`UIModule` 实现 `ICancelAsync`（实现位于 `UIModule.Blur.cs`，见 §3.12 背景模糊）。契约本体（接口语义、`CancellationBarrier` 实现方式、重启排水、与 `CancellationTokenIssuer` 的使用分界）见 `Framework/Core/README.md`「ICancelAsync 可取消异步对象」一节，此处只记模块级行为：
 > 模块销毁（`OnDispose`/`ReleaseBlur`）时触发 `Token` 取消，在途模糊 Shader 加载随之中止：完成回调识别
-> 捕获的旧生命周期 `Token`，释放句柄（配对 `UnloadAsset` 防 bundle 残留）并放弃写入，绝不覆盖新生命周期状态。
-> 框架重启 `RestartGame` 会在重启前 `await` 各模块 `CancelAsync` 等待清理，保证重新初始化前旧生命周期零在途残留；
+> 捕获的旧生命周期 `Token`，释放句柄（配对 `UnloadAsset` 防 bundle 残留）并放弃写入，绝不覆盖新生命周期状态；
 > `OnInit`（`InitBlur`）重建 `CancellationBarrier`（新 Token = 新生命周期），重启后可正常使用。
 
 **核心字段：**
@@ -1174,7 +1173,7 @@ Hotfix.Framework/UI/
 8. **叠加模糊界面的已知限制**：顶层模糊界面关闭后，下层模糊界面背板可能出现"自身被再次模糊"的视觉瑕疵（单 Pass 冻结帧固有限制，叠加属低频场景）
 9. **模糊冻结帧特性**：模糊背景为界面打开前的静态画面，若背后有高频动画（如加载转圈），模糊后该动画静止属正常现象
 10. **模糊性能**：背景模糊有渲染开销（半分辨率 25 次采样/像素），仅弹窗等需要视觉聚焦的界面开启 `Blur`；非捕获帧 `BlurCapture` 禁用，零额外开销
-11. **取消与重启**：模块销毁（`OnDispose`）后 `Token` 取消，在途模糊 Shader 加载被中止（句柄释放、不写回状态）；`OnInit` 重建 `CancellationBarrier`（新 Token），重启后可正常使用
+11. **取消与重启**：见 §3.1「可取消异步」——销毁取消在途模糊加载（句柄释放、不写回状态）、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
 
 ## 10. 常见问题
 

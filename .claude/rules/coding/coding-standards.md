@@ -69,6 +69,8 @@ paths:
 - 参数校验用扩展方法 `FuGuardEx`（`value.NotNull(nameof(value))`、`value.NotNullOrEmpty(nameof(name))`）。
 - 异常用 BCL 内置类型（`InvalidOperationException` / `ArgumentNullException` / `OperationCanceledException`），中文消息带模块名前缀：`throw new InvalidOperationException($"[FsmModule] ...")`。
 - **禁止 `Debug.Log` 等裸日志**，一律 `FuLogger.LogInfo/LogError/LogWarning/LogFatal`，字符串插值即可——**不要手写类名/模块名前缀**：`FuLogger` 经 `[CallerFilePath]` 自动加 `[源文件名]` 前缀，手写会变成双前缀（实现见 `AOT/Framework/Log/FuLogger.cs`）。（异常消息不受此限，见上一条，那里仍需手写模块名前缀。）
+- **不要包装 FuLogger**：前缀来自 `[CallerFilePath]` 编译期注入的**调用点**，包装方法转发调用时标签显示的是包装方法所在文件——排障按标签找文件会找错。需要业务链路标识写在消息内（如 `[登录流程]`）。
+- **日志染色必须内联进 FuLogger 调用**：`FuLogger` 全部方法带 `[Conditional]` 宏，条件编译只裁剪调用语句本身、不裁剪参数求值。`"文本".Color(...)` 这类 `LogColorEx` 拼串必须作为实参直接写在 `FuLogger.LogXxx(...)` 调用里随语句整体裁剪；先赋值给局部变量再传入，变量求值在正式包照样执行、照样分配字符串（热路径上浪费明显）。
 
 ## 异步写法
 

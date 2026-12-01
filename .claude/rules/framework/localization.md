@@ -8,6 +8,7 @@ paths:
 ## 体系
 
 - **语种数据化**：6 个语种（简中/繁中/英/日/韩/西），增删语种**零代码改动**——加一列 Excel + 重跑生成即可。
+- **语种清单事实源**：`Config/Excels/Tables/L-LanguageDef-c-语言定义.xlsx`，生成物 `AOT/Launch/Localization/AutoGen/LaunchLanguageRegistry.cs`（`cs-language-registry` 目标，禁手改）。`Entry` 为数据驱动字段包（主键 Name + `GetField("列名")` 字典，LanguageDef 加列零改动），含系统语言映射 switch、语种排序与英语兜底（`Fallback` 固定 English）。删/增语种只改配置数据（LanguageDef 行 + 各本地化表语言列 + `ELanguage` 枚举成员），本类随生成自动更新。
 - **产物按语种拆分**：`Unity/Assets/Bundles/Config/Data`（业务表）与 `Unity/Assets/Bundles/Config/Localization`（`tblocalization_<语种>.bytes`）。
 - **API 统一入口**：`GetL10nText`。取词双层合并已收敛为单入口，勿再分散调用。
 - **英语兜底二段查询**：当前语种缺 key → 回退英语 → 再缺回退 key 本身。
@@ -45,6 +46,8 @@ paths:
 
 - 编辑器插件 `FairyGUIProject/plugins/L10nKeyBind/` 把 key 写进组件 customData 的 `L10n:` 段。
 - 运行时钩子在 `3rdPlugins/FairyGUI/Scripts/UI/CustomExt/*.L10n.cs`（partial）。
-- **动态文本禁绑**（两套来源互覆）；**`INPUTTEXT` 禁绑**。
+- **可绑定类型白名单**：`TEXT` / `RICHTEXT` / `EXT_BUTTON` / `EXT_LABEL`（二级判别：先按 objectType，component 再按 extentionId）。`INPUTTEXT`（输入框）运行时动态输入，**禁绑**。
+- **动态文本禁绑**（两套来源互覆）：代码每次打开会 `SetText` 的组件（数字/时间/进度）不要绑 L10n。
+- **控制器模式**（逐页 key）与普通绑定互斥，后提交者覆盖。
 - 切语言刷新：`WinBase._OnLanguageChanged`（业务绑定）+ `GObject.RefreshAllL10n(WinUI)`。
 - 叶子类（GTextField/GButton/GLabel）的 `Setup_AfterAdd` 会在基类应用 L10n 后又从包数据回填默认文本——**三个叶子必须在末尾重应用 `ApplyL10nGearData()`**；新增叶子类型同理。

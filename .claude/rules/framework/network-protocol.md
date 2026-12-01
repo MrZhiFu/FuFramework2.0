@@ -35,6 +35,11 @@ dotnet build Tools/ProtoExport
 cd Protobuf && ./Proto2CsExport-All.bat ci
 ```
 
+- **顺序不可颠倒**：注册表生成器扫描的是**导出后的 C#**（`Game/AutoGen/Proto/*.cs`），不是 `.proto`——先跑注册表只扫到旧 C#，产出错误映射。`Proto2CsExport-All.bat` 已按正确顺序串行（客户端 → 服务端 → 注册表，任一失败即中止），单跑脚本时保持这个顺序。
+- **`.cs.meta` 会被删**：`ProtoExport` 重写输出目录时不写 `.meta`。跑完脚本必须回 Unity 触发重新导入（自动重建 `.meta`），`.cs` 与 `.cs.meta` 一并提交，缺 meta 会产生孤儿资源警告。
+- **目录依赖**：`Proto2CsExport_Client/Server.bat` 用相对路径 `cd ../Tools/ProtoExport/...` 定位工具，必须在 `Protobuf/` 目录下运行（双击即可）；`Proto2CsExport-All.bat` 与 `gen-proto-registry.*` 用脚本自身路径定位，任意目录可跑。
+- **三样产出物一并提交**：客户端 C#（`Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/*.cs`）、服务端 C#（`Server/FuFramework.Proto/Proto/`）、注册表（`Framework/Network/Register/AutoGen/MessageRegistry.gen.cs`）。CI 在跑完 `Proto2CsExport-All.bat ci` 后 `git diff --exit-code <产出物>` 可捕获「改了 proto 忘跑生成」。
+
 导出后确认推送注册表：`FuFramework/网络/重新生成推送注册表`；守卫会在编译时比对业务 `[NotifyMessageHandler]` 声明与生成物，不一致即 LogError。
 
 ## 推送处理器

@@ -47,6 +47,18 @@ cd Config && ./gen-client-bin.bat
 
 **改模板后必须重跑 build-luban**，否则用的还是旧 dll。AOT 不是独立脚本，而是 `gen-client-bin` 的第二趟（`-t aot`）。
 
+- **bin 不入库**（gitignore），gen 脚本检测到 `bin/Luban.dll` 缺失时**自动先构建**——换机/新 clone 直接跑 gen 即可，无前置步骤。
+- **不要手工改 `bin/Templates`**——build-luban 会先清空 `bin/` 再整体构建，模板随构建（csproj 复制）从 source 重新落入 bin，手工改动会被覆盖。模板以 `Tools/Luban/source/src/.../Templates/` 为准。
+- **本项目改了 Luban 源码**（改源码前必读，完整清单见 `Tools/Luban/README.md`「本项目定制」）：管线顺序修正（DefaultPipeline）、自定义表导入器（FuFrameworkTableImporter）、多语言文本提供器（Luban.L10N）、三个自定义 code target（L10nKey/仅枚举/LanguageRegistry）、两个按语种拆分 PostProcess、条件生成模板函数（scriban 嵌套 for 赋值不穿透作用域，判定逻辑必须放 C# 扩展）、服务端 bin 模板。
+
+## 输出目录清理（cleanUpOutputDir）
+
+Luban 的清理模型是「输出目录 = 本轮生成物的集合」：`LocalFileSaver.BeforeSave` 默认开启清理（**未配置时即 true**），`FileCleaner` 递归枚举输出目录，**删光不在本轮写入清单里的非 `.meta` 文件**（`.meta` 唯一豁免）。它没有「同目录共存手写文件」的概念。
+
+- **混居目录必须配 `cleanUpOutputDir=false`**：`Game/AutoGen/Tables/Extension/`（生成 `L10nKey.cs` + 手写 `TableManager.Localization.cs`/`ExternalTypeUtil.cs`）由 `cs-l10n-key` 目标写入，`gen-client-bin.bat` 已显式配 false；AOT 侧 `Launch/Localization/AutoGen/` 三个目标（cs-l10n-key/cs-enums/cs-language-registry）**各自都配了 false**。新目标指向混居目录时同样必须配——漏配一个，该目标一跑就会把目录里其他文件当垃圾删掉（机制见 `Tools/Luban/source/src/Luban.Core/OutputSaver/LocalFileSaver.cs`）。
+- **纯生成目录保持默认清理**：`Tables/Generate/`（cs-bin）无手写文件，清理保证删表后旧生成物不残留。
+- 当前各 false 配置分布在 `Config/gen-client-bin.bat`（27/45/46/66 行）；**改输出目录或新增 target 时逐个核对**，目录属性（混居/纯生成）登记在对应目录的 README。
+
 ## 表级分组（文件名第 3 段）
 
 文件名格式：`排序编号-表名-分组-描述.xlsx`，如 `U-UIConfig-c-UI配置表.xlsx`。
