@@ -55,4 +55,4 @@ FairyGUIProject/fairygui-cli.exe resources list Login
 ## 边界
 
 - 只做 FairyGUI 侧改动，不碰业务逻辑 → 本技能
-- 界面 + 业务逻辑一起改 → `fu-standard-dev`
+- 界面 + 业务逻辑一起改 → `fu-develop-standard`

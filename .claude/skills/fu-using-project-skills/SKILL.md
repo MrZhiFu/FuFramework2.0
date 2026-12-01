@@ -31,7 +31,7 @@ CLAUDE.md 或 rules 说"不要做 X"而技能说"总是做 X"时，听用户的�
 
 **在做任何回应或动作之前，先调用可能相关的技能**——包括澄清提问和探索代码之前。
 
-流程本身也算任务：写计划前先查 `fu-standard-dev`，改代码前先查 `fu-quick-dev`。
+流程本身也算任务：写计划前先查 `fu-develop-standard`，改代码前先查 `fu-develop-quick`。
 
 调用后发现不适用，可以不照做。
 
@@ -39,9 +39,9 @@ CLAUDE.md 或 rules 说"不要做 X"而技能说"总是做 X"时，听用户的�
 
 | 场景 | 技能 |
 |---|---|
-| 小需求 / 小 Bug（≤3 文件、单层、逻辑明确） | `fu-quick-dev` |
-| 中等任务（需求基本清晰，不需要完整文档流） | `fu-standard-dev` |
-| 全新功能 / 大型任务 | `fu-full-dev` |
+| 小需求 / 小 Bug（≤3 文件、单层、逻辑明确） | `fu-develop-quick` |
+| 中等任务（需求基本清晰，不需要完整文档流） | `fu-develop-standard` |
+| 全新功能 / 大型任务 | `fu-develop-full` |
 | FairyGUI 界面与插件 | `fu-fgui-edit` |
 | 需要驱动 Unity Editor | `fu-unity-cli-usage` |
 | 真机（Android）上跑 C# 探针 | `fu-device-probe` |

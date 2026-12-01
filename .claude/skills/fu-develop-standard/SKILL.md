@@ -1,6 +1,6 @@
 ---
-name: fu-standard-dev
-description: 中等规模任务的开发流：需求澄清 → 方案确认 → 复杂度评估 → 实现 → 编译验证 → 代码评审 → 用户验收 → 提交 → 文档同步。适用于需求基本清晰、不需要完整文档流的中等任务（多文件、跨 2-3 层）。比 fu-quick-dev 重、比 fu-full-dev 轻。需人显式调用。
+name: fu-develop-standard
+description: 中等规模任务的开发流：需求澄清 → 方案确认 → 复杂度评估 → 实现 → 编译验证 → 代码评审 → 用户验收 → 提交 → 文档同步。适用于需求基本清晰、不需要完整文档流的中等任务（多文件、跨 2-3 层）。比 fu-develop-quick 重、比 fu-develop-full 轻。需人显式调用。
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ disable-model-invocation: true
 需求澄清 → 方案确认 → 复杂度评估 → 实现 → 编译验证 → 代码评审 → 用户验收 → 提交 → 文档同步
 ```
 
-**主 Agent 可以自己实现**（不像 `fu-full-dev` 强制派发子代理），但跨层任务要派专家子代理。
+**主 Agent 可以自己实现**（不像 `fu-develop-full` 强制派发子代理），但跨层任务要派专家子代理。
 
 ---
 
@@ -123,7 +123,7 @@ bash .claude/fu-unity-compile.sh
 
 ### 2.6 行为验证（按改动内容选用）
 
-编译通过 ≠ 行为正确。技法表见 `fu-full-dev` Phase 10（数据链三层核对 / Golden Master / 边界值 / 状态机全转移 / 幂等重复调用 / 池化压力 / 负向注入 / 关后立即再开）。中等任务至少选一项与改动对应的技法实际跑一遍。
+编译通过 ≠ 行为正确。技法表见 `fu-develop-full` Phase 10（数据链三层核对 / Golden Master / 边界值 / 状态机全转移 / 幂等重复调用 / 池化压力 / 负向注入 / 关后立即再开）。中等任务至少选一项与改动对应的技法实际跑一遍。
 
 ---
 
@@ -165,7 +165,7 @@ git status --short   # 先看清楚有什么
 
 | 不适用场景 | 该走什么 |
 |---|---|
-| ≤ 3 文件的小改动 | `fu-quick-dev` |
-| 全新系统 / 大型重构 | `fu-full-dev` |
+| ≤ 3 文件的小改动 | `fu-develop-quick` |
+| 全新系统 / 大型重构 | `fu-develop-full` |
 | 纯配置表 | `fu-config-edit` |
 | 纯 FairyGUI 编辑 | `fu-fgui-edit` |

@@ -1,6 +1,6 @@
 ---
-name: fu-quick-dev
-description: 小需求和小 Bug 的轻量开发流：理解确认 → 定位 → 方案确认 → 实现 → 编译验证 → 自查 → 报告。适用于改动 ≤3 个文件、单技术层、逻辑明确的简单任务，如改文本、加字段、补单点逻辑、修小 Bug。用户说"帮我修个小 bug""把这个改成 X""加个字段/开关""这个值怎么不对"时，满足适用判定就优先走本流程。比 fu-standard-dev 更轻：不写设计文档、不派子代理、不提交、不同步文档。纯配置表走 fu-config-edit，FairyGUI 拼界面走 fu-fgui-edit。全新功能或跨 3+ 层的改动不要用本技能，走 fu-full-dev。
+name: fu-develop-quick
+description: 小需求和小 Bug 的轻量开发流：理解确认 → 定位 → 方案确认 → 实现 → 编译验证 → 自查 → 报告。适用于改动 ≤3 个文件、单技术层、逻辑明确的简单任务，如改文本、加字段、补单点逻辑、修小 Bug。用户说"帮我修个小 bug""把这个改成 X""加个字段/开关""这个值怎么不对"时，满足适用判定就优先走本流程。比 fu-develop-standard 更轻：不写设计文档、不派子代理、不提交、不同步文档。纯配置表走 fu-config-edit，FairyGUI 拼界面走 fu-fgui-edit。全新功能或跨 3+ 层的改动不要用本技能，走 fu-develop-full。
 ---
 
 # FuFramework 轻量开发流
@@ -9,14 +9,14 @@ description: 小需求和小 Bug 的轻量开发流：理解确认 → 定位 �
 
 ## 适用判定
 
-**全部满足**才用本技能，否则走 `fu-standard-dev`：
+**全部满足**才用本技能，否则走 `fu-develop-standard`：
 
 - 改动 ≤ 3 个文件
 - 单技术层（纯 UI / 纯模块 / 纯配置表 / 纯逻辑）
 - 逻辑明确，无需设计取舍
 - 不新建系统 / 类骨架
 
-边界模糊时，宁可走稍重的 `fu-standard-dev`。
+边界模糊时，宁可走稍重的 `fu-develop-standard`。
 
 ## 沟通规则：具体重放，不用符号链
 

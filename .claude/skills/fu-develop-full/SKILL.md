@@ -1,5 +1,5 @@
 ---
-name: fu-full-dev
+name: fu-develop-full
 description: 全新功能或大型任务的重型全流程：13 个阶段，主 Agent 只做编排、评审与把关，实现与代码探索全部交给子代理。适用于从零开始的新系统、需要完整文档流的大型改动、跨多个模块的重构。需人显式调用。
 disable-model-invocation: true
 ---
@@ -15,8 +15,8 @@ disable-model-invocation: true
 | 全新功能 | 从零开始，需要界面设计与需求文档 | Phase 1-13 全跑 |
 | 中等任务 | 改/扩已有功能，2+ 文件 | 跳过 Phase 5，其余全跑 |
 | 实现任务 | 用户明说界面已做好 | 跳过 Phase 5 与 UI 搭建，简化 Phase 7 |
-| 琐碎改动 | 1 文件、1-2 行 | 改用 `fu-quick-dev` |
-| 中等任务 | 改/扩已有功能、2-8 文件、无需完整文档流 | 优先改用 `fu-standard-dev` |
+| 琐碎改动 | 1 文件、1-2 行 | 改用 `fu-develop-quick` |
+| 中等任务 | 改/扩已有功能、2-8 文件、无需完整文档流 | 优先改用 `fu-develop-standard` |
 
 ## 四条核心约束（地基）
 
@@ -135,7 +135,7 @@ bash .claude/fu-unity-compile.sh
 | 阶段 | 审什么 | 方式 |
 |---|---|---|
 | 1. Spec 合规 | 实现的是不是要求的东西，不多不少 | 独立读 diff，逐行对任务书 |
-| 2. 代码质量 | 五条铁律 / 三项机械检查 / 风格 / traps / 缺陷导向 | 按 `fu-standard-dev` 的 2.5 清单 |
+| 2. 代码质量 | 五条铁律 / 三项机械检查 / 风格 / traps / 缺陷导向 | 按 `fu-develop-standard` 的 2.5 清单 |
 | 3. 全分支终审 | 跨任务的集成问题 | 读全分支 diff |
 
 每阶段通过才进下一阶段。
