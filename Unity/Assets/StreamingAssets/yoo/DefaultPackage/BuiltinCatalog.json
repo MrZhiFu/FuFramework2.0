@@ -1,7 +1,7 @@
 {
     "FileVersion": 1,
     "PackageName": "DefaultPackage",
-    "PackageVersion": "2026-12-03-0122",
+    "PackageVersion": "2026-12-03-0140",
     "Entries": [
         {
             "BundleGuid": "f64eaba9edd69f6b0dd3d668e74e2eec",
