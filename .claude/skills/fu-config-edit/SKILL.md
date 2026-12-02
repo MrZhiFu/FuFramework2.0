@@ -1,8 +1,8 @@
 ---
 name: fu-config-edit
 description: >
-  本项目 Luban 配置表的编辑操作手册：表结构布局、openpyxl 读写、
-  `__enums__`/`__beans__` 段格式、类型坑。凡涉及 Config/Excels 下表的
+  本项目 Luban 配置表的编辑操作手册：表结构布局、样式一致性（字体/颜色/对齐）、
+  openpyxl 读写、`__enums__`/`__beans__` 段格式、类型坑。凡涉及 Config/Excels 下表的
   实际内容编辑（新增表、加字段、填词翻译、定义枚举/bean）时使用。
   目录分工、命名规则、分组与生成约束见 rules/framework/config-tables.md。
 ---
@@ -49,6 +49,49 @@ description: >
 ### 键值紧凑表（如 `G-GlobalDefine-全局常量定义表.xlsx`）
 
 表内自带列定义：第 1 行首两列为 `##column#var`、`##type` 标记；第 2 行中文说明；第 3 行起数据**含首列**。新增条目照抄现有行列布局，**不要改动标记行**。
+
+## 样式与现有表保持一致（字体/颜色/对齐）
+
+新建表、加字段、追加段时，新单元格的样式必须与同类现有表一致。实测基准（2026-12-03 全量抽样 18 个 xlsx）：
+
+| 表类别 | 正文字体 | 表头样式（前 3~4 行） |
+|---|---|---|
+| 数据表 `Tables/*.xlsx` | 宋体 11 | 字色 `006100`（深绿）+ 填充 `C6EFCE`（浅绿）、垂直居中、自动换行 |
+| 本地化表 `Local/*.xlsx` | 等线 11 | 同上 |
+| 定义文件 `__enums__`/`__beans__`/`__tables__` | 等线 11 | 同上；每个段的首行另有黄色 `FFFF00` 填充 |
+
+数据行：默认主题色文字（黑）、无填充。
+
+**做法：不逐项手写样式，从同类参考表复制**（值会随参考表演进，避免硬编码漂移）：
+
+```python
+from copy import copy
+
+def copy_style(src, dst):
+    """把 src 单元格的字体/颜色/对齐/边框/格式整份复制到 dst。"""
+    dst.font = copy(src.font)
+    dst.fill = copy(src.fill)
+    dst.alignment = copy(src.alignment)
+    dst.border = copy(src.border)
+    dst.number_format = src.number_format
+```
+
+- 新建数据表 → 参考 `Tables/U-UIConfig-c-UI配置表.xlsx`：表头逐格复制，列宽与表头行高同样复制（`ws.column_dimensions['B'].width`、`ws.row_dimensions[4].height`）
+- 新建本地化表 → 参考 `Local/L-Localization-c-通用.xlsx`
+- 定义文件追加段 → 从同 sheet 上一段对应位置复制（段首行记得黄色填充）
+- 加字段 → 新表头单元格从**同行相邻表头格**复制；历史数据行新列从**相邻数据格**复制
+
+写完重开比对，防"看起来一样"：
+
+```python
+def style_key(c):
+    f, a = c.font, c.alignment
+    rgb = f.color.rgb if f.color and f.color.type == 'rgb' else None
+    fill = c.fill.fgColor.rgb if c.fill.patternType else None
+    return (f.name, f.sz, rgb, fill, a.horizontal, a.vertical, a.wrap_text)
+
+# assert style_key(new_ws.cell(1, 10)) == style_key(ref_ws.cell(1, 2))
+```
 
 ## 类型坑速记（详见 `Config/README.md` 类型表）
 
@@ -109,13 +152,13 @@ description: >
 ### 新增一张配置表
 
 1. 按命名规则建文件（命名规则见规则；`##group` 行填 `c`，服务端表填 `s`）
-2. openpyxl 写入 4 行表头（照上方「普通表」布局）
+2. openpyxl 写入 4 行表头（照上方「普通表」布局），字体/颜色/对齐/列宽/行高按「样式与现有表保持一致」从参考表复制
 3. 填数据行（首列留空）
 
 ### 修改现有表
 
 1. 先用 openpyxl 读出表头与几行数据确认列布局，再动手
-2. 加字段 = 表头 4 行各补一列（`##var`/`##type`/`##group`/`##` 对齐）+ 历史数据行补默认值
+2. 加字段 = 表头 4 行各补一列（`##var`/`##type`/`##group`/`##` 对齐）+ 历史数据行补默认值；新单元格样式从同行相邻格复制
 3. 加数据行 = 从第 5 行（本地化表第 4 行）起追加，首列留空
 
 ### 本地化表填词 / 翻译
