@@ -15,3 +15,5 @@
 | 裁剪后 AOT 程序集池（AOTCode 取源） | `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}` |
 | 进包产物 | `Unity/Assets/Bundles/Code/`（热更 DLL）、`Unity/Assets/Bundles/AOTCode/`（AOT 元数据） |
 | 出包与裁剪知识文档 | `Docs/打包与代码裁剪学习笔记/` |
+| 真机/模拟器出包验证流程 | `.claude/skills/fu-device-build/SKILL.md` |
+| 设备探针（进程内跑 C# 探针） | `.claude/fu-device-probe.sh`、`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/` |

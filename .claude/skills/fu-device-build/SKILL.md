@@ -109,6 +109,9 @@ adb -s <serial> shell "grep -c ':1964 ' /proc/net/tcp"
 bash .claude/fu-device-probe.sh check
 ```
 
+**启动画面右下角应有 "Development Build" 水印**——没有水印说明构建没带 Development 标志（见故障对照）。
+**热更日志核对**：`补充 AOT 元数据` 的条数应与 `PatchedAOTAssemblyList` 一致，末尾有 `Hotfix 程序集加载完成`。
+
 **探针 check 通过 ≠ 业务正确**，还要看 logcat 的实际错误。
 
 ## 故障对照
@@ -121,6 +124,7 @@ bash .claude/fu-device-probe.sh check
 | 启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem` | IL2CPP 裁剪掉反射创建的类型 | `HybridCLR/Generate/All` 刷新保留清单 |
 | `Assembly.Load` 抛 `TypeLoadException: Could not load type '...'` | 该 AOT 类型只被热更引用、没被保留 | 同上；确认 `link.xml` 含该类型 |
 | 改了代码但设备上行为没变 | ①顺序反了（bundle 比 DLL 旧）②包不是 Development ③装的还是旧包 | 逐条核门禁 |
+| 设备探针 6500 端口不起 / 启动画面无 Development Build 水印 | API 构建只传了 `BuildOptions.None`，没有 Development 标志（`EditorUserBuildSettings.development` 不会自动转换） | 用 `Android Dev Full` 菜单；`BuildProductHelper` 已自动转换，手写构建脚本时须显式传 `BuildOptions.Development` |
 
 ## 四条铁律
 

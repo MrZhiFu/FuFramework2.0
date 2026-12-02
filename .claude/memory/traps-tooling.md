@@ -33,6 +33,7 @@
 | 打 Android 包时 Unity 弹出 "Active Input Handling is set to Both" 模态框，**编辑器整个卡住、所有 CLI 命令超时**（非拒绝连接） | 模态框阻塞主循环，脚本无法关闭，只能人工点一次。根因：Both 在 Android 不受支持。本项目输入链路只用旧版 Input（FGUI 未启用 FAIRYGUI_INPUT_SYSTEM、SRDebugger 读 `Input.*`），`activeInputHandler` 应为 0（Input Manager Old）——`ProjectSettingEditor` 启动强制 + `BuildProductHelper` 构建前预检（Both 时直接报错中止） |
 | 改了 Active Input Handling（`activeInputHandler`）后脚本 define 未变、行为照旧 | 该设置**不触发即时重编译**；define 切换要等下一次脚本编译或编辑器重启。验证前强制 `CompilationPipeline.RequestScriptCompilation()` 或重启编辑器 |
 | 编辑器明明在线，CLI 却全部超时；`~/.unity-cli/editors/<pid>.json` 的 `port` 不是 6400 | 长构建/域重载后 bridge 回退到新端口（如 6401），旧 6400 监听残留仍接受连接但不响应——表现为**超时而非拒绝**。用 `UNITY_CLI_PORT=<发现文件里的 port>` 显式指定；重启编辑器通常恢复 6400 |
+| 打的 APK 没有 Development Build 水印 / 设备探针 6500 端口不起 / `#if DEVELOPMENT_BUILD` 代码整段缺失 | `BuildPipeline.BuildPlayer` **不会**自动把 `EditorUserBuildSettings.development` 转成构建选项——只传 `BuildOptions.None` 就是非 Development 包。API 构建必须显式传 `BuildOptions.Development`（`BuildProductHelper` 已自动转换 `development/allowDebugging`） |
 
 ## Development 包临时补丁（打真机调试包前必须改回，验证后还原）
 
