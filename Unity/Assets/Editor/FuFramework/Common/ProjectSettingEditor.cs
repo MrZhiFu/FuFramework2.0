@@ -52,6 +52,12 @@ namespace Unity.Editor
 			PlayerSettings.statusBarHidden = true;                               // 隐藏系统状态栏
 			PlayerSettings.fullScreenMode  = FullScreenMode.ExclusiveFullScreen; // 独占全屏模式（避免窗口化导致的输入延迟）
 
+			// ========== 输入处理 ==========
+			// 项目输入链路只依赖旧版 Input（FairyGUI 未启用 FAIRYGUI_INPUT_SYSTEM、SRDebugger 快捷键读 Input.*）。
+			// Both 会被 Unity 判定为 Android 不受支持并弹模态警告框阻塞自动化打包，故强制为 Input Manager (Old)。
+			// 该设置变更会触发脚本重编译，延后到启动初始化完成后再应用。
+			EditorApplication.delayCall += EnsureLegacyInputHandler;
+
 #if UNITY_ANDROID
 			// ========== Android 平台设置 ==========
 			PlayerSettings.Android.renderOutsideSafeArea = true;                                              // 允许渲染到安全区之外（刘海屏适配）
@@ -98,6 +104,26 @@ namespace Unity.Editor
 			}
 
 			// 保存设置，确保本次初始化的修改立即写入磁盘
+			AssetDatabase.SaveAssets();
+		}
+
+		/// <summary>
+		/// 强制 Active Input Handling 为 Input Manager (Old)。
+		/// 取值：0=Input Manager (Old)、1=Input System Package (New)、2=Both。
+		/// PlayerSettings 无公开 API，经 SerializedObject 直接写 ProjectSettings.asset 的 activeInputHandler；
+		/// 仅当当前值非 0 时修改，避免无谓的脚本重编译。
+		/// </summary>
+		private static void EnsureLegacyInputHandler()
+		{
+			var projectSettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+			if (projectSettings == null || projectSettings.Length == 0) return;
+
+			var serializedObject = new SerializedObject(projectSettings[0]);
+			var property         = serializedObject.FindProperty("activeInputHandler");
+			if (property == null || property.intValue == 0) return;
+
+			property.intValue = 0;
+			serializedObject.ApplyModifiedProperties();
 			AssetDatabase.SaveAssets();
 		}
 	}
