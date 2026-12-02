@@ -262,8 +262,15 @@ namespace FuFramework.Core.Editor
 				var outputPath = BuildOutputPath(target);
 				var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
 
-				// 执行构建
-				var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, BuildOptions.None);
+				// 执行构建：构建窗口的 Development/AllowDebugging 设置需显式转成 BuildOptions（API 构建不会自动沿用）
+				var buildOptions = BuildOptions.None;
+				if (EditorUserBuildSettings.development)
+				{
+					buildOptions |= BuildOptions.Development;
+					if (EditorUserBuildSettings.allowDebugging) buildOptions |= BuildOptions.AllowDebugging;
+				}
+
+				var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
 				if (buildReport.summary.result != BuildResult.Succeeded)
 				{
 					Debug.LogError($"[BuildProductHelper] 构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）");
