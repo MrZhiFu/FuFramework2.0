@@ -4,6 +4,7 @@
     "references": [
         "YooAsset.Editor",
         "HybridCLR.Editor",
+        "HybridCLRData",
         "YooAsset",
         "AOT",
         "UniTask"
