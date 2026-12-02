@@ -39,7 +39,7 @@
 
 | 文件 | 改成 |
 |---|---|
-| `Editor/FuFramework/Common/BuildProduct/BuildProductHelper.cs` | 无需手改：签名四项自动填入（`Tools/Keystore` 测试钥）；`EditorUserBuildSettings.development/allowDebugging` 已自动转成 `BuildOptions.Development/AllowDebugging`。用菜单 `Android Dev Full` 或先开 Development Build 即可 |
+| `Editor/FuFramework/Common/Build/BuildProductHelper.cs` | 无需手改：签名四项自动填入（`Tools/Keystore` 测试钥，keystore 用工程相对路径 `../Tools/...`）；`EditorUserBuildSettings.development/allowDebugging` 已自动转成 `BuildOptions.Development/AllowDebugging`。用菜单 `Android Dev Full` 或先开 Development Build 即可 |
 | `ProjectSettings.asset` | `managedStrippingLevel.Android` → 0、`il2cppCompilerConfiguration.Android` → 0 |
 | `Launcher.unity` | `m_playMode` → 2（真机跑资源的模式） |
 

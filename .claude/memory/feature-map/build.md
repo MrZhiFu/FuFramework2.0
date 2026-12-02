@@ -4,11 +4,10 @@
 
 | 功能 | 路径 |
 |---|---|
-| 各平台出包（统一构建核心、平台守卫、签名自动填入、版本号自增） | `Unity/Assets/Editor/FuFramework/Common/BuildProduct/BuildProductHelper.cs` |
+| 各平台出包（统一构建核心、平台守卫、签名自动填入、版本号自增） | `Unity/Assets/Editor/FuFramework/Common/Build/BuildProductHelper.cs` |
 | 一键热更链（编译热更DLL→复制产物→重建资源包→APK） | `BuildProductHelper.CompileAndCopyHotfix` / `BuildProductHelper.BuildAndroidDevFull` |
 | 资源包重建（YooAsset ScriptableBuildPipeline，复用窗口设置） | `BuildProductHelper.BuildResourceBundle` |
-| 热更 DLL / AOT 补充元数据复制（清单驱动） | `Unity/Assets/Editor/FuFramework/Common/BuildHotfix/BuildHotfixHelper.cs` |
-| HotFix.asmdef 编辑器兼容标记（打包/编译前置） | `Unity/Assets/Editor/FuFramework/Common/BuildProduct/HotFixAssemblyDefinitionHelper.cs`、`HotFixEditorCompilerHelper.cs` |
+| 热更 DLL / AOT 补充元数据复制（清单驱动） | `Unity/Assets/Editor/FuFramework/Common/Build/BuildHotfixHelper.cs` |
 | 编辑器启动强制 PlayerSettings（含 Active Input Handling=Old） | `Unity/Assets/Editor/FuFramework/Common/ProjectSettingEditor.cs` |
 | 菜单优先级常量 | `Unity/Assets/Editor/FuFramework/Common/FuMenuPriority.cs` |
 | 热更编译产物（取源） | `Unity/HybridCLRData/HotUpdateDlls/{平台}` |

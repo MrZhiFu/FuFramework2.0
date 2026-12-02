@@ -10,9 +10,7 @@ Editor/
 ├── Unity.Editor.asmdef             # 程序集定义（引用 YooAsset / HybridCLR / AOT，仅 Editor）
 └── FuFramework/                    # 框架编辑器工具
     ├── Common/
-    │   ├── BuildProduct/           # 统一出包核心与各平台菜单（Windows / MacOS / Apk / AAB / WebGL / Xcode）、资源包重建、一键热更链、签名自动填入、HotFix.asmdef 标记助手
-    │   ├── BuildHotfix/            # 热更 DLL / AOT 补充元数据复制（清单驱动，取源 HybridCLR 平台化产物）
-    │   ├── BuildWebGLTools/        # WebGL + HybridCLR il2cpp 目录设置命令行生成
+    │   ├── Build/                  # 打包工具统一目录：各平台出包与资源包/一键热更链（BuildProductHelper）、热更 DLL 与 AOT 元数据复制（BuildHotfixHelper）、WebGL + HybridCLR 命令行（BuildWebGLToolsWithHybridCLR）
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
     │   ├── Misc/                   # 杂项：打开目录、删除本地数据、启动 HttpCDN、批处理 / 可执行文件执行
@@ -37,7 +35,7 @@ Editor/
 | 分组 | 内容 |
 | --- | --- |
 | MiniGame | 微信 / 抖音小游戏宏开关 |
-| Build | 各平台出包、Compile And Copy Hotfix（编译热更并复制产物）、Resource Bundle（重建 YooAsset 资源包）、Android Dev Full（全链一键）、热更 DLL / AOT 复制、asmdef 标记、HybridCLR 命令行 |
+| Build | 各平台出包、Compile And Copy Hotfix（编译热更并复制产物）、Resource Bundle（重建 YooAsset 资源包）、Android Dev Full（全链一键）、热更 DLL / AOT 复制、HybridCLR 命令行 |
 | 打开文件夹 | Data / Persistent / StreamingAssets / TempCache / ConsoleLog |
 | 日志设置 | 日志总开关、级别宏开关、网络请求 / 响应日志 |
 | SRDebugger工具 | SRDebugger 开关 |

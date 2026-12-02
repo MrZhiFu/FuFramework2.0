@@ -14,17 +14,13 @@ description: 热更代码改动后出 Development 包、部署到真机/模拟�
 
 **不适用**：纯 Editor 改动、纯资源改动（不走热更链路）。
 
-## 前置检查（三条，任一不满足先修）
+## 前置检查（两条，任一不满足先修）
 
 ```bash
-# ① 热更程序集状态正常（编辑器里可编译；残留标记只允许出现在构建过程中）
-python -c "import json;print(json.load(open('Unity/Assets/Scripts/Hotfix/HotFix.asmdef',encoding='utf-8-sig'))['excludePlatforms'])"
-#   期望 []；若是 ['Editor'] → 多为编辑器被强杀后 finally 没跑，调 HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()
-
-# ② 编辑器在线（bridge 端口可能因回退不是 6400，实际值见 ~/.unity-cli/editors/<pid>.json）
+# ① 编辑器在线（bridge 端口可能因回退不是 6400，实际值见 ~/.unity-cli/editors/<pid>.json）
 Tools/UnityCli/unity-cli.exe system ping
 
-# ③ 编译干净
+# ② 编译干净
 bash .claude/fu-unity-compile.sh
 ```
 
@@ -118,7 +114,7 @@ bash .claude/fu-device-probe.sh check
 
 | 症状 | 原因 | 处理 |
 |---|---|---|
-| `CopyHotfixCode` 报热更DLL源目录/文件不存在 | 取源是 `HybridCLRData/HotUpdateDlls/{平台}`，未跑 Compile（或平台子目录缺失） | 跑 `Compile And Copy Hotfix` 或 `HybridCLR/Compile/*`；若是 asmdef 状态异常（`excludePlatforms` 残留 Editor 导致编辑器编译失败），调 `HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()` |
+| `CopyHotfixCode` 报热更DLL源目录/文件不存在 | 取源是 `HybridCLRData/HotUpdateDlls/{平台}`，未跑 Compile（或平台子目录缺失） | 跑 `Compile And Copy Hotfix` 或 `HybridCLR/Compile/*` |
 | 打 Player 包报 `CS0234 命名空间不存在` | 命名空间整目录在 `#if` 里，文件顶部 `using` 在 `#if` 外 | 引用改成 `#if` 块内全限定名 |
 | 打包报 `MethodBridge.cpp DEVELOPMENT flag ... inconsistent` | 改了 Development 开关没重跑生成 | `HybridCLR/Generate/All` |
 | 启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem` | IL2CPP 裁剪掉反射创建的类型 | `HybridCLR/Generate/All` 刷新保留清单 |
@@ -130,9 +126,9 @@ bash .claude/fu-device-probe.sh check
 
 1. **顺序**：DLL → 资源包 → APK，每步用 MD5/时间戳核过再进下一步
 2. **长任务不等待**：`Generate/All`、打包一律后台 + 轮询产物，不要等 CLI 响应
-3. **不强杀编辑器**：会留下 `excludePlatforms`、bridge 孤儿 socket 等残留
+3. **不强杀编辑器**：会留下 bridge 孤儿 socket 等残留
 4. **验证落到设备**：设备端 `6500` 监听 + `device-probe check` + logcat，三者都看
 
 ## 环境状态提醒
 
-出包前确认这几项没有被临时改动残留：`EditorUserBuildSettings.development`、Android Managed Stripping Level、签名密钥守卫、`HotFix.asmdef` 的 `excludePlatforms`。改动过就还原，别让临时状态混进正式包。
+出包前确认这几项没有被临时改动残留：`EditorUserBuildSettings.development`、Android Managed Stripping Level、签名密钥守卫。改动过就还原，别让临时状态混进正式包。
