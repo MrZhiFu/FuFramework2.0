@@ -25,8 +25,10 @@
 
 ## 操作入口速览（改完代码 / 打包前）
 
-- 复制热更 DLL：菜单 `FuFramework/Build/Copy Hotfix Code` → `Assets/Bundles/Code/Hotfix.dll.bytes`（当前取源 `Library/ScriptAssemblies`，见 01 篇现状第 1 条）。
-- 复制 AOT 元数据：菜单 `FuFramework/Build/Copy AOT Code` → `Assets/Bundles/AOTCode/*.bytes`（取源当前平台裁剪池）。
+- 编译热更并复制产物：菜单 `FuFramework/Build/Compile And Copy Hotfix`（CompileDll → Copy Hotfix → Copy AOT，一步到位）。
+- 单独复制：菜单 `FuFramework/Build/Copy Hotfix Code`（取源 `HybridCLRData/HotUpdateDlls/{平台}`）、`Copy AOT Code`（按 `PatchedAOTAssemblyList` 清单从当前平台裁剪池复制）。
+- 重建资源包：菜单 `FuFramework/Build/Resource Bundle`（YooAsset ScriptableBuildPipeline，复用窗口设置）。
+- 全链一键：菜单 `FuFramework/Build/Android Dev Full`（编译热更 → 复制 → 资源包 → Development APK）。
 - 完整生成：`HybridCLR/Generate/All`（编译热更 DLL → link.xml → 方法桥 → AOTGenericReferences）。
 - 出包顺序：DLL → 资源包 → APK（顺序反了会"热更行为与代码不符"，见 04 篇排障表）。
 

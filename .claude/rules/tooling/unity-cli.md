@@ -21,6 +21,8 @@ Tools/UnityCli/unity-cli.exe system ping      # 返回 "pong" 即连通
 
 新机器克隆后必须设置，详见 `Tools/UnityCli/README.md`。若命令变慢或工作区莫名多出 exe 改动，先查这两个变量。
 
+**端口回退陷阱**：长构建/域重载后 bridge 可能回退到新端口（如 6401），旧端口 6400 的监听残留仍接受连接但不响应——表现为**超时**（不是拒绝连接）。此时读 `~/.unity-cli/editors/<pid>.json` 的 `port`，用 `UNITY_CLI_PORT=<port>` 显式指定；重启编辑器通常恢复 6400。
+
 ## 调用语法
 
 ```bash
@@ -107,7 +109,7 @@ Play 模式下可直接操作 FGUI 界面——官方 `click_ui_element` 走 Inp
 | 方案 | 结果 |
 |---|---|
 | `Stage.SetCustomInput` | 注入被消费（`_customInput` 变 false），但 `HitTest` 全落空——连全屏背景都不命中 |
-| `input_mouse` / `click_ui_element`（Input System 虚拟设备）| 打不到：FGUI 未启用 `FAIRYGUI_INPUT_SYSTEM`，读的是旧 `Input.mousePosition` |
+| `input_mouse` / `click_ui_element`（Input System 虚拟设备）| 打不到，双因：项目 `Active Input Handling = Old`（Input System 后端未启用，虚拟设备工具整体失效）且 FGUI 未启用 `FAIRYGUI_INPUT_SYSTEM`（读旧 `Input.mousePosition`） |
 | 系统 `mouse_event` / `SendInput` | 鼠标**移动**生效（`Input.mousePosition` 随之变化），但**按键事件被过滤**，Unity 检测不到 |
 
 **可行方案**：反射操控 `Stage._touches[0]`，手动走 FGUI 的触摸状态机。`target` 需自己指定（不走 HitTest）。

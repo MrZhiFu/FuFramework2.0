@@ -23,7 +23,7 @@ using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;
 
 ## ProjectSettingEditor 启动强制重置
 
-`ProjectSettingEditor.cs`（`[InitializeOnLoadMethod]`）每次编辑器启动强制覆盖包名、Splash、屏幕方向、脚本后端等关键 PlayerSettings 并创建 Bundle 目录。**手动修改这些设置会被下次启动重置——这是有意的安全网，不是 bug**。要改这些值改该文件，不要改 PlayerSettings 界面。
+`ProjectSettingEditor.cs`（`[InitializeOnLoadMethod]`）每次编辑器启动强制覆盖包名、Splash、屏幕方向、脚本后端、Active Input Handling（强制 Input Manager (Old)，避免 Android 构建弹 Both 警告框阻塞自动化）等关键 PlayerSettings 并创建 Bundle 目录。**手动修改这些设置会被下次启动重置——这是有意的安全网，不是 bug**。要改这些值改该文件，不要改 PlayerSettings 界面。
 
 ## 新调试面板继承 DebugWindowBase + 登记 HotfixReflection
 

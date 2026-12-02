@@ -17,9 +17,9 @@ description: 热更代码改动后出 Development 包、部署到真机/模拟�
 ## 前置检查（三条，任一不满足先修）
 
 ```bash
-# ① 热更程序集必须在编辑器里可编译，否则 CopyHotfixCode 找不到 DLL
+# ① 热更程序集状态正常（编辑器里可编译；残留标记只允许出现在构建过程中）
 python -c "import json;print(json.load(open('Unity/Assets/Scripts/Hotfix/HotFix.asmdef',encoding='utf-8-sig'))['excludePlatforms'])"
-#   期望 []；若是 ['Editor'] → 调 HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()
+#   期望 []；若是 ['Editor'] → 多为编辑器被强杀后 finally 没跑，调 HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()
 
 # ② 编辑器在线（bridge 端口可能因回退不是 6400，实际值见 ~/.unity-cli/editors/<pid>.json）
 Tools/UnityCli/unity-cli.exe system ping
@@ -52,23 +52,32 @@ bash .claude/fu-unity-compile.sh
 
 **先 DLL 后 bundle**。反了的话包里装的是旧 DLL，装上后表现就是"改了没生效"。
 
-### ① 复制热更 DLL
+### ① 复制热更 DLL（推荐一键菜单代替手调）
+
+菜单 `FuFramework/Build/Compile And Copy Hotfix(编译热更DLL并复制产物)`：内部依次执行
+`CompileDllCommand.CompileDll(当前平台)` → `CopyHotfixCode` → `CopyAOTCode`，产物新鲜度由 Compile 保证。
+
+只需复制、不想重编译时也可手调（`public static` 可直接 eval）：
 
 ```csharp
-// eval_csharp（方法是 public static，可直接调）
 FuFramework.Core.Editor.BuildHotfix.BuildHotfixHelper.CopyHotfixCode();
-// 若 AOT 侧有改动，再调一次：...CopyAOTCode();
+FuFramework.Core.Editor.BuildHotfix.BuildHotfixHelper.CopyAOTCode();
 ```
 
-**门禁**：两个文件必须同 MD5
+**取源**：热更 DLL 来自 `Unity/HybridCLRData/HotUpdateDlls/{当前平台}/Hotfix.dll`（Player 规则编译，`UNITY_EDITOR` 未定义）；
+AOT 元数据按 `AOTGenericReferences.PatchedAOTAssemblyList` 清单从 `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{当前平台}/` 复制。
+**不再是** `Library/ScriptAssemblies`——编辑器可编译不等于 HotUpdateDlls 新鲜。
+
+**门禁**：源与产物必须同 MD5
 
 ```bash
-md5sum Unity/Library/ScriptAssemblies/Hotfix.dll Unity/Assets/Bundles/Code/Hotfix.dll.bytes
+md5sum Unity/HybridCLRData/HotUpdateDlls/Android/Hotfix.dll Unity/Assets/Bundles/Code/Hotfix.dll.bytes
 ```
 
 ### ② 重建资源包
 
-按项目既有方式构建 YooAsset 产物（这一步的分组与输出路径属于项目配置，不在此固化）。
+菜单 `FuFramework/Build/Resource Bundle(重建YooAsset资源包)`（`BuildProductHelper.BuildResourceBundle`，
+参数复用 Bundle Builder 窗口的持久化设置，版本号自动取时间戳）。
 
 **门禁**：
 
@@ -80,8 +89,10 @@ find Unity/Assets/StreamingAssets -name "*.bundle" -newermt "-30 minutes" | wc -
 
 ### ③ 打 APK
 
-APK 打包入口是菜单 `FuFramework/Build/Apk`（`BuildProductHelper.BuildPlayerToAndroid` 是 private，只能走菜单）。
-**必须是 Development 构建**，否则设备侧探针等服务（`#if DEVELOPMENT_BUILD`）整段被剔除。
+菜单 `FuFramework/Build/Apk`（`BuildProductHelper.BuildToAndroidApk`）；整链一键用
+`FuFramework/Build/Android Dev Full(一键热更链打包Android Development APK)`——编译热更 → 复制 → 资源包 → Development APK 一步到底。
+**必须是 Development 构建**，否则设备侧探针等服务（`#if DEVELOPMENT_BUILD`）整段被剔除；
+`BuildProductHelper` 会把 `EditorUserBuildSettings.development/allowDebugging` 自动转成 `BuildOptions`，无需改代码。
 
 **门禁**：`Unity/Builds/Android/<包名>/<版本>/*.apk` 出现新时间戳的文件。
 
@@ -104,7 +115,7 @@ bash .claude/fu-device-probe.sh check
 
 | 症状 | 原因 | 处理 |
 |---|---|---|
-| `CopyHotfixCode` 报 `Could not find ...Hotfix.dll` | asmdef 的 `excludePlatforms` 含 `Editor`（多为编辑器被强杀后残留） | `HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()` |
+| `CopyHotfixCode` 报热更DLL源目录/文件不存在 | 取源是 `HybridCLRData/HotUpdateDlls/{平台}`，未跑 Compile（或平台子目录缺失） | 跑 `Compile And Copy Hotfix` 或 `HybridCLR/Compile/*`；若是 asmdef 状态异常（`excludePlatforms` 残留 Editor 导致编辑器编译失败），调 `HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()` |
 | 打 Player 包报 `CS0234 命名空间不存在` | 命名空间整目录在 `#if` 里，文件顶部 `using` 在 `#if` 外 | 引用改成 `#if` 块内全限定名 |
 | 打包报 `MethodBridge.cpp DEVELOPMENT flag ... inconsistent` | 改了 Development 开关没重跑生成 | `HybridCLR/Generate/All` |
 | 启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem` | IL2CPP 裁剪掉反射创建的类型 | `HybridCLR/Generate/All` 刷新保留清单 |

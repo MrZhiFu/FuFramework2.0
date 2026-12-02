@@ -10,8 +10,8 @@ Editor/
 ├── Unity.Editor.asmdef             # 程序集定义（引用 YooAsset / HybridCLR / AOT，仅 Editor）
 └── FuFramework/                    # 框架编辑器工具
     ├── Common/
-    │   ├── BuildProduct/           # 各平台出包（Windows / MacOS / Apk / AAB / WebGL / 微信小游戏 / Xcode）
-    │   ├── BuildHotfix/            # 热更 / AOT DLL 复制、HotFix.asmdef 编辑器兼容标记（HybridCLR）
+    │   ├── BuildProduct/           # 统一出包核心与各平台菜单（Windows / MacOS / Apk / AAB / WebGL / Xcode）、资源包重建、一键热更链、签名自动填入、HotFix.asmdef 标记助手
+    │   ├── BuildHotfix/            # 热更 DLL / AOT 补充元数据复制（清单驱动，取源 HybridCLR 平台化产物）
     │   ├── BuildWebGLTools/        # WebGL + HybridCLR il2cpp 目录设置命令行生成
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
@@ -37,7 +37,7 @@ Editor/
 | 分组 | 内容 |
 | --- | --- |
 | MiniGame | 微信 / 抖音小游戏宏开关 |
-| Build | 各平台出包、热更 DLL 复制、asmdef 标记、HybridCLR 命令行 |
+| Build | 各平台出包、Compile And Copy Hotfix（编译热更并复制产物）、Resource Bundle（重建 YooAsset 资源包）、Android Dev Full（全链一键）、热更 DLL / AOT 复制、asmdef 标记、HybridCLR 命令行 |
 | 打开文件夹 | Data / Persistent / StreamingAssets / TempCache / ConsoleLog |
 | 日志设置 | 日志总开关、级别宏开关、网络请求 / 响应日志 |
 | SRDebugger工具 | SRDebugger 开关 |
@@ -51,5 +51,5 @@ Editor/
 
 - **新增 / 调整菜单**：priority 一律引用 `FuMenuPriority` 常量，禁止写字面量；整组调序只改分组基准值。
 - **跨命名空间引用常量 / 基类**：使用 using 别名（`using FuMenuPriority = FuFramework.Core.Editor.FuMenuPriority;`、`using DebugWindowBase = FuFramework.Core.Editor.DebugWindowBase;`、`using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;`），不写裸 `using FuFramework.Core.Editor;`——既有惯例，避免 `FuFramework.Core.Editor` 命名空间后续新增类型时产生二义性。
-- **ProjectSettingEditor**：每次编辑器启动强制覆盖包名、Splash、屏幕方向等关键设置，手动修改会被重置（有意为之的安全网）。
+- **ProjectSettingEditor**：每次编辑器启动强制覆盖包名、Splash、屏幕方向、Active Input Handling（强制 Input Manager (Old)，避免 Android 构建弹 Both 警告框阻塞自动化）等关键设置，手动修改会被重置（有意为之的安全网）。
 - **调试面板**（配置 / 对象池 / 红点 / 引用池 / 事件 / 计时器 / Web）仅在 Play 模式下可用，通过反射访问 Hotfix 程序集中的模块实例。新增调试面板继承 `DebugWindowBase`；Hotfix 类型全名一律登记到 `Common/Debug/HotfixReflection.cs` 的 `TypeNames`，禁止在窗口内写字面量 `"XXX, Hotfix"`（改热更类型名 / 命名空间时只需同步 `HotfixReflection` 一处）。

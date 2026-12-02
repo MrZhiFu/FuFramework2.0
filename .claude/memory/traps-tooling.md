@@ -18,9 +18,28 @@
 | bridge 里新加的处理器被 CLI 报 Unknown tool，或自定义工具注册被静默跳过 | 工具名清单由 bridge 提供给 CLI；自定义工具需 `[UnityCliTool]` + `public static` **同步**方法，名字须匹配 `[a-z][a-z0-9_]*` 且不得与路由表重名（见 `rules/tooling/unity-cli.md`） |
 | 编辑器里 HTTP 接口正常，**真机/模拟器**上点了没反应，日志 `Curl error 7` / `Cannot connect to destination host` | 设备上的 `127.0.0.1` 指设备自己，不是 PC。`bash .claude/fu-device-probe.sh reverse` 把端口映射回本机，或把 `GameSetting` 的「本地调试服地址」改成 PC 局域网 IP。地址来源见 `Hotfix/Game/Network/GameApiUrl.cs` |
 | MonoBehaviour 新增 `[SerializeField]` 字段后，Inspector 里看不到（编译却是 0 错误） | 该类有自定义 `[CustomEditor]`，面板是**手写逐字段绘制**的。新字段必须同步加到 Inspector 的 `FindProperty` + `PropertyField`，否则永远不显示。找 `Editor/**/*Inspector.cs` 里 `CustomEditor(typeof(该类))` |
-| `CopyHotfixCode` 报 `Could not find …Hotfix.dll` | asmdef 的 `excludePlatforms` 含 `Editor`——多为编辑器被强杀后 `finally` 没跑。调 `HotFixEditorCompilerHelper.RemoveEditorInExcludePlatforms()` |
+| `CopyHotfixCode` 报热更DLL源目录/文件不存在 | 取源是 `HybridCLRData/HotUpdateDlls/{当前平台}`：先跑菜单 `FuFramework/Build/Compile And Copy Hotfix`（内部 CompileDll）或 `HybridCLR/Compile/*`。编辑器可编译（`Library/ScriptAssemblies` 新鲜）**不等于**该目录新鲜——两条链路不同 |
+| 编辑器编译通过，**打 Player 包**却报 `CS0234 命名空间不存在` | 该命名空间整目录在某个 `#if` 里（如 `#if UNITY_EDITOR \|\| DEVELOPMENT_BUILD`），而文件顶部的 `using` 在 `#if` 外。Player 编译时符号没定义、目录被剔除，`using` 就悬空了。**必须把引用写成 `#if` 块内的全限定名**，不要靠顶部 using |
 | 打包报 `MethodBridge.cpp DEVELOPMENT flag:0 is inconsistent with EditorUserBuildSettings.development:1` | 打开/关闭了 Development Build 但没重跑生成。`HybridCLR/Generate/All`（后台跑，别等 CLI 响应） |
 | 设备启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem`（反射构造被裁），或 `Assembly.Load` 抛 `TypeLoadException` | Managed 裁剪砍掉"热更 TypeRef 表里没有的类型"。正式解法：重跑 `HybridCLR/Generate/All` + 把反射创建的类型**手补进 `Assets/link.xml`**（生成器只收集热更直接引用面，YooAsset 内部工厂、编译器优化掉的调用都收集不到，10 包对照实验已实证 Low 下必崩、补名单后消失）。Stripping=Disabled 可整体绕开——仅限临时验证包，正式包不要关 |
 | 真机/模拟器启动崩 `il2cpp::os::CpuInfo::Create()`（native SIGABRT/CpuInfo） | **Debug 编译 + 模拟器 x86 转译 arm64 的组合问题，非业务代码**。换 Master/Release 编译（正式包配置）即消失；真机 arm64 原生无此问题。排查时先看 IL2CPP 编译等级 |
 | 热更代码改了、包也重装了，设备上行为没变 | 出包顺序反了：资源包早于 `Hotfix.dll.bytes` 复制 → 包里是旧 DLL。见 `skills/fu-device-build` |
-| 编辑器编译通过，**打 Player 包**却报 `CS0234 命名空间不存在` | 该命名空间整目录在某个 `#if` 里（如 `#if UNITY_EDITOR \|\| DEVELOPMENT_BUILD`），而文件顶部的 `using` 在 `#if` 外。Player 编译时符号没定义、目录被剔除，`using` 就悬空了。**必须把引用写成 `#if` 块内的全限定名**，不要靠顶部 using |
+| 打不出可调试包（裁剪/资源模式不对） | 两处临时构建补丁必须改回（裁剪级别/资源模式），见下节「Development 包临时补丁」；签名与 Development 标志已自动化 |
+| EditorWindow 的样式改了但表现像"代码没生效"（跨 domain reload/重启后回退旧值） | GUIStyle 字段会被 EditorWindow **序列化持久化**——恢复的是首次的旧值。样式字段必须 `[NonSerialized]` |
+| Play 中改代码编译完成后行为没变 | 项目是 Recompile After Finished Playing：编译完成但**推迟到退出 Play 才 reload**。改代码后必须 stop_game→play_game 完整循环 |
+| 调试面板正常显示但功能（如录制）永不生效 | DebugWindowBase.OnEnable 早于 Hotfix 程序集加载，OnPanelEnabled 里依赖反射的初始化**静默跳过**。凡迁移 DebugWindowBase 的窗口，OnRefresh 开头必须补应用一次（SetDebugRecording 幂等） |
+| 面板点击"清空记录"等同帧切换空/非空列表报 Invalid GUILayout state | 空/非空两分支的 **GUILayout 组序列必须一致**（两分支统一先 GetRect 再分支，空提示用 GUI.Label 画在 Rect 内）。只报一帧、无法从 console 堆栈定位 |
+| 反射调用带 `params` 的方法抛参数个数异常 | `Invoke` 参数个数必须与签名完全一致，`params` 不会自动补：`GetLanguageText(key, params object[])` 需 `new object[] { key, new object[0] }` |
+| 打 Android 包时 Unity 弹出 "Active Input Handling is set to Both" 模态框，**编辑器整个卡住、所有 CLI 命令超时**（非拒绝连接） | 模态框阻塞主循环，脚本无法关闭，只能人工点一次。根因：Both 在 Android 不受支持。本项目输入链路只用旧版 Input（FGUI 未启用 FAIRYGUI_INPUT_SYSTEM、SRDebugger 读 `Input.*`），`activeInputHandler` 应为 0（Input Manager Old）——`ProjectSettingEditor` 启动强制 + `BuildProductHelper` 构建前预检（Both 时直接报错中止） |
+| 改了 Active Input Handling（`activeInputHandler`）后脚本 define 未变、行为照旧 | 该设置**不触发即时重编译**；define 切换要等下一次脚本编译或编辑器重启。验证前强制 `CompilationPipeline.RequestScriptCompilation()` 或重启编辑器 |
+| 编辑器明明在线，CLI 却全部超时；`~/.unity-cli/editors/<pid>.json` 的 `port` 不是 6400 | 长构建/域重载后 bridge 回退到新端口（如 6401），旧 6400 监听残留仍接受连接但不响应——表现为**超时而非拒绝**。用 `UNITY_CLI_PORT=<发现文件里的 port>` 显式指定；重启编辑器通常恢复 6400 |
+
+## Development 包临时补丁（打真机调试包前必须改回，验证后还原）
+
+| 文件 | 改成 |
+|---|---|
+| `Editor/FuFramework/Common/BuildProduct/BuildProductHelper.cs` | 无需手改：签名四项自动填入（`Tools/Keystore` 测试钥）；`EditorUserBuildSettings.development/allowDebugging` 已自动转成 `BuildOptions.Development/AllowDebugging`。用菜单 `Android Dev Full` 或先开 Development Build 即可 |
+| `ProjectSettings.asset` | `managedStrippingLevel.Android` → 0、`il2cppCompilerConfiguration.Android` → 0 |
+| `Launcher.unity` | `m_playMode` → 2（真机跑资源的模式） |
+
+**出包前**还须重跑 `HybridCLR/Generate/All`——已提交的 `AOTGenericReferences.cs`/`link.xml`/`MethodBridge.cpp` 可能是 Development 构建下产的，不重跑会撞 `DEVELOPMENT flag:0 is inconsistent with :1`。
