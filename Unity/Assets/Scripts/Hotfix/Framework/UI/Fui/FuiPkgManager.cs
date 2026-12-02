@@ -14,10 +14,15 @@ namespace Hotfix.Framework.UI
 	/// <summary>
 	/// FUI包管理器：管理 FairyGUI UI 包（UIPackage）的加载、缓存、引用计数与资源生命周期。
 	///
-	/// 【核心资源模型】
-	/// 包 = 元数据（_fui.bytes 解析出的 UIPackage，常驻）+ 纹理/音频资源（随引用计数释放/恢复）。
-	///   引用归零 → UnloadAssets（释放纹理/音频，元数据保留）+ UnloadAll（释放 YooAsset 句柄，AssetBundle 可卸载）
-	///   引用 0→1 → ReloadAssets（重新加载纹理/音频）
+	/// 【核心资源模型】（三层结构）
+	/// 包 = 元数据（_fui.bytes 解析出的 UIPackage 及 PackageItem 表，常驻，仅 RemovePkg/RemoveAllPkg 删除）
+	///    + NTexture 包装对象（PackageItem.texture，懒加载时创建；UnloadAssets 后保留，是 ReloadAssets 恢复的锚点
+	///      ——ReloadAssets 只恢复 texture != null 的项，从未被组件引用过的项由懒加载兜底）
+	///    + 纹理/音频资源（NTexture.nativeTexture / AudioClip，随引用计数释放/恢复）。
+	///   引用归零 → UnloadAssets（释放纹理/音频，元数据与 NTexture 包装保留）
+	///            + UnloadAll（释放 YooAsset 句柄并触发 bundle 卸载：OfflinePlayMode 下同步执行 bundle.Unload(true)
+	///              连带销毁残余资产；EditorSimulateMode 下 VirtualAssetBundleHandle.UnloadBundle 为空实现，实际不卸载）
+	///   引用 0→1 → ReloadAssets（重新加载纹理/音频，仅对 NTexture 仍在的项生效）
 	///
 	/// 【关键保障】
 	/// 1. 加载去重：m_loadingTasks 保证同一包仅一个加载任务，并发请求共享结果。
@@ -314,6 +319,9 @@ namespace Hotfix.Framework.UI
 				var assetObj = await resLoader.LoadAsync(extPath, type);
 
 				// 绑定资源到包内资源项
+				// DestroyMethod 选 Unload 而非 None：None 依赖 bundle 卸载连带销毁纹理（AutoUnloadBundleWhenUnused=false
+				// 且 OfflinePlayMode 下才生效；EditorSimulateMode 下 VirtualAssetBundleHandle.UnloadBundle 为空实现），
+				// Unload 让编辑器与真机行为一致，且释放不依赖 bundle 卸载时序
 				pkgItem.owner.SetItemAsset(pkgItem, assetObj, DestroyMethod.Unload);
 			}
 			catch (Exception e)
