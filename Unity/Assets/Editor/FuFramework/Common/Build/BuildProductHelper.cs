@@ -269,6 +269,7 @@ namespace FuFramework.Core.Editor
 
 			var outputPath = BuildOutputPath(target);
 			var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
+			EnsureOutputContainer(outputPath, outputKind);
 
 			// 执行构建：构建窗口的 Development/AllowDebugging 设置需显式转成 BuildOptions（API 构建不会自动沿用）
 			var buildOptions = BuildOptions.None;
@@ -371,6 +372,20 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 按产物形态创建输出容器：APK/AAB 的产物是旁挂文件（{目录}.apk），只建父目录；
+		/// exe/app/目录类产物建自身目录。避免产生永远为空的构建目录。
+		/// </summary>
+		/// <param name="outputPath">构建输出目录</param>
+		/// <param name="outputKind">产物形态</param>
+		private static void EnsureOutputContainer(string outputPath, EPlayerOutput outputKind)
+		{
+			var directory = outputKind == EPlayerOutput.Apk || outputKind == EPlayerOutput.Aab
+				? Path.GetDirectoryName(outputPath)
+				: outputPath;
+			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+		}
+
+		/// <summary>
 		/// 删除 IL2CPP 后备目录（目录名含 BackUpThisFolder_ButDontShipItWithYourGame）
 		/// </summary>
 		/// <param name="outputPath">构建输出目录</param>
@@ -400,7 +415,8 @@ namespace FuFramework.Core.Editor
 		private static void UpdateBuildTime() => s_buildTime = DateTime.Now.ToString("yyyy-MM-dd-HH-mm-ss");
 
 		/// <summary>
-		/// 获取发布导出路径：Builds/目标平台/应用标识Identifier/应用版本Version/平台特定命名
+		/// 计算发布导出路径：Builds/目标平台/应用标识Identifier/应用版本Version/平台特定命名（只计算，不创建目录；
+		/// 容器由 EnsureOutputContainer 按产物形态创建）
 		/// </summary>
 		/// <param name="target">目标平台</param>
 		/// <returns>构建输出目录</returns>
@@ -429,9 +445,7 @@ namespace FuFramework.Core.Editor
 					break;
 			}
 
-			var path = Path.Combine(BuildRootPath, target.ToString(), Application.identifier, Application.version, pathName);
-			if (!Directory.Exists(path)) Directory.CreateDirectory(path);
-			return path;
+			return Path.Combine(BuildRootPath, target.ToString(), Application.identifier, Application.version, pathName);
 		}
 
 		/// <summary>
