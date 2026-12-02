@@ -36,6 +36,12 @@ paths:
 
 **已否决方案（勿再提）**：TableManager 静态单例、HotfixLauncher 静态 handler、放进 ConfigModule。
 
+## 已裁决、勿重提
+
+- **Provider 不抽接口**：`ILocalizationProvider` 已并入 `LocalizationModule`（a489c6c4，对齐 13 模块分部惯例）。接第二种数据源（第三方翻译 SDK 等）时**再抽接口**——按"机制等真实热点出现再加"原则。
+- **`ELanguage` 枚举维持现状**（编译期投影，字符串化已否，写入 Config/README）。
+- **重译成本模型**：单次=TryGetValue+Value 直读，万行 1~2ms/十万行 20ms。text 上量时第一动作是把一次性文案分流到 `GetL10nText` 查询，**不是加脏标记/延迟重译**（会引入"表已新、译文旧"混合窗口）。
+
 ## 语言偏好双源（必须同步）
 
 - AOT 侧：`PlayerPrefs` 键 `AOT_Localization_Language`（字符串，常量 `LaunchLocalization.LANGUAGE_PREF_KEY`）。

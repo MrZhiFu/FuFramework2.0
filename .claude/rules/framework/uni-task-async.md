@@ -45,6 +45,14 @@ LoginAsync().Forget();
 2. 再插桩打印 `token.IsCancellationRequested` 状态。
 3. 纯逻辑推演不可靠——UniTask 源码 `UniTaskExtensions.cs` 的 `AttachExternalCancellationSource` 可作最终依据。
 
+## 取消类命名口径（2026-11-18 定案）
+
+框架取消类已全面重命名（`CancellationTokenIssuer`/`CancellationBarrier`/`InFlightTicket`），新代码遵循：
+
+- 持有 `CancellationBarrier` 的字段 → `m_xxxBarrier`；持有 `CancellationTokenIssuer` 的字段 → `m_xxxIssuer`
+- 注释里写"取消栅栏"/"令牌签发器"，不写"取消范围/生命周期取消源"
+- **甄别规则**：指原生 `CancellationTokenSource` 的"取消源"照旧写（如音量渐变 `m_fadeCts`）；`InFlightTicket` = 在途操作凭据（`Register()` 领票、`Dispose` 交票）
+
 ## 事务自有生命周期
 
 长链操作（如"登录成功 → 加载场景 → 开主界面"）用**事务自有 Token**，不能沿用发起它的窗口 Token——窗口在事务中途关闭，其 Token 取消不应中断事务。参见 `GameSessionFlow.TransactionToken`。

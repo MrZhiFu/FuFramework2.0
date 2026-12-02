@@ -134,6 +134,10 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 
 新增 Editor 菜单**必须先在 `Unity/Assets/Editor/FuFramework/Common/FuMenuPriority.cs` 登记常量**，禁止写数字字面量。按组分段（组基准间隔 ≥ 11，Unity 自动加分隔线）。跨命名空间引用该目录类型时沿用 using 别名惯例。
 
+## 已裁决、勿重提
+
+- **交互事件处理器桩不拆独立文件、插件不改**：现状手写层平均 <100 行，问题不存在；机制化（常驻 Lua 解析器）为不存在的问题引入常驻组件。将来拆分 = 手工 partial（命名避开 `.Gen.cs`，用 `WinXxx.Interaction.cs`），**触发条件 = 某文件真实交互逻辑 ~300+ 行**。
+
 ## 运行时 UI 约定
 
 - `WinBase` 是界面基类（`Framework/UI/View/WinBase*.cs`）。

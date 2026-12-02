@@ -64,6 +64,12 @@ internal void OnNotifyBagInfoChanged(NotifyBagInfoChanged msg) { }
 - 消息契约接口在 `Interface/`：`IRequestMessage(+泛型)`、`IResponseMessage`、`INotifyMessage`、`IHeartBeatMessage`。**只有真多态才配接口**。
 - 推送派发阀门：`SuspendNotifyDispatch` / `ResumeNotifyDispatch` / `ClearNotifyBuffer`——登录/重连在"基线建立前挂起、拉取全量后恢复"时调用。
 
+## Web Pb 错误信封契约（实测确认，代码里看不出来）
+
+1. 服务端协议层错误返回 **`HTTP 200 + application/json`** 信封 `{"code":...,"message":...,"data":null}`——HTTP 状态码不可靠。
+2. **成功响应的 Content-Type 头也误标为含 json**，但正文是 protobuf。只看头会把正常 protobuf 误杀。
+3. 判别**只凭正文**：首非空白字节为 `{` + `JObject.Parse` 解析出 `code`/`message` 字段才算信封。不用 `HttpJsonResult` DTO 反序列化（Data 是 string，结构化 data 解析失败；且任意 `{}` 都能解析成对象，必须校验字段存在）。
+
 ## 已知坑
 
 - `Tools/ProtoExport/MessageHelper.cs` 的 `MessagePattern` 曾用 `([^}]+)` 导致空消息体 `{}` 被**静默跳过**（不导出、不报错）。已修为 `([^}]*)`。若"消息没进注册表"重现，先查这条正则。

@@ -88,6 +88,13 @@ Luban 的清理模型是「输出目录 = 本轮生成物的集合」：`LocalFi
 - `LongDataMaps` 是 `SortedDictionary<long,T>`，枚举键必须 `(long)` 强转。
 - 服务端不引用 Luban 运行时，集合 ToString 必须用 `FuFramework.Core.Config.StringUtil`。
 
+## 模板与数据格式的坑
+
+- **scriban 嵌套 for 内赋值不穿透作用域**——模板里做条件判定（如 bean_needs_translate_text）必须写成 C# 扩展函数（`CsharpTemplateExtension`），模板内变量赋值不是正解。模板函数避免双重载歧义（单一签名）；`DefTable` 成员是 `value_ttype`；cs-simple-json 的 table.sbn 用 `__value_type`。
+- **Excel 嵌套 bean**：`##type` 行只写类型；复杂嵌套用 `#format=lite` 花括号逐层包裹（每层含单字段叶子都要 `{}`）。
+- **ref 语法**：`ESoundGroup#ref=Tables.TbSoundGroup`；跨组 bean 引用有限制（client 专属表的 ref 会让 AOT 批报「ref 不存在」）。
+- **双变体已收敛为单 bin**（客户端+服务端均只出 bin，json 变体已删）——删模板后先重生成→编译报 CS0407（RED）→改手写 Loader/解析侧转 GREEN，是变体改造的天然 TDD 形态。宏 `ENABLE_BINARY_CONFIG` 的根本作用是让手写 Loader 与生成代码的委托签名**编译期配对**，勿删。
+
 ## 运行时访问
 
 ```csharp
