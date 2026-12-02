@@ -1,0 +1,37 @@
+# 打包与代码裁剪学习笔记
+
+> 学习向文档系列。每篇按 **What（是什么）→ Why（为什么这样设计）→ How（真实链路怎么走）** 展开，
+> 篇末附自测题与参考答案，方便随学随考。
+> 内容基于仓库真实文件（`BuildHotfixHelper.cs`、`HybridCLRSettings.asset`、`LaunchProcess.cs`、
+> HybridCLR 插件源码 `Library/PackageCache/com.code-philosophy.hybridclr@*/`），可边读边对照。
+>
+> 事实基线：HybridCLR 8.12.0 · Unity 2022.3.33f1c1 · 热更程序集 Hotfix ·
+> 结论经本仓库 14 包对照实验（2026-11-30 至 12-02）与目录机制排查（2026-12-02）实证。
+
+## 篇目导航
+
+| 篇 | 主题 | 关键词 |
+|----|------|--------|
+| [01 · 三份编译产物目录](01-三份编译产物目录.md) | 机制全景 | ScriptAssemblies / HotUpdateDlls / AssembliesPostIl2CppStrip、裁剪池、PatchedAOTAssemblyList 子集关系、化石残留 |
+| [02 · PlayerSettings 裁剪与编译配置](02-PlayerSettings裁剪与编译配置.md) | 两个开关 | Managed Stripping Level 五档、IL2CPP Compiler Configuration 三档、反射误删风险 |
+| [03 · link.xml 与 AOT 泛型](03-link.xml与AOT泛型.md) | 两种保命名单 | 保留单 vs 生产单、AOTGenericReferences 三区块、手补名单由来 |
+| [04 · 打包配置与排障](04-打包配置与排障.md) | 定案与速查 | HybridCLRSettings 配置项、14 包对照实验、排障表、遗留核查项 |
+
+## 使用建议
+
+- **学习路线**：01（先建立"哪些目录装了什么、谁消费谁"的地图）→ 02（两个 Player Settings 开关各管什么）→ 03（两种名单各防哪种崩溃）→ 04（项目定案与排障表）。
+- **每篇内嵌自测题**：先做题，再对答案；答错回到对应小节重读。
+- **排障直接查 04 篇速查表**：真机启动崩 `MissingMethodException` / `TypeLoadException` / `ExecutionEngineException` 时，按症状对表处理。
+
+## 操作入口速览（改完代码 / 打包前）
+
+- 复制热更 DLL：菜单 `FuFramework/Build/Copy Hotfix Code` → `Assets/Bundles/Code/Hotfix.dll.bytes`（当前取源 `Library/ScriptAssemblies`，见 01 篇现状第 1 条）。
+- 复制 AOT 元数据：菜单 `FuFramework/Build/Copy AOT Code` → `Assets/Bundles/AOTCode/*.bytes`（取源当前平台裁剪池）。
+- 完整生成：`HybridCLR/Generate/All`（编译热更 DLL → link.xml → 方法桥 → AOTGenericReferences）。
+- 出包顺序：DLL → 资源包 → APK（顺序反了会"热更行为与代码不符"，见 04 篇排障表）。
+
+## 术语约定（贯穿全篇）
+
+- **裁剪池 = `AssembliesPostIl2CppStrip/{target}`**（打包时 Unity 裁剪后的 AOT 程序集全量快照）。
+- **保留单 = link.xml**（"别删哪些"）；**生产单 = AOTGenericReferences.cs 的 PatchedAOTAssemblyList**（"补哪些元数据"）。
+- **化石 = 程序集结构变更后残留在只增不删目录里的旧产物**（如 2026-04 旧结构的 `FuFramework.*.Runtime.dll`）。
