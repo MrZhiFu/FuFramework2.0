@@ -2,10 +2,9 @@
 rem MuMu adb wrapper: auto-connects the MuMu instance and pins -s (bare adb fails with
 rem "more than one device/emulator" because the same VM registers as both 127.0.0.1:16384
 rem and emulator-5554). All args are passed through to adb as-is.
-rem NOTE: default ADB path/serial follow the reference project (MuMu not installed on
-rem this machine yet) - adjust ADB/SERIAL below if your MuMu install differs.
+rem NOTE: 本机 MuMu 安装在 D 盘；装在其他盘时改 ADB/SERIAL。
 setlocal
-set "ADB=C:\Program Files\Netease\MuMu\nx_main\adb.exe"
+set "ADB=D:\Program Files\Netease\MuMu\nx_main\adb.exe"
 set "SERIAL=127.0.0.1:16384"
 
 if "%~1"=="" (
