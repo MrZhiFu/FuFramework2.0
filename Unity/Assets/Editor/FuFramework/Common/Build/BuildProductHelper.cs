@@ -23,14 +23,10 @@ namespace FuFramework.Core.Editor
 	public static class BuildProductHelper
 	{
 		/// <summary>
-		/// 热更程序集定义文件路径（构建 Player 前需临时标记其仅在运行时使用，避免 Editor 专属代码混入 Player 产物）
+		/// Android 签名密钥文件路径（相对 Unity 工程根；Unity 会以 {inproject} 形式持久化，不绑定本机绝对路径。
+		/// Tools 位于 Unity 工程根上一级，故需 ../。测试签名随仓库分发；正式发布前须换钥）
 		/// </summary>
-		private const string HOTFIX_ASMDEF_PATH = "Assets/Scripts/Hotfix/Hotfix.asmdef";
-
-		/// <summary>
-		/// Android 签名密钥文件路径（测试签名，随仓库分发；正式发布前须换钥）
-		/// </summary>
-		private const string ANDROID_KEYSTORE_PATH = "D:/_WorkSpace/Unity/FuFramework2.0/Tools/Keystore/user.keystore";
+		private const string ANDROID_KEYSTORE_PATH = "../Tools/Keystore/user.keystore";
 
 		/// <summary>
 		/// Android 签名密钥别名
@@ -71,19 +67,31 @@ namespace FuFramework.Core.Editor
 		[MenuItem("FuFramework/Build/Compile And Copy Hotfix(编译热更DLL并复制产物)", false, FuMenuPriority.BUILD_HOTFIX_COMPILE_AND_COPY)]
 		public static void CompileAndCopyHotfix()
 		{
-			// 标记 Hotfix.asmdef 仅在非 Editor 环境编译：CompileDll 按 Player 规则编译，编辑器专属代码不得混入
-			try
+			CompileAndCopyHotfixInternal();
+		}
+
+		/// <summary>
+		/// 编译热更DLL并复制产物的实现；任一步失败即返回 false（供一键链中止）。
+		/// </summary>
+		/// <returns>是否全部成功</returns>
+		internal static bool CompileAndCopyHotfixInternal()
+		{
+			// CompileDll 按 Player 规则编译（UNITY_EDITOR 未定义），热更 DLL 输出到 HotUpdateDlls/{平台}
+			CompileDllCommand.CompileDll(EditorUserBuildSettings.activeBuildTarget);
+
+			if (!BuildHotfixHelper.CopyHotfixCode())
 			{
-				HotFixAssemblyDefinitionHelper.AddEditorInExcludePlatforms(HOTFIX_ASMDEF_PATH);
-				CompileDllCommand.CompileDll(EditorUserBuildSettings.activeBuildTarget);
-			}
-			finally
-			{
-				HotFixAssemblyDefinitionHelper.RemoveEditorInExcludePlatforms(HOTFIX_ASMDEF_PATH);
+				Debug.LogError("[BuildProductHelper] 复制热更 DLL 失败，中止热更链。");
+				return false;
 			}
 
-			BuildHotfixHelper.CopyHotfixCode();
-			BuildHotfixHelper.CopyAOTCode();
+			if (!BuildHotfixHelper.CopyAOTCode())
+			{
+				Debug.LogError("[BuildProductHelper] 复制 AOT 补充元数据失败，中止热更链。");
+				return false;
+			}
+
+			return true;
 		}
 
 		/// <summary>
@@ -96,7 +104,11 @@ namespace FuFramework.Core.Editor
 			var previousDevelopment = EditorUserBuildSettings.development;
 			try
 			{
-				CompileAndCopyHotfix();
+				if (!CompileAndCopyHotfixInternal())
+				{
+					Debug.LogError("[BuildProductHelper] 热更产物准备失败，中止一键打包。");
+					return;
+				}
 
 				// 资源包必须在热更产物复制之后重建（DLL → 资源包顺序铁律）
 				if (!BuildResourceBundle())
@@ -231,8 +243,9 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 统一构建核心：平台守卫 → 签名守卫 → 标记asmdef → 构建设置 → BuildPlayer → 清理后备目录 → 复制Steam配置 → 打开产物。
+		/// 统一构建核心：平台守卫 → 签名守卫 → 构建设置 → BuildPlayer → 清理后备目录 → 复制Steam配置 → 打开产物。
 		/// 所有平台入口共用；构建失败不产生"构建成功"日志，也不打开产物目录。
+		/// 热更程序集由 HybridCLR 的 FilterHotFixAssemblies 构建钩子自动排除出 Player，无需改 asmdef。
 		/// </summary>
 		/// <param name="target">目标平台</param>
 		/// <param name="outputKind">产物形态</param>
@@ -242,60 +255,50 @@ namespace FuFramework.Core.Editor
 			if ((target == BuildTarget.Android) && !EnsureLegacyInputHandlerForBuild()) return;
 			if ((target == BuildTarget.Android) && !EnsureAndroidSigning()) return;
 
-			try
+			UpdateBuildTime();
+
+			// 构建设置：Splash 由 ProjectSettingEditor 启动时统一重置，此处不再重复设置
+			if (target == BuildTarget.Android)
 			{
-				// 标记 HotFix.asmdef 程序集仅在非 Editor 环境(运行时)下使用，构建结束恢复
-				HotFixAssemblyDefinitionHelper.AddEditorInExcludePlatforms(HOTFIX_ASMDEF_PATH);
-
-				UpdateBuildTime();
-
-				// 构建设置：Splash 由 ProjectSettingEditor 启动时统一重置，此处不再重复设置
-				if (target == BuildTarget.Android)
-				{
-					EditorUserBuildSettings.buildAppBundle               = outputKind == EPlayerOutput.Aab;
-					EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
-					if (outputKind == EPlayerOutput.Aab) EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;
-				}
-
-				AssetDatabase.SaveAssets();
-
-				var outputPath = BuildOutputPath(target);
-				var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
-
-				// 执行构建：构建窗口的 Development/AllowDebugging 设置需显式转成 BuildOptions（API 构建不会自动沿用）
-				var buildOptions = BuildOptions.None;
-				if (EditorUserBuildSettings.development)
-				{
-					buildOptions |= BuildOptions.Development;
-					if (EditorUserBuildSettings.allowDebugging) buildOptions |= BuildOptions.AllowDebugging;
-				}
-
-				var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
-				if (buildReport.summary.result != BuildResult.Succeeded)
-				{
-					Debug.LogError($"[BuildProductHelper] 构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）");
-					return;
-				}
-
-				// 删除 BackUpThisFolder_ButDontShipItWithYourGame 备份文件夹。
-				// 该文件夹是 IL2CPP 中间生成结果（C# 翻译的 cpp 及编译出的 dll），存在只为下次打包提速
-				RemoveIl2CppBackupFolder(outputPath);
-
-				// 复制 Steam AppId.txt 配置到构建目录（仅 Standalone 桌面平台）
-				if (target == BuildTarget.StandaloneWindows64 || target == BuildTarget.StandaloneWindows || target == BuildTarget.StandaloneOSX)
-				{
-					CopySteamWorksConfig(new DirectoryInfo(outputPath));
-				}
-
-				Debug.Log($"[BuildProductHelper] 构建成功:{buildPath}");
-
-				// 构建完成后自动打开产物所在目录
-				EditorUtility.RevealInFinder(File.Exists(buildPath) || Directory.Exists(buildPath) ? buildPath : outputPath);
+				EditorUserBuildSettings.buildAppBundle               = outputKind == EPlayerOutput.Aab;
+				EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+				if (outputKind == EPlayerOutput.Aab) EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;
 			}
-			finally
+
+			AssetDatabase.SaveAssets();
+
+			var outputPath = BuildOutputPath(target);
+			var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
+
+			// 执行构建：构建窗口的 Development/AllowDebugging 设置需显式转成 BuildOptions（API 构建不会自动沿用）
+			var buildOptions = BuildOptions.None;
+			if (EditorUserBuildSettings.development)
 			{
-				HotFixAssemblyDefinitionHelper.RemoveEditorInExcludePlatforms(HOTFIX_ASMDEF_PATH);
+				buildOptions |= BuildOptions.Development;
+				if (EditorUserBuildSettings.allowDebugging) buildOptions |= BuildOptions.AllowDebugging;
 			}
+
+			var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
+			if (buildReport.summary.result != BuildResult.Succeeded)
+			{
+				Debug.LogError($"[BuildProductHelper] 构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）");
+				return;
+			}
+
+			// 删除 BackUpThisFolder_ButDontShipItWithYourGame 备份文件夹。
+			// 该文件夹是 IL2CPP 中间生成结果（C# 翻译的 cpp 及编译出的 dll），存在只为下次打包提速
+			RemoveIl2CppBackupFolder(outputPath);
+
+			// 复制 Steam AppId.txt 配置到构建目录（仅 Standalone 桌面平台）
+			if (target == BuildTarget.StandaloneWindows64 || target == BuildTarget.StandaloneWindows || target == BuildTarget.StandaloneOSX)
+			{
+				CopySteamWorksConfig(new DirectoryInfo(outputPath));
+			}
+
+			Debug.Log($"[BuildProductHelper] 构建成功:{buildPath}");
+
+			// 构建完成后自动打开产物所在目录
+			EditorUtility.RevealInFinder(File.Exists(buildPath) || Directory.Exists(buildPath) ? buildPath : outputPath);
 		}
 
 		/// <summary>

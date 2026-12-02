@@ -43,7 +43,7 @@ namespace FuFramework.Core.Editor
 		/// 前置：先跑菜单 HybridCLR/Compile/* 或 Generate/All 保证产物新鲜。
 		/// </summary>
 		[MenuItem("FuFramework/Build/Copy Hotfix Code(复制热更新代码DLL到Assets>Bundles>Code)", false, FuMenuPriority.BUILD_HOTFIX_COPY_HOTFIX_CODE)]
-		public static void CopyHotfixCode()
+		public static bool CopyHotfixCode()
 		{
 			if (!Directory.Exists(CODE_DIR))
 			{
@@ -55,7 +55,7 @@ namespace FuFramework.Core.Editor
 			if (!Directory.Exists(srcDir))
 			{
 				Debug.LogError($"[BuildHotfixHelper] 热更DLL源目录不存在：{srcDir}。请先执行 HybridCLR/Compile/* 或 Generate/All 生成热更DLL。");
-				return;
+				return false;
 			}
 
 			foreach (var hotfix in sr_hotfixDlls)
@@ -64,7 +64,7 @@ namespace FuFramework.Core.Editor
 				if (!File.Exists(srcRelativePath))
 				{
 					Debug.LogError($"[BuildHotfixHelper] 热更DLL不存在：{srcRelativePath}。请先执行 HybridCLR/Compile/* 或 Generate/All 生成热更DLL。");
-					return;
+					return false;
 				}
 
 				File.Copy(srcRelativePath, Path.Combine(CODE_DIR, $"{hotfix}.bytes"), true);
@@ -72,6 +72,7 @@ namespace FuFramework.Core.Editor
 			}
 
 			AssetDatabase.Refresh();
+			return true;
 		}
 
 		/// <summary>
@@ -80,7 +81,7 @@ namespace FuFramework.Core.Editor
 		/// 清单复制（运行时只加载清单内程序集，见 LaunchProcess.LoadHotfixAndHandoffAsync）；清单内缺失即报错中止，避免打包出缺文件的资源。
 		/// </summary>
 		[MenuItem("FuFramework/Build/Copy AOT Code(复制AOT代码DLL到Assets>Bundles>AOTCode)", false, FuMenuPriority.BUILD_HOTFIX_COPY_AOT_CODE)]
-		public static void CopyAOTCode()
+		public static bool CopyAOTCode()
 		{
 			if (!Directory.Exists(AOT_CODE_DIR))
 			{
@@ -91,18 +92,19 @@ namespace FuFramework.Core.Editor
 			if (directoryInfo.Parent == null)
 			{
 				Debug.LogError("[BuildHotfixHelper] 无法定位工程根目录，复制AOT代码中止。");
-				return;
+				return false;
 			}
 
 			var path = Path.Combine(directoryInfo.Parent.FullName, "HybridCLRData", "AssembliesPostIl2CppStrip", EditorUserBuildSettings.activeBuildTarget.ToString());
 			if (!Directory.Exists(path))
 			{
 				Debug.LogError($"[BuildHotfixHelper] AOT裁剪程序集目录不存在：{path}。请先打一次主包（或执行 HybridCLR/Generate/AotDlls）生成裁剪AOT DLL。");
-				return;
+				return false;
 			}
 
-			// 清空目录后按清单重建：残留的旧程序集（源头已消失的）不再累积
-			foreach (var staleFile in new DirectoryInfo(AOT_CODE_DIR).GetFiles("*.bytes"))
+			// 清空目录后按清单重建：残留的旧程序集（源头已消失的）不再累积。
+			// 必须连 .bytes.meta 一起删——只删 .bytes 会留下孤儿 meta，YooAsset 收集时报 "not a valid Asset"。
+			foreach (var staleFile in new DirectoryInfo(AOT_CODE_DIR).GetFiles("*.bytes*"))
 			{
 				staleFile.Delete();
 			}
@@ -116,7 +118,7 @@ namespace FuFramework.Core.Editor
 				{
 					// 清单与裁剪池脱节（典型：新主包未随热更代码重跑 Generate/All）。宁可中止，不打包缺文件的资源。
 					Debug.LogError($"[BuildHotfixHelper] 补充元数据清单内的程序集在裁剪池中缺失：{aotDll}。请重跑 HybridCLR/Generate/All 后重试。");
-					return;
+					return false;
 				}
 
 				File.Copy(srcFile.FullName, Path.Combine(AOT_CODE_DIR, $"{aotDll}.bytes"), true);
@@ -125,6 +127,7 @@ namespace FuFramework.Core.Editor
 
 			Debug.Log($"按 PatchedAOTAssemblyList 复制 {AOTGenericReferences.PatchedAOTAssemblyList.Count} 个AOT补充元数据DLL到{AOT_CODE_DIR}完成：\n{stringBuilder}");
 			AssetDatabase.Refresh();
+			return true;
 		}
 	}
 }
