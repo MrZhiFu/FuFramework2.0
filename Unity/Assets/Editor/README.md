@@ -10,7 +10,7 @@ Editor/
 ├── Unity.Editor.asmdef             # 程序集定义（引用 YooAsset / HybridCLR / AOT，仅 Editor）
 └── FuFramework/                    # 框架编辑器工具
     ├── Common/
-    │   ├── Build/                  # 打包工具统一目录：各平台出包与资源包/一键热更链（BuildProductHelper）、热更 DLL 与 AOT 元数据复制（BuildHotfixHelper）、WebGL + HybridCLR 命令行（BuildWebGLToolsWithHybridCLR）
+    │   ├── Build/                  # 打包工具统一目录：各平台出包与资源包/一键热更链（BuildProductHelper）、热更 DLL 与 AOT 元数据复制（BuildHotfixHelper）
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
     │   ├── Misc/                   # 杂项：打开目录、删除本地数据、启动 HttpCDN、批处理 / 可执行文件执行

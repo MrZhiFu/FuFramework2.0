@@ -134,16 +134,6 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		public const int BUILD_ASMDEF_MARK_RUNTIME_ONLY = BUILD_ASMDEF_BASE + 1;
 
-		/// <summary>
-		/// 构建 WebGL 工具段基准值（WebGL 构建辅助工具）。
-		/// </summary>
-		private const int BUILD_WEBGL_TOOLS_BASE = 450;
-
-		/// <summary>
-		/// 输出 WebGL 平台的 HybridCLR il2cpp 目录设置命令行。
-		/// </summary>
-		public const int BUILD_WEBGL_HYBRIDCLR_COMMAND = BUILD_WEBGL_TOOLS_BASE + 0;
-
 		#endregion
 
 		#region 目录
