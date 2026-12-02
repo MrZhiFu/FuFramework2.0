@@ -16,10 +16,11 @@
 | [02 · PlayerSettings 裁剪与编译配置](02-PlayerSettings裁剪与编译配置.md) | 两个开关 | Managed Stripping Level 五档、IL2CPP Compiler Configuration 三档、反射误删风险 |
 | [03 · link.xml 与 AOT 泛型](03-link.xml与AOT泛型.md) | 两种保命名单 | 保留单 vs 生产单、AOTGenericReferences 三区块、手补名单由来 |
 | [04 · 打包配置与排障](04-打包配置与排障.md) | 定案与速查 | HybridCLRSettings 配置项、14 包对照实验、排障表、遗留核查项 |
+| [05 · APK 里的原生世界](05-IL2CPP产物与执行模型.md) | IL2CPP 产物与执行模型 | libil2cpp.so / libunity.so / global-metadata、是否虚拟机、热更解释执行、Development 包体积实测 |
 
 ## 使用建议
 
-- **学习路线**：01（先建立"哪些目录装了什么、谁消费谁"的地图）→ 02（两个 Player Settings 开关各管什么）→ 03（两种名单各防哪种崩溃）→ 04（项目定案与排障表）。
+- **学习路线**：01（先建立"哪些目录装了什么、谁消费谁"的地图）→ 02（两个 Player Settings 开关各管什么）→ 03（两种名单各防哪种崩溃）→ 04（项目定案与排障表）→ 05（APK 里各文件是什么、包为什么大）。
 - **每篇内嵌自测题**：先做题，再对答案；答错回到对应小节重读。
 - **排障直接查 04 篇速查表**：真机启动崩 `MissingMethodException` / `TypeLoadException` / `ExecutionEngineException` 时，按症状对表处理。
 
@@ -37,3 +38,4 @@
 - **裁剪池 = `AssembliesPostIl2CppStrip/{target}`**（打包时 Unity 裁剪后的 AOT 程序集全量快照）。
 - **保留单 = link.xml**（"别删哪些"）；**生产单 = AOTGenericReferences.cs 的 PatchedAOTAssemblyList**（"补哪些元数据"）。
 - **化石 = 程序集结构变更后残留在只增不删目录里的旧产物**（如 2026-04 旧结构的 `FuFramework.*.Runtime.dll`）。
+- **原生三层 = `libunity.so`（引擎）+ `libil2cpp.so`（IL2CPP 运行时与 AOT 代码）+ `global-metadata.dat`（类型信息）**，见 05 篇。
