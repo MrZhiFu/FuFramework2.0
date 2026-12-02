@@ -90,6 +90,16 @@ namespace FuFramework.Core.Editor
 		public const int BUILD_PRODUCT_XCODE_RELEASE = BUILD_PRODUCT_BASE + 7;
 
 		/// <summary>
+		/// 重建 YooAsset 资源包。
+		/// </summary>
+		public const int BUILD_PRODUCT_RESOURCE_BUNDLE = BUILD_PRODUCT_BASE + 8;
+
+		/// <summary>
+		/// 一键热更链打包 Android Development APK（编译热更 → 复制 → 资源包 → APK）。
+		/// </summary>
+		public const int BUILD_PRODUCT_ANDROID_DEV_FULL = BUILD_PRODUCT_BASE + 9;
+
+		/// <summary>
 		/// 构建热更段基准值（热更代码 DLL 处理）。
 		/// </summary>
 		private const int BUILD_HOTFIX_BASE = 300;
@@ -103,6 +113,11 @@ namespace FuFramework.Core.Editor
 		/// 复制 AOT 代码 DLL 到 Assets/Bundles/AOTCode。
 		/// </summary>
 		public const int BUILD_HOTFIX_COPY_AOT_CODE = BUILD_HOTFIX_BASE + 1;
+
+		/// <summary>
+		/// 编译热更 DLL 并复制产物（CompileDll + 两个 Copy 的合并入口）。
+		/// </summary>
+		public const int BUILD_HOTFIX_COMPILE_AND_COPY = BUILD_HOTFIX_BASE + 2;
 
 		/// <summary>
 		/// 构建程序集标记段基准值（HotFix.asmdef 编辑器兼容标记）。

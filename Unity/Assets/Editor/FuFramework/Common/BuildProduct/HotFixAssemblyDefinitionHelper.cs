@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEditorInternal;
@@ -10,6 +10,9 @@ namespace FuFramework.Core.Editor
 	/// 热更程序集定义文件帮助类。
 	/// 功能：
 	///     1. 用于修改指定路径的程序集定义文件(.asmdef)，勾选/取消在排除平台中添加Editor平台，即标记/取消该程序集仅在非Editor环境(运行时)下使用。
+	/// 说明：
+	///     打 Player 包与按 Player 规则编译热更 DLL（CompileDll）前必须先标记、结束后恢复——
+	///     否则热更程序集在编辑器环境编译，会混入 UNITY_EDITOR 专属代码（见 BuildProductHelper / BuildHotfixHelper 的调用点）。
 	/// </summary>
 	public static class HotFixAssemblyDefinitionHelper
 	{
@@ -83,7 +86,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 修改指定路径的程序集定义文件(.asmdef)，勾选在排除平台中添加Editor平台，即标记该程序集仅在非Editor环境(运行时)下使用。
 		/// </summary>
-		/// <param name="path"></param>
+		/// <param name="path">程序集定义文件路径</param>
 		internal static void AddEditorInExcludePlatforms(string path)
 		{
 			var assemblyDefinitionAsset = AssetDatabase.LoadAssetAtPath<AssemblyDefinitionAsset>(path);
@@ -100,7 +103,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// Editor指定路径的程序集定义文件(.asmdef)，取消勾选在排除平台中的Editor平台，即标记该程序集在Editor环境下也可使用。
 		/// </summary>
-		/// <param name="path"></param>
+		/// <param name="path">程序集定义文件路径</param>
 		internal static void RemoveEditorInExcludePlatforms(string path)
 		{
 			var assemblyDefinitionAsset = AssetDatabase.LoadAssetAtPath<AssemblyDefinitionAsset>(path);
