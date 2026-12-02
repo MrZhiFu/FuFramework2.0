@@ -1,10 +1,10 @@
 {
     "FileVersion": 1,
     "PackageName": "DefaultPackage",
-    "PackageVersion": "2026-12-03-0050",
+    "PackageVersion": "2026-12-03-0122",
     "Entries": [
         {
-            "BundleGuid": "0f4e01738efd5be040e9be9edc379c22",
+            "BundleGuid": "f64eaba9edd69f6b0dd3d668e74e2eec",
             "FileName": "defaultpackage_assets_bundles_aotcode.bundle"
         },
         {
