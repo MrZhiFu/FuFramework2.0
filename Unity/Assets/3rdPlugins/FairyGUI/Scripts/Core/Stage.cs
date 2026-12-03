@@ -1208,7 +1208,12 @@ namespace FairyGUI
 #endif
                             clickTarget.BubbleEvent("onRightClick", touch.evt);
                         else
+                        {
+#if UNITY_EDITOR
+                            ClickPathLogger.Log(clickTarget);
+#endif
                             clickTarget.BubbleEvent("onClick", touch.evt);
+                        }
                     }
 
                     touch.button = -1;
