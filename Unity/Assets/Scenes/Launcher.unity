@@ -173,20 +173,15 @@ MonoBehaviour:
   m_runInBackground: 1
   m_neverSleep: 1
   m_openGuide: 1
-  m_playMode: 2
+  m_playModeOverride: 0
   m_defaultPackageName: DefaultPackage
   m_downloadingMaxNum: 10
   m_failedTryAgainNum: 3
   m_asyncSystemMaxSlicePerFrame: 30
-  m_resCdnRootURL: http://localhost:8080/CDN/
   m_enableAutoSave: 1
   m_autoSaveInterval: 300
   m_enableEncrypt: 0
   m_encryptKey: FuFrameworkStorageKey
-  m_environment: 0
-  m_localServerUrl: http://127.0.0.1:28080
-  m_testServerUrl: 
-  m_releaseServerUrl: 
 --- !u!114 &7148938655606090475
 MonoBehaviour:
   m_ObjectHideFlags: 0

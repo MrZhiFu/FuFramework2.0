@@ -7,7 +7,8 @@ namespace AOT.Framework.ModuleSetting.Runtime
 {
 	/// <summary>
 	/// 游戏全局配置（单例，挂载首个初始化场景并 DontDestroyOnLoad）：游戏基本设置（帧率/速度/后台运行/
-	/// 禁止休眠）、资源系统配置（YooAsset 运行模式/下载参数/CDN）、本地存储配置（自动保存/加密），
+	/// 禁止休眠）、资源系统配置（YooAsset 运行模式/下载参数）、本地存储配置（自动保存/加密）；
+	/// 随环境变化的环境/服务器地址/CDN 从 Resources 下的 <see cref="GameSettingConfig"/> 资产读取；
 	/// 并提供游戏暂停/恢复/速度重置。
 	/// </summary>
 	public class GameSetting : MonoBehaviour
@@ -16,6 +17,15 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// 单例实例。
 		/// </summary>
 		public static GameSetting Instance { get; private set; }
+
+		#region 运行时配置
+
+		/// <summary>
+		/// 运行时配置（环境/服务器地址/CDN），在 <see cref="Awake"/> 中经 Resources 加载，不参与序列化。
+		/// </summary>
+		private GameSettingConfig m_config;
+
+		#endregion
 
 		#region 游戏基本设置
 
@@ -49,9 +59,10 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		#region 资源系统配置
 
 		/// <summary>
-		/// 资源运行模式。
+		/// 资源运行模式覆盖（特殊调试用）。
+		/// <see cref="EPlayMode.None"/> 表示按平台自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、其余 HostPlay。
 		/// </summary>
-		[SerializeField] private EPlayMode m_playMode = EPlayMode.EditorSimulateMode;
+		[SerializeField] private EPlayMode m_playModeOverride = EPlayMode.None;
 
 		/// <summary>
 		/// 默认资源包名称。
@@ -72,11 +83,6 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// YooAsset 异步系统每帧最大时间切片（毫秒）。
 		/// </summary>
 		[SerializeField] private int m_asyncSystemMaxSlicePerFrame = 30;
-
-		/// <summary>
-		/// 资源 CDN 根地址。
-		/// </summary>
-		[SerializeField] private string m_resCdnRootURL = "http://localhost:8080/CDN/";
 
 		#endregion
 
@@ -105,27 +111,6 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		#endregion
 
 		#region 服务器配置
-
-		/// <summary>
-		/// 当前运行环境。决定 <see cref="ServerUrl"/> 取哪个地址。
-		/// </summary>
-		[SerializeField] private EEnvironment m_environment = EEnvironment.Local;
-
-		/// <summary>
-		/// 本地调试服地址（编辑器与同一台 PC 上的模拟器实测用）。
-		/// 真机连本机时，要么用 adb reverse 把设备端口映射回来，要么改成本机局域网 IP。
-		/// </summary>
-		[SerializeField] private string m_localServerUrl = "http://127.0.0.1:28080";
-
-		/// <summary>
-		/// 测试服地址。
-		/// </summary>
-		[SerializeField] private string m_testServerUrl = "";
-
-		/// <summary>
-		/// 正式服地址。
-		/// </summary>
-		[SerializeField] private string m_releaseServerUrl = "";
 
 		/// <summary>
 		/// 是否已就"服务器地址未配置"报过错，避免每次取地址都刷一条日志。
@@ -205,9 +190,24 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		#region 资源系统配置属性
 
 		/// <summary>
-		/// 资源运行模式。
+		/// 资源运行模式：优先使用 Inspector 的覆盖值，未覆盖时按平台自动选择。
 		/// </summary>
-		public EPlayMode PlayMode => m_playMode;
+		public EPlayMode PlayMode
+		{
+			get
+			{
+				if (m_playModeOverride != EPlayMode.None) return m_playModeOverride;
+#if UNITY_EDITOR
+				return EPlayMode.EditorSimulateMode;
+#elif UNITY_WEBGL
+				return EPlayMode.WebPlayMode;
+#else
+				// 与项目既有出包方式一致：设备读 StreamingAssets 内置资源（构建资源包时已拷入），不依赖 CDN。
+				// 需要联机热更（HostPlay）时通过 PlayModeOverride 临时切换。
+				return EPlayMode.OfflinePlayMode;
+#endif
+			}
+		}
 
 		/// <summary>
 		/// 默认资源包名称。
@@ -230,9 +230,9 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public int AsyncSystemMaxSlicePerFrame => m_asyncSystemMaxSlicePerFrame;
 
 		/// <summary>
-		/// 资源 CDN 根地址。
+		/// 资源 CDN 根地址（来自运行时配置，未加载时为空串）。
 		/// </summary>
-		public string ResCdnRootRootURL => m_resCdnRootURL;
+		public string ResCdnRootRootURL => m_config != null ? m_config.ResCdnRootUrl : string.Empty;
 
 		#endregion
 
@@ -263,57 +263,51 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		#region 服务器配置属性
 
 		/// <summary>
-		/// 当前运行环境。
+		/// 当前运行环境（来自运行时配置，未加载时为 Local）。
 		/// </summary>
-		public EEnvironment Environment => m_environment;
+		public EEnvironment Environment => m_config != null ? m_config.Environment : EEnvironment.Local;
 
 		/// <summary>
 		/// 当前环境对应的服务器根地址（不含末尾斜杠）。
-		/// 测试/正式地址留空时：编辑器与 Development 构建回落到本地地址（方便调试）；
+		/// 配置地址为空时：编辑器与 Development 构建回落到本地配置的地址（方便调试）；
 		/// 正式包不回落到本地，返回空串并报错——避免正式包静默连 127.0.0.1 导致"全员登录失败且看不出原因"。
 		/// </summary>
 		public string ServerUrl
 		{
 			get
 			{
-				switch (m_environment)
+				var url = m_config != null ? m_config.ServerUrl : string.Empty;
+				if (!string.IsNullOrEmpty(url)) return url;
+
+				// 编辑器与 Development 构建：回落到本地配置的地址，调试时只填一个地址就够
+				if (Application.isEditor || UnityEngine.Debug.isDebugBuild)
 				{
-					case EEnvironment.Test:
-						return ResolveServerUrl(m_testServerUrl, EEnvironment.Test);
-					case EEnvironment.Release:
-						return ResolveServerUrl(m_releaseServerUrl, EEnvironment.Release);
-					default:
-						return m_localServerUrl;
+					return GetLocalConfigServerUrl();
 				}
+
+				// 正式包：绝不回落，只报一次错
+				if (!m_warnedMissingServerUrl)
+				{
+					m_warnedMissingServerUrl = true;
+					FuLogger.LogError($"{Environment} 环境未配置服务器地址，正式包不会回落到本地地址，请在 Resources/GameSetting 下的配置资产中填写。");
+				}
+				return string.Empty;
 			}
 		}
 
 		/// <summary>
-		/// 解析某个环境的服务器地址。
+		/// 取本地配置的服务器地址，供编辑器与 Development 构建回落使用。
 		/// </summary>
-		/// <param name="configuredUrl">该环境配置的地址，可能为空</param>
-		/// <param name="environment">环境，仅用于日志</param>
-		/// <returns>可用地址；正式包未配置时返回空串</returns>
-		private string ResolveServerUrl(string configuredUrl, EEnvironment environment)
+		/// <returns>本地配置的服务器地址；本地配置缺失时返回空串</returns>
+		private string GetLocalConfigServerUrl()
 		{
-			if (!string.IsNullOrEmpty(configuredUrl))
+			if (m_config != null && m_config.Environment == EEnvironment.Local)
 			{
-				return configuredUrl;
+				return m_config.ServerUrl;
 			}
 
-			// 编辑器与 Development 构建：回落到本地地址，调试时只填一个地址就够
-			if (Application.isEditor || UnityEngine.Debug.isDebugBuild)
-			{
-				return m_localServerUrl;
-			}
-
-			// 正式包：绝不回落，只报一次错
-			if (!m_warnedMissingServerUrl)
-			{
-				m_warnedMissingServerUrl = true;
-				FuLogger.LogError($"{environment} 环境未配置服务器地址，正式包不会回落到本地地址，请先在 GameSetting 面板填写。");
-			}
-			return string.Empty;
+			var localConfig = Resources.Load<GameSettingConfig>("GameSetting/GameSettingConfig_Local");
+			return localConfig != null ? localConfig.ServerUrl : string.Empty;
 		}
 
 		#endregion
@@ -331,10 +325,42 @@ namespace AOT.Framework.ModuleSetting.Runtime
 			Instance = this;
 			DontDestroyOnLoad(gameObject);
 
+			LoadConfig();
+
 			Time.timeScale              = m_gameSpeed;
 			Screen.sleepTimeout         = m_neverSleep ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
 			Application.targetFrameRate = m_frameRate;
 			Application.runInBackground = m_runInBackground;
+		}
+
+		/// <summary>
+		/// 加载运行时配置：按构建宏选择 Release / Test / Local 变体，缺失时回落到 Local。
+		/// YooAsset 尚未初始化，只能用 Resources.Load。
+		/// </summary>
+		private void LoadConfig()
+		{
+#if BUILD_ENV_RELEASE
+			const string configVariant = "Release";
+#elif BUILD_ENV_TEST
+			const string configVariant = "Test";
+#else
+			const string configVariant = "Local";
+#endif
+			m_config = Resources.Load<GameSettingConfig>($"GameSetting/GameSettingConfig_{configVariant}");
+			if (m_config == null)
+			{
+				FuLogger.LogError($"GameSetting 配置缺失：Resources/GameSetting/GameSettingConfig_{configVariant}，将尝试回落到 Local 配置。");
+				m_config = Resources.Load<GameSettingConfig>("GameSetting/GameSettingConfig_Local");
+			}
+
+			if (m_config != null)
+			{
+				FuLogger.LogInfo($"GameSetting 配置：{configVariant}，环境={m_config.Environment}，服务器={m_config.ServerUrl}");
+			}
+			else
+			{
+				FuLogger.LogError("GameSetting 配置缺失：Local 配置也未找到（路径：Resources/GameSetting/GameSettingConfig_Local）。");
+			}
 		}
 
 		#endregion

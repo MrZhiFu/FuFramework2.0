@@ -12,6 +12,7 @@ AOT（Ahead-of-Time）是游戏随包体预编译的代码，负责**极简启�
 AOT/
 ├── Launcher.cs              # AOT 入口 MonoBehaviour（挂载到首个场景 GameObject，启动流程）
 ├── GameSetting.cs           # 游戏全局配置（帧率、速度、资源模式、存储加密等），挂载到 Launcher 同一 GameObject
+├── GameSettingConfig.cs     # 随环境变化的配置资产（环境、服务器地址、CDN），运行时经 Resources 加载
 ├── AOT.asmdef               # AOT 程序集定义
 ├── Launch/                  # 启动流程
 │   ├── LaunchView.cs         # AOT 加载界面（实现 ILaunchView）—— 自包含 FairyGUI 包
@@ -29,13 +30,43 @@ AOT/
 
 ## 3. GameSetting（游戏全局配置）
 
-`GameSetting` 是挂载在 Launcher 同一 GameObject 上的 MonoBehaviour 单例，将所有运行时配置集中到一处，在 Inspector 中统一编辑。
+`GameSetting` 是挂载在 Launcher 同一 GameObject 上的 MonoBehaviour 单例，在 Inspector 中统一编辑。**随环境变化**的配置（运行环境、服务器地址、资源 CDN）不放在这里，而是拆分到独立的 `GameSettingConfig` 资产中。
 
 | 配置分组 | 主要字段 |
 |----------|----------|
 | 游戏基本设置 | 帧率（`FrameRate`）、游戏速度（`GameSpeed`）、后台运行、禁止休眠、是否开启引导 |
-| 资源系统配置 | YooAsset 运行模式（`PlayMode`）、默认包名、下载并发数、失败重试、CDN 地址 |
+| 资源系统配置 | 资源运行模式覆盖（`PlayMode`）、默认包名、下载并发数、失败重试 |
 | 本地数据存储配置 | 自动保存开关/间隔、加密开关/密钥 |
+
+### 3.1 环境配置（GameSettingConfig）
+
+`GameSettingConfig` 是 `ScriptableObject`，一份资产对应一个环境，放在 `Assets/Resources/GameSetting/` 下：
+
+- `GameSettingConfig_Local.asset` —— 本地/编辑器调试环境
+- `GameSettingConfig_Test.asset` —— 测试环境
+- `GameSettingConfig_Release.asset` —— 正式环境
+
+每份资产含运行环境（`Environment`）、服务器根地址（`ServerUrl`）、资源 CDN 根地址（`ResCdnRootUrl`）。因 `GameSetting` 在 YooAsset 初始化之前读取，配置一律经 `Resources.Load` 加载。
+
+`GameSetting` 在 `Awake` 中按构建宏选择变体加载：
+
+| 构建条件 | 加载的配置 |
+|----------|------------|
+| 定义 `BUILD_ENV_RELEASE`（Release 包） | `GameSettingConfig_Release` |
+| 定义 `BUILD_ENV_TEST`（Debug 包） | `GameSettingConfig_Test` |
+| 未定义上述宏（编辑器） | `GameSettingConfig_Local` |
+
+配置缺失时记录错误并回落到 `GameSettingConfig_Local`。`ServerUrl` 在配置地址为空时，编辑器与 Development 构建回落本地配置；正式包不回落并报错。
+
+### 3.2 资源运行模式（PlayMode）
+
+`PlayMode` 优先取 Inspector 的覆盖值（`m_playModeOverride`，`None` 表示不覆盖），未覆盖时按平台自动选择：
+
+| 平台 | 运行模式 |
+|------|----------|
+| 编辑器（`UNITY_EDITOR`） | `EditorSimulateMode` |
+| WebGL（`UNITY_WEBGL`） | `WebPlayMode` |
+| 其余平台 | `HostPlayMode` |
 
 通过 `GameSetting.Instance` 全局访问，AOT 和 Hotfix 均可使用。
 
