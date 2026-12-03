@@ -92,6 +92,6 @@ native 构建默认走 `OfflinePlayMode`；需要联机热更时通过 `m_playMo
 
 ## 7. 跨程序集共享
 
-- **`LaunchAssetHelper.YooAssetInitialized`**：AOT 写入、Hotfix 读取，防止 YooAsset 二次初始化
+- **默认包初始化**：`LaunchAssetHelper` 在 AOT 阶段创建并初始化默认包，热更侧 `AssetModule` 直接复用（不重复初始化）
 - **`ILaunchView`**：定义在 AOT，供 HotfixLauncher 通过接口调用 `SetTip`/`Close`，保证契约解耦
 - **`GameSetting.Instance`**：AOT 侧 MonoBehaviour 单例，Hotfix 通过 AOT 引用直接访问

@@ -5,6 +5,7 @@
 Launch 是 AOT 入口之后的第一阶段，负责**线性异步启动流程**：显示加载界面 → 初始化 YooAsset 资源包 → 检查远端更新 → 下载资源 → 加载 Hotfix 程序集 → 反射进入热更。
 
 采用极简的**静态类 + async/await** 模式（非 Procedure 状态机），仅一个 `LaunchProcess` 编排全部步骤。
+资源链路的每一步都有**最大尝试次数**；耗尽后弹出启动失败对话框（重试/退出），不再无限重试。
 
 ## 2. 目录结构
 
@@ -28,16 +29,16 @@ Launcher.Start()
     └── LaunchProcess.RunAsync()
             │
             ├── LaunchView.CreateAsync()           // 显示加载界面
-            ├── ReqRemoteUpdateConfigWithRetry()       // 联机模式：获取远端 RemoteUpdateConfig.json
+            ├── ReqRemoteUpdateConfigAsync()       // 联机/Web：获取远端 RemoteUpdateConfig.json（最多 3 次）
             │     ├─ 强更 → 弹窗打开 App 下载链接 → 中止
             │     └─ 非强更 → 继续
-            ├── LaunchAssetHelper.InitPackageAsync() // 初始化 YooAsset 资源包
-            ├── RequestVersionAsync()                   // 获取资源版本号（失败重试）
-            ├── UpdateManifestAsync()                   // 更新资源清单（失败重试）
-            ├── CreateAndDownloadAsync()                     // 联机模式：下载资源（失败重试）
-            └── LoadHotfixAndHandoffAsync()                  // 加载 AOT 元数据 + Hotfix.dll → 反射进入热更
+            ├── LaunchAssetHelper.InitPackageAsync() // 初始化 YooAsset 资源包（失败即中止）
+            ├── RequestVersionWithRetryAsync()       // 获取资源版本号（最多 3 次，单次 15 秒）
+            ├── UpdateManifestWithRetryAsync()       // 更新资源清单（最多 3 次，单次 15 秒）
+            ├── CreateAndDownloadAsync()             // 联机模式：下载资源（最多 3 次）
+            └── LoadHotfixAndHandoffAsync()          // 加载 AOT 元数据 + Hotfix.dll → 反射进入热更
                     │
-                    └── 进入热更逻辑...
+                    └── 任一步失败 → ShowStartupErrorAsync（重试 / 退出）
 ```
 
 ## 4. 核心类说明
@@ -48,13 +49,16 @@ Launcher.Start()
 
 | 方法 | 说明 |
 |------|------|
-| `RunAsync(ILaunchView)` | 总入口，按顺序执行全部启动步骤 |
-| `ReqRemoteUpdateConfigWithRetry()` | 向 CDN 获取 `RemoteUpdateConfig.json`，失败自动重试 |
-| `CreateAndDownloadAsync(updateConfig)` | 创建 YooAsset 下载器并下载，失败自动重试 |
-| `LoadHotfixAndHandoffAsync()` | 加载 AOT 元数据 + Hotfix.dll，完成后反射调用 HotfixLauncher |
+| `RunAsync()` | 总入口：创建加载界面后循环执行 `RunStartupOnceAsync`，失败时弹窗等待重试/退出 |
+| `RunStartupOnceAsync()` | 执行一次完整资源链路；成功移交热更返回 null，失败返回错误详情 |
+| `ReqRemoteUpdateConfigAsync()` | 向 CDN 获取 `RemoteUpdateConfig.json`，最多 3 次 |
+| `RequestVersionWithRetryAsync()` / `UpdateManifestWithRetryAsync()` | 版本/清单请求，各最多 3 次、单次 15 秒超时 |
+| `CreateAndDownloadAsync(updateConfig)` | 创建 YooAsset 下载器并下载，最多 3 次 |
+| `LoadHotfixAndHandoffAsync()` | 加载 AOT 元数据 + Hotfix.dll，返回是否成功移交 |
 | `EnterHotfixAsync()` | 反射查找 Hotfix 程序集并调用 `HotfixLauncher.MainAsync()` |
+| `ShowStartupErrorAsync(detail)` | 弹启动失败对话框，返回 true=重试、false=退出 |
 
-强更判断逻辑在 `RunAsync` 中：若 `RemoteUpdateConfig.ForceUpdate == true`，弹出更新对话框并中止后续流程。
+强更判断逻辑在 `RunStartupOnceAsync` 中：若 `RemoteUpdateConfig.ForceUpdate == true`，弹出更新对话框并中止后续流程。
 
 ### 4.2 LaunchAssetHelper
 
@@ -62,14 +66,15 @@ Launcher.Start()
 
 | 方法 | 说明 |
 |------|------|
-| `InitPackageAsync()` | 初始化资源包（编辑器/离线模式，参数从 `GameSetting.Instance` 读取） |
-| `InitPackageAsync(url, backupUrl)` | 初始化资源包（联机模式，指定 CDN 地址） |
-| `RequestVersionAsync()` | 请求资源包最新版本号（带重试） |
-| `UpdateManifestAsync(version)` | 更新资源清单（带重试） |
+| `InitPackageAsync()` | 初始化资源包（编辑器/离线模式，参数从 `GameSetting.Instance` 读取），返回是否成功 |
+| `InitPackageAsync(url, backupUrl)` | 初始化资源包（联机模式，指定 CDN 地址），返回是否成功 |
+| `RequestVersionAsync(timeoutSeconds)` | 请求资源包最新版本号；失败返回 null |
+| `UpdateManifestAsync(version, timeoutSeconds)` | 更新资源清单；失败返回 false |
 | `CreateDownloader()` | 创建资源下载器 |
-| `LoadRawFileBytesAsync(path)` | 加载原始文件（用于 AOT 元数据和 Hotfix.dll） |
+| `LoadDllBytesAsync(path)` | 加载原始文件（用于 AOT 元数据和 Hotfix.dll） |
+| `LastError` | 最近一次失败原因，供启动流程展示 |
 
-初始化完成后设置静态属性 `YooAssetInitialized = true`，供热更侧 `AssetModule` 读取，跳过重复初始化。
+初始化成功后 AOT 内部置位 `s_yooAssetInitialized`，防止重复调用 `YooAssets.Initialize()`；热更侧 `AssetModule` 直接复用 AOT 已创建的默认包，不再次初始化。
 
 ### 4.3 LaunchView
 
@@ -80,6 +85,7 @@ Launcher.Start()
 | `SetTip(text)` | 设置提示文本 |
 | `SetProgress(progress, text)` | 更新进度条 |
 | `ShowUpdateDialog(msg, onConfirm)` | 弹出更新确认/强更对话框 |
+| `ShowStartupError(message, onRetry, onQuit)` | 启动失败对话框：按钮=重试，正文链接=退出 |
 | `SetNeedUpgrade(need)` | 设置是否需要升级 |
 | `SetDownloading(downloading)` | 设置是否正在下载 |
 | `Close()` | 关闭加载界面 |
@@ -106,7 +112,7 @@ Launcher.Start()
 ```
 AOT 侧                          Hotfix 侧
 ────────                        ─────────
-LaunchAssetHelper ──写入────→  AssetModule 读取 YooAssetInitialized（跳过重复初始化）
+LaunchAssetHelper ──创建────→  AssetModule 复用已初始化的默认包（不重复初始化）
 ILaunchView       ──接口────→  HotfixLauncher.MainAsync(ILaunchView)
 GameSetting.Instance  ──引用────→  Hotfix 所有模块通过实例访问
 ```

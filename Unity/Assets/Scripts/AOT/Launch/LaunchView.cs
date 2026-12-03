@@ -15,6 +15,11 @@ namespace AOT.Launch
 	public sealed class LaunchView : ILaunchView
 	{
 		/// <summary>
+		/// 启动失败对话框中“退出”链接的 href 标识。
+		/// </summary>
+		private const string QUIT_LINK_TOKEN = "quit";
+
+		/// <summary>
 		/// 资源加载UI界面。
 		/// </summary>
 		private WinLauncher m_winLauncher;
@@ -122,6 +127,29 @@ namespace AOT.Launch
 				if (ctx.data != null) UtilityAOT.Application.OpenURL(ctx.data.ToString());
 			});
 			m_onConfirm = onConfirm;
+		}
+
+		/// <summary>
+		/// 显示启动失败对话框：按钮为重试，正文中的退出链接结束游戏。
+		/// </summary>
+		/// <param name="message">已本地化的失败信息。</param>
+		/// <param name="onRetry">点击重试的回调。</param>
+		/// <param name="onQuit">点击退出的回调。</param>
+		public void ShowStartupError(string message, Action onRetry, Action onQuit)
+		{
+			SetNeedUpgrade(true);
+			SetDownloading(false);
+
+			// 错误文本可能含 XML 标签字符，转成全角避免被富文本框当作标签吞掉。
+			var safeMessage = message.Replace('<', '＜').Replace('>', '＞');
+			m_winLauncher.btnOk.title     = LaunchLocalization.GetL10nText(LaunchL10nKey.aot_startup_retry_btn);
+			m_winLauncher.txtContent.text = $"{safeMessage}\n\n<a href='{QUIT_LINK_TOKEN}'>{LaunchLocalization.GetL10nText(LaunchL10nKey.aot_startup_quit_btn)}</a>";
+			m_winLauncher.txtContent.onClick.Set(ctx =>
+			{
+				if (ctx.data != null && ctx.data.ToString() == QUIT_LINK_TOKEN)
+					onQuit?.Invoke();
+			});
+			m_onConfirm = onRetry;
 		}
 
 		/// <summary>

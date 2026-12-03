@@ -59,6 +59,21 @@ namespace AOT.Launch.Localization
         public const string aot_res_loading_init_res = "aot_res_loading_init_res";
 
         /// <summary>
+        /// 启动失败，请检查网络或服务器配置。错误：{0}
+        /// </summary>
+        public const string aot_startup_error = "aot_startup_error";
+
+        /// <summary>
+        /// 退出游戏
+        /// </summary>
+        public const string aot_startup_quit_btn = "aot_startup_quit_btn";
+
+        /// <summary>
+        /// 重试
+        /// </summary>
+        public const string aot_startup_retry_btn = "aot_startup_retry_btn";
+
+        /// <summary>
         /// 更新
         /// </summary>
         public const string aot_update_dialog_ok_btn = "aot_update_dialog_ok_btn";

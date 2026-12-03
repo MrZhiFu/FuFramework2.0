@@ -3,8 +3,8 @@
 | 功能 | 路径 |
 |---|---|
 | 入口 MonoBehaviour | `Unity/Assets/Scripts/AOT/Launcher.cs` |
-| 启动流程编排 | `AOT/Launch/LaunchProcess.cs` |
-| 启动界面 | `AOT/Launch/LaunchView.cs`、`ILaunchView.cs` |
+| 启动流程编排 | `AOT/Launch/LaunchProcess.cs`（有界重试 + 失败重试/退出） |
+| 启动界面 | `AOT/Launch/LaunchView.cs`、`ILaunchView.cs`（含启动失败对话框） |
 | 启动资源加载 | `AOT/Launch/LaunchAssetHelper.cs` |
 | 更新配置 | `AOT/Launch/UpdateConfig/` |
 | AOT 本地化（进度条文本） | `AOT/Launch/Localization/LaunchLocalization.cs` |

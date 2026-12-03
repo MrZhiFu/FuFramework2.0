@@ -43,6 +43,14 @@ namespace AOT.Launch
 		void ShowUpdateDialog(string content, Action onConfirm);
 
 		/// <summary>
+		/// 显示启动失败对话框：确认按钮触发重试，正文中的退出链接触发退出。
+		/// </summary>
+		/// <param name="message">已本地化的失败信息。</param>
+		/// <param name="onRetry">点击重试的回调。</param>
+		/// <param name="onQuit">点击退出的回调。</param>
+		void ShowStartupError(string message, Action onRetry, Action onQuit);
+
+		/// <summary>
 		/// 关闭热更资源加载界面。
 		/// </summary>
 		void Close();

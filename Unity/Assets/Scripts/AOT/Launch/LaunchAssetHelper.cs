@@ -10,7 +10,7 @@ namespace AOT.Launch
 {
 	/// <summary>
 	/// AOT 资源启动助手：启动期直连 YooAsset 完成初始化包/请求版本/更新清单/创建下载器/加载原始字节，
-	/// 不依赖 AssetModule；YooAssetInitialized 字段供 AOT/Hotfix 共用防二次初始化。
+	/// 不依赖 AssetModule；s_yooAssetInitialized 供 AOT 内部防二次初始化。
 	/// </summary>
 	public static class LaunchAssetHelper
 	{
@@ -35,6 +35,17 @@ namespace AOT.Launch
 		public static EPlayMode PlayMode { get; private set; }
 
 		/// <summary>
+		/// 最近一次资源操作失败的错误信息（成功时为空），供启动流程展示给玩家。
+		/// </summary>
+		public static string LastError { get; private set; }
+
+		/// <summary>
+		/// 记录最近一次失败原因（供启动流程写入非本类的失败信息）。
+		/// </summary>
+		/// <param name="error">错误信息。</param>
+		internal static void SetLastError(string error) => LastError = error;
+
+		/// <summary>
 		/// 默认资源包名称。
 		/// </summary>
 		public static string DefaultPackageName { get; private set; }
@@ -49,10 +60,11 @@ namespace AOT.Launch
 		/// 初始化 YooAsset 与默认资源包。
 		/// <param name="url"> 远端资源服务器地址。</param>
 		/// <param name="backupUrl"> 备用资源服务器地址。</param>
-		/// <returns>初始化操作结果。</returns>
+		/// <returns>是否初始化成功；失败原因见 <see cref="LastError"/>。</returns>
 		/// </summary>
-		public static async UniTask InitPackageAsync(string url = null, string backupUrl = null)
+		public static async UniTask<bool> InitPackageAsync(string url = null, string backupUrl = null)
 		{
+			LastError           = null;
 			PlayMode            = GameSetting.Instance.PlayMode;
 			DefaultPackageName  = GameSetting.Instance.DefaultPackageName;
 			s_downloadingMaxNum = GameSetting.Instance.DownloadingMaxNum;
@@ -74,22 +86,27 @@ namespace AOT.Launch
 			// 重启场景：包已初始化则跳过重复初始化（YooAsset 会抛 already initialized）。
 			// 版本检查/清单更新/下载等资源热更操作是独立的，不依赖重新初始化包。
 			if (DefaultPackage.InitializeStatus == EOperationStatus.Succeeded)
-				return;
+				return true;
 
 			// 根据运行模式初始化资源包
 			var initOperation = InitByPlayMode(url, backupUrl);
 			if (initOperation == null)
 			{
-				FuLogger.LogError($"未知的资源运行模式: {PlayMode}");
-				return;
+				LastError = $"未知的资源运行模式: {PlayMode}";
+				FuLogger.LogError(LastError);
+				return false;
 			}
 
-			// 返回初始化操作结果。
+			// 等待初始化结果；失败时记录原因并让调用方中止启动。
 			await initOperation;
 			if (initOperation.Status != EOperationStatus.Succeeded)
 			{
-				FuLogger.LogError($"资源包初始化失败: {initOperation.Error}");
+				LastError = string.IsNullOrEmpty(initOperation.Error) ? "资源包初始化失败" : initOperation.Error;
+				FuLogger.LogError($"资源包初始化失败: {LastError}");
+				return false;
 			}
+
+			return true;
 		}
 
 		/// <summary>
@@ -163,21 +180,36 @@ namespace AOT.Launch
 		/// <summary>
 		/// 请求资源版本号，失败返回 null。
 		/// </summary>
-		public static async UniTask<string> RequestVersionAsync()
+		/// <param name="timeoutSeconds">单次请求超时（秒）。</param>
+		/// <returns>资源版本号；失败时返回 null，原因见 <see cref="LastError"/>。</returns>
+		public static async UniTask<string> RequestVersionAsync(int timeoutSeconds)
 		{
-			var reqOperation = DefaultPackage.RequestPackageVersionAsync();
+			LastError = null;
+			var reqOperation = DefaultPackage.RequestPackageVersionAsync(new RequestPackageVersionOptions(true, timeoutSeconds));
 			await reqOperation;
-			return reqOperation.Status == EOperationStatus.Succeeded ? reqOperation.PackageVersion : null;
+			if (reqOperation.Status == EOperationStatus.Succeeded)
+				return reqOperation.PackageVersion;
+
+			LastError = string.IsNullOrEmpty(reqOperation.Error) ? "请求资源版本失败" : reqOperation.Error;
+			return null;
 		}
 
 		/// <summary>
 		/// 更新资源清单，返回是否成功。
 		/// </summary>
-		public static async UniTask<bool> UpdateManifestAsync(string version)
+		/// <param name="version">资源版本号。</param>
+		/// <param name="timeoutSeconds">单次请求超时（秒）。</param>
+		/// <returns>是否成功；失败原因见 <see cref="LastError"/>。</returns>
+		public static async UniTask<bool> UpdateManifestAsync(string version, int timeoutSeconds)
 		{
-			var updateOperation = DefaultPackage.LoadPackageManifestAsync(new LoadPackageManifestOptions(version, 60));
+			LastError = null;
+			var updateOperation = DefaultPackage.LoadPackageManifestAsync(new LoadPackageManifestOptions(version, timeoutSeconds));
 			await updateOperation;
-			return updateOperation.Status == EOperationStatus.Succeeded;
+			if (updateOperation.Status == EOperationStatus.Succeeded)
+				return true;
+
+			LastError = string.IsNullOrEmpty(updateOperation.Error) ? "更新资源清单失败" : updateOperation.Error;
+			return false;
 		}
 
 		/// <summary>
@@ -203,6 +235,7 @@ namespace AOT.Launch
 		/// <returns>加载字节操作；失败时返回 null。</returns>
 		public static UniTask<byte[]> LoadDllBytesAsync(string location)
 		{
+			LastError  = null;
 			var tcs    = new UniTaskCompletionSource<byte[]>();
 			var handle = DefaultPackage.LoadAssetAsync<Object>(location);
 			handle.Completed += h =>
@@ -210,7 +243,8 @@ namespace AOT.Launch
 				// 加载失败：记录错误并以 null 结果完成，避免回调抛异常导致 await 永久挂起。
 				if (h.Status != EOperationStatus.Succeeded)
 				{
-					FuLogger.LogError($"加载原始文件失败: {location}, 错误信息: {h.Error}");
+					LastError = $"加载原始文件失败: {location}, 错误信息: {h.Error}";
+					FuLogger.LogError(LastError);
 					h.Release();
 					DefaultPackage.TryUnloadUnusedAsset(location); // AutoUnloadBundleWhenUnused=false 下仅 Release 不会卸载 bundle
 					tcs.TrySetResult(null);
@@ -221,7 +255,8 @@ namespace AOT.Launch
 				var textAsset = h.GetAssetObject<TextAsset>();
 				if (textAsset == null)
 				{
-					FuLogger.LogError($"加载的资源不是 TextAsset 或为空: {location}");
+					LastError = $"加载的资源不是 TextAsset 或为空: {location}";
+					FuLogger.LogError(LastError);
 					h.Release();
 					DefaultPackage.TryUnloadUnusedAsset(location);
 					tcs.TrySetResult(null);
