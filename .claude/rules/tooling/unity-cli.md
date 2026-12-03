@@ -80,7 +80,7 @@ Tools/UnityCli/unity-cli.exe tool call eval_csharp --json '{"code":"UnityEngine.
 
 ### FairyGUI 自动化（实测套路）
 
-Play 模式下可直接操作 FGUI 界面——官方 `click_ui_element` 走 Input System 虚拟设备，**打不到 FGUI**（FGUI 在 Windows 上读 `Mouse.current`），必须用 `eval_csharp`。
+Play 模式下可直接操作 FGUI 界面——官方 `click_ui_element` 走 UGUI / UI Toolkit / IMGUI 事件，**打不到 FGUI**（FGUI 不是 UGUI 元素），必须用 `eval_csharp`。
 
 ```json
 // 1. 列层级：7 个 UIGroup（SceneUI/MainUI/Normal/Window/Tips/Guide/Loading）
@@ -109,7 +109,7 @@ Play 模式下可直接操作 FGUI 界面——官方 `click_ui_element` 走 Inp
 | 方案 | 结果 |
 |---|---|
 | `Stage.SetCustomInput` | 注入被消费（`_customInput` 变 false），但 `HitTest` 全落空——连全屏背景都不命中 |
-| `input_mouse` / `click_ui_element`（Input System 虚拟设备）| 打不到，双因：项目 `Active Input Handling = Old`（Input System 后端未启用，虚拟设备工具整体失效）且 FGUI 未启用 `FAIRYGUI_INPUT_SYSTEM`（读旧 `Input.mousePosition`） |
+| `click_ui_element`（UGUI / UI Toolkit / IMGUI）| 打不到 FGUI：FGUI 不是 UGUI 元素；且 FGUI 未启用 `FAIRYGUI_INPUT_SYSTEM`，读的是旧 `Input.mousePosition` |
 | 系统 `mouse_event` / `SendInput` | 鼠标**移动**生效（`Input.mousePosition` 随之变化），但**按键事件被过滤**，Unity 检测不到 |
 
 **可行方案**：反射操控 `Stage._touches[0]`，手动走 FGUI 的触摸状态机。`target` 需自己指定（不走 HitTest）。
@@ -164,17 +164,18 @@ tt.GetField("button").SetValue(touch, -1);
 | **热重载** | `hot_reload`、`hot_reload_status` | 需装 Fast Script Reload 包，否则返回 Unavailable |
 | **打包** | `build_player`、`get_build_status` | |
 | UI 验收 | `click_ui_element`、`set_ui_element_value`、`get_ui_element_state`、`find_ui_elements`、`simulate_ui_input` | 按元素路径操作 |
-| 输入模拟 | `input_mouse`、`input_keyboard`、`input_touch`、`input_gamepad` | |
 | 测试 | `run_tests`、`get_test_status` | |
 | 取证 | `capture_screenshot`、`capture_video_start/stop/status` | |
 
 **选择顺序**：`eval_csharp` 一句话能答 → 用它；需要结构化输出 → 专用工具；都不行 → 才写 `[MenuItem]` 探针 + `execute_menu_item`。
 
-CLI 侧 `Tools/UnityCli/unity-cli.exe tool list` 列出全部工具名。
+CLI 侧 `Tools/UnityCli/unity-cli.exe tool list` 列出工具名。
+
+> 实测提醒（2026-12）：`tool list` 与参数校验用的是 **CLI 二进制内置目录**，可能列出 bridge 已删除的工具（如 bridge 移除 Input System 后，`input_mouse` 仍在列表中）；此时调用会被 CLI 先做参数校验。判断工具是否真的存在，以 `unity-cli raw <名字>` 的返回为准——bridge 未实现时返回 `UNKNOWN_COMMAND`。
 
 ### 扩展工具集：在 Unity 侧加，不在 CLI 侧加
 
-`tool list` 的清单**来自 bridge**：CLI 连上编辑器后向 bridge 要工具描述（连不上才回退内置的 154 条）。所以**不需要定制 CLI 二进制**，在 Unity 侧注册即可被 `unity-cli raw <名字>` 调用。
+在 Unity 侧注册的工具可被 `unity-cli raw <名字>` 调用（`tool list` 的展示可能滞后于 bridge 实际清单，见上）。
 
 在 `Unity/Packages/com.akiojin.unity-cli-bridge/Editor/Tools/` 下加：
 
