@@ -410,7 +410,6 @@ namespace UnityCliBridge.Handlers
                 ["essential"] = new List<object>
                 {
                     new { packageId = "com.unity.textmeshpro", name = "TextMeshPro", description = "Advanced text rendering" },
-                    new { packageId = "com.unity.inputsystem", name = "Input System", description = "New input system for Unity" },
                     new { packageId = "com.unity.addressables", name = "Addressables", description = "Asset management system" }
                 },
                 ["rendering"] = new List<object>
