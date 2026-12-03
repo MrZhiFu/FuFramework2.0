@@ -10,8 +10,9 @@ namespace FuFramework.Core.Editor
 	///     3. 同一父菜单下相邻两项 priority 差 >= 11 时，Unity 会自动插入分隔线；各段基准值之间的间隔已保证组与组之间有分隔线。
 	/// 注意：
 	///     新增菜单项时必须先在本类登记常量，再在 MenuItem 中引用，不得直接写数字。
+	///     构建段常量拆分在 Build/FuMenuPriority.Build.cs，本类为 partial 以控制单文件行数。
 	/// </summary>
-	public static class FuMenuPriority
+	public static partial class FuMenuPriority
 	{
 		#region 小游戏
 
@@ -39,100 +40,6 @@ namespace FuFramework.Core.Editor
 		/// 抖音小游戏：关闭。
 		/// </summary>
 		public const int MINI_GAME_DOUYIN_CLOSE = MINI_GAME_BASE + 11;
-
-		#endregion
-
-		#region 构建
-
-		/// <summary>
-		/// 构建产物段基准值（各平台打包）。
-		/// </summary>
-		private const int BUILD_PRODUCT_BASE = 200;
-
-		/// <summary>
-		/// 构建 Windows X64 平台产物。
-		/// </summary>
-		public const int BUILD_PRODUCT_WINDOWS_X64 = BUILD_PRODUCT_BASE + 0;
-
-		/// <summary>
-		/// 构建 MacOS 平台产物。
-		/// </summary>
-		public const int BUILD_PRODUCT_MACOS = BUILD_PRODUCT_BASE + 1;
-
-		/// <summary>
-		/// 构建 Apk 平台产物。
-		/// </summary>
-		public const int BUILD_PRODUCT_APK = BUILD_PRODUCT_BASE + 2;
-
-		/// <summary>
-		/// 构建 AAB 平台产物。
-		/// </summary>
-		public const int BUILD_PRODUCT_AAB = BUILD_PRODUCT_BASE + 3;
-
-		/// <summary>
-		/// 构建 WebGL 平台产物。
-		/// </summary>
-		public const int BUILD_PRODUCT_WEBGL = BUILD_PRODUCT_BASE + 4;
-
-		/// <summary>
-		/// 构建微信小游戏 WebGL 平台产物。
-		/// </summary>
-		public const int BUILD_PRODUCT_WECHAT_MINI_GAME_WEBGL = BUILD_PRODUCT_BASE + 5;
-
-		/// <summary>
-		/// 构建 Xcode 工程（Debug）。
-		/// </summary>
-		public const int BUILD_PRODUCT_XCODE_DEBUG = BUILD_PRODUCT_BASE + 6;
-
-		/// <summary>
-		/// 构建 Xcode 工程（Release）。
-		/// </summary>
-		public const int BUILD_PRODUCT_XCODE_RELEASE = BUILD_PRODUCT_BASE + 7;
-
-		/// <summary>
-		/// 重建 YooAsset 资源包。
-		/// </summary>
-		public const int BUILD_PRODUCT_RESOURCE_BUNDLE = BUILD_PRODUCT_BASE + 8;
-
-		/// <summary>
-		/// 一键热更链打包 Android Development APK（编译热更 → 复制 → 资源包 → APK）。
-		/// </summary>
-		public const int BUILD_PRODUCT_ANDROID_DEV_FULL = BUILD_PRODUCT_BASE + 9;
-
-		/// <summary>
-		/// 构建热更段基准值（热更代码 DLL 处理）。
-		/// </summary>
-		private const int BUILD_HOTFIX_BASE = 300;
-
-		/// <summary>
-		/// 复制热更新代码 DLL 到 Assets/Bundles/Code。
-		/// </summary>
-		public const int BUILD_HOTFIX_COPY_HOTFIX_CODE = BUILD_HOTFIX_BASE + 0;
-
-		/// <summary>
-		/// 复制 AOT 代码 DLL 到 Assets/Bundles/AOTCode。
-		/// </summary>
-		public const int BUILD_HOTFIX_COPY_AOT_CODE = BUILD_HOTFIX_BASE + 1;
-
-		/// <summary>
-		/// 编译热更 DLL 并复制产物（CompileDll + 两个 Copy 的合并入口）。
-		/// </summary>
-		public const int BUILD_HOTFIX_COMPILE_AND_COPY = BUILD_HOTFIX_BASE + 2;
-
-		/// <summary>
-		/// 构建程序集标记段基准值（HotFix.asmdef 编辑器兼容标记）。
-		/// </summary>
-		private const int BUILD_ASMDEF_BASE = 400;
-
-		/// <summary>
-		/// 标记 HotFix.asmdef 程序集在 Editor 环境下也可使用。
-		/// </summary>
-		public const int BUILD_ASMDEF_MARK_EDITOR_AVAILABLE = BUILD_ASMDEF_BASE + 0;
-
-		/// <summary>
-		/// 标记 HotFix.asmdef 程序集仅在非 Editor 环境（运行时）下使用。
-		/// </summary>
-		public const int BUILD_ASMDEF_MARK_RUNTIME_ONLY = BUILD_ASMDEF_BASE + 1;
 
 		#endregion
 

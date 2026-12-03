@@ -10,7 +10,7 @@ Editor/
 ├── Unity.Editor.asmdef             # 程序集定义（引用 YooAsset / HybridCLR / AOT，仅 Editor）
 └── FuFramework/                    # 框架编辑器工具
     ├── Common/
-    │   ├── Build/                  # 打包工具统一目录：各平台出包与资源包/一键热更链（BuildProductHelper）、热更 DLL 与 AOT 元数据复制（BuildHotfixHelper）
+    │   ├── Build/                  # 打包工具统一目录：平台×模式出包管线（BuildProductHelper 按 Core/Player/Resource/Menus/MiniGame 分部）、构建设置资产与窗口（BuildProfile / BuildSettingsWindow）、热更 DLL 与 AOT 元数据复制（BuildHotfixHelper）
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
     │   ├── Misc/                   # 杂项：打开目录、删除本地数据、启动 HttpCDN、批处理 / 可执行文件执行
@@ -35,7 +35,7 @@ Editor/
 | 分组 | 内容 |
 | --- | --- |
 | MiniGame | 微信 / 抖音小游戏宏开关 |
-| Build | 各平台出包、Compile And Copy Hotfix（编译热更并复制产物）、Resource Bundle（重建 YooAsset 资源包）、Android Dev Full（全链一键）、热更 DLL / AOT 复制、HybridCLR 命令行 |
+| Build | 构建设置…（打开 BuildSettingsWindow）；Android / iOS / Windows / WebGL / WeChat / Douyin 各含 `构建资源包` + `Debug` + `Release`（WeChat / Douyin 为 SDK 依赖检查骨架）；Compile And Copy Hotfix（编译热更并复制产物）、Copy Hotfix Code、Copy AOT Code |
 | 打开文件夹 | Data / Persistent / StreamingAssets / TempCache / ConsoleLog |
 | 日志设置 | 日志总开关、级别宏开关、网络请求 / 响应日志 |
 | SRDebugger工具 | SRDebugger 开关 |

@@ -1,12 +1,11 @@
 using System;
-using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using HybridCLR.Editor.Commands;
 using UnityEditor;
-using UnityEditor.Build.Reporting;
-using UnityEditor.Callbacks;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
+using GameSettingConfig = AOT.Framework.ModuleSetting.Runtime.GameSettingConfig;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -14,13 +13,14 @@ namespace FuFramework.Core.Editor
 	/// <summary>
 	/// 构建产品帮助类（统一打包入口）。
 	/// 功能：
-	///     1. 构建各平台 Player 产品（Windows/MacOS/APK/AAB/WebGL/Xcode）。
-	///     2. 一键热更链：编译热更 DLL → 复制热更产物 → 重建资源包 → 打 APK（对应 fu-device-build 全流程）。
-	///     3. 发布后自动递增版本号。
+	///     1. 按平台×模式（Debug / Release）执行完整打包管线：平台守卫 → 运行时配置校验 → 应用模式设置 → 热更链 → 资源包 → Player。
+	///     2. 构建前后保存并恢复脚本宏、IL2CPP 编译配置、裁剪级别与 Development 开关，避免污染工程设置。
+	///     3. 菜单入口见 BuildProductHelper.Menus.cs；小游戏骨架见 BuildProductHelper.MiniGame.cs；
+	///        Player 产物核心见 BuildProductHelper.Player.cs；资源包构建见 BuildProductHelper.Resource.cs。
 	/// 热更产物取源约定见 BuildHotfixHelper：热更 DLL 取 HybridCLRData/HotUpdateDlls，AOT 元数据按
 	/// AOTGenericReferences.PatchedAOTAssemblyList 清单复制。
 	/// </summary>
-	public static class BuildProductHelper
+	public static partial class BuildProductHelper
 	{
 		/// <summary>
 		/// Android 签名密钥文件路径（相对 Unity 工程根；Unity 会以 {inproject} 形式持久化，不绑定本机绝对路径。
@@ -44,6 +44,16 @@ namespace FuFramework.Core.Editor
 		private const string ANDROID_KEY_ALIAS_PASS = "123456";
 
 		/// <summary>
+		/// Release 模式运行时配置资产路径（正式服）。
+		/// </summary>
+		private const string GAME_SETTING_RELEASE_PATH = "Assets/Resources/GameSetting/GameSettingConfig_Release.asset";
+
+		/// <summary>
+		/// Debug 模式运行时配置资产路径（测试服）。
+		/// </summary>
+		private const string GAME_SETTING_TEST_PATH = "Assets/Resources/GameSetting/GameSettingConfig_Test.asset";
+
+		/// <summary>
 		/// 构建导出根目录
 		/// </summary>
 		private static string BuildRootPath => $"{GetProjectPath()}/Builds";
@@ -53,163 +63,86 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private static string s_buildTime;
 
+		/// <summary>
+		/// 受管脚本宏集合：构建时先全部移除，再追加当前模式宏。
+		/// 含全部日志宏、网络请求/响应日志宏、SRDebugger 宏与环境宏；其余宏（如 ENABLE_UI_FAIRYGUI、MOREMOUNTAINS_*）保留不动。
+		/// </summary>
+		private static readonly string[] sr_managedSymbols =
+		{
+			"ENABLE_LOG",
+			"ENABLE_INFO_AND_ABOVE_LOG",
+			"ENABLE_DEBUG_AND_ABOVE_LOG",
+			"ENABLE_WARNING_AND_ABOVE_LOG",
+			"ENABLE_ERROR_AND_ABOVE_LOG",
+			"ENABLE_FATAL_AND_ABOVE_LOG",
+			"ENABLE_INFO_LOG",
+			"ENABLE_DEBUG_LOG",
+			"ENABLE_WARNING_LOG",
+			"ENABLE_ERROR_LOG",
+			"ENABLE_FATAL_LOG",
+			"ENABLE_NETWORK_REQ_LOG",
+			"ENABLE_NETWORK_RSP_LOG",
+			"ENABLE_SRDEBUGGER",
+			"BUILD_ENV_TEST",
+			"BUILD_ENV_RELEASE",
+		};
+
 		static BuildProductHelper()
 		{
 			UpdateBuildTime();
 		}
 
-		// ---------------- 一键热更链 ----------------
-
 		/// <summary>
-		/// 编译热更DLL并复制产物：HybridCLR/Compile → Copy Hotfix Code → Copy AOT Code。
-		/// 对应手动三步的合并入口；产物新鲜度由 Compile 保证。
+		/// 构建平台（内部枚举）。WeChat / Douyin 走小游戏骨架，其余走完整打包管线。
 		/// </summary>
-		[MenuItem("FuFramework/Build/Compile And Copy Hotfix(编译热更DLL并复制产物)", false, FuMenuPriority.BUILD_HOTFIX_COMPILE_AND_COPY)]
-		public static void CompileAndCopyHotfix()
+		private enum EBuildPlatform
 		{
-			CompileAndCopyHotfixInternal();
+			/// <summary>
+			/// Android
+			/// </summary>
+			Android,
+
+			/// <summary>
+			/// iOS
+			/// </summary>
+			Ios,
+
+			/// <summary>
+			/// Windows（StandaloneWindows64）
+			/// </summary>
+			Windows,
+
+			/// <summary>
+			/// WebGL
+			/// </summary>
+			WebGL,
+
+			/// <summary>
+			/// 微信小游戏
+			/// </summary>
+			WeChat,
+
+			/// <summary>
+			/// 抖音小游戏
+			/// </summary>
+			Douyin,
 		}
 
 		/// <summary>
-		/// 编译热更DLL并复制产物的实现；任一步失败即返回 false（供一键链中止）。
+		/// 构建模式。
 		/// </summary>
-		/// <returns>是否全部成功</returns>
-		internal static bool CompileAndCopyHotfixInternal()
+		private enum EBuildMode
 		{
-			// CompileDll 按 Player 规则编译（UNITY_EDITOR 未定义），热更 DLL 输出到 HotUpdateDlls/{平台}
-			CompileDllCommand.CompileDll(EditorUserBuildSettings.activeBuildTarget);
+			/// <summary>
+			/// 调试模式
+			/// </summary>
+			Debug,
 
-			if (!BuildHotfixHelper.CopyHotfixCode())
-			{
-				Debug.LogError("[BuildProductHelper] 复制热更 DLL 失败，中止热更链。");
-				return false;
-			}
-
-			if (!BuildHotfixHelper.CopyAOTCode())
-			{
-				Debug.LogError("[BuildProductHelper] 复制 AOT 补充元数据失败，中止热更链。");
-				return false;
-			}
-
-			return true;
+			/// <summary>
+			/// 正式模式
+			/// </summary>
+			Release,
 		}
-
-		/// <summary>
-		/// 一键构建 Android Development 包（完整热更链）：编译热更DLL → 复制产物 → 重建资源包 → 打 APK。
-		/// 对应 fu-device-build 全流程；Development 模式保证设备端探针等服务不被剔除。
-		/// </summary>
-		[MenuItem("FuFramework/Build/Android Dev Full(一键热更链打包Android Development APK)", false, FuMenuPriority.BUILD_PRODUCT_ANDROID_DEV_FULL)]
-		public static void BuildAndroidDevFull()
-		{
-			var previousDevelopment = EditorUserBuildSettings.development;
-			try
-			{
-				if (!CompileAndCopyHotfixInternal())
-				{
-					Debug.LogError("[BuildProductHelper] 热更产物准备失败，中止一键打包。");
-					return;
-				}
-
-				// 资源包必须在热更产物复制之后重建（DLL → 资源包顺序铁律）
-				if (!BuildResourceBundle())
-				{
-					Debug.LogError("[BuildProductHelper] 资源包构建失败，中止一键打包。");
-					return;
-				}
-
-				EditorUserBuildSettings.development = true;
-				BuildPlayer(BuildTarget.Android, EPlayerOutput.Apk);
-			}
-			finally
-			{
-				EditorUserBuildSettings.development = previousDevelopment;
-			}
-		}
-
-		// ---------------- 各平台构建 ----------------
-
-		/// <summary>
-		/// 发布 Windows X64 平台
-		/// </summary>
-		[MenuItem("FuFramework/Build/Windows X64", false, FuMenuPriority.BUILD_PRODUCT_WINDOWS_X64)]
-		public static void BuildToWindows64()
-		{
-			BuildPlayer(BuildTarget.StandaloneWindows64, EPlayerOutput.Exe);
-		}
-
-		/// <summary>
-		/// 发布 MacOS 平台
-		/// </summary>
-		[MenuItem("FuFramework/Build/MacOS", false, FuMenuPriority.BUILD_PRODUCT_MACOS)]
-		public static void BuildToMacOS()
-		{
-			BuildPlayer(BuildTarget.StandaloneOSX, EPlayerOutput.App);
-		}
-
-		/// <summary>
-		/// 发布 APK
-		/// </summary>
-		[MenuItem("FuFramework/Build/Apk", false, FuMenuPriority.BUILD_PRODUCT_APK)]
-		public static void BuildToAndroidApk()
-		{
-			BuildPlayer(BuildTarget.Android, EPlayerOutput.Apk);
-		}
-
-		/// <summary>
-		/// 发布 AAB
-		/// </summary>
-		[MenuItem("FuFramework/Build/AAB", false, FuMenuPriority.BUILD_PRODUCT_AAB)]
-		public static void BuildToAndroidAab()
-		{
-			BuildPlayer(BuildTarget.Android, EPlayerOutput.Aab);
-		}
-
-		/// <summary>
-		/// 发布 WebGL
-		/// </summary>
-		[MenuItem("FuFramework/Build/WebGL", false, FuMenuPriority.BUILD_PRODUCT_WEBGL)]
-		public static void BuildToWebGL()
-		{
-			BuildPlayer(BuildTarget.WebGL, EPlayerOutput.Directory);
-		}
-
-		/// <summary>
-		/// 发布 Xcode Debug 工程
-		/// </summary>
-		[MenuItem("FuFramework/Build/Xcode Project Debug", false, FuMenuPriority.BUILD_PRODUCT_XCODE_DEBUG)]
-		public static void BuildToXcodeDebug()
-		{
-			var previousDevelopment = EditorUserBuildSettings.development;
-			try
-			{
-				EditorUserBuildSettings.development = true;
-				BuildPlayer(BuildTarget.iOS, EPlayerOutput.Directory);
-			}
-			finally
-			{
-				EditorUserBuildSettings.development = previousDevelopment;
-			}
-		}
-
-		/// <summary>
-		/// 发布 Xcode Release 工程
-		/// </summary>
-		[MenuItem("FuFramework/Build/Xcode Project Release", false, FuMenuPriority.BUILD_PRODUCT_XCODE_RELEASE)]
-		public static void BuildToXcodeRelease()
-		{
-			var previousDevelopment = EditorUserBuildSettings.development;
-			try
-			{
-				EditorUserBuildSettings.development = false;
-				BuildPlayer(BuildTarget.iOS, EPlayerOutput.Directory);
-			}
-			finally
-			{
-				EditorUserBuildSettings.development = previousDevelopment;
-			}
-		}
-
-		// ---------------- 构建核心 ----------------
 
 		/// <summary>
 		/// Player 产物形态
@@ -243,163 +176,263 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 统一构建核心：平台守卫 → 签名守卫 → 构建设置 → BuildPlayer → 清理后备目录 → 复制Steam配置 → 打开产物。
-		/// 所有平台入口共用；构建失败不产生"构建成功"日志，也不打开产物目录。
-		/// 热更程序集由 HybridCLR 的 FilterHotFixAssemblies 构建钩子自动排除出 Player，无需改 asmdef。
+		/// 平台×模式构建入口：守卫 → 运行时配置校验 → 若需改脚本宏则记录待续跑请求（改宏触发域重载会中断调用）→ 否则直接执行管线。
 		/// </summary>
-		/// <param name="target">目标平台</param>
-		/// <param name="outputKind">产物形态</param>
-		private static void BuildPlayer(BuildTarget target, EPlayerOutput outputKind)
+		/// <param name="platform">目标平台</param>
+		/// <param name="mode">构建模式</param>
+		private static void BuildPlatform(EBuildPlatform platform, EBuildMode mode)
 		{
+			var target = GetBuildTarget(platform);
 			if (!EnsureActiveBuildTarget(target)) return;
-			if ((target == BuildTarget.Android) && !EnsureLegacyInputHandlerForBuild()) return;
-			if ((target == BuildTarget.Android) && !EnsureAndroidSigning()) return;
 
-			UpdateBuildTime();
-
-			// 构建设置：Splash 由 ProjectSettingEditor 启动时统一重置，此处不再重复设置
-			if (target == BuildTarget.Android)
+			if (platform == EBuildPlatform.Android)
 			{
-				EditorUserBuildSettings.buildAppBundle               = outputKind == EPlayerOutput.Aab;
-				EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
-				if (outputKind == EPlayerOutput.Aab) EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Public;
+				if (!EnsureLegacyInputHandlerForBuild()) return;
+				if (!EnsureAndroidSigning()) return;
 			}
 
-			AssetDatabase.SaveAssets();
+			if (!ValidateRuntimeConfig(mode)) return;
 
-			var outputPath = BuildOutputPath(target);
-			var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
-			EnsureOutputContainer(outputPath, outputKind);
+			var profile  = BuildProfile.EnsureProfile();
+			var settings = mode == EBuildMode.Debug ? profile.Debug : profile.Release;
+			var group    = BuildPipeline.GetBuildTargetGroup(target);
 
-			// 执行构建：构建窗口的 Development/AllowDebugging 设置需显式转成 BuildOptions（API 构建不会自动沿用）
-			var buildOptions = BuildOptions.None;
-			if (EditorUserBuildSettings.development)
+			// 保存原设置，构建结束后恢复，避免污染工程（finally 保证异常路径也恢复）
+			var originalSymbols        = PlayerSettings.GetScriptingDefineSymbolsForGroup(group);
+			var originalCompiler       = PlayerSettings.GetIl2CppCompilerConfiguration(group);
+			var originalStripping      = PlayerSettings.GetManagedStrippingLevel(group);
+			var originalDevelopment    = EditorUserBuildSettings.development;
+			var originalAllowDebugging = EditorUserBuildSettings.allowDebugging;
+
+			var desiredSymbols = ComposeSymbolString(originalSymbols, settings);
+
+			// 修改脚本宏会触发脚本重编译与域重载，当前调用会被中断：记录待执行请求，
+			// 应用设置后由 ResumePendingBuild 在重载完成后续跑构建。
+			if (desiredSymbols != originalSymbols)
 			{
-				buildOptions |= BuildOptions.Development;
-				if (EditorUserBuildSettings.allowDebugging) buildOptions |= BuildOptions.AllowDebugging;
-			}
-
-			var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
-			if (buildReport.summary.result != BuildResult.Succeeded)
-			{
-				Debug.LogError($"[BuildProductHelper] 构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）");
+				SavePendingBuild(platform, mode, originalSymbols, originalCompiler, originalStripping, originalDevelopment, originalAllowDebugging);
+				ApplyModeSettings(group, desiredSymbols, settings);
 				return;
 			}
 
-			// 删除 BackUpThisFolder_ButDontShipItWithYourGame 备份文件夹。
-			// 该文件夹是 IL2CPP 中间生成结果（C# 翻译的 cpp 及编译出的 dll），存在只为下次打包提速
-			RemoveIl2CppBackupFolder(outputPath);
-
-			// 复制 Steam AppId.txt 配置到构建目录（仅 Standalone 桌面平台）
-			if (target == BuildTarget.StandaloneWindows64 || target == BuildTarget.StandaloneWindows || target == BuildTarget.StandaloneOSX)
+			try
 			{
-				CopySteamWorksConfig(new DirectoryInfo(outputPath));
+				ExecuteBuildPipeline(platform, mode, profile);
 			}
-
-			Debug.Log($"[BuildProductHelper] 构建成功:{buildPath}");
-
-			// 构建完成后自动打开产物所在目录
-			EditorUtility.RevealInFinder(File.Exists(buildPath) || Directory.Exists(buildPath) ? buildPath : outputPath);
-		}
-
-		/// <summary>
-		/// 平台守卫：当前 activeBuildTarget 必须与目标一致（避免用错误的平台参数构建）
-		/// </summary>
-		/// <param name="target">目标平台</param>
-		/// <returns>是否通过</returns>
-		private static bool EnsureActiveBuildTarget(BuildTarget target)
-		{
-			if (EditorUserBuildSettings.activeBuildTarget == target) return true;
-			Debug.LogError($"[BuildProductHelper] 当前构建目标平台是 {EditorUserBuildSettings.activeBuildTarget}, 请先切换到 {target} 平台!");
-			return false;
-		}
-
-		/// <summary>
-		/// Android 构建的输入处理预检：Both(2) 会触发 Unity 模态警告框阻塞打包，提前报错中止。
-		/// 正常情况下 ProjectSettingEditor 已在编辑器启动时强制为 Input Manager (Old)(0)。
-		/// </summary>
-		/// <returns>是否通过</returns>
-		private static bool EnsureLegacyInputHandlerForBuild()
-		{
-			var projectSettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
-			if (projectSettings == null || projectSettings.Length == 0) return true;
-
-			var property = new SerializedObject(projectSettings[0]).FindProperty("activeInputHandler");
-			if (property == null || property.intValue != 2) return true;
-
-			Debug.LogError("[BuildProductHelper] Active Input Handling 为 Both，Android 构建会弹模态警告框阻塞打包。请改为 Input Manager (Old)（编辑器重启时 ProjectSettingEditor 会自动修正）。");
-			return false;
-		}
-
-		/// <summary>
-		/// Android 签名守卫：构建前自动填入签名四项（密码经 PlayerSettings API 设置只驻留编辑器会话，不落盘），再校验齐全。
-		/// 密钥文件与密码来源 Tools/Keystore/（测试签名，随仓库分发；正式发布前须换钥）。
-		/// </summary>
-		/// <returns>是否通过</returns>
-		private static bool EnsureAndroidSigning()
-		{
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keystoreName)) PlayerSettings.Android.keystoreName = ANDROID_KEYSTORE_PATH;
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keyaliasName)) PlayerSettings.Android.keyaliasName = ANDROID_KEY_ALIAS;
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keystorePass)) PlayerSettings.Android.keystorePass = ANDROID_KEYSTORE_PASS;
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keyaliasPass)) PlayerSettings.Android.keyaliasPass = ANDROID_KEY_ALIAS_PASS;
-
-			var hasSigning = !string.IsNullOrEmpty(PlayerSettings.Android.keystoreName)
-			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keyaliasName)
-			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keyaliasPass)
-			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keystorePass);
-			if (hasSigning) return true;
-			Debug.LogError("[BuildProductHelper] 签名密钥不完整,取消打包Android产物");
-			return false;
-		}
-
-		/// <summary>
-		/// 获取 Player 构建目标路径（BuildOutputPath 按产物形态补全文件名/扩展名）
-		/// </summary>
-		/// <param name="outputPath">构建输出目录</param>
-		/// <param name="outputKind">产物形态</param>
-		/// <returns>传给 BuildPlayer 的路径</returns>
-		private static string GetPlayerBuildPath(string outputPath, EPlayerOutput outputKind)
-		{
-			switch (outputKind)
+			finally
 			{
-				case EPlayerOutput.Exe:       return Path.Combine(outputPath, $"{PlayerSettings.productName}.exe");
-				case EPlayerOutput.App:       return Path.Combine(outputPath, $"{PlayerSettings.productName}.app");
-				case EPlayerOutput.Apk:       return $"{outputPath}.apk";
-				case EPlayerOutput.Aab:       return $"{outputPath}.aab";
-				case EPlayerOutput.Directory: return outputPath;
-				default:                      return outputPath;
+				RestoreModeSettings(group, originalSymbols, originalCompiler, originalStripping, originalDevelopment, originalAllowDebugging);
 			}
 		}
 
 		/// <summary>
-		/// 按产物形态创建输出容器：APK/AAB 的产物是旁挂文件（{目录}.apk），只建父目录；
-		/// exe/app/目录类产物建自身目录。避免产生永远为空的构建目录。
+		/// 执行构建管线：热更产物 → 资源包 → Player（平台守卫与 Android 签名在此复检，供跨重载续跑路径使用）。
 		/// </summary>
-		/// <param name="outputPath">构建输出目录</param>
-		/// <param name="outputKind">产物形态</param>
-		private static void EnsureOutputContainer(string outputPath, EPlayerOutput outputKind)
+		/// <param name="platform">目标平台</param>
+		/// <param name="mode">构建模式</param>
+		/// <param name="profile">构建配置</param>
+		private static void ExecuteBuildPipeline(EBuildPlatform platform, EBuildMode mode, BuildProfile profile)
 		{
-			var directory = outputKind == EPlayerOutput.Apk || outputKind == EPlayerOutput.Aab
-				? Path.GetDirectoryName(outputPath)
-				: outputPath;
-			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+			var target = GetBuildTarget(platform);
+			if (!EnsureActiveBuildTarget(target)) return;
+			if (platform == EBuildPlatform.Android)
+			{
+				if (!EnsureLegacyInputHandlerForBuild()) return;
+				if (!EnsureAndroidSigning()) return;
+			}
+
+			// 热更产物必须在资源包之前重建（DLL → 资源包顺序铁律）
+			if (!CompileAndCopyHotfixInternal())
+			{
+				Debug.LogError("[BuildProductHelper] 热更产物准备失败，中止打包。");
+				return;
+			}
+
+			if (profile.BuildResourceBundleBeforePlayer && !BuildResourceBundle())
+			{
+				Debug.LogError("[BuildProductHelper] 资源包构建失败，中止打包。");
+				return;
+			}
+
+			BuildPlayer(target, ResolveOutputKind(platform), mode);
 		}
 
 		/// <summary>
-		/// 删除 IL2CPP 后备目录（目录名含 BackUpThisFolder_ButDontShipItWithYourGame）
+		/// 计算应用模式设置后的脚本宏串：移除受管宏后追加当前模式宏，非受管宏保持不变。
 		/// </summary>
-		/// <param name="outputPath">构建输出目录</param>
-		private static void RemoveIl2CppBackupFolder(string outputPath)
+		/// <param name="currentSymbols">当前脚本宏串</param>
+		/// <param name="settings">模式设置</param>
+		/// <returns>应用后的脚本宏串</returns>
+		private static string ComposeSymbolString(string currentSymbols, BuildModeSettings settings)
 		{
-			var buildDirectory = new DirectoryInfo(outputPath);
-			if (!buildDirectory.Exists) return;
-			foreach (var directoryInfo in buildDirectory.GetDirectories())
+			var symbols = new List<string>(currentSymbols.Split(';'));
+
+			// 先移除全部受管宏（含空串），保留 ENABLE_UI_FAIRYGUI、MOREMOUNTAINS_* 等非受管宏
+			for (var i = symbols.Count - 1; i >= 0; i--)
 			{
-				if (directoryInfo.Name.Contains("BackUpThisFolder_ButDontShipItWithYourGame"))
+				if (string.IsNullOrEmpty(symbols[i]) || IsManagedSymbol(symbols[i])) symbols.RemoveAt(i);
+			}
+
+			var extraSymbols = settings.ExtraDefineSymbols;
+			if (extraSymbols != null)
+			{
+				foreach (var symbol in extraSymbols)
 				{
-					directoryInfo.Delete(true);
-					break;
+					if (string.IsNullOrEmpty(symbol) || symbols.Contains(symbol)) continue;
+					symbols.Add(symbol);
 				}
+			}
+
+			return string.Join(";", symbols);
+		}
+
+		/// <summary>
+		/// 应用模式设置：写入脚本宏、IL2CPP 编译配置、裁剪级别与 Development 开关。
+		/// </summary>
+		/// <param name="group">目标平台的构建分组</param>
+		/// <param name="symbols">应用后的脚本宏串</param>
+		/// <param name="settings">模式设置</param>
+		private static void ApplyModeSettings(BuildTargetGroup group, string symbols, BuildModeSettings settings)
+		{
+			PlayerSettings.SetScriptingDefineSymbolsForGroup(group, symbols);
+			PlayerSettings.SetIl2CppCompilerConfiguration(group, settings.Il2CppCompiler);
+			PlayerSettings.SetManagedStrippingLevel(group, settings.ManagedStripping);
+			EditorUserBuildSettings.development    = settings.Development;
+			EditorUserBuildSettings.allowDebugging = settings.AllowDebugging;
+		}
+
+
+		/// <summary>
+		/// 恢复构建前的模式设置。
+		/// </summary>
+		/// <param name="group">目标平台的构建分组</param>
+		/// <param name="symbols">原脚本宏串</param>
+		/// <param name="compiler">原 IL2CPP 编译配置</param>
+		/// <param name="stripping">原托管代码裁剪级别</param>
+		/// <param name="development">原 Development 开关</param>
+		/// <param name="allowDebugging">原脚本调试开关</param>
+		private static void RestoreModeSettings(BuildTargetGroup group, string symbols, Il2CppCompilerConfiguration compiler, ManagedStrippingLevel stripping, bool development, bool allowDebugging)
+		{
+			PlayerSettings.SetScriptingDefineSymbolsForGroup(group, symbols);
+			PlayerSettings.SetIl2CppCompilerConfiguration(group, compiler);
+			PlayerSettings.SetManagedStrippingLevel(group, stripping);
+			EditorUserBuildSettings.development    = development;
+			EditorUserBuildSettings.allowDebugging = allowDebugging;
+		}
+
+		/// <summary>
+		/// 判断是否属于构建管线的受管脚本宏。
+		/// </summary>
+		/// <param name="symbol">脚本宏</param>
+		/// <returns>是否受管</returns>
+		private static bool IsManagedSymbol(string symbol)
+		{
+			foreach (var managed in sr_managedSymbols)
+			{
+				if (managed == symbol) return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>
+		/// 校验运行时配置：Release 要求正式服配置存在且地址非空（不满足中止）；Debug 仅警告（不阻断）。
+		/// </summary>
+		/// <param name="mode">构建模式</param>
+		/// <returns>是否通过</returns>
+		private static bool ValidateRuntimeConfig(EBuildMode mode)
+		{
+			if (mode == EBuildMode.Release)
+			{
+				var releaseConfig = AssetDatabase.LoadAssetAtPath<GameSettingConfig>(GAME_SETTING_RELEASE_PATH);
+				if (releaseConfig == null)
+				{
+					Debug.LogError($"[BuildProductHelper] Release 构建缺少正式服运行时配置:{GAME_SETTING_RELEASE_PATH}，已中止。请先创建并填写正式服配置。");
+					return false;
+				}
+
+				if (string.IsNullOrEmpty(releaseConfig.ServerUrl) || string.IsNullOrEmpty(releaseConfig.ResCdnRootUrl))
+				{
+					Debug.LogError("[BuildProductHelper] Release 构建的正式服配置 ServerUrl / ResCdnRootUrl 不能为空，已中止。");
+					return false;
+				}
+
+				return true;
+			}
+
+			var testConfig = AssetDatabase.LoadAssetAtPath<GameSettingConfig>(GAME_SETTING_TEST_PATH);
+			if (testConfig == null)
+			{
+				Debug.LogWarning($"[BuildProductHelper] Debug 构建缺少测试服运行时配置:{GAME_SETTING_TEST_PATH}，将继续构建。");
+				return true;
+			}
+
+			if (string.IsNullOrEmpty(testConfig.ServerUrl))
+			{
+				Debug.LogWarning("[BuildProductHelper] Debug 构建的测试服配置 ServerUrl 为空，将继续构建。");
+			}
+
+			return true;
+		}
+
+		/// <summary>
+		/// 编译热更DLL并复制产物：HybridCLR/Compile → Copy Hotfix Code → Copy AOT Code。
+		/// </summary>
+		/// <returns>是否全部成功</returns>
+		internal static bool CompileAndCopyHotfixInternal()
+		{
+			// CompileDll 按 Player 规则编译（UNITY_EDITOR 未定义），热更 DLL 输出到 HotUpdateDlls/{平台}
+			CompileDllCommand.CompileDll(EditorUserBuildSettings.activeBuildTarget);
+
+			if (!BuildHotfixHelper.CopyHotfixCode())
+			{
+				Debug.LogError("[BuildProductHelper] 复制热更 DLL 失败，中止热更链。");
+				return false;
+			}
+
+			if (!BuildHotfixHelper.CopyAOTCode())
+			{
+				Debug.LogError("[BuildProductHelper] 复制 AOT 补充元数据失败，中止热更链。");
+				return false;
+			}
+
+			return true;
+		}
+
+		/// <summary>
+		/// 平台枚举映射到 Unity BuildTarget。
+		/// </summary>
+		/// <param name="platform">平台枚举</param>
+		/// <returns>Unity 构建目标</returns>
+		private static BuildTarget GetBuildTarget(EBuildPlatform platform)
+		{
+			switch (platform)
+			{
+				case EBuildPlatform.Android: return BuildTarget.Android;
+				case EBuildPlatform.Ios:     return BuildTarget.iOS;
+				case EBuildPlatform.Windows: return BuildTarget.StandaloneWindows64;
+				case EBuildPlatform.WebGL:   return BuildTarget.WebGL;
+				case EBuildPlatform.WeChat:
+				case EBuildPlatform.Douyin:  return BuildTarget.WebGL;
+				default:                     return BuildTarget.NoTarget;
+			}
+		}
+
+		/// <summary>
+		/// 按平台解析产物形态：Android 由配置的 AAB 开关决定，Windows 为 exe，其余为目录产物。
+		/// </summary>
+		/// <param name="platform">平台枚举</param>
+		/// <returns>产物形态</returns>
+		private static EPlayerOutput ResolveOutputKind(EBuildPlatform platform)
+		{
+			switch (platform)
+			{
+				case EBuildPlatform.Android:
+					return BuildProfile.EnsureProfile().AndroidBuildAab ? EPlayerOutput.Aab : EPlayerOutput.Apk;
+				case EBuildPlatform.Windows:
+					return EPlayerOutput.Exe;
+				default:
+					return EPlayerOutput.Directory;
 			}
 		}
 
@@ -415,12 +448,13 @@ namespace FuFramework.Core.Editor
 		private static void UpdateBuildTime() => s_buildTime = DateTime.Now.ToString("yyyy-MM-dd-HH-mm-ss");
 
 		/// <summary>
-		/// 计算发布导出路径：Builds/目标平台/应用标识Identifier/应用版本Version/平台特定命名（只计算，不创建目录；
-		/// 容器由 EnsureOutputContainer 按产物形态创建）
+		/// 计算发布导出路径：Builds/目标平台/模式/应用标识Identifier/应用版本Version/平台特定命名（只计算，不创建目录；
+		/// 容器由 EnsureOutputContainer 按产物形态创建）。
 		/// </summary>
 		/// <param name="target">目标平台</param>
+		/// <param name="mode">构建模式</param>
 		/// <returns>构建输出目录</returns>
-		private static string BuildOutputPath(BuildTarget target)
+		private static string BuildOutputPath(BuildTarget target, EBuildMode mode)
 		{
 			// 平台特定命名：Android/iOS 带各自 versionCode，桌面带应用版本
 			string pathName;
@@ -435,118 +469,13 @@ namespace FuFramework.Core.Editor
 				case BuildTarget.StandaloneWindows:
 				case BuildTarget.StandaloneWindows64:
 				case BuildTarget.StandaloneOSX:
-					pathName = $"{s_buildTime}_v_{PlayerSettings.bundleVersion}";
-					break;
 				case BuildTarget.WebGL:
-					pathName = $"{s_buildTime}_v_{PlayerSettings.bundleVersion}";
-					break;
 				default:
 					pathName = $"{s_buildTime}_v_{PlayerSettings.bundleVersion}";
 					break;
 			}
 
-			return Path.Combine(BuildRootPath, target.ToString(), Application.identifier, Application.version, pathName);
-		}
-
-		/// <summary>
-		/// 复制 SteamWorks 配置（steam_appid.txt）到构建目录
-		/// </summary>
-		/// <param name="buildDirectory">目标目录</param>
-		private static void CopySteamWorksConfig(DirectoryInfo buildDirectory)
-		{
-#if STEAMWORKS_NET
-			var projectDirectoryInfo = new DirectoryInfo(Application.dataPath);
-			var steamAppidPath = Path.Combine(projectDirectoryInfo.Parent.FullName, "steam_appid.txt");
-			if (File.Exists(steamAppidPath))
-			{
-				File.Copy(steamAppidPath, Path.Combine(buildDirectory.FullName, "steam_appid.txt"), true);
-			}
-#endif
-		}
-
-		// ---------------- 资源包构建 ----------------
-
-		/// <summary>
-		/// 重建 YooAsset 资源包（DefaultPackage，ScriptableBuildPipeline）。
-		/// 参数复用 Bundle Builder 窗口的持久化设置（BundleBuilderSetting）；版本号自动取时间戳。
-		/// </summary>
-		/// <returns>构建是否成功</returns>
-		public static bool BuildResourceBundle()
-		{
-			return BuildResourceBundleInternal(DateTime.Now.ToString("yyyy-MM-dd-HHmm"));
-		}
-
-		/// <summary>
-		/// 资源包构建实现
-		/// </summary>
-		/// <param name="packageVersion">资源包版本号</param>
-		/// <returns>构建是否成功</returns>
-		private static bool BuildResourceBundleInternal(string packageVersion)
-		{
-			var packageName  = "DefaultPackage";
-			var pipelineName = YooAsset.Editor.BundleBuilderSetting.GetPackageBuildPipeline(packageName);
-			var buildTarget  = EditorUserBuildSettings.activeBuildTarget;
-
-			var buildParameters = new YooAsset.Editor.ScriptableBuildParameters
-			{
-				BuildOutputRoot      = YooAsset.Editor.BundleBuilderHelper.GetDefaultBuildOutputRoot(),
-				BundledFileRoot      = YooAsset.Editor.BundleBuilderHelper.GetStreamingAssetsRoot(),
-				BuildPipeline        = pipelineName,
-				BuildBundleType      = (int)YooAsset.EBundleType.AssetBundle,
-				BuildTarget          = buildTarget,
-				PackageName          = packageName,
-				PackageVersion       = packageVersion,
-				EnableSharePackRule  = true,
-				VerifyBuildingResult = true,
-				FileNameStyle        = YooAsset.Editor.BundleBuilderSetting.GetPackageFileNameStyle(packageName, pipelineName),
-				BundledCopyOption    = YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyOption(packageName, pipelineName),
-				BundledCopyParams    = YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyParams(packageName, pipelineName),
-				CompressOption       = YooAsset.Editor.BundleBuilderSetting.GetPackageCompressOption(packageName, pipelineName),
-				ClearBuildCacheFiles = YooAsset.Editor.BundleBuilderSetting.GetPackageClearBuildCache(packageName, pipelineName),
-				UseAssetDependencyDB = YooAsset.Editor.BundleBuilderSetting.GetPackageUseAssetDependencyDB(packageName, pipelineName),
-			};
-
-			var pipeline    = new YooAsset.Editor.ScriptableBuildPipeline();
-			var buildResult = pipeline.Run(buildParameters, true);
-			if (!buildResult.Success)
-			{
-				Debug.LogError($"[BuildProductHelper] 资源包构建失败：{packageName} {packageVersion}（{buildResult.ErrorInfo}）");
-				return false;
-			}
-
-			Debug.Log($"[BuildProductHelper] 资源包构建成功：{packageName} {packageVersion} → {buildResult.OutputPackageDirectory}");
-			AssetDatabase.Refresh();
-			return true;
-		}
-
-		/// <summary>
-		/// 手动重建资源包菜单（版本号自动取时间戳）
-		/// </summary>
-		[MenuItem("FuFramework/Build/Resource Bundle(重建YooAsset资源包)", false, FuMenuPriority.BUILD_PRODUCT_RESOURCE_BUNDLE)]
-		public static void BuildResourceBundleMenu()
-		{
-			BuildResourceBundle();
-		}
-
-		// ---------------- 发布后版本号自增 ----------------
-
-		/// <summary>
-		/// 发布后版本号自动更新（Android versionCode / iOS buildNumber）
-		/// </summary>
-		/// <param name="target">构建目标平台</param>
-		/// <param name="path">产物路径</param>
-		[PostProcessBuild(999)]
-		public static void OnPostProcessBuild(BuildTarget target, string path)
-		{
-			if (target == BuildTarget.Android)
-			{
-				PlayerSettings.Android.bundleVersionCode += 1;
-			}
-
-			if (target == BuildTarget.iOS && int.TryParse(PlayerSettings.iOS.buildNumber, out var buildNumber))
-			{
-				PlayerSettings.iOS.buildNumber = (buildNumber + 1).ToString();
-			}
+			return Path.Combine(BuildRootPath, target.ToString(), mode.ToString(), Application.identifier, Application.version, pathName);
 		}
 	}
 }
