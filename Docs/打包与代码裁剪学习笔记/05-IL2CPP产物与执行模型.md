@@ -114,7 +114,7 @@ Launcher（AOT，原生）→ 初始化 YooAsset（AOT 原生）
 `BuildOptions.Development/AllowDebugging`（API 构建不会自动转换）。所以：
 
 - 要验证热更/探针 → 用 `FuFramework/Build/Android/Debug`（Debug 包，IL2CPP Debug 编译，体积明显更大，带 Development 水印）；
-- 要发布/看体积 → 关掉 Development Build 后走 `FuFramework/Build/Apk`（约 72MB）。
+- 要发布/看体积 → 走 `FuFramework/Build/Android/Release`（Release 模式，约 72MB）。
 
 ---
 

@@ -9,7 +9,7 @@ paths:
 
 | 层 | 目录 | 内容 | 可热更 |
 |---|---|---|---|
-| AOT | `Unity/Assets/Scripts/AOT/` | 极简引导：`Launcher.cs`、`Launch/`（LaunchProcess/LaunchView/ILaunchView/LaunchAssetHelper/UpdateConfig/UI/Localization）、`Framework/`（Extension/Log/Utility）、`GameSetting.cs` | 否，随包 |
+| AOT | `Unity/Assets/Scripts/AOT/` | 极简引导：`Launcher.cs`、`Launch/`（LaunchProcess/LaunchView/ILaunchView/LaunchAssetHelper/UpdateConfig/UI/Localization）、`Framework/`（Extension/Log/Utility）、`GameSetting.cs`、`GameSettingConfig.cs`（环境配置资产，`Resources/GameSetting/`） | 否，随包 |
 | 热更 | `Unity/Assets/Scripts/Hotfix/` | 全部框架模块 + 全部游戏逻辑 | 是，加载 DLL |
 
 **铁律：AOT 绝不能引用 Hotfix**；热更可引用 AOT。AOT 不含任何框架模块注册代码。
@@ -44,7 +44,7 @@ Asset · Config · Core · Download · Entity · Event · FSM · Guide · Locali
 
 ## 平台与宏
 
-条件编译 `#if UNITY_EDITOR` / `#if UNITY_WEBGL` 等；自定义宏经 `FuFramework/脚本编译宏定义设置` 菜单管理（`ENABLE_WECHAT_MINI_GAME`、`ENABLE_DOUYIN_MINI_GAME` 等）。日志分级宏：`ENABLE_LOG`、`ENABLE_INFO_LOG`、`ENABLE_DEBUG_AND_ABOVE_LOG`。
+条件编译 `#if UNITY_EDITOR` / `#if UNITY_WEBGL` 等；自定义宏经 `FuFramework/MiniGame/{WeChat,DouYin}/{Open,Close}`、`FuFramework/日志设置/*`、`FuFramework/网络/网络类型设置/*`、`FuFramework/SRDebugger工具/*` 等菜单管理（`ENABLE_WECHAT_MINI_GAME`、`ENABLE_DOUYIN_MINI_GAME` 等）；Debug/Release 整组宏（含 `BUILD_ENV_TEST`/`BUILD_ENV_RELEASE`）由 `BuildProfile` 管理。日志分级宏：`ENABLE_LOG`、`ENABLE_INFO_LOG`、`ENABLE_DEBUG_AND_ABOVE_LOG`。
 
 ## 模块文档
 

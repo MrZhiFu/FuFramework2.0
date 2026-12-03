@@ -35,7 +35,7 @@ AOT/
 | 配置分组 | 主要字段 |
 |----------|----------|
 | 游戏基本设置 | 帧率（`FrameRate`）、游戏速度（`GameSpeed`）、后台运行、禁止休眠、是否开启引导 |
-| 资源系统配置 | 资源运行模式覆盖（`PlayMode`）、默认包名、下载并发数、失败重试 |
+| 资源系统配置 | 资源运行模式覆盖（`m_playModeOverride`，`None` 时按平台自动）、默认包名、下载并发数、失败重试 |
 | 本地数据存储配置 | 自动保存开关/间隔、加密开关/密钥 |
 
 ### 3.1 环境配置（GameSettingConfig）
@@ -66,7 +66,7 @@ AOT/
 |------|----------|
 | 编辑器（`UNITY_EDITOR`） | `EditorSimulateMode` |
 | WebGL（`UNITY_WEBGL`） | `WebPlayMode` |
-| 其余平台 | `HostPlayMode` |
+| 其余平台 | `OfflinePlayMode`（读 StreamingAssets，构建资源包时已拷入） |
 
 通过 `GameSetting.Instance` 全局访问，AOT 和 Hotfix 均可使用。
 
@@ -87,6 +87,8 @@ AOT/
 | `EditorSimulateMode` | 编辑器模拟模式，无需构建 AssetBundle |
 | `OfflinePlayMode` | 单机离线模式，读取 StreamingAssets |
 | `HostPlayMode` | 联机热更模式，支持资源热更新 |
+
+native 构建默认走 `OfflinePlayMode`；需要联机热更时通过 `m_playModeOverride` 临时切到 `HostPlayMode`。
 
 ## 7. 跨程序集共享
 

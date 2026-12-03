@@ -93,7 +93,7 @@ Debug 包默认连 **Test 环境**（运行时配置 `GameSettingConfig_Test`）
 > CLI 调用秒返回属正常，若需通过 CLI 驱动，以 `Editor.log` 与产物为准，勿判定失败。
 
 > 资源模式：编辑器 `EditorSimulateMode`；native 设备 `OfflinePlayMode`（构建资源包已拷入 StreamingAssets，不依赖 CDN）；
-> WebGL / 小游戏 `WebPlayMode`。需要联机热更（HostPlay）时，临时设置 `GameSetting.PlayModeOverride`。
+> WebGL / 小游戏 `WebPlayMode`。需要联机热更（HostPlay）时，临时设置 Launcher 上 `GameSetting` 的 `m_playModeOverride`（Inspector 的 Play Mode Override）。
 
 **门禁**：`Unity/Builds/Android/Debug/<包名>/<版本>/*.apk`（Release 为 `.../Release/...`）出现新时间戳的文件。
 

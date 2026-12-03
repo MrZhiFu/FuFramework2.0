@@ -24,7 +24,7 @@
 | 设备启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem`（反射构造被裁），或 `Assembly.Load` 抛 `TypeLoadException` | Managed 裁剪砍掉"热更 TypeRef 表里没有的类型"。正式解法：重跑 `HybridCLR/Generate/All` + 把反射创建的类型**手补进 `Assets/link.xml`**（生成器只收集热更直接引用面，YooAsset 内部工厂、编译器优化掉的调用都收集不到，10 包对照实验已实证 Low 下必崩、补名单后消失）。Stripping=Disabled 可整体绕开——仅限临时验证包，正式包不要关 |
 | 真机/模拟器启动崩 `il2cpp::os::CpuInfo::Create()`（native SIGABRT/CpuInfo） | **Debug 编译 + 模拟器 x86 转译 arm64 的组合问题，非业务代码**。换 Master/Release 编译（正式包配置）即消失；真机 arm64 原生无此问题。排查时先看 IL2CPP 编译等级 |
 | 热更代码改了、包也重装了，设备上行为没变 | 出包顺序反了：资源包早于 `Hotfix.dll.bytes` 复制 → 包里是旧 DLL。见 `skills/fu-device-build` |
-| 打不出可调试包（裁剪/资源模式不对） | 两处临时构建补丁必须改回（裁剪级别/资源模式），见下节「Development 包临时补丁」；签名与 Development 标志已自动化 |
+| 打不出可调试包（裁剪/资源模式不对） | 用菜单 `FuFramework/Build/<平台>/Debug`：模式设置由 `BuildProfile` 自动应用并在构建后还原，资源模式按平台自动（编辑器 EditorSimulate / 设备 OfflinePlay / WebGL WebPlay），见下节「构建模式设置」；手改 PlayerSettings 的临时补丁已废弃 |
 | EditorWindow 的样式改了但表现像"代码没生效"（跨 domain reload/重启后回退旧值） | GUIStyle 字段会被 EditorWindow **序列化持久化**——恢复的是首次的旧值。样式字段必须 `[NonSerialized]` |
 | Play 中改代码编译完成后行为没变 | 项目是 Recompile After Finished Playing：编译完成但**推迟到退出 Play 才 reload**。改代码后必须 stop_game→play_game 完整循环 |
 | 调试面板正常显示但功能（如录制）永不生效 | DebugWindowBase.OnEnable 早于 Hotfix 程序集加载，OnPanelEnabled 里依赖反射的初始化**静默跳过**。凡迁移 DebugWindowBase 的窗口，OnRefresh 开头必须补应用一次（SetDebugRecording 幂等） |
@@ -43,12 +43,13 @@
 | 编辑器反复弹 "native platform backends for the new input system are not enabled ... RESTART" | Input System 包已安装但 `Active Input Handling = Old`：该提示每次域重载都弹（包内 `InputSystem.ShowRestartWarning`，`s_SystemObject` 不持久）。本项目输入走旧版 Input，包仅为 bridge 输入工具而装——把 bridge 对包的依赖一并剥离、移除包即根除 |
 | 移除/未安装某包后，第三方插件报 `CS0103`（如 `MMNVRumble` 不存在） | 插件把可选能力绑定在"包存在"上：NiceVibrations 的 Rumble 程序集用 `defineConstraints: MOREMOUNTAINS_INPUTSYSTEM_INSTALLED` 绑定 Input System，且调用处由项目宏 `MOREMOUNTAINS_NICEVIBRATIONS_RUMBLE` 开启。项目未用手柄震动时，**去掉平台宏即可**，无需删插件或改厂商代码 |
 
-## Development 包临时补丁（打真机调试包前必须改回，验证后还原）
+## 构建模式设置（无需手改，由 `BuildProfile` 统一应用与还原）
 
-| 文件 | 改成 |
+| 对象 | 现状 |
 |---|---|
-| `Editor/FuFramework/Common/Build/BuildProductHelper.cs` | 无需手改：签名四项自动填入（`Tools/Keystore` 测试钥，keystore 用工程相对路径 `../Tools/...`）；`EditorUserBuildSettings.development/allowDebugging` 已自动转成 `BuildOptions.Development/AllowDebugging`。用菜单 `Android Dev Full` 或先开 Development Build 即可 |
-| `ProjectSettings.asset` | `managedStrippingLevel.Android` → 0、`il2cppCompilerConfiguration.Android` → 0 |
-| `Launcher.unity` | `m_playMode` → 2（真机跑资源的模式） |
+| `BuildProfile.asset`（菜单 `FuFramework/Build/构建设置…`） | Debug：Development + AllowDebugging、IL2CPP Debug、Stripping Medium、Test 宏组；Release：IL2CPP Master、Release 宏组。`BuildProductHelper` 构建前应用、构建后还原，**不用再手改** `ProjectSettings.asset` 的 stripping/编译器配置 |
+| Android 签名 | 四项自动填入（`Tools/Keystore` 测试钥，keystore 用工程相对路径 `../Tools/...`） |
+| `EditorUserBuildSettings.development/allowDebugging` | 已自动转成 `BuildOptions.Development/AllowDebugging`；直接走菜单 `FuFramework/Build/<平台>/Debug|Release` |
+| `Launcher.unity` 的 `m_playModeOverride` | 保持 `None`：编辑器 `EditorSimulate`、设备 `OfflinePlay`（StreamingAssets 内置资源）、WebGL `WebPlay`；只有需要联机热更时才临时设为 `HostPlay` |
 
-**出包前**还须重跑 `HybridCLR/Generate/All`——已提交的 `AOTGenericReferences.cs`/`link.xml`/`MethodBridge.cpp` 可能是 Development 构建下产的，不重跑会撞 `DEVELOPMENT flag:0 is inconsistent with :1`。
+**切换 Debug/Release 后**若构建报 `DEVELOPMENT flag ... inconsistent`，在编辑器**手动**重跑 `HybridCLR/Generate/All` 再打包。

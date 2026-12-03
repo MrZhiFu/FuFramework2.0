@@ -60,7 +60,7 @@ namespace AOT.Framework.ModuleSetting.Runtime
 
 		/// <summary>
 		/// 资源运行模式覆盖（特殊调试用）。
-		/// <see cref="EPlayMode.None"/> 表示按平台自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、其余 HostPlay。
+		/// <see cref="EPlayMode.None"/> 表示按平台自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、其余 OfflinePlayMode（读 StreamingAssets）。
 		/// </summary>
 		[SerializeField] private EPlayMode m_playModeOverride = EPlayMode.None;
 
@@ -203,7 +203,7 @@ namespace AOT.Framework.ModuleSetting.Runtime
 				return EPlayMode.WebPlayMode;
 #else
 				// 与项目既有出包方式一致：设备读 StreamingAssets 内置资源（构建资源包时已拷入），不依赖 CDN。
-				// 需要联机热更（HostPlay）时通过 PlayModeOverride 临时切换。
+				// 需要联机热更（HostPlay）时通过 m_playModeOverride 临时切换。
 				return EPlayMode.OfflinePlayMode;
 #endif
 			}

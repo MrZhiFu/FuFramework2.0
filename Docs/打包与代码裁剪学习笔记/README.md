@@ -33,6 +33,7 @@
 - 重建资源包：菜单 `FuFramework/Build/<平台>/构建资源包`（YooAsset ScriptableBuildPipeline，复用窗口设置）。
 - 全链一键：菜单 `FuFramework/Build/<平台>/Debug|Release`（应用模式设置 → 编译热更 → 复制 → 资源包 → Player；Debug 连 Test 环境、Release 连正式环境）。
   两阶段构建：菜单先改宏触发域重载并立即返回，构建在重载后自动续跑——秒返回属正常。
+  Release 构建前会校验 `GameSettingConfig_Release` 的服务器地址与 CDN 非空，未填则中止（防打出连不上服的正式包）。
 - 完整生成：`HybridCLR/Generate/All`（编译热更 DLL → link.xml → 方法桥 → AOTGenericReferences；**只在编辑器菜单手动跑，不要经 CLI 驱动**）。
 - 出包顺序：DLL → 资源包 → APK（顺序反了会"热更行为与代码不符"，见 04 篇排障表）。
 

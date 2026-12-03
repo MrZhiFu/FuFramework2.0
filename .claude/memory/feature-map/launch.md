@@ -9,6 +9,7 @@
 | 更新配置 | `AOT/Launch/UpdateConfig/` |
 | AOT 本地化（进度条文本） | `AOT/Launch/Localization/LaunchLocalization.cs` |
 | 全局设置 | `AOT/GameSetting.cs` |
+| 环境/服务器/CDN 配置资产 | `AOT/GameSettingConfig.cs` + `Assets/Resources/GameSetting/GameSettingConfig_{Local|Test|Release}.asset` |
 | AOT 日志 / 扩展 / 工具 | `AOT/Framework/{Log,Extension,Utility}/` |
 | 热更入口（模块注册） | `Hotfix/HotfixLauncher.cs` |
 | 热更程序集定义 | `Hotfix/HotFix.asmdef` |

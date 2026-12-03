@@ -65,19 +65,21 @@ C++ 编译器的优化（内联等）会**丢失托管堆栈信息**：Release/M
 | **Release** | 中等 | 较快 | 一般（C++ 内联可能丢失部分托管方法） |
 | **Master** | 最慢 | 最快 | 较差（优化最激进，含 MSVC 链接时代码生成） |
 
-**本项目定案 Release**：测试包兼顾速度与堆栈可读性；正式发布回归测试充分后切 Master。
+**本项目构建模式**：Debug 包用 `Debug` 编译（堆栈完整、体积大）；Release 包用 `Master`（发布优化）。二者由 `BuildProfile` 按模式自动应用，见 3.3。
 
 ### 3.3 本项目定案汇总
 
-> `Stripping = Medium` + `Compiler = Release` + `Assets/link.xml` 6 条手补名单（名单内容见 03 篇）。
-> 实验路径见 04 篇"14 包对照实验"。
+> 现行构建配置（`BuildProfile`，菜单 `FuFramework/Build/构建设置…`）：
+> Debug = `Stripping Medium` + `Compiler Debug`；Release = `Stripping Medium` + `Compiler Master`；
+> 两者都配 `Assets/link.xml` 6 条手补名单（名单内容见 03 篇）。
+> 14 包实验的"Medium + Release"是测试包组合，正式发布改 Master；实验路径见 04 篇"14 包对照实验"。
 
 ### 3.4 实用配置建议
 
-- **开发迭代期**：Stripping 设 **Minimal**（或 Disabled 如果 Mono），Compiler 设 **Debug**，
-  优先保证构建速度和调试体验。
-- **发布版本**：Stripping 设 **Medium**（配合保留规则），Compiler 设 **Release** 或 **Master**。
-  若必须用 High 裁剪，务必全面回归测试反射相关功能。
+- **真机调试**：用菜单 `FuFramework/Build/<平台>/Debug`（Medium + Debug），无需手改；
+  优先保证堆栈完整与调试体验。
+- **发布**：用 `Release`（Medium + Master，配合保留名单）；若必须用 High 裁剪，务必全面回归测试反射相关功能。
+- **手工临时实验**：才直接改 PlayerSettings；验证后必须还原（构建菜单会自动还原，手改不会）。
 
 ### 3.5 两个相关陷阱（实测）
 
@@ -105,10 +107,11 @@ C++ 编译器的优化（内联等）会**丢失托管堆栈信息**：Release/M
    Compiler Configuration 作用在翻译产物 C++ 的本地编译段（决定优化级别）。
 2. 静态分析把反射动态调用的代码判为"不可达"删掉了，运行时 `MissingMethodException`/`TypeLoadException`；
    把报错类型补进 `Assets/link.xml`（03 篇）。
-3. `Medium + Release + 6 条手补名单`。Low 已被官方标注即将弃用，且实测中 Low 档必须靠手补名单才跑通。
+3. `Medium + 6 条手补名单`；编译配置随模式切换（实验定案是 Release，现行 Debug 模式用 Debug、Release 模式用 Master）。
+   Low 已被官方标注即将弃用，且实测中 Low 档必须靠手补名单才跑通。
 4. 不变。裁剪只作用于 AOT 程序集，热更 DLL 由 HybridCLR 解释器执行、不参与 UnityLinker。
 5. Debug 运行最慢、产物最大，且非 Development 编译下 async 状态机是值类型、无法泛型共享（官方文档明确
-   这影响补充元数据路径的行为）。测试包定案 Release 兼顾速度与堆栈可读性。
+   这影响补充元数据路径的行为）。故只在调试包用 Debug，正式包用 Master；两者由构建模式自动切换。
 
 ---
 
@@ -116,4 +119,4 @@ C++ 编译器的优化（内联等）会**丢失托管堆栈信息**：Release/M
 
 这两个开关是"**删除的力度**"与"**编译的力度**"：前者决定包体里装着什么代码（删错要靠 link.xml 救），
 后者决定装着的代码跑多快（优化过头要靠堆栈信息选项救）。记住一句就够用——
-**开发期从宽（Minimal + Debug），发布期收紧（Medium + Release/Master），收紧必配名单**。
+**调试包用 Debug 编译（堆栈完整），发布包用 Master；裁剪统一 Medium + 名单，收紧必配名单**。
