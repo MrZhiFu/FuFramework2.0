@@ -371,7 +371,7 @@ namespace UnityCliBridge.Handlers
                 ["bounceThreshold"] = Physics.bounceThreshold,
                 ["sleepThreshold"] = Physics.sleepThreshold,
                 ["defaultContactOffset"] = Physics.defaultContactOffset,
-                ["autoSimulation"] = Physics.autoSimulation,
+                ["autoSimulation"] = Physics.simulationMode != SimulationMode.Script,
                 ["queriesHitTriggers"] = Physics.queriesHitTriggers,
                 ["queriesHitBackfaces"] = Physics.queriesHitBackfaces
             };
