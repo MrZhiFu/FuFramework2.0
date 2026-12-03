@@ -4,9 +4,12 @@
 
 | 功能 | 路径 |
 |---|---|
-| 各平台出包（统一构建核心、平台守卫、签名自动填入、版本号自增） | `Unity/Assets/Editor/FuFramework/Common/Build/BuildProductHelper.cs` |
-| 一键热更链（编译热更DLL→复制产物→重建资源包→APK） | `BuildProductHelper.CompileAndCopyHotfix` / `BuildProductHelper.BuildAndroidDevFull` |
-| 资源包重建（YooAsset ScriptableBuildPipeline，复用窗口设置） | `BuildProductHelper.BuildResourceBundle` |
+| 平台×模式（Debug/Release）统一出包 | `Unity/Assets/Editor/FuFramework/Common/Build/BuildProductHelper.cs`（核心）、`.Menus.cs`（菜单）、`.Player.cs`（Player 构建）、`.Resource.cs`（资源包）、`.Pending.cs`（跨域重载续跑） |
+| 构建配置源（模式开关/宏/编译器/裁剪/Android 产物形态） | `Build/BuildProfile.cs` + `BuildProfile.asset`；窗口 `Build/BuildSettingsWindow.cs`（菜单 `FuFramework/Build/构建设置…`） |
+| 小游戏骨架（依赖检查 + 转换待接入） | `Build/BuildProductHelper.MiniGame.cs` |
+| 一键热更链（编译热更DLL→复制产物→重建资源包→Player） | `BuildProductHelper.CompileAndCopyHotfix` / `BuildProductHelper.BuildPlatform` |
+| 资源包重建（YooAsset ScriptableBuildPipeline，复用窗口设置） | `BuildProductHelper.BuildResourceBundle`（菜单 `FuFramework/Build/<平台>/构建资源包`） |
+| 运行时环境配置（环境/服务器/CDN） | `Unity/Assets/Scripts/AOT/GameSettingConfig.cs` + `Assets/Resources/GameSetting/GameSettingConfig_{Local|Test|Release}.asset` |
 | 热更 DLL / AOT 补充元数据复制（清单驱动） | `Unity/Assets/Editor/FuFramework/Common/Build/BuildHotfixHelper.cs` |
 | 编辑器启动强制 PlayerSettings（含 Active Input Handling=Old） | `Unity/Assets/Editor/FuFramework/Common/ProjectSettingEditor.cs` |
 | 菜单优先级常量 | `Unity/Assets/Editor/FuFramework/Common/FuMenuPriority.cs` |

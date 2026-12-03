@@ -36,7 +36,9 @@
 | 打的 APK 没有 Development Build 水印 / 设备探针 6500 端口不起 / `#if DEVELOPMENT_BUILD` 代码整段缺失 | `BuildPipeline.BuildPlayer` **不会**自动把 `EditorUserBuildSettings.development` 转成构建选项——只传 `BuildOptions.None` 就是非 Development 包。API 构建必须显式传 `BuildOptions.Development`（`BuildProductHelper` 已自动转换 `development/allowDebugging`） |
 | 设置 `PlayerSettings.SplashScreen.show = false` 后读回仍是 true；仓库里 Splash 开关反复 0↔1 | **Unity Personal 许可证强制显示 Splash**，关闭写入被静默忽略（Pro 才有效），且每次保存/重载都可能改写序列化值。不是代码问题；`ProjectSettingEditor` 已不再强制 Splash（避免反复 diff），提交时保留 Unity 强制后的值 |
 | 一次 `execute_menu_item` 却产生两次构建 / 两份产物（相邻两份 APK、双份资源包） | CLI 的 unityd 连接超时后会回退直连并**重发命令**（日志 `unityd unavailable; falling back to direct TCP`）。长菜单操作会被执行两次；按产物时间/版本号可识别重复 |
-| 构建失败（签名弹窗、keystore 缺失等）之后，`Copy AOT Code` 报清单内程序集在裁剪池中缺失 | HybridCLR 构建**前**会 `RecreateDir` 清空裁剪池、成功构建后才回填——中途失败则池为空。执行菜单 `HybridCLR/Generate/AOTDlls` 回填，再重跑复制/资源包/构建 |
+| 构建失败（签名弹窗、keystore 缺失等）之后，`Copy AOT Code` 报清单内程序集在裁剪池中缺失 | HybridCLR 构建**前**会 `RecreateDir` 清空裁剪池、成功构建后才回填——中途失败或被强杀/重启中断则池为空。回填方式：**在编辑器菜单手动**执行 `HybridCLR/Generate/AOTDlls`，或用池备份/一次成功构建回填；**池为空时不要经 CLI 触发 AOTDlls**（见下一条死锁） |
+| 通过 CLI 调 `HybridCLR/Generate/AOTDlls` / `Generate/All` 后，编辑器卡在 Unity 窗口 "Checking prerequisites (busy for …)"、进程 CPU 空转、所有 CLI 超时 | 长生成任务经 CLI 驱动会超时断连并让编辑器主线程死锁，**必须强杀编辑器**。这类任务只在编辑器菜单手动跑，不要经 CLI 等待响应 |
+| 点击 Debug/Release 构建菜单后 CLI 立刻返回、似乎没开始构建 | 构建为**两阶段**设计：先改脚本宏触发域重载并立即返回，重载后由 `BuildProductHelper.Pending.cs` 自动续跑。以 `Editor.log` 与 `Builds/<平台>/<模式>/` 产物为准，勿判定失败 |
 | 按旧文档或旧模板手动把 Unity 安装目录的 `libil2cpp` 替换为 HybridCLR 版 | 当前 HybridCLR 版本全平台**本地安装即可**，官方明确不需要建立该引用（仅全局安装特殊场景保留）；手动替换会给后续升级带来"先还原原目录"的负担。旧模板里的"打印替换命令"工具应删除 |
 | 编辑器反复弹 "native platform backends for the new input system are not enabled ... RESTART" | Input System 包已安装但 `Active Input Handling = Old`：该提示每次域重载都弹（包内 `InputSystem.ShowRestartWarning`，`s_SystemObject` 不持久）。本项目输入走旧版 Input，包仅为 bridge 输入工具而装——把 bridge 对包的依赖一并剥离、移除包即根除 |
 | 移除/未安装某包后，第三方插件报 `CS0103`（如 `MMNVRumble` 不存在） | 插件把可选能力绑定在"包存在"上：NiceVibrations 的 Rumble 程序集用 `defineConstraints: MOREMOUNTAINS_INPUTSYSTEM_INSTALLED` 绑定 Input System，且调用处由项目宏 `MOREMOUNTAINS_NICEVIBRATIONS_RUMBLE` 开启。项目未用手柄震动时，**去掉平台宏即可**，无需删插件或改厂商代码 |

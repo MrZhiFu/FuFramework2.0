@@ -72,8 +72,8 @@ md5sum Unity/HybridCLRData/HotUpdateDlls/Android/Hotfix.dll Unity/Assets/Bundles
 
 ### ② 重建资源包
 
-菜单 `FuFramework/Build/Resource Bundle(重建YooAsset资源包)`（`BuildProductHelper.BuildResourceBundle`，
-参数复用 Bundle Builder 窗口的持久化设置，版本号自动取时间戳）。
+菜单 `FuFramework/Build/Android/构建资源包`（`BuildProductHelper.BuildResourceBundle`，
+参数复用 Bundle Builder 窗口的持久化设置，版本号自动取时间戳）。其它平台同理（`<平台>/构建资源包`）。
 
 **门禁**：
 
@@ -85,12 +85,17 @@ find Unity/Assets/StreamingAssets -name "*.bundle" -newermt "-30 minutes" | wc -
 
 ### ③ 打 APK
 
-菜单 `FuFramework/Build/Apk`（`BuildProductHelper.BuildToAndroidApk`）；整链一键用
-`FuFramework/Build/Android Dev Full(一键热更链打包Android Development APK)`——编译热更 → 复制 → 资源包 → Development APK 一步到底。
-**必须是 Development 构建**，否则设备侧探针等服务（`#if DEVELOPMENT_BUILD`）整段被剔除；
-`BuildProductHelper` 会把 `EditorUserBuildSettings.development/allowDebugging` 自动转成 `BuildOptions`，无需改代码。
+菜单 `FuFramework/Build/Android/Debug`（`BuildProductHelper.BuildPlatform`）：应用 Debug 模式设置 → 编译热更 → 复制 → 资源包 → APK 一步到底；
+Debug 包默认连 **Test 环境**（运行时配置 `GameSettingConfig_Test`）。
+**必须是 Debug/Development 构建**，否则设备侧探针等服务（`#if DEVELOPMENT_BUILD`）整段被剔除。
 
-**门禁**：`Unity/Builds/Android/<包名>/<版本>/*.apk` 出现新时间戳的文件。
+> 两阶段构建（实测）：Debug/Release 会先改脚本宏，触发域重载并**立即返回菜单**，构建在重载后自动续跑。
+> CLI 调用秒返回属正常，若需通过 CLI 驱动，以 `Editor.log` 与产物为准，勿判定失败。
+
+> 资源模式：编辑器 `EditorSimulateMode`；native 设备 `OfflinePlayMode`（构建资源包已拷入 StreamingAssets，不依赖 CDN）；
+> WebGL / 小游戏 `WebPlayMode`。需要联机热更（HostPlay）时，临时设置 `GameSetting.PlayModeOverride`。
+
+**门禁**：`Unity/Builds/Android/Debug/<包名>/<版本>/*.apk`（Release 为 `.../Release/...`）出现新时间戳的文件。
 
 ## 第 4 步：装机验证
 
@@ -120,7 +125,9 @@ bash .claude/fu-device-probe.sh check
 | 启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem` | IL2CPP 裁剪掉反射创建的类型 | `HybridCLR/Generate/All` 刷新保留清单 |
 | `Assembly.Load` 抛 `TypeLoadException: Could not load type '...'` | 该 AOT 类型只被热更引用、没被保留 | 同上；确认 `link.xml` 含该类型 |
 | 改了代码但设备上行为没变 | ①顺序反了（bundle 比 DLL 旧）②包不是 Development ③装的还是旧包 | 逐条核门禁 |
-| 设备探针 6500 端口不起 / 启动画面无 Development Build 水印 | API 构建只传了 `BuildOptions.None`，没有 Development 标志（`EditorUserBuildSettings.development` 不会自动转换） | 用 `Android Dev Full` 菜单；`BuildProductHelper` 已自动转换，手写构建脚本时须显式传 `BuildOptions.Development` |
+| 设备探针 6500 端口不起 / 启动画面无 Development Build 水印 | API 构建只传了 `BuildOptions.None`，没有 Development 标志（`EditorUserBuildSettings.development` 不会自动转换） | 用 `FuFramework/Build/Android/Debug` 菜单；`BuildProductHelper` 已自动转换，手写构建脚本时须显式传 `BuildOptions.Development` |
+| 构建菜单点击后立刻返回、似乎没反应 | 改脚本宏触发域重载，构建被设计为"重载后续跑" | 正常现象；看 `Editor.log` 与 `Builds/<平台>/<模式>/` 产物 |
+| 编辑器卡在 "Checking prerequisites (busy for …)"、CPU 空转 | 经 CLI 驱动 `HybridCLR/Generate/AOTDlls`/`Generate/All` 导致主线程死锁 | 强杀编辑器；这类任务**只在编辑器菜单手动跑**，不要经 CLI 等待响应 |
 
 ## 四条铁律
 

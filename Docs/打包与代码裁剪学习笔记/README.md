@@ -26,11 +26,14 @@
 
 ## 操作入口速览（改完代码 / 打包前）
 
+- 构建设置：菜单 `FuFramework/Build/构建设置…`（编辑 `BuildProfile`：Debug/Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB）。
+- 运行时环境配置：`Assets/Resources/GameSetting/GameSettingConfig_{Local|Test|Release}.asset`（环境、服务器地址、CDN；构建宏自动选择）。
 - 编译热更并复制产物：菜单 `FuFramework/Build/Compile And Copy Hotfix`（CompileDll → Copy Hotfix → Copy AOT，一步到位）。
 - 单独复制：菜单 `FuFramework/Build/Copy Hotfix Code`（取源 `HybridCLRData/HotUpdateDlls/{平台}`）、`Copy AOT Code`（按 `PatchedAOTAssemblyList` 清单从当前平台裁剪池复制）。
-- 重建资源包：菜单 `FuFramework/Build/Resource Bundle`（YooAsset ScriptableBuildPipeline，复用窗口设置）。
-- 全链一键：菜单 `FuFramework/Build/Android Dev Full`（编译热更 → 复制 → 资源包 → Development APK）。
-- 完整生成：`HybridCLR/Generate/All`（编译热更 DLL → link.xml → 方法桥 → AOTGenericReferences）。
+- 重建资源包：菜单 `FuFramework/Build/<平台>/构建资源包`（YooAsset ScriptableBuildPipeline，复用窗口设置）。
+- 全链一键：菜单 `FuFramework/Build/<平台>/Debug|Release`（应用模式设置 → 编译热更 → 复制 → 资源包 → Player；Debug 连 Test 环境、Release 连正式环境）。
+  两阶段构建：菜单先改宏触发域重载并立即返回，构建在重载后自动续跑——秒返回属正常。
+- 完整生成：`HybridCLR/Generate/All`（编译热更 DLL → link.xml → 方法桥 → AOTGenericReferences；**只在编辑器菜单手动跑，不要经 CLI 驱动**）。
 - 出包顺序：DLL → 资源包 → APK（顺序反了会"热更行为与代码不符"，见 04 篇排障表）。
 
 ## 术语约定（贯穿全篇）
