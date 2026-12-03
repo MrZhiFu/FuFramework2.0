@@ -18,9 +18,8 @@
 #   DEVICE_PROBE_TIMEOUT_MS   探针超时（默认 30000）
 #   ANDROID_SERIAL            多设备时指定设备
 #   GAME_HTTP_PORT            游戏 HTTP 服务端口，供 reverse 子命令使用（默认 28080）
-#   UNITY_CLI_PORT            bridge 实际端口。默认端口被占时 bridge 会回退（6400→6401），
-#                             此时必须指定，例如 UNITY_CLI_PORT=6401；实际值见
-#                             ~/.unity-cli/editors/<pid>.json 的 port 字段
+#   UNITY_CLI_PORT            bridge 实际端口（可选）。不设时脚本自动从 `unity-cli instances list`
+#                             解析本项目实际端口（bridge 回退后会变，不能假设 6400）
 #
 # 前提：设备上跑的是 Development 构建（DeviceProbe 服务只在 DEVELOPMENT_BUILD 中编译）。
 # 说明见 Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/README.md
@@ -30,9 +29,13 @@ set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 UNITY_CLI="$ROOT/Tools/UnityCli/unity-cli.exe"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=fu-unity-cli-port.sh
+. "$SCRIPT_DIR/fu-unity-cli-port.sh"
+
 # bridge 端口：配置端口被占（常见于域重载前的孤儿 socket）时会回退到 +1，
-# 而 unity-cli 不会自动读 lockfile，必须显式 --port，否则连到孤儿 socket 上超时。
-# 实际端口见 ~/.unity-cli/editors/<pid>.json 的 port 字段。
+# 而 unity-cli 普通命令不会读 lockfile、仍默认打 6400（可能残留"能握手不回包"的旧监听 → 超时）。
+# 因此显式 UNITY_CLI_PORT 优先，否则按「本项目 + status=up」从 instances list 自动解析。
 CLI_PORT="${UNITY_CLI_PORT:-}"
 cli() { if [ -n "$CLI_PORT" ]; then "$UNITY_CLI" --port "$CLI_PORT" "$@"; else "$UNITY_CLI" "$@"; fi; }
 PORT="${DEVICE_PROBE_PORT:-6500}"
@@ -43,6 +46,15 @@ TIMEOUT_MS="${DEVICE_PROBE_TIMEOUT_MS:-30000}"
 
 die()  { echo "[device-probe] $*" >&2; exit 1; }
 info() { echo "[device-probe] $*"; }
+
+# 确定 bridge 端口（按需解析）：显式 UNITY_CLI_PORT 优先，否则自动发现本项目实际端口
+ensure_cli_port() {
+	[ -n "$CLI_PORT" ] && return 0
+	CLI_PORT="$(fu_resolve_unity_cli_port "$UNITY_CLI" "$ROOT/Unity" 5000)" && return 0
+	die "无法确定 bridge 端口：instances list 中没有「$ROOT/Unity」且 status=up 的实例。
+  处理：① 确认 Unity 编辑器已打开、编译无错误；② 或显式指定 UNITY_CLI_PORT=<port>
+        （实际端口见 ~/.unity-cli/editors/<pid>.json 的 port 字段）。"
+}
 
 # adb 探测：显式指定 → MuMu 自带 → PATH
 detect_adb() {
@@ -126,6 +138,7 @@ cmd_reverse() {
 
 # 端到端自检：直接投一条最简探针，能拿到 success 才算通
 cmd_check() {
+	ensure_cli_port
 	require_adb
 	if ! "$ADB" get-state >/dev/null 2>&1; then
 		die "adb 无在线设备。模拟器先启动并 adb connect <IP>:<PORT>；真机检查 USB/无线调试"
@@ -180,6 +193,8 @@ cmd_run() {
 			*) die "未知选项: $1" ;;
 		esac
 	done
+
+	ensure_cli_port
 
 	local py tmp
 	py="$(detect_python)" || die "需要 python 组 params-file（探针代码含换行，不能直接 --json）"

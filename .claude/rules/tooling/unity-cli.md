@@ -21,7 +21,7 @@ Tools/UnityCli/unity-cli.exe system ping      # 返回 "pong" 即连通
 
 新机器克隆后必须设置，详见 `Tools/UnityCli/README.md`。若命令变慢或工作区莫名多出 exe 改动，先查这两个变量。
 
-**端口回退陷阱**：长构建/域重载后 bridge 可能回退到新端口（如 6401），旧端口 6400 的监听残留仍接受连接但不响应——表现为**超时**（不是拒绝连接）。此时读 `~/.unity-cli/editors/<pid>.json` 的 `port`，用 `UNITY_CLI_PORT=<port>` 显式指定；重启编辑器通常恢复 6400。
+**端口回退陷阱**：长构建/域重载后 bridge 可能回退到新端口（如 6401），旧端口 6400 的监听残留仍接受连接但不响应——表现为**超时**（不是拒绝连接）。`.claude/fu-unity-compile.sh` 与 `.claude/fu-device-probe.sh` 已通过 `fu-unity-cli-port.sh` 自动从 `unity-cli instances list` 解析本项目实际端口（显式 `UNITY_CLI_PORT` 优先），无需手工传；手工直接调 CLI 时，读 `~/.unity-cli/editors/<pid>.json` 的 `port` 并传 `--port`。重启编辑器通常恢复 6400。
 
 ## 调用语法
 
