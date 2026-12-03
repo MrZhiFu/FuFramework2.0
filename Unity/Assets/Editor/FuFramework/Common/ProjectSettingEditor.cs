@@ -31,8 +31,11 @@ namespace Unity.Editor
 			PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS,     "com.fustudio.frameworkDemo"); // iOS Bundle ID
 
 			// ========== 启动画面 ==========
-			PlayerSettings.SplashScreen.show          = false; // 关闭 Splash Screen（使用 FairyGUI 自定义启动界面）
-			PlayerSettings.SplashScreen.showUnityLogo = false; // 隐藏 Unity 默认 Logo
+			// 不在这里强制关闭 Splash：Unity Personal 许可证下该写入会被引擎静默忽略并反复改写序列化值，
+			// 导致仓库 0↔1 的无意义 diff。Pro 环境如需关闭（用 FairyGUI 自定义启动界面替代），
+			// 请恢复下面两行或直接在 Player Settings 手动关闭：
+			// PlayerSettings.SplashScreen.show          = false;
+			// PlayerSettings.SplashScreen.showUnityLogo = false;
 
 			// ========== 项目信息 ==========
 			PlayerSettings.productName = "FuFrameworkDemo"; // 应用名称

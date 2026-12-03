@@ -34,7 +34,7 @@
 | 改了 Active Input Handling（`activeInputHandler`）后脚本 define 未变、行为照旧 | 该设置**不触发即时重编译**；define 切换要等下一次脚本编译或编辑器重启。验证前强制 `CompilationPipeline.RequestScriptCompilation()` 或重启编辑器 |
 | 编辑器明明在线，CLI 却全部超时；`~/.unity-cli/editors/<pid>.json` 的 `port` 不是 6400 | 长构建/域重载后 bridge 回退到新端口（如 6401），旧 6400 监听残留仍接受连接但不响应——表现为**超时而非拒绝**。用 `UNITY_CLI_PORT=<发现文件里的 port>` 显式指定；重启编辑器通常恢复 6400 |
 | 打的 APK 没有 Development Build 水印 / 设备探针 6500 端口不起 / `#if DEVELOPMENT_BUILD` 代码整段缺失 | `BuildPipeline.BuildPlayer` **不会**自动把 `EditorUserBuildSettings.development` 转成构建选项——只传 `BuildOptions.None` 就是非 Development 包。API 构建必须显式传 `BuildOptions.Development`（`BuildProductHelper` 已自动转换 `development/allowDebugging`） |
-| 设置 `PlayerSettings.SplashScreen.show = false` 后读回仍是 true；仓库里 Splash 开关反复 0↔1 | **Unity Personal 许可证强制显示 Splash**，关闭写入被静默忽略（Pro 才有效）。不是代码问题；提交时保留 Unity 强制后的值，避免无意义 diff |
+| 设置 `PlayerSettings.SplashScreen.show = false` 后读回仍是 true；仓库里 Splash 开关反复 0↔1 | **Unity Personal 许可证强制显示 Splash**，关闭写入被静默忽略（Pro 才有效），且每次保存/重载都可能改写序列化值。不是代码问题；`ProjectSettingEditor` 已不再强制 Splash（避免反复 diff），提交时保留 Unity 强制后的值 |
 | 一次 `execute_menu_item` 却产生两次构建 / 两份产物（相邻两份 APK、双份资源包） | CLI 的 unityd 连接超时后会回退直连并**重发命令**（日志 `unityd unavailable; falling back to direct TCP`）。长菜单操作会被执行两次；按产物时间/版本号可识别重复 |
 | 构建失败（签名弹窗、keystore 缺失等）之后，`Copy AOT Code` 报清单内程序集在裁剪池中缺失 | HybridCLR 构建**前**会 `RecreateDir` 清空裁剪池、成功构建后才回填——中途失败则池为空。执行菜单 `HybridCLR/Generate/AOTDlls` 回填，再重跑复制/资源包/构建 |
 | 按旧文档或旧模板手动把 Unity 安装目录的 `libil2cpp` 替换为 HybridCLR 版 | 当前 HybridCLR 版本全平台**本地安装即可**，官方明确不需要建立该引用（仅全局安装特殊场景保留）；手动替换会给后续升级带来"先还原原目录"的负担。旧模板里的"打印替换命令"工具应删除 |
