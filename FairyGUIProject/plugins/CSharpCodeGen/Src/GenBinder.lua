@@ -52,7 +52,7 @@ function GenBinder:GenBindMethod(pkgName, compClsArray)
 
     for _, cls in ipairs(compClsArray) do
         if cls.res.exported then
-            table.insert(lines, Tool:StrFormat("\t\t\tUIObjectFactory.SetPackageItemExtension(%s.URL, typeof(%s));", cls.resName, cls.resName))
+            table.insert(lines, Tool:StrFormat("\t\t\tUIObjectFactory.SetPackageItemExtension(%s.URL, () => new %s());", cls.resName, cls.resName))
         end
     end
 

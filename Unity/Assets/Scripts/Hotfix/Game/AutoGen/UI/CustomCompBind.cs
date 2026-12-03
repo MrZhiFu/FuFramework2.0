@@ -30,11 +30,11 @@ namespace Hotfix.Game.UI
 		private static void BindBag()
 		{
 			FuLogger.LogInfo("绑定包-{Bag}下的所有自定义组件");
-			UIObjectFactory.SetPackageItemExtension(CompGoodItem.URL, typeof(CompGoodItem));
-			UIObjectFactory.SetPackageItemExtension(CompBagContent.URL, typeof(CompBagContent));
-			UIObjectFactory.SetPackageItemExtension(CompBagItemInfo.URL, typeof(CompBagItemInfo));
-			UIObjectFactory.SetPackageItemExtension(CompTypeItem.URL, typeof(CompTypeItem));
-			UIObjectFactory.SetPackageItemExtension(CompBagItem.URL, typeof(CompBagItem));
+			UIObjectFactory.SetPackageItemExtension(CompGoodItem.URL, () => new CompGoodItem());
+			UIObjectFactory.SetPackageItemExtension(CompBagContent.URL, () => new CompBagContent());
+			UIObjectFactory.SetPackageItemExtension(CompBagItemInfo.URL, () => new CompBagItemInfo());
+			UIObjectFactory.SetPackageItemExtension(CompTypeItem.URL, () => new CompTypeItem());
+			UIObjectFactory.SetPackageItemExtension(CompBagItem.URL, () => new CompBagItem());
 		}
 
 		/// <summary>
@@ -43,7 +43,7 @@ namespace Hotfix.Game.UI
 		private static void BindCommon()
 		{
 			FuLogger.LogInfo("绑定包-{Common}下的所有自定义组件");
-			UIObjectFactory.SetPackageItemExtension(CompRedDot.URL, typeof(CompRedDot));
+			UIObjectFactory.SetPackageItemExtension(CompRedDot.URL, () => new CompRedDot());
 		}
 
 		/// <summary>
@@ -52,7 +52,7 @@ namespace Hotfix.Game.UI
 		private static void BindLogin()
 		{
 			FuLogger.LogInfo("绑定包-{Login}下的所有自定义组件");
-			UIObjectFactory.SetPackageItemExtension(CompPlayerListItem.URL, typeof(CompPlayerListItem));
+			UIObjectFactory.SetPackageItemExtension(CompPlayerListItem.URL, () => new CompPlayerListItem());
 		}
     }
 }

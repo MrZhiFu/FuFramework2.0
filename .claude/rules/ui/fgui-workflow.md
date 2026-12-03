@@ -93,6 +93,7 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 - 手写文件只在首次生成时创建，**之后永不覆盖**；孤儿文件由 `CleanupOrphanedFiles` 自动清理。
 - **控制器 Set/Get 命名规则**（详见 `FairyGUIProject/plugins/CSharpCodeGen/README.md`）：控制器页名转方法遵循去重规则（如 `BtnCtrl` → `SetBtnCtrl`、`CtrlSelected` → `SetCtrlSelectedCtrl`），以实际生成产物为准，勿凭名字猜。
 - **包依赖校验**：发布链要求被引用包必须在 Common 包或当前发布包内，发布前自动检查。
+- **自定义组件/Loader 注册必须用构造委托，禁止 `typeof`**：`SetPackageItemExtension(X.URL, () => new X())`、`SetLoaderExtension(() => new CustomLoader())`；`Type` 重载已标 `[Obsolete("反射方法已废弃")]`，创建时走 `Activator`。注册模板在 `GenBinder.lua` 的 `GenBindMethod`，改模板后必须跑一次 `fu-fgui-publish.sh <包>` 验证生成产物幂等（`CustomCompBind.cs` 不应再出现 diff）。
 
 ## customData 约定（跨插件共用）
 

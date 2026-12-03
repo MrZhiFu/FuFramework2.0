@@ -18,6 +18,7 @@
 | FGUI 运行时代码（内嵌） | `Unity/Assets/3rdPlugins/FairyGUI/Scripts/` |
 | FGUI L10n 运行时钩子 | `3rdPlugins/FairyGUI/Scripts/UI/CustomExt/*.L10n.cs` |
 | UI 点击路径日志（编辑器） | `3rdPlugins/FairyGUI/Scripts/UI/CustomExt/ClickPathLogger.cs`（`Stage.cs` 鼠标左键派发前调用） |
+| 自定义组件/Loader 注册（无反射） | `HotfixLauncher.InitFGUI` + `Hotfix/Game/AutoGen/UI/CustomCompBind.cs`（生成）；生成规则 `FairyGUIProject/plugins/CSharpCodeGen/Src/GenBinder.lua` |
 | 菜单优先级常量 | `Unity/Assets/Editor/FuFramework/Common/FuMenuPriority.cs` |
 | AOT 侧启动界面 | `Unity/Assets/Scripts/AOT/Launch/UI/WinLauncher.Gen.cs` |
 

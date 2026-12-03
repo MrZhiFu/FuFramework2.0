@@ -91,7 +91,7 @@ namespace Hotfix
 		/// </summary>
 		private static void InitFGUI()
 		{
-			UIObjectFactory.SetLoaderExtension(typeof(CustomLoader));
+			UIObjectFactory.SetLoaderExtension(() => new CustomLoader());
 			CustomCompBind.BindAll();
 		}
 

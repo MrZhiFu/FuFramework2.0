@@ -23,6 +23,7 @@ namespace FairyGUI
         /// </summary>
         /// <param name="url"></param>
         /// <param name="type"></param>
+        [Obsolete("反射方法已废弃")]
         public static void SetPackageItemExtension(string url, System.Type type)
         {
             SetPackageItemExtension(url, () => { return (GComponent)Activator.CreateInstance(type); });
@@ -67,6 +68,7 @@ namespace FairyGUI
         /// 
         /// </summary>
         /// <param name="type"></param>
+        [Obsolete("反射方法已废弃")]
         public static void SetLoaderExtension(System.Type type)
         {
             loaderCreator = () => { return (GLoader)Activator.CreateInstance(type); };
