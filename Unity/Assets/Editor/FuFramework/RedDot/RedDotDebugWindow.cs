@@ -225,8 +225,19 @@ namespace FuFramework.RedDot.Editor
 
 			var hasCalculator = m_calculatorProperty?.GetValue(node) != null;
 
-			var triggerEvents    = (string[])m_triggerEventsProperty?.GetValue(node);
-			var triggerEventsStr = triggerEvents is { Length: > 0 } ? string.Join(",", triggerEvents) : "";
+			// 热更侧 TriggerEvents 是 Type[]，不能强转 string[]；统一按 Array 遍历取类型名
+			var triggerEventsValue = m_triggerEventsProperty?.GetValue(node) as Array;
+			var triggerEventsStr   = "";
+			if (triggerEventsValue is { Length: > 0 })
+			{
+				var triggerEventNames = new List<string>(triggerEventsValue.Length);
+				for (var i = 0; i < triggerEventsValue.Length; i++)
+				{
+					triggerEventNames.Add(triggerEventsValue.GetValue(i)?.ToString() ?? "<null>");
+				}
+
+				triggerEventsStr = string.Join(",", triggerEventNames);
+			}
 
 			EditorGUILayout.BeginHorizontal();
 

@@ -116,36 +116,46 @@ namespace AOT.Launch.Localization
 
 			for (var n = buf.ReadSize(); n > 0; --n)
 			{
-				var key = buf.ReadString();
+				// 先读 value 再判空 key：空 key 跳过时 value 必须已消费，否则 ByteBuf 指针错位、后续记录全部错乱
+				var key   = buf.ReadString();
+				var value = buf.ReadString();
 				if (string.IsNullOrEmpty(key)) continue;
 
-				rows.TryAdd(key, buf.ReadString());
+				rows.TryAdd(key, value);
 			}
 		}
 
 		/// <summary>
-		/// 获取 AOT 本地化多语言文本：当前语种缺失时二段查询英语兜底（与 Hotfix 版同构）。
+		/// 获取 AOT 本地化多语言文本：当前语种缺失或译文为空时二段查询英语兜底，再缺回退 key 本身（与 Hotfix 版同构）。
 		/// </summary>
 		/// <param name="key">多语言 key（使用 AOT 版 LaunchL10nKey 静态类字段）</param>
 		/// <param name="args">格式化参数</param>
-		/// <returns>本地化文本；key 在两个字典都缺失时记录错误并返回空串</returns>
+		/// <returns>本地化文本；key 在两个字典都缺失时记录告警并回退 key 本身</returns>
 		public static string GetL10nText(string key, params object[] args)
 		{
 			if (string.IsNullOrEmpty(key)) return string.Empty;
 
-			if (!sr_rows.TryGetValue(key, out var text))
+			var hasText = sr_rows.TryGetValue(key, out var text);
+
+			// 当前语种缺 key 或译文为空（未翻译）时二段查询英语兜底
+			if ((!hasText || string.IsNullOrEmpty(text)) && Language != ELanguage.English)
 			{
-				FuLogger.LogError($"多语言key '{key}' 没找到，请检查AOT多语言配置表!");
-				return string.Empty;
+				if (sr_englishRows.TryGetValue(key, out var english))
+				{
+					text = english;
+				}
 			}
 
-			// 当前语种译文为空（未翻译）时回退英语兜底
-			if (string.IsNullOrEmpty(text) && Language != ELanguage.English)
+			// 两个字典都缺 key（或译文全空）：按规则回退 key 本身；key 缺失时记录告警
+			if (string.IsNullOrEmpty(text))
 			{
-				sr_englishRows.TryGetValue(key, out text);
-			}
+				if (!hasText)
+				{
+					FuLogger.LogWarning($"多语言key '{key}' 没找到，请检查AOT多语言配置表!");
+				}
 
-			text ??= string.Empty;
+				text = key;
+			}
 
 			return args is { Length: > 0 } ? string.Format(text, args) : text;
 		}

@@ -44,13 +44,23 @@ namespace Hotfix.Framework.Storage
 		/// <param name="stream">指定流。</param>
 		public void Deserialize(Stream stream)
 		{
-			m_dataDict.Clear();
-			using var binaryReader = new BinaryReader(stream, Encoding.UTF8);
-			var       settingCount = binaryReader.Read7BitEncodedInt32();
-			for (var i = 0; i < settingCount; i++)
+			// 先解析到临时字典：坏文件/中途截断在读取阶段抛异常时，调用前的数据保持原状，不会留下半份数据
+			var tempDict = new SortedDictionary<string, string>(StringComparer.Ordinal);
+			using (var binaryReader = new BinaryReader(stream, Encoding.UTF8))
 			{
-				// 用索引器赋值而非 Add：Add 遇到重复键（文件被外部篡改/旧版本残留）会抛异常导致整份存档读取失败
-				m_dataDict[binaryReader.ReadString()] = binaryReader.ReadString();
+				var settingCount = binaryReader.Read7BitEncodedInt32();
+				for (var i = 0; i < settingCount; i++)
+				{
+					// 用索引器赋值而非 Add：Add 遇到重复键（文件被外部篡改/旧版本残留）会抛异常导致整份存档读取失败
+					tempDict[binaryReader.ReadString()] = binaryReader.ReadString();
+				}
+			}
+
+			// 全部解析成功后才替换现有数据
+			m_dataDict.Clear();
+			foreach (var pair in tempDict)
+			{
+				m_dataDict[pair.Key] = pair.Value;
 			}
 		}
 

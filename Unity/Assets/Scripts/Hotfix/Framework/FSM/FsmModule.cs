@@ -236,7 +236,7 @@ namespace Hotfix.Framework.FSM
 			var ownerType    = typeof(T);
 			var typeNamePair = new TypeNamePair(ownerType, fsmName);
 
-			if (HasFsm(ownerType))
+			if (HasFsm(ownerType, fsmName))
 			{
 				FuLogger.LogError($"有限状态机 '{typeNamePair}' 已经存在，已忽略本次创建");
 				return null;

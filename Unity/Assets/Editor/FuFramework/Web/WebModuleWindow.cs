@@ -219,9 +219,9 @@ namespace FuFramework.Web.Editor
 		private PropertyInfo m_jsonFormProperty;
 
 		/// <summary>
-		/// WebPbData.SendData 属性
+		/// WebPbData.m_SendData 字段（public readonly byte[]）
 		/// </summary>
-		private PropertyInfo m_pbSendDataProperty;
+		private FieldInfo m_pbSendDataField;
 
 		/// <summary>
 		/// WebModuleDebugInfo 各属性缓存
@@ -760,7 +760,7 @@ namespace FuFramework.Web.Editor
 
 			if (isPb)
 			{
-				var sendData = m_pbSendDataProperty?.GetValue(data) as byte[];
+				var sendData = m_pbSendDataField?.GetValue(data) as byte[];
 				GUILayout.Label($"Pb 请求体: {sendData?.Length ?? 0} 字节（内容为二进制，不展开）");
 				return;
 			}
@@ -1259,10 +1259,10 @@ namespace FuFramework.Web.Editor
 			m_liveInfoProps  = BuildPropCache(m_liveInfoType);
 			m_logEntryProps  = BuildPropCache(m_logEntryType);
 
-			// 报文属性（可能为 null，扩展失败则无法展开报文）
+			// 报文成员（可能为 null，扩展失败则无法展开报文）
 			m_jsonHeaderProperty = m_jsonDataBaseType?.GetProperty("Header", BindingFlags.Public | BindingFlags.Instance);
 			m_jsonFormProperty   = m_jsonDataBaseType?.GetProperty("Form",   BindingFlags.Public | BindingFlags.Instance);
-			m_pbSendDataProperty = m_pbDataType?.GetProperty("m_SendData", BindingFlags.Public     | BindingFlags.Instance);
+			m_pbSendDataField    = m_pbDataType?.GetField("m_SendData", BindingFlags.Public | BindingFlags.Instance);
 
 			return true;
 		}
@@ -1313,7 +1313,7 @@ namespace FuFramework.Web.Editor
 			m_manualMessageProperty    = null;
 			m_jsonHeaderProperty       = null;
 			m_jsonFormProperty         = null;
-			m_pbSendDataProperty       = null;
+			m_pbSendDataField          = null;
 			m_debugInfoProps           = null;
 			m_liveInfoProps            = null;
 			m_logEntryProps            = null;

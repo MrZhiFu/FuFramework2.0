@@ -315,10 +315,14 @@ namespace Hotfix.Framework.UI
 		{
 			if (target == null) return;
 
+			// 对象池字典以 Target（WinBase）为键：直接拿 WinObject 去查必然落空，半成品的"使用中"计数永远清不掉。
+			// WinObject 是 sealed 且只承载 WinBase，故此解包不会误伤 WinBase 或其它类型（非 WinObject 原样透传）。
+			var key = target is WinObject winObj ? winObj.Target : target;
+
 			// 先回收清除"使用中"计数：DisposeObject 对使用中的对象直接返回 false，只解引用会残留池槽
 			try
 			{
-				m_winObjPool.TryRecycle(target);
+				m_winObjPool.TryRecycle(key);
 			}
 			catch (Exception e)
 			{
@@ -328,7 +332,7 @@ namespace Hotfix.Framework.UI
 			try
 			{
 				// Dispose 内部经 WinObject.OnDispose 销毁 WinUI 并触发 WinBase._OnDispose（半成品时其内部已判空）
-				if (!m_winObjPool.DisposeObject(target))
+				if (!m_winObjPool.DisposeObject(key))
 					FuLogger.LogWarning("销毁池中界面实例未成功（可能已被移除）。");
 			}
 			catch (Exception e)

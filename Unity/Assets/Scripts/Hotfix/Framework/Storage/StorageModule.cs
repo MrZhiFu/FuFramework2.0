@@ -175,10 +175,18 @@ namespace Hotfix.Framework.Storage
 			foreach (var filePath in files)
 			{
 				var fileName = Path.GetFileName(filePath);
+
+				// 跳过原子写留下的临时文件与替换备份：它们不是独立存档，读进来会多出幽灵存档
+				if (fileName.EndsWith(StorageHelper.TEMP_FILE_SUFFIX, StringComparison.Ordinal) ||
+					fileName.EndsWith(StorageHelper.BACKUP_FILE_SUFFIX, StringComparison.Ordinal)) continue;
+
 				if (m_helpers.ContainsKey(fileName)) continue;
 
 				var helper = GetOrCreateHelper(fileName);
-				helper.Load();
+				if (!helper.Load())
+				{
+					FuLogger.LogError($"加载数据文件失败，已按空数据继续: {fileName}");
+				}
 			}
 		}
 

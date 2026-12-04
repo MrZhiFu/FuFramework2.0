@@ -147,6 +147,8 @@ namespace Hotfix.Game.UI
 
 			m_bagItems.Clear();
 			m_bagItems.AddRange(BagManager.Instance.GetBagItemsByType(itemTypeData.Type));
+			// 数据填充后必须同步列表条目数，否则 itemRenderer 不会触发、列表空白；须在设置选中项前赋值
+			listItem.numItems = m_bagItems.Count;
 			if (m_bagItems.Count > 0)
 			{
 				listItem.selectedIndex = 0;

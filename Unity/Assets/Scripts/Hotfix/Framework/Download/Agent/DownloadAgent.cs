@@ -341,7 +341,25 @@ namespace Hotfix.Framework.Download
 
 			if (SavedLength != CurrentLength)
 			{
-				FuLogger.LogError("已存储的大小和当前大小不一致");
+				// 大小不一致说明落盘数据与请求结果对不上，必须按失败收尾：
+				// 否则此处的 UnityWebRequest 已 isDone，DownloadAgent.Update 每帧调 helper.OnUpdate
+				// 会重复广播 Complete → 日志/事件风暴，并把代理占死直到 Update 超时。
+				// 复用错误路径的统一清理（Reset helper 停广播、关流、置 Error/Done、回调失败），
+				// 保留未删的 .download 供下次断点续传（与超时/异常内部错误路径同口径）。
+				FuLogger.LogError($"已存储的大小({SavedLength})和当前大小({CurrentLength})不一致");
+
+				var downloadAgentHelperErrorEventArgs = DownloadAgentHelperErrorEventArgs.Create(this, false, "已存储的大小和当前大小不一致");
+				try
+				{
+					_OnDownloadAgentHelperError(downloadAgentHelperErrorEventArgs);
+				}
+				finally
+				{
+					// 同 Update/Start 的内部错误路径：失败回调内 File.Delete / 订阅者可能抛异常，
+					// finally 保证参数回收，避免异常逃逸时泄漏池对象。
+					ReferencePool.Recycle(downloadAgentHelperErrorEventArgs);
+				}
+
 				return;
 			}
 

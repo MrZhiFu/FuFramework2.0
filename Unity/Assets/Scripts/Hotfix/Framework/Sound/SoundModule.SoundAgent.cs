@@ -65,6 +65,11 @@ namespace Hotfix.Framework.Sound
 			private float m_volumeWhenPause;
 
 			/// <summary>
+			/// 当前是否处于暂停状态（true=已暂停，false=未暂停）。用于避免重复暂停覆盖暂停记录音量，以及未暂停时误恢复音量。
+			/// </summary>
+			private bool m_isPaused;
+
+			/// <summary>
 			/// 应用是否处于暂停状态
 			/// </summary>
 			private bool m_isAppPause;
@@ -371,7 +376,13 @@ namespace Hotfix.Framework.Sound
 			public void Pause(float fadeOutSeconds)
 			{
 				var fadeToken = BeginFade();
-				m_volumeWhenPause = m_audioSource.volume;
+				// 仅在首次暂停时记录音量：重复暂停（如淡出到 0 后再被 OnApplicationPause 调 Pause(0)）不得把记录值覆盖为 0
+				if (!m_isPaused)
+				{
+					m_volumeWhenPause = m_audioSource.volume;
+					m_isPaused        = true;
+				}
+
 				if (fadeOutSeconds > 0f && gameObject.activeInHierarchy)
 					FadeOutThenPauseAsync(fadeOutSeconds, fadeToken).Forget();
 				else
@@ -384,12 +395,16 @@ namespace Hotfix.Framework.Sound
 			/// <param name="fadeInSeconds">声音淡入时间，以秒为单位。</param>
 			public void Resume(float fadeInSeconds)
 			{
+				// 未处于暂停状态时直接返回：避免把正在播放的声音音量写成暂停记录值（可能为 0）而导致静音
+				if (!m_isPaused) return;
+
 				var fadeToken = BeginFade();
 				m_audioSource.UnPause();
 				if (fadeInSeconds > 0f)
 					FadeInAsync(m_volumeWhenPause, fadeInSeconds, fadeToken).Forget();
 				else
 					m_audioSource.volume = m_volumeWhenPause;
+				m_isPaused = false;
 			}
 
 			/// <summary>
@@ -424,6 +439,7 @@ namespace Hotfix.Framework.Sound
 				m_audioSource.clip      = null;
 				m_bindingEntityLogic    = null;
 				m_volumeWhenPause       = 0f;
+				m_isPaused              = false;
 				m_onPlayEnd             = null;
 
 				SetSoundAssetTime  = DateTime.MinValue;

@@ -16,12 +16,18 @@ namespace FuFramework.Core.Editor
 		/// 删除本地游戏数据。
 		/// </summary>
 		[MenuItem("FuFramework/删除本地游戏数据", false, FuMenuPriority.TOOL_DELETE_GAME_DATA)]
-		public static void OpenFolderTemporaryCachePath()
+		public static void DeleteGameDataMenu()
 		{
 			var dataPath = Path.Combine(Application.persistentDataPath, "GameData");
 
 			if (Directory.Exists(dataPath))
 			{
+				// 永久删除不可恢复，删除前必须二次确认
+				if (!EditorUtility.DisplayDialog("删除本地游戏数据", $"将永久删除:\n{dataPath}\n此操作不可恢复。", "删除", "取消"))
+				{
+					return;
+				}
+
 				if (FileUtil.DeleteFileOrDirectory(dataPath))
 				{
 					Debug.Log($"成功删除游戏数据: {dataPath}");
