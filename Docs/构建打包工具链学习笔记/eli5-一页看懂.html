@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>构建打包 · 一页看懂（ELI5）</title>
+<style>
+  :root{
+    --bg:#0a1020;
+    --panel:#121d33;
+    --panel-2:#172641;
+    --ink:#eef5ff;
+    --muted:#93a7c9;
+    --line:#26385c;
+    --cyan:#69e6ff;
+    --gold:#ffd166;
+    --green:#7bed9f;
+    --pink:#ff9ebb;
+    --violet:#b69cff;
+    --radius:22px;
+    --shadow:0 24px 60px rgba(0,0,0,.38);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 600px at 15% -10%, rgba(105,230,255,.16), transparent 60%),
+      radial-gradient(900px 520px at 100% 8%, rgba(182,156,255,.14), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  .kicker{
+    display:inline-flex;align-items:center;gap:10px;
+    margin:0 0 18px;padding:8px 14px;border:1px solid var(--line);
+    border-radius:999px;color:var(--muted);font-size:13px;letter-spacing:.08em;
+    background:rgba(255,255,255,.03);
+  }
+  .kicker b{color:var(--cyan);font-weight:700}
+  .hero{padding:86px 0 46px;text-align:center}
+  .hero h1{
+    margin:0;font-size:clamp(40px,7vw,88px);line-height:1.06;letter-spacing:-.02em;
+  }
+  .hero h1 span{
+    background:linear-gradient(100deg,var(--cyan),var(--violet) 55%,var(--gold));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .hero .sub{margin:18px 0 0;color:var(--muted);font-size:clamp(16px,2.2vw,22px)}
+  .hero-flow{
+    display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;
+    margin:46px auto 0;max-width:980px;
+  }
+  .flow-card{
+    flex:1 1 150px;min-width:140px;max-width:190px;
+    padding:20px 14px;border:1px solid var(--line);border-radius:18px;
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+    box-shadow:var(--shadow);
+  }
+  .flow-card .big{font-size:38px;line-height:1}
+  .flow-card h3{margin:10px 0 2px;font-size:17px}
+  .flow-card p{margin:0;color:var(--muted);font-size:13px}
+  .arrow{color:var(--cyan);font-size:26px;opacity:.8}
+  section{padding:58px 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin:0 0 26px}
+  .num{
+    display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;
+    background:linear-gradient(135deg,rgba(105,230,255,.24),rgba(182,156,255,.20));
+    border:1px solid rgba(105,230,255,.35);color:var(--cyan);font-weight:800;font-size:15px;
+  }
+  .sec-head h2{margin:0;font-size:clamp(24px,3.6vw,38px);letter-spacing:-.01em}
+  .sec-head p{margin:0;color:var(--muted);font-size:14px}
+  .grid{display:grid;gap:16px}
+  .grid-5{grid-template-columns:repeat(5,1fr)}
+  .grid-4{grid-template-columns:repeat(4,1fr)}
+  .grid-3{grid-template-columns:repeat(3,1fr)}
+  .grid-2{grid-template-columns:repeat(2,1fr)}
+  .card{
+    padding:22px;border:1px solid var(--line);border-radius:var(--radius);
+    background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    box-shadow:var(--shadow);transition:transform .18s ease,border-color .18s ease;
+  }
+  .card:hover{transform:translateY(-3px);border-color:rgba(105,230,255,.45)}
+  .card .icon{font-size:34px;line-height:1}
+  .card h3{margin:12px 0 4px;font-size:19px}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .card small{display:block;margin-top:10px;color:#6f84a8;font-size:12px;letter-spacing:.02em}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .chip{
+    display:inline-block;padding:6px 11px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(255,255,255,.04);
+    font-size:12.5px;color:#cfe0ff;
+  }
+  .chip.cyan{border-color:rgba(105,230,255,.45);color:var(--cyan)}
+  .chip.gold{border-color:rgba(255,209,102,.45);color:var(--gold)}
+  .chip.green{border-color:rgba(123,237,159,.45);color:var(--green)}
+  .scope{
+    position:relative;overflow:hidden;padding:24px;border-radius:var(--radius);
+    border:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    box-shadow:var(--shadow);
+  }
+  .scope::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:var(--accent,var(--cyan))}
+  .scope h3{margin:4px 0 0;font-size:20px;letter-spacing:.01em}
+  .scope .cn{margin:2px 0 16px;color:var(--muted);font-size:13px}
+  .scope .deliver{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .thing{
+    display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;
+    background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;
+  }
+  .thing.no{opacity:.32;text-decoration:line-through}
+  .scope .note{margin:0;color:var(--muted);font-size:13px}
+  .scope.a{--accent:var(--cyan)}
+  .scope.b{--accent:var(--gold)}
+  .scope.c{--accent:var(--violet)}
+  .scope.d{--accent:var(--green)}
+  .steps{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0;padding:0;list-style:none}
+  .steps li{
+    position:relative;padding:18px 12px;border-radius:16px;text-align:center;
+    border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px;color:#cfe0ff;
+  }
+  .steps li b{display:block;margin-bottom:6px;color:var(--cyan);font-size:15px}
+  .steps li .ico{display:block;font-size:26px;margin-bottom:6px}
+  .books{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .book{padding:20px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+  .book h4{margin:0 0 4px;font-size:16px}
+  .book p{margin:0;color:var(--muted);font-size:13px}
+  .book .line{margin-top:14px;height:10px;border-radius:999px;background:#0b1526;overflow:hidden}
+  .book .line i{display:block;height:100%;width:58%;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--violet))}
+  .remember{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}
+  .remember div{
+    padding:22px;border-radius:18px;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(105,230,255,.08),rgba(255,255,255,.02));
+    font-size:15px;
+  }
+  .remember b{display:block;color:var(--cyan);font-size:14px;margin-bottom:6px;letter-spacing:.06em}
+  footer{padding:70px 0 90px;border-top:1px solid var(--line);margin-top:40px;text-align:center;color:var(--muted)}
+  footer .bigline{color:var(--ink);font-size:clamp(20px,3vw,30px);margin:0 0 12px}
+  footer p{margin:6px 0;font-size:14px}
+  @media (max-width:980px){
+    .grid-5{grid-template-columns:repeat(2,1fr)}
+    .grid-4{grid-template-columns:repeat(2,1fr)}
+    .steps{grid-template-columns:repeat(3,1fr)}
+    .remember{grid-template-columns:1fr}
+  }
+  @media (max-width:620px){
+    .grid-5,.grid-4,.grid-3,.grid-2,.books{grid-template-columns:1fr}
+    .steps{grid-template-columns:repeat(2,1fr)}
+    .hero{padding-top:56px}
+    .arrow{display:none}
+    .flow-card{max-width:none;flex-basis:100%}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero wrap">
+  <p class="kicker"><b>ELI5</b> · 构建打包工具链</p>
+  <h1>像点外卖一样<br><span>出包</span></h1>
+  <p class="sub">下单 → 厨房做 → 交给你</p>
+
+  <div class="hero-flow" aria-label="构建流程">
+    <div class="flow-card"><div class="big">🧾</div><h3>订单</h3><p>要什么包</p></div>
+    <div class="arrow">→</div>
+    <div class="flow-card"><div class="big">🏭</div><h3>厨房</h3><p>按步骤做</p></div>
+    <div class="arrow">→</div>
+    <div class="flow-card"><div class="big">📦</div><h3>安装包</h3><p>给新玩家</p></div>
+    <div class="arrow">+</div>
+    <div class="flow-card"><div class="big">☁️</div><h3>资源包</h3><p>给老玩家</p></div>
+    <div class="arrow">+</div>
+    <div class="flow-card"><div class="big">🪪</div><h3>清单</h3><p>包从哪来</p></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <div class="sec-head">
+      <span class="num">01</span>
+      <div><h2>先认 5 个词</h2><p>后面都会用到</p></div>
+    </div>
+    <div class="grid grid-5">
+      <article class="card"><div class="icon">📱</div><h3>平台</h3><p>跑在哪</p><small>Android / iOS / 小游戏</small></article>
+      <article class="card"><div class="icon">🏪</div><h3>渠道</h3><p>从哪卖</p><small>华为 / OPPO / 抖音</small></article>
+      <article class="card"><div class="icon">🏫</div><h3>环境</h3><p>哪个校区</p><small>测试 / 预发布 / 正式</small></article>
+      <article class="card"><div class="icon">🚪</div><h3>服务器</h3><p>哪个班级</p><small>测试1服 / 正式1服</small></article>
+      <article class="card"><div class="icon">🛎️</div><h3>网关</h3><p>登录前台</p><small>有就填，没有留空</small></article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">02</span>
+      <div><h2>三个旋钮，别混</h2><p>范围 / 变体 / 环境</p></div>
+    </div>
+    <div class="grid grid-3">
+      <article class="card">
+        <div class="icon">🎯</div><h3>范围</h3><p>这次产出什么</p>
+        <div class="chips">
+          <span class="chip cyan">PkgAndRes</span>
+          <span class="chip cyan">PkgOnly</span>
+          <span class="chip cyan">ResOnly</span>
+          <span class="chip cyan">EmptyPkg</span>
+        </div>
+      </article>
+      <article class="card">
+        <div class="icon">🎚️</div><h3>变体</h3><p>这包怎么编译</p>
+        <div class="chips">
+          <span class="chip green">dev</span>
+          <span class="chip green">perf</span>
+          <span class="chip green">release</span>
+        </div>
+      </article>
+      <article class="card">
+        <div class="icon">🗺️</div><h3>环境</h3><p>连哪套基础设施</p>
+        <div class="chips">
+          <span class="chip gold">test</span>
+          <span class="chip gold">pre</span>
+          <span class="chip gold">production</span>
+        </div>
+      </article>
+    </div>
+    <p style="margin:14px 0 0;color:var(--muted);font-size:13px">环境 production，变体 release，分开看。</p>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">03</span>
+      <div><h2>四种范围，一眼分清</h2><p>包给新玩家，资源给老玩家</p></div>
+    </div>
+    <div class="grid grid-4">
+      <article class="scope a">
+        <h3>PkgAndRes</h3><p class="cn">包 + 资源</p>
+        <div class="deliver"><span class="thing">📦 新玩家</span><span class="thing">☁️ 老玩家</span></div>
+        <p class="note">两边都照顾，常规发版</p>
+      </article>
+      <article class="scope b">
+        <h3>PkgOnly</h3><p class="cn">只出包</p>
+        <div class="deliver"><span class="thing">📦 新玩家</span><span class="thing no">☁️ 老玩家</span></div>
+        <p class="note">必须换包时用；老玩家走商店</p>
+      </article>
+      <article class="scope c">
+        <h3>ResOnly</h3><p class="cn">只出资源</p>
+        <div class="deliver"><span class="thing no">📦 新玩家</span><span class="thing">☁️ 老玩家</span></div>
+        <p class="note">只修热更，不发新包</p>
+      </article>
+      <article class="scope d">
+        <h3>EmptyPkg</h3><p class="cn">空包</p>
+        <div class="deliver"><span class="thing">📦 小包</span><span class="thing">☁️ 首启下载</span></div>
+        <p class="note">商店包小，首次启动下载完整资源</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">04</span>
+      <div><h2>一次出包，发生什么</h2><p>每一步都能查</p></div>
+    </div>
+    <ol class="steps">
+      <li><span class="ico">🧾</span><b>1</b>下单</li>
+      <li><span class="ico">✅</span><b>2</b>校验</li>
+      <li><span class="ico">🧩</span><b>3</b>准备渠道</li>
+      <li><span class="ico">🔨</span><b>4</b>编译</li>
+      <li><span class="ico">📦</span><b>5</b>打包</li>
+      <li><span class="ico">🚀</span><b>6</b>上传/发布</li>
+    </ol>
+
+    <div class="books">
+      <div class="book">
+        <h4>📋 state.json</h4>
+        <p>做到哪了：每步 done / failed</p>
+        <div class="line"><i></i></div>
+      </div>
+      <div class="book">
+        <h4>🪪 manifest</h4>
+        <p>这个包是谁：git / 渠道 / 环境 / 哈希</p>
+        <div class="line"><i style="width:82%"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">05</span>
+      <div><h2>从零落地，分 6 步</h2><p>先地基，后渠道，再自动化</p></div>
+    </div>
+    <div class="grid grid-3">
+      <article class="card"><div class="icon">🧱</div><h3>1 · 地基</h3><p>订单 + 数据 + 状态 + 清单</p></article>
+      <article class="card"><div class="icon">🏪</div><h3>2 · 渠道</h3><p>包名 / 签名 / 图标 / SDK</p></article>
+      <article class="card"><div class="icon">🎯</div><h3>3 · 范围</h3><p>只出包 / 只出资源</p></article>
+      <article class="card"><div class="icon">🎮</div><h3>4 · 小游戏</h3><p>微信 / 抖音适配器</p></article>
+      <article class="card"><div class="icon">🚪</div><h3>5 · 选服</h3><p>固定 or 运行期可选</p></article>
+      <article class="card"><div class="icon">🤖</div><h3>6 · CI</h3><p>自动出多平台包</p></article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">06</span>
+      <div><h2>记住三句话</h2><p>就够用了</p></div>
+    </div>
+    <div class="remember">
+      <div><b>1 · 下单</b>把点菜单变成一张构建订单</div>
+      <div><b>2 · 数据</b>渠道 / 环境 / 服务器都是一行配置</div>
+      <div><b>3 · 两本账</b>过程有进度，产物有出生证</div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <p class="bigline">安装包给新玩家，资源包给老玩家。</p>
+  <p>上传 ≠ 发布：文件进仓库，指针切了才生效。</p>
+  <p style="margin-top:24px"><a href="./README.md">← 回到《构建打包工具链学习笔记》</a></p>
+</footer>
+
+</body>
+</html>
