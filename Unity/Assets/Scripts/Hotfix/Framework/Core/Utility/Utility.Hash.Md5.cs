@@ -13,15 +13,10 @@ namespace Hotfix.Framework.Core
 		public static partial class Hash
 		{
 			/// <summary>
-			/// Md5哈希编码
+			/// Md5哈希编码。每次调用新建实例：MD5 的 ComputeHash 依赖内部状态，共享静态实例在多线程并发时会算出错误结果。
 			/// </summary>
 			public static class MD5
 			{
-				/// <summary>
-				/// Md5加密算法
-				/// </summary>
-				private static readonly System.Security.Cryptography.MD5 sr_md5 = System.Security.Cryptography.MD5.Create();
-
 				/// <summary>
 				/// 获取字符串的Md5值
 				/// </summary>
@@ -30,7 +25,8 @@ namespace Hotfix.Framework.Core
 				// ReSharper disable once MemberHidesStaticFromOuterClass
 				public static string Hash(string input)
 				{
-					var data = sr_md5.ComputeHash(Encoding.UTF8.GetBytes(input));
+					using var md5 = System.Security.Cryptography.MD5.Create();
+					var       data = md5.ComputeHash(Encoding.UTF8.GetBytes(input));
 					return ToHash(data);
 				}
 
@@ -42,7 +38,8 @@ namespace Hotfix.Framework.Core
 				// ReSharper disable once MemberHidesStaticFromOuterClass
 				public static string Hash(Stream input)
 				{
-					var data = sr_md5.ComputeHash(input);
+					using var md5 = System.Security.Cryptography.MD5.Create();
+					var       data = md5.ComputeHash(input);
 					return ToHash(data);
 				}
 

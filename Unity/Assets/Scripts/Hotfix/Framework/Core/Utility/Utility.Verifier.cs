@@ -20,16 +20,6 @@ namespace Hotfix.Framework.Core
 			private const int CACHED_BYTES_LENGTH = 0x1000;
 
 			/// <summary>
-			/// 缓存字节数组。
-			/// </summary>
-			private static readonly byte[] sr_cachedBytes = new byte[CACHED_BYTES_LENGTH];
-
-			/// <summary>
-			/// Crc32算法对象。
-			/// </summary>
-			private static readonly Crc32 sr_crc32 = new();
-
-			/// <summary>
 			/// 获取二进制流的使用CRC32算法后的哈希值
 			/// </summary>
 			/// <param name="bytes">指定的二进制流。</param>
@@ -55,10 +45,10 @@ namespace Hotfix.Framework.Core
 				if (offset < 0 || length < 0 || offset + length > bytes.Length)
 					throw new ArgumentOutOfRangeException();
 
-				sr_crc32.HashCore(bytes, offset, length);
-				var result = (int)sr_crc32.HashFinal();
-				sr_crc32.Initialize();
-				return result;
+				// 每次调用使用独立实例，避免共享静态状态被并发调用或异常路径污染。
+				var crc32 = new Crc32();
+				crc32.HashCore(bytes, offset, length);
+				return (int)crc32.HashFinal();
 			}
 
 			/// <summary>
@@ -70,19 +60,19 @@ namespace Hotfix.Framework.Core
 			{
 				if (stream == null) throw new ArgumentNullException(nameof(stream));
 
+				// 每次调用使用独立的实例与缓冲，读取中途抛异常也不会残留状态影响下次校验。
+				var crc32 = new Crc32();
+				var cachedBytes = new byte[CACHED_BYTES_LENGTH];
 				while (true)
 				{
-					var bytesRead = stream.Read(sr_cachedBytes, 0, CACHED_BYTES_LENGTH);
+					var bytesRead = stream.Read(cachedBytes, 0, CACHED_BYTES_LENGTH);
 					if (bytesRead > 0)
-						sr_crc32.HashCore(sr_cachedBytes, 0, bytesRead);
+						crc32.HashCore(cachedBytes, 0, bytesRead);
 					else
 						break;
 				}
 
-				var result = (int)sr_crc32.HashFinal();
-				sr_crc32.Initialize();
-				Array.Clear(sr_cachedBytes, 0, CACHED_BYTES_LENGTH);
-				return result;
+				return (int)crc32.HashFinal();
 			}
 
 			/// <summary>
@@ -137,33 +127,33 @@ namespace Hotfix.Framework.Core
 				if (length < 0 || length > bytesLength)
 					length = bytesLength;
 
-				var codeIndex = 0;
+				// 每次调用使用独立的实例与缓冲，读取中途抛异常也不会残留状态影响下次校验。
+				var crc32       = new Crc32();
+				var cachedBytes = new byte[CACHED_BYTES_LENGTH];
+				var codeIndex   = 0;
 				while (true)
 				{
-					var bytesRead = stream.Read(sr_cachedBytes, 0, CACHED_BYTES_LENGTH);
+					var bytesRead = stream.Read(cachedBytes, 0, CACHED_BYTES_LENGTH);
 					if (bytesRead > 0)
 					{
 						if (length > 0)
 						{
 							for (var i = 0; i < bytesRead && i < length; i++)
 							{
-								sr_cachedBytes[i] ^= code[codeIndex++];
-								codeIndex         %= codeLength;
+								cachedBytes[i] ^= code[codeIndex++];
+								codeIndex      %= codeLength;
 							}
 
 							length -= bytesRead;
 						}
 
-						sr_crc32.HashCore(sr_cachedBytes, 0, bytesRead);
+						crc32.HashCore(cachedBytes, 0, bytesRead);
 					}
 					else
 						break;
 				}
 
-				var result = (int)sr_crc32.HashFinal();
-				sr_crc32.Initialize();
-				Array.Clear(sr_cachedBytes, 0, CACHED_BYTES_LENGTH);
-				return result;
+				return (int)crc32.HashFinal();
 			}
 		}
 	}

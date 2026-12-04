@@ -50,11 +50,6 @@ namespace Hotfix.Framework.Core
 	public static class BinaryEx
 	{
 		/// <summary>
-		/// 加解密字符串的字节缓存数组。byte.MaxValue + 1 = 256，足够缓存 256 个字节。
-		/// </summary>
-		private static readonly byte[] sr_cachedBytes = new byte[byte.MaxValue + 1];
-
-		/// <summary>
 		/// 从二进制流读取被编码过的 32 位有符号整数(解码)。
 		/// </summary>
 		/// <param name="binaryReader">要读取的二进制流。</param>
@@ -271,15 +266,15 @@ namespace Hotfix.Framework.Core
 				return null;
 			}
 
+			// 局部缓冲区：不与其他调用共享，天然可重入/线程安全
+			var buffer = new byte[byte.MaxValue + 1];
 			for (byte i = 0; i < length; i++)
 			{
-				sr_cachedBytes[i] = binaryReader.ReadByte();
+				buffer[i] = binaryReader.ReadByte();
 			}
 
-			Utility.Encryption.Xor.GetSelfXorBytes(sr_cachedBytes, 0, length, encryptBytes);
-			var value = Utility.BitConverter.Bytes2String(sr_cachedBytes, 0, length);
-			Array.Clear(sr_cachedBytes, 0, length);
-			return value;
+			Utility.Encryption.Xor.GetSelfXorBytes(buffer, 0, length, encryptBytes);
+			return Utility.BitConverter.Bytes2String(buffer, 0, length);
 		}
 
 		/// <summary>
@@ -305,7 +300,7 @@ namespace Hotfix.Framework.Core
 				return;
 			}
 
-			// 必须「先算再写」：CachedBytes 只有 256 字节，String2Bytes 写入超长字符串会先抛 ArgumentException，
+			// 必须「先算再写」：局部缓冲区只有 256 字节，String2Bytes 写入超长字符串会先抛 ArgumentException，
 			// 原实现在写入之后才判断 length > byte.MaxValue，该守卫永远不会执行（死代码）
 			var length = Encoding.UTF8.GetByteCount(value);
 			if (length > byte.MaxValue)
@@ -313,11 +308,13 @@ namespace Hotfix.Framework.Core
 				throw new ArgumentException($"字符串 '{value}' 太长，无法加密（UTF-8 字节数 {length}，上限 {byte.MaxValue}）。", nameof(value));
 			}
 
-			Utility.BitConverter.String2Bytes(value, sr_cachedBytes);
+			// 局部缓冲区：不与其他调用共享，天然可重入/线程安全
+			var buffer = new byte[byte.MaxValue + 1];
+			Utility.BitConverter.String2Bytes(value, buffer);
 
-			Utility.Encryption.Xor.GetSelfXorBytes(sr_cachedBytes, encryptBytes);
+			Utility.Encryption.Xor.GetSelfXorBytes(buffer, encryptBytes);
 			binaryWriter.Write((byte)length);
-			binaryWriter.Write(sr_cachedBytes, 0, length);
+			binaryWriter.Write(buffer, 0, length);
 		}
 	}
 }

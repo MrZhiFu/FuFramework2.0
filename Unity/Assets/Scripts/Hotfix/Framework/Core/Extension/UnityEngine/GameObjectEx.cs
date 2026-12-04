@@ -25,10 +25,12 @@ namespace Hotfix.Framework.Core
 	public static class GameObjectEx
 	{
 		/// <summary>
-		/// 缓存查找时的 Transform 列表（静态共享的临时缓冲区）。
-		/// 注意：非重入安全，使用处必须以 try/finally 保证遍历后清空（异常路径亦不得残留脏数据）。
+		/// 缓存查找时的 Transform 列表（每个线程一份的临时缓冲区）。
+		/// 注意：仅限不可重入调用——遍历期间不得再次进入本方法（当前只在主线程调用，遍历中不回调用户代码）；
+		/// 使用处必须以 try/finally 保证遍历后清空（异常路径亦不得残留脏数据）。
 		/// </summary>
-		private static readonly List<Transform> sr_cachedTransforms = new();
+		[ThreadStatic]
+		private static List<Transform> sr_cachedTransforms;
 
 		/// <summary>
 		/// 销毁物体下的所有子物体
@@ -121,18 +123,20 @@ namespace Hotfix.Framework.Core
 
 			if (!children) return;
 
-			// try/finally：静态共享缓冲区必须无条件清空，否则中途异常会导致脏数据残留、后续调用读到过期 Transform
+			// [ThreadStatic] 的字段初始化器只对触发类型初始化的线程执行，其余线程读到 null，须按需补建
+			var buffer = sr_cachedTransforms ??= new List<Transform>();
+			// try/finally：临时缓冲区必须无条件清空，否则中途异常会导致脏数据残留、后续调用读到过期 Transform
 			try
 			{
-				gameObject.GetComponentsInChildren(true, sr_cachedTransforms);
-				foreach (var tf in sr_cachedTransforms)
+				gameObject.GetComponentsInChildren(true, buffer);
+				foreach (var tf in buffer)
 				{
 					tf.gameObject.layer = layer;
 				}
 			}
 			finally
 			{
-				sr_cachedTransforms.Clear();
+				buffer.Clear();
 			}
 		}
 

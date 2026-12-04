@@ -40,6 +40,11 @@ namespace Hotfix.Framework.Core
 		}
 
 		/// <summary>
+		/// 默认最大容量
+		/// </summary>
+		private const int DEFAULT_CAPACITY = 64;
+
+		/// <summary>
 		/// 最大容量
 		/// </summary>
 		private readonly int m_capacity;
@@ -75,7 +80,7 @@ namespace Hotfix.Framework.Core
 		/// <param name="capacity">最大容量，默认为 64，必须大于 0</param>
 		/// <param name="onEvict">驱逐回调，当缓存项被淘汰或替换时触发。参数为（Key, Value），由调用方在此回调中释放资源。</param>
 		/// <exception cref="ArgumentOutOfRangeException">maxCapacity 小于等于 0 时抛出</exception>
-		public FuLRUCache(int capacity = 64, Action<TKey, TValue> onEvict = null)
+		public FuLRUCache(int capacity = DEFAULT_CAPACITY, Action<TKey, TValue> onEvict = null)
 		{
 			if (capacity <= 0)
 				throw new ArgumentOutOfRangeException(nameof(capacity), "最大容量必须大于 0");
@@ -122,7 +127,7 @@ namespace Hotfix.Framework.Core
 
 		/// <summary>
 		/// 添加或更新缓存项。
-		/// 如果 Key 已存在，则先驱逐旧项（触发 onEvict），再更新为新值并移到最近使用位置。
+		/// 如果 Key 已存在，则先更新为新值并移到最近使用位置，最后再触发旧值的 onEvict。
 		/// 如果 Key 不存在且缓存已满，则淘汰最少使用的项（触发 onEvict）再添加新项。
 		/// </summary>
 		/// <param name="key">缓存键</param>
@@ -131,12 +136,14 @@ namespace Hotfix.Framework.Core
 		{
 			if (m_cacheDict.TryGetValue(key, out var existingNode))
 			{
-				// 替换已有项：先驱逐旧值，再更新
+				// 替换已有项：先完成状态更新（改值 + 移到链表头），最后再回调驱逐旧值。
+				// 若先回调，回调内对同 Key 再次 Remove/Put 时 existingNode 已被移出链表，随后的 Remove 会抛 InvalidOperationException。
 				var cacheItem = existingNode.Value;
-				m_onEvict?.Invoke(key, cacheItem.m_Value);
+				var oldValue  = cacheItem.m_Value;
 				cacheItem.m_Value = value;
 				m_lruList.Remove(existingNode);
 				m_lruList.AddFirst(existingNode);
+				m_onEvict?.Invoke(key, oldValue);
 			}
 			else
 			{

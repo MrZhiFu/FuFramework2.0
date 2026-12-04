@@ -319,6 +319,13 @@ namespace Hotfix.Framework.Core
 		{
 			var count = 0;
 
+			// 分两遍：第一遍只摘链并收集匹配项（此阶段不执行任何用户代码，缓存的 next 不会失效），
+			// 第二遍统一回收。SafeRecycle → task.Clear() 是实现方(用户)代码，可能重入 AddTask/RemoveTask
+			// 摘掉已缓存的 next（_ReleaseNode 会把 Value 置空），边遍历边回收会在下一轮解引用被回收的结点。
+			// 与 RemoveAllTasks 的快照规避口径一致。
+			// 缓冲用方法内局部集合而非复用字段：回收阶段用户 Clear() 若嵌套调用 RemoveTasks/RemoveAllTasks，
+			// 共享字段会被嵌套调用清空，导致外层正在按索引遍历的剩余项漏回收；局部集合天然隔离嵌套重入。
+			var tempTasks = new List<T>();
 			var currentWaitingTask = m_waitingTaskList.First;
 			while (currentWaitingTask != null)
 			{
@@ -327,29 +334,43 @@ namespace Hotfix.Framework.Core
 				if (task.Tag == tag)
 				{
 					m_waitingTaskList.Remove(currentWaitingTask);
-					SafeRecycle(task);
+					tempTasks.Add(task);
 					count++;
 				}
 
 				currentWaitingTask = next;
 			}
 
+			for (var i = 0; i < tempTasks.Count; i++)
+			{
+				SafeRecycle(tempTasks[i]);
+			}
+
+			// 工作代理同理：先摘链收集，再逐个回收。Reset(会清空 agent.Task)前先取任务，
+			// 且结点已摘链，Reset 重入 RemoveTask/RemoveAllTasks 也不会再次命中本代理造成重复压栈。
+			var tempAgents = new List<ITaskAgent<T>>();
 			var currentWorkingAgent = m_workingAgentList.First;
 			while (currentWorkingAgent != null)
 			{
 				var next         = currentWorkingAgent.Next;
 				var workingAgent = currentWorkingAgent.Value;
-				var task         = workingAgent.Task;
-				if (task.Tag == tag)
+				if (workingAgent.Task.Tag == tag)
 				{
-					workingAgent.Reset();
-					m_freeAgentStack.Push(workingAgent);
 					m_workingAgentList.Remove(currentWorkingAgent);
-					SafeRecycle(task);
+					tempAgents.Add(workingAgent);
 					count++;
 				}
 
 				currentWorkingAgent = next;
+			}
+
+			for (var i = 0; i < tempAgents.Count; i++)
+			{
+				var workingAgent = tempAgents[i];
+				var task         = workingAgent.Task;
+				workingAgent.Reset();
+				m_freeAgentStack.Push(workingAgent);
+				SafeRecycle(task);
 			}
 
 			return count;
@@ -443,9 +464,18 @@ namespace Hotfix.Framework.Core
 				}
 
 				agent.Reset();
-				m_freeAgentStack.Push(agent);
-				m_workingAgentList.Remove(current);
-				SafeRecycle(task);
+
+				// agent.Reset 是实现方(用户)代码，可能同步经 RemoveTask/RemoveTasks/RemoveAllTasks 摘掉本结点，
+				// 并已归还代理、回收任务。结点仍在链表中才 Push/Remove/Recycle，保证「谁摘链谁回收、至多回收一次」：
+				// 避免重复压入空闲栈、对已摘链结点 Remove 抛异常、以及二次回收已归还的任务。
+				// 判据与 _ProcessWaitingTasks 的「结点仍挂在链表中」口径一致。
+				if (current.List != null)
+				{
+					m_freeAgentStack.Push(agent);
+					m_workingAgentList.Remove(current);
+					SafeRecycle(task);
+				}
+
 				current = next;
 			}
 		}

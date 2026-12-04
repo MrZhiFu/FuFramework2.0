@@ -43,7 +43,7 @@ namespace Hotfix.Framework.Core
 			{
 				if (!File.Exists(fileToZip))
 				{
-					FuLogger.LogFatal($"要压缩的文件不存在: {fileToZip}");
+					FuLogger.LogWarning($"要压缩的文件不存在: {fileToZip}");
 					return false;
 				}
 
@@ -83,7 +83,6 @@ namespace Hotfix.Framework.Core
 					zipStream.Write(buffer, 0, totalRead);
 				}
 
-				GC.Collect(1);
 				return true;
 			}
 
@@ -135,7 +134,6 @@ namespace Hotfix.Framework.Core
 					return zipStream;
 				}
 
-				GC.Collect(1);
 				return null;
 			}
 
@@ -151,9 +149,11 @@ namespace Hotfix.Framework.Core
 				if (!File.Exists(fileToUnZip)) return false;
 				if (!Directory.Exists(zippedPath)) Directory.CreateDirectory(zippedPath);
 
-				if (!zippedPath.EndsWith("\\"))
+				// 解压根目录的绝对路径，统一补上分隔符，供后续条目越界校验做前缀比较
+				var rootFullPath = Path.GetFullPath(zippedPath);
+				if (!rootFullPath.EndsWith(Path.DirectorySeparatorChar.ToString()))
 				{
-					zippedPath += "\\";
+					rootFullPath += Path.DirectorySeparatorChar;
 				}
 
 				using (var zipStream = new ZipInputStream(File.OpenRead(fileToUnZip)))
@@ -169,12 +169,21 @@ namespace Hotfix.Framework.Core
 						if (zipEntry.IsDirectory) continue;
 						if (string.IsNullOrEmpty(zipEntry.Name)) continue;
 
-						var fileName = Path.Combine(zippedPath, zipEntry.Name.Replace('/', Path.DirectorySeparatorChar));
-						var index    = zipEntry.Name.LastIndexOf('/');
-						if (index != -1)
+						// ZIP 条目名按规范用 '/'，先换成本平台分隔符，再归一化成绝对路径（会消解 .. / . 片段）
+						var entryRelativePath = zipEntry.Name.Replace('/', Path.DirectorySeparatorChar);
+						var fileName          = Path.GetFullPath(Path.Combine(rootFullPath, entryRelativePath));
+
+						// Zip Slip 防护：归一化后的绝对路径必须仍落在解压根目录内，越界条目视为恶意/损坏包直接失败，
+						// 不能静默跳过——跳过会让调用方误以为解压成功（返回 true）。
+						if (!fileName.StartsWith(rootFullPath, StringComparison.OrdinalIgnoreCase))
 						{
-							var path = zippedPath + zipEntry.Name.Substring(0, index).Replace('/', '\\');
-							Directory.CreateDirectory(path);
+							throw new InvalidDataException($"压缩包条目越界，可能存在路径穿越: {zipEntry.Name}");
+						}
+
+						var directory = Path.GetDirectoryName(fileName);
+						if (!string.IsNullOrEmpty(directory))
+						{
+							Directory.CreateDirectory(directory);
 						}
 
 						// 按实际读到的字节数流式落盘：单次 Read 的返回值会被丢弃导致解压静默截断，
@@ -191,7 +200,6 @@ namespace Hotfix.Framework.Core
 					}
 				}
 
-				GC.Collect(1);
 				return true;
 			}
 
@@ -231,7 +239,7 @@ namespace Hotfix.Framework.Core
 				}
 				catch (Exception e)
 				{
-					FuLogger.LogFatal($"数据压缩失败: {e.Message}");
+					FuLogger.LogError($"数据压缩失败: {e.Message}");
 					throw new InvalidOperationException("数据压缩失败", e);
 				}
 				finally
@@ -272,12 +280,16 @@ namespace Hotfix.Framework.Core
 						decompressMemoryStream.Write(buffer, 0, countLength);
 					}
 
+					// 循环跑完仍未 finished，说明压缩数据被截断或损坏，不能把半截结果当成功返回
+					if (!decompressor.IsFinished)
+						throw new InvalidDataException("解压缩未完成，压缩数据可能已损坏");
+
 					return decompressMemoryStream.ToArray();
 				}
 				catch (Exception e)
 				{
 					// 记录日志后重新抛出，让调用方处理
-					FuLogger.LogFatal($"解压缩失败: {e.Message}");
+					FuLogger.LogError($"解压缩失败: {e.Message}");
 					throw new InvalidOperationException("数据解压缩失败", e);
 				}
 				finally
@@ -310,7 +322,8 @@ namespace Hotfix.Framework.Core
 					var    path   = Path.GetFileName(file);
 					if (!string.IsNullOrWhiteSpace(parentFolderName))
 					{
-						path = parentFolderName + Path.DirectorySeparatorChar + Path.GetFileName(file);
+						// ZIP 条目标识统一使用 '/'（ZIP 规范要求正斜杠），不能用本平台分隔符
+						path = parentFolderName + "/" + Path.GetFileName(file);
 					}
 
 					var ent = new ZipEntry(path)
@@ -331,11 +344,11 @@ namespace Hotfix.Framework.Core
 				var folders = Directory.GetDirectories(folderToZip);
 				foreach (var folder in folders)
 				{
-					var folderName = folder.Substring(folder.LastIndexOf('\\') + 1);
+					var folderName = Path.GetFileName(folder);
 
 					if (!string.IsNullOrWhiteSpace(parentFolderName))
 					{
-						folderName = parentFolderName + "\\" + folder.Substring(folder.LastIndexOf('\\') + 1);
+						folderName = parentFolderName + "/" + Path.GetFileName(folder);
 					}
 
 					if (!CompressDirectory(folder, zipStream, folderName))

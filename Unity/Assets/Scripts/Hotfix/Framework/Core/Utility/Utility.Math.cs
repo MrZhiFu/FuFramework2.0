@@ -50,7 +50,6 @@ namespace Hotfix.Framework.Core
 			/// <returns>厘米。</returns>
 			public static float Pixel2Centimeter(float pixel)
 			{
-				if (ScreenDpi <= 0) throw new InvalidOperationException("您必须先设置屏幕 DPI.");
 				return INCHES_TO_CENTIMETERS * pixel / ScreenDpi;
 			}
 
@@ -61,7 +60,6 @@ namespace Hotfix.Framework.Core
 			/// <returns>像素。</returns>
 			public static float Centimeter2Pixel(float centimeters)
 			{
-				if (ScreenDpi <= 0) throw new InvalidOperationException("您必须先设置屏幕 DPI.");
 				return CENTIMETERS_TO_INCHES * centimeters * ScreenDpi;
 			}
 
@@ -72,7 +70,6 @@ namespace Hotfix.Framework.Core
 			/// <returns>英寸。</returns>
 			public static float Pixel2Inches(float pixel)
 			{
-				if (ScreenDpi <= 0) throw new InvalidOperationException("您必须先设置屏幕 DPI.");
 				return pixel / ScreenDpi;
 			}
 
@@ -83,7 +80,6 @@ namespace Hotfix.Framework.Core
 			/// <returns>像素。</returns>
 			public static float Inches2Pixels(float inches)
 			{
-				if (ScreenDpi <= 0) throw new InvalidOperationException("您必须先设置屏幕 DPI.");
 				return inches * ScreenDpi;
 			}
 
@@ -281,6 +277,9 @@ namespace Hotfix.Framework.Core
 				var denominator = Mathf.Sqrt(a * a + b * b);
 				Vector2 pointVe2    = IgnoreYAxis(point);
 
+				// 起点与终点在 xz 平面重合时直线退化成一个点，分母为 0，改取点到该点的距离
+				if (Mathf.Approximately(denominator, 0f)) return Vector2.Distance(pointVe2, startVe2);
+
 				return Mathf.Abs((a * pointVe2.x + b * pointVe2.y + c) / denominator);
 			}
 
@@ -296,11 +295,15 @@ namespace Hotfix.Framework.Core
 			{
 				dist = 0;
 				Vector3 ma       = center - ray.origin;
-				var distance = Vector3.Cross(ma, ray.direction).magnitude / ray.direction.magnitude;
-				if (distance < redis)
+				// perp 为球心到射线所在直线的垂距
+				var perp = Vector3.Cross(ma, ray.direction).magnitude / ray.direction.magnitude;
+				if (perp < redis)
 				{
-					var op = PythagoreanTheorem(Vector3.Distance(center, ray.origin), distance);
-					var rp = PythagoreanTheorem(redis,                                distance);
+					// 球心到射线起点的距离 oc，沿射线方向的投影长 = sqrt(oc² - 垂距²)
+					var oc = Vector3.Distance(center, ray.origin);
+					// 半弦长 = sqrt(r² - 垂距²)；投影长减去半弦长即起点到最近交点的距离
+					var op = Mathf.Sqrt(Mathf.Max(0f, oc * oc - perp * perp));
+					var rp = Mathf.Sqrt(Mathf.Max(0f, redis * redis - perp * perp));
 					dist = op - rp;
 					return true;
 				}
@@ -331,9 +334,19 @@ namespace Hotfix.Framework.Core
 				Vector2 pointVec2   = (IgnoreYAxis(targetPoint) - originVec2).normalized;
 				Vector2 vector2     = IgnoreYAxis(vector3);
 				var verticalX   = originVec2.x;
-				var verticalY   = -verticalX * vector2.x / vector2.y;
-				Vector2 norVertical = new Vector2(verticalX, verticalY).normalized;
-				var dotValue    = Vector2.Dot(norVertical, pointVec2);
+				Vector2 norVertical;
+				if (Mathf.Approximately(vector2.y, 0f))
+				{
+					// vector2 落在 X 轴上时下面的比值分母为 0，垂线改取纵轴方向，避免出现 NaN
+					norVertical = new Vector2(0f, verticalX >= 0f ? -1f : 1f);
+				}
+				else
+				{
+					var verticalY = -verticalX * vector2.x / vector2.y;
+					norVertical = new Vector2(verticalX, verticalY).normalized;
+				}
+
+				var dotValue = Vector2.Dot(norVertical, pointVec2);
 
 				return dotValue < 0f;
 			}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Core
@@ -31,7 +32,7 @@ namespace Hotfix.Framework.Core
 			get => m_value;
 			set
 			{
-				if (Equals(m_value, value)) return;
+				if (EqualityComparer<T>.Default.Equals(m_value, value)) return;
 				m_value = value;
 				m_onValueChanged?.Invoke(m_value);
 			}

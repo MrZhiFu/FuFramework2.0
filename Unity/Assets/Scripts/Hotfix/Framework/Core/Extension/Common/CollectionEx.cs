@@ -211,18 +211,13 @@ namespace Hotfix.Framework.Core
 		}
 
 		/// <summary>
-		/// 缓存StringBuilder实例，用于ListToString方法
-		/// </summary>
-		private static readonly StringBuilder sr_listToStringBuilder = new();
-
-		/// <summary>
 		/// 将列表转换为以指定字符串分割的字符串
 		/// </summary>
 		/// <param name="list">目标列表</param>
 		/// <param name="separator">分隔符，默认为逗号","</param>
 		/// <typeparam name="T">元素类型</typeparam>
 		/// <returns>拼接后的字符串</returns>
-		/// <remarks>使用静态StringBuilder避免频繁创建对象，注意：非线程安全</remarks>
+		/// <remarks>每次调用创建局部StringBuilder，扩展方法不持有共享状态，并发调用互不干扰</remarks>
 		/// <example>
 		/// var numbers = new List&lt;int&gt; { 1, 2, 3 };
 		/// var str1 = numbers.ListToString(); // "1,2,3,"
@@ -230,14 +225,14 @@ namespace Hotfix.Framework.Core
 		/// </example>
 		public static string ListToString<T>(this List<T> list, string separator = ",")
 		{
-			sr_listToStringBuilder.Clear();
+			var builder = new StringBuilder();
 			foreach (var t in list)
 			{
-				sr_listToStringBuilder.Append(t);
-				sr_listToStringBuilder.Append(separator);
+				builder.Append(t);
+				builder.Append(separator);
 			}
 
-			return sr_listToStringBuilder.ToString();
+			return builder.ToString();
 		}
 
 		#endregion
