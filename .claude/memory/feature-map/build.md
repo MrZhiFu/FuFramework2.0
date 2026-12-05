@@ -4,7 +4,10 @@
 
 | 功能 | 路径 |
 |---|---|
-| 平台×模式（Debug/Release）统一出包 | `Unity/Assets/Editor/FuFramework/Common/Build/BuildProductHelper.cs`（核心）、`.Menus.cs`（菜单）、`.Player.cs`（Player 构建）、`.Resource.cs`（资源包）、`.Pending.cs`（跨域重载续跑） |
+| 平台×模式（Debug/Release）统一出包 | `Unity/Assets/Editor/FuFramework/Common/Build/BuildProductHelper.cs`（核心）、`.Menus.cs`（菜单）、`.Player.cs`（Player 构建）、`.Resource.cs`（资源包）、`.Pending.cs`（跨域重载续跑）、`.Requests.cs`（订单接入的 internal 包装） |
+| 构建订单（BuildRequest）与执行器 | `Build/BuildRequest.cs`、`Build/BuildRunner.cs`；CLI/菜单入口 `Build/BuildEntry.cs`（`FuFramework/Build/构建订单（JSON）…`） |
+| 构建状态与产物清单 | `Build/BuildState.cs`、`Build/BuildStateStore.cs`（`Logs/{buildId}/state.json`）、`Build/BuildManifest.cs`（产物旁 `manifest.json`） |
+| 渠道/环境/服务器数据表 | `Build/BuildCatalog.cs`、`Build/BuildCatalog.Definitions.cs` + `BuildCatalog.asset` |
 | 构建配置源（模式开关/宏/编译器/裁剪/Android 产物形态） | `Build/BuildProfile.cs` + `BuildProfile.asset`；窗口 `Build/BuildSettingsWindow.cs`（菜单 `FuFramework/Build/构建设置…`） |
 | 小游戏骨架（依赖检查 + 转换待接入） | `Build/BuildProductHelper.MiniGame.cs` |
 | 一键热更链（编译热更DLL→复制产物→重建资源包→Player） | `BuildProductHelper.CompileAndCopyHotfix` / `BuildProductHelper.BuildPlatform` |
@@ -17,5 +20,6 @@
 | 裁剪后 AOT 程序集池（AOTCode 取源） | `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}` |
 | 进包产物 | `Unity/Assets/Bundles/Code/`（热更 DLL）、`Unity/Assets/Bundles/AOTCode/`（AOT 元数据） |
 | 出包与裁剪知识文档 | `Docs/打包与代码裁剪学习笔记/` |
+| 构建系统设计与学习文档 | `Docs/构建打包工具链学习笔记/` |
 | 真机/模拟器出包验证流程 | `.claude/skills/fu-device-build/SKILL.md` |
 | 设备探针（进程内跑 C# 探针） | `.claude/fu-device-probe.sh`、`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/` |

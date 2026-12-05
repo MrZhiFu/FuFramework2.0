@@ -1,0 +1,215 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using Newtonsoft.Json;
+using UnityEditor;
+using UnityEngine;
+
+// ReSharper disable once CheckNamespace
+namespace FuFramework.Core.Editor
+{
+	/// <summary>
+	/// 产物出生证明：记录构建编号、git 提交、渠道/环境、资源版本、产物哈希与体积。
+	/// </summary>
+	public sealed class BuildManifest
+	{
+		/// <summary>
+		/// 构建编号。
+		/// </summary>
+		[JsonProperty("buildId")]
+		public string BuildId { get; set; } = string.Empty;
+
+		/// <summary>
+		/// git 提交。
+		/// </summary>
+		[JsonProperty("gitCode")]
+		public string GitCode { get; set; } = string.Empty;
+
+		/// <summary>
+		/// Unity 版本。
+		/// </summary>
+		[JsonProperty("unityVersion")]
+		public string UnityVersion { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 平台。
+		/// </summary>
+		[JsonProperty("platform")]
+		public string Platform { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 构建范围。
+		/// </summary>
+		[JsonProperty("scope")]
+		public string Scope { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 变体。
+		/// </summary>
+		[JsonProperty("variant")]
+		public string Variant { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 渠道编号。
+		/// </summary>
+		[JsonProperty("channelId")]
+		public int ChannelId { get; set; }
+
+		/// <summary>
+		/// 渠道名。
+		/// </summary>
+		[JsonProperty("channelName")]
+		public string ChannelName { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 环境编号。
+		/// </summary>
+		[JsonProperty("environmentId")]
+		public string EnvironmentId { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 应用版本。
+		/// </summary>
+		[JsonProperty("appVersion")]
+		public string AppVersion { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 构建号（Android versionCode / iOS buildNumber）。
+		/// </summary>
+		[JsonProperty("buildNumber")]
+		public string BuildNumber { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 资源版本。
+		/// </summary>
+		[JsonProperty("resourceVersion")]
+		public string ResourceVersion { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 产物路径。
+		/// </summary>
+		[JsonProperty("artifactPath")]
+		public string ArtifactPath { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 产物 SHA256（目录产物为空）。
+		/// </summary>
+		[JsonProperty("artifactSha256")]
+		public string ArtifactSha256 { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 产物体积（目录产物为空）。
+		/// </summary>
+		[JsonProperty("artifactSize")]
+		public long ArtifactSize { get; set; }
+
+		/// <summary>
+		/// 构建时间。
+		/// </summary>
+		[JsonProperty("builtAt")]
+		public string BuiltAt { get; set; } = string.Empty;
+	}
+
+	/// <summary>
+	/// manifest 写出与 git 查询。
+	/// </summary>
+	public static class BuildManifestWriter
+	{
+		/// <summary>
+		/// 读取当前 git 提交；失败时返回 unknown。
+		/// </summary>
+		/// <returns>git 提交哈希。</returns>
+		public static string GetGitCommit()
+		{
+			try
+			{
+				var startInfo = new ProcessStartInfo("git", "rev-parse HEAD")
+				{
+					WorkingDirectory       = BuildStateStore.ProjectRoot,
+					UseShellExecute        = false,
+					RedirectStandardOutput = true,
+					RedirectStandardError  = true,
+					CreateNoWindow         = true,
+				};
+				using var process = Process.Start(startInfo);
+				if (process == null) return "unknown";
+				var output = process.StandardOutput.ReadToEnd().Trim();
+				if (!process.WaitForExit(3000) || process.ExitCode != 0) return "unknown";
+				return string.IsNullOrEmpty(output) ? "unknown" : output;
+			}
+			catch (Exception)
+			{
+				return "unknown";
+			}
+		}
+
+		/// <summary>
+		/// 在产物旁写 manifest.json。
+		/// </summary>
+		/// <param name="artifactPath">产物路径（文件或目录）。</param>
+		/// <param name="state">构建状态。</param>
+		public static void Write(string artifactPath, BuildState state)
+		{
+			var directory = Directory.Exists(artifactPath) ? artifactPath : Path.GetDirectoryName(artifactPath);
+			if (string.IsNullOrEmpty(directory)) return;
+			Directory.CreateDirectory(directory);
+
+			var manifest = new BuildManifest
+			{
+				BuildId         = state.BuildId,
+				GitCode         = state.GitCode,
+				UnityVersion    = Application.unityVersion,
+				Platform        = state.Request.Platform,
+				Scope           = state.Request.Scope,
+				Variant         = state.Request.Variant,
+				ChannelId       = state.Request.ChannelId,
+				ChannelName     = state.Artifacts.TryGetValue("channelName", out var channelName) ? channelName : string.Empty,
+				EnvironmentId   = state.Request.EnvironmentId,
+				AppVersion      = state.Artifacts.TryGetValue("appVersion", out var appVersion) ? appVersion : PlayerSettings.bundleVersion,
+				BuildNumber     = state.Artifacts.TryGetValue("buildNumber", out var buildNumber) ? buildNumber : GetBuildNumber(),
+				ResourceVersion = state.Artifacts.TryGetValue("resourceVersion", out var resourceVersion) ? resourceVersion : string.Empty,
+				ArtifactPath    = artifactPath,
+				ArtifactSha256  = File.Exists(artifactPath) ? GetSha256(artifactPath) : string.Empty,
+				ArtifactSize    = File.Exists(artifactPath) ? new FileInfo(artifactPath).Length : 0,
+				BuiltAt         = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+			};
+
+			File.WriteAllText(Path.Combine(directory, "manifest.json"),
+				JsonConvert.SerializeObject(manifest, Formatting.Indented));
+		}
+
+		/// <summary>
+		/// 当前平台的构建号。
+		/// </summary>
+		/// <returns>构建号字符串。</returns>
+		private static string GetBuildNumber()
+		{
+			if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android)
+				return PlayerSettings.Android.bundleVersionCode.ToString();
+			if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.iOS)
+				return PlayerSettings.iOS.buildNumber;
+			return string.Empty;
+		}
+
+		/// <summary>
+		/// 计算文件 SHA256。
+		/// </summary>
+		/// <param name="path">文件路径。</param>
+		/// <returns>十六进制哈希。</returns>
+		private static string GetSha256(string path)
+		{
+			using var stream = File.OpenRead(path);
+			using var sha    = SHA256.Create();
+			var bytes = sha.ComputeHash(stream);
+			var builder = new StringBuilder(bytes.Length * 2);
+			for (var i = 0; i < bytes.Length; i++)
+			{
+				builder.Append(bytes[i].ToString("x2"));
+			}
+
+			return builder.ToString();
+		}
+	}
+}

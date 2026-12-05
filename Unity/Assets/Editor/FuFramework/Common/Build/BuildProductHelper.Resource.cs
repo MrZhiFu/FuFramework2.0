@@ -17,7 +17,18 @@ namespace FuFramework.Core.Editor
 		/// <returns>构建是否成功</returns>
 		public static bool BuildResourceBundle()
 		{
-			return BuildResourceBundleInternal(DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff"));
+			return BuildResourceBundleWithVersion(out _);
+		}
+
+		/// <summary>
+		/// 重建资源包，并返回本次使用的资源版本号。
+		/// </summary>
+		/// <param name="packageVersion">本次资源版本号。</param>
+		/// <returns>构建是否成功</returns>
+		internal static bool BuildResourceBundleWithVersion(out string packageVersion)
+		{
+			packageVersion = DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff");
+			return BuildResourceBundleInternal(packageVersion);
 		}
 
 		/// <summary>

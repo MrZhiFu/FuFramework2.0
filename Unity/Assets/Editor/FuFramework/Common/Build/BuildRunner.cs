@@ -1,0 +1,393 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using AOT.Framework.Core.Log;
+
+// ReSharper disable once CheckNamespace
+namespace FuFramework.Core.Editor
+{
+	/// <summary>
+	/// 一次构建请求的执行结果。
+	/// </summary>
+	public enum EBuildRunResult
+	{
+		/// <summary>
+		/// 构建完成。
+		/// </summary>
+		Succeeded,
+
+		/// <summary>
+		/// 构建失败。
+		/// </summary>
+		Failed,
+
+		/// <summary>
+		/// 已写入待续跑请求，等待域重载后由 Pending 机制继续。
+		/// </summary>
+		ReloadScheduled,
+	}
+
+	/// <summary>
+	/// 构建订单执行器：校验订单 → 按步骤执行 → 记录 state.json 与 manifest。
+	/// 里程碑 1 仅支持 PkgOnly + dev/release + 存在的平台/渠道/环境。
+	/// </summary>
+	public static class BuildRunner
+	{
+		/// <summary>
+		/// 执行一张构建订单。
+		/// </summary>
+		/// <param name="request">构建订单。</param>
+		/// <returns>执行结果。</returns>
+		public static EBuildRunResult Run(BuildRequest request)
+		{
+			if (request == null)
+			{
+				FuLogger.LogError("构建订单为空。");
+				return EBuildRunResult.Failed;
+			}
+
+			if (BuildProductHelper.HasPendingBuild())
+			{
+				FuLogger.LogError("已存在进行中的构建请求，拒绝重复触发。");
+				return EBuildRunResult.Failed;
+			}
+
+			if (!ValidateRequest(request, out var platform, out var environment, out var channel, out var error))
+			{
+				FuLogger.LogError(error);
+				return EBuildRunResult.Failed;
+			}
+
+			var target = platform.BuildTarget;
+			if (EditorUserBuildSettings.activeBuildTarget != target)
+			{
+				FuLogger.LogError($"当前构建目标平台是 {EditorUserBuildSettings.activeBuildTarget}，请先切换到 {target} 平台。");
+				return EBuildRunResult.Failed;
+			}
+
+			if (target == BuildTarget.Android && !BuildProductHelper.CheckAndroidBuildPrerequisites())
+			{
+				FuLogger.LogError("Android 构建预检未通过（Input Handling 或签名）。");
+				return EBuildRunResult.Failed;
+			}
+
+			var buildId = BuildStateStore.Create(request, BuildManifestWriter.GetGitCommit());
+			var state   = BuildStateStore.Load(buildId);
+			state.Artifacts["channelName"] = channel.ChannelName;
+			state.Artifacts["environment"] = environment.EnvironmentId;
+			state.Artifacts["platform"]    = platform.PlatformId;
+			BuildStateStore.Save(state);
+
+			state.SetStep(BuildStepNames.Prepare, BuildStepStatus.Running);
+			BuildStateStore.Save(state);
+
+			if (!BuildProductHelper.ApplyVariantSettings(target, request.Variant, buildId,
+				    out var original, out var reloadRequired, out var applyError))
+			{
+				state.MarkFailed(BuildStepNames.Prepare, applyError);
+				BuildStateStore.Save(state);
+				FuLogger.LogError(applyError);
+				return EBuildRunResult.Failed;
+			}
+
+			state.SetStep(BuildStepNames.Prepare, BuildStepStatus.Done);
+			BuildStateStore.Save(state);
+
+			if (reloadRequired)
+			{
+				FuLogger.LogInfo($"构建订单 {buildId} 已应用变体设置，等待域重载后续跑。");
+				return EBuildRunResult.ReloadScheduled;
+			}
+
+			return ExecuteRemaining(state, target, platform, original, true);
+		}
+
+		/// <summary>
+		/// 从 state.json 继续一次未完成的构建（Pending 域重载路径调用）。
+		/// </summary>
+		/// <param name="buildId">构建编号。</param>
+		/// <returns>执行结果。</returns>
+		public static EBuildRunResult Resume(string buildId)
+		{
+			BuildState state;
+			try
+			{
+				state = BuildStateStore.Load(buildId);
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"读取构建状态失败：{e.Message}");
+				return EBuildRunResult.Failed;
+			}
+
+			var prepareStep = state.FindStep(BuildStepNames.Prepare);
+			if (prepareStep == null || prepareStep.Status != BuildStepStatus.Done)
+			{
+				FuLogger.LogError($"构建 {buildId} 的 prepare 未完成，无法续跑。");
+				return EBuildRunResult.Failed;
+			}
+
+			var catalog  = BuildCatalog.EnsureCatalog();
+			var platform = catalog.FindPlatform(state.Request.Platform);
+			if (platform == null)
+			{
+				var error = $"构建状态中的平台不存在：{state.Request.Platform}";
+				state.MarkFailed(BuildStepNames.Prepare, error);
+				BuildStateStore.Save(state);
+				FuLogger.LogError(error);
+				return EBuildRunResult.Failed;
+			}
+
+			return ExecuteRemaining(state, platform.BuildTarget, platform, default, false);
+		}
+
+		/// <summary>
+		/// 执行剩余步骤（已完成的步骤跳过）。
+		/// </summary>
+		/// <param name="state">构建状态。</param>
+		/// <param name="target">目标平台。</param>
+		/// <param name="platform">平台定义。</param>
+		/// <param name="original">原始设置（仅无重载路径需要还原）。</param>
+		/// <param name="restoreSettings">是否在结束时还原设置。</param>
+		/// <returns>执行结果。</returns>
+		private static EBuildRunResult ExecuteRemaining(BuildState state, BuildTarget target, BuildPlatformDefinition platform,
+		                                                BuildProductHelper.BuildOriginalSettings original, bool restoreSettings)
+		{
+			var originalVersion = PlayerSettings.bundleVersion;
+			try
+			{
+				if (!string.IsNullOrEmpty(state.Request.Version))
+					PlayerSettings.bundleVersion = state.Request.Version;
+
+				if (!RunStep(state, BuildStepNames.Hotfix, () =>
+					    BuildProductHelper.CompileAndCopyHotfixInternal() ? null : "热更产物准备失败"))
+					return EBuildRunResult.Failed;
+
+				if (!RunStep(state, BuildStepNames.Resource, () =>
+				    {
+					    var succeeded = BuildProductHelper.BuildResourceBundleWithVersion(out var version);
+					    if (succeeded) state.Artifacts["resourceVersion"] = version;
+					    return succeeded ? null : "资源包构建失败";
+				    }))
+					return EBuildRunResult.Failed;
+
+				// 先快照版本信息：OnPostProcessBuild 会在构建成功后自增 versionCode，
+				// manifest 必须记录实际参与构建的值，而不是自增后的值。
+				state.Artifacts["appVersion"]  = PlayerSettings.bundleVersion;
+				state.Artifacts["buildNumber"] = target == BuildTarget.Android
+					? PlayerSettings.Android.bundleVersionCode.ToString()
+					: target == BuildTarget.iOS ? PlayerSettings.iOS.buildNumber : string.Empty;
+
+				if (!RunStep(state, BuildStepNames.Player, () =>
+				    {
+					    var buildPath = BuildPlayerPath(state.Request, platform);
+					    var succeeded = BuildProductHelper.BuildPlayerForRequest(target, platform.OutputKind.ToString(),
+						    buildPath, out var error);
+					    if (succeeded) state.Artifacts["playerPath"] = buildPath;
+					    return succeeded ? null : error;
+				    }))
+					return EBuildRunResult.Failed;
+
+				if (!RunStep(state, BuildStepNames.Manifest, () =>
+				    {
+					    if (!state.Artifacts.TryGetValue("playerPath", out var playerPath) ||
+					        string.IsNullOrEmpty(playerPath))
+						    return "缺少 Player 产物路径，无法写 manifest";
+					    BuildManifestWriter.Write(playerPath, state);
+					    return null;
+				    }))
+					return EBuildRunResult.Failed;
+
+				state.MarkSucceeded();
+				BuildStateStore.Save(state);
+				FuLogger.LogInfo($"构建订单完成：{state.BuildId}");
+				return EBuildRunResult.Succeeded;
+			}
+			finally
+			{
+				if (restoreSettings) BuildProductHelper.RestoreVariantSettings(original);
+				PlayerSettings.bundleVersion = originalVersion;
+			}
+		}
+
+		/// <summary>
+		/// 执行一个步骤：已完成跳过，失败/异常写 state.json。
+		/// </summary>
+		/// <param name="state">构建状态。</param>
+		/// <param name="name">步骤名称。</param>
+		/// <param name="action">步骤实现；成功返回 null，失败返回错误信息。</param>
+		/// <returns>是否成功。</returns>
+		private static bool RunStep(BuildState state, string name, Func<string> action)
+		{
+			var step = state.FindStep(name);
+			if (step != null && step.Status == BuildStepStatus.Done) return true;
+
+			state.SetStep(name, BuildStepStatus.Running);
+			BuildStateStore.Save(state);
+
+			try
+			{
+				var error = action();
+				if (!string.IsNullOrEmpty(error))
+				{
+					state.MarkFailed(name, error);
+					BuildStateStore.Save(state);
+					FuLogger.LogError($"构建步骤 {name} 失败：{error}");
+					return false;
+				}
+
+				state.SetStep(name, BuildStepStatus.Done);
+				BuildStateStore.Save(state);
+				return true;
+			}
+			catch (Exception e)
+			{
+				state.MarkFailed(name, e.Message);
+				BuildStateStore.Save(state);
+				FuLogger.LogError($"构建步骤 {name} 异常：{e.Message}");
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// 校验订单与目录数据。
+		/// </summary>
+		/// <param name="request">构建订单。</param>
+		/// <param name="platform">平台定义。</param>
+		/// <param name="environment">环境定义。</param>
+		/// <param name="channel">渠道定义。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否通过。</returns>
+		private static bool ValidateRequest(BuildRequest request, out BuildPlatformDefinition platform,
+		                                    out BuildEnvironmentDefinition environment, out BuildChannelDefinition channel,
+		                                    out string error)
+		{
+			platform    = null;
+			environment = null;
+			channel     = null;
+			error       = null;
+
+			if (!string.Equals(request.Scope, "PkgOnly", StringComparison.OrdinalIgnoreCase))
+			{
+				error = $"里程碑 1 仅支持 PkgOnly，当前范围：{request.Scope}";
+				return false;
+			}
+
+			if (!string.Equals(request.Variant, "dev", StringComparison.OrdinalIgnoreCase) &&
+			    !string.Equals(request.Variant, "release", StringComparison.OrdinalIgnoreCase))
+			{
+				error = $"里程碑 1 仅支持 dev / release 变体，当前变体：{request.Variant}";
+				return false;
+			}
+
+			if (string.IsNullOrEmpty(request.EnvironmentId))
+			{
+				error = "构建订单缺少 environmentId。";
+				return false;
+			}
+
+			var catalog = BuildCatalog.EnsureCatalog();
+			platform = catalog.FindPlatform(request.Platform);
+			if (platform == null)
+			{
+				error = $"构建数据中不存在平台：{request.Platform}";
+				return false;
+			}
+
+			channel = catalog.FindChannel(request.ChannelId);
+			if (channel == null)
+			{
+				error = $"构建数据中不存在渠道：{request.ChannelId}";
+				return false;
+			}
+
+			if (channel.ValidPlatforms.Count > 0 && !ContainsPlatform(channel.ValidPlatforms, platform.PlatformId))
+			{
+				error = $"渠道 {channel.ChannelId} 不允许平台 {platform.PlatformId}";
+				return false;
+			}
+
+			environment = catalog.FindEnvironment(request.EnvironmentId);
+			if (environment == null)
+			{
+				error = $"构建数据中不存在环境：{request.EnvironmentId}";
+				return false;
+			}
+
+			if (!string.IsNullOrEmpty(environment.GameSettingConfigPath) &&
+			    AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(environment.GameSettingConfigPath) == null)
+			{
+				error = $"环境 {environment.EnvironmentId} 的 GameSettingConfig 不存在：{environment.GameSettingConfigPath}";
+				return false;
+			}
+
+			return true;
+		}
+
+		/// <summary>
+		/// 判断渠道是否允许某平台。
+		/// </summary>
+		/// <param name="validPlatforms">允许的平台列表。</param>
+		/// <param name="platformId">平台编号。</param>
+		/// <returns>是否允许。</returns>
+		private static bool ContainsPlatform(System.Collections.Generic.IReadOnlyList<string> validPlatforms, string platformId)
+		{
+			for (var i = 0; i < validPlatforms.Count; i++)
+			{
+				if (string.Equals(validPlatforms[i], platformId, StringComparison.OrdinalIgnoreCase)) return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>
+		/// 计算构建产物的完整路径。
+		/// </summary>
+		/// <param name="request">构建订单。</param>
+		/// <param name="platform">平台定义。</param>
+		/// <returns>产物路径。</returns>
+		private static string BuildPlayerPath(BuildRequest request, BuildPlatformDefinition platform)
+		{
+			var root = string.IsNullOrEmpty(request.OutputRoot) ? "Builds" : request.OutputRoot;
+			var rootFull = Path.IsPathRooted(root) ? root : Path.Combine(BuildStateStore.ProjectRoot, root);
+			var version = string.IsNullOrEmpty(request.Version) ? PlayerSettings.bundleVersion : request.Version;
+			var stamp   = DateTime.Now.ToString("yyyy-MM-dd-HHmmss");
+			var directory = Path.Combine(rootFull, SanitizePathSegment(platform.PlatformId),
+				SanitizePathSegment(request.Scope), SanitizePathSegment(request.Variant),
+				SanitizePathSegment(Application.identifier), SanitizePathSegment(version), stamp);
+
+			switch (platform.OutputKind)
+			{
+				case EBuildOutputKind.Apk: return $"{directory}.apk";
+				case EBuildOutputKind.Aab: return $"{directory}.aab";
+				case EBuildOutputKind.Exe: return Path.Combine(directory, $"{PlayerSettings.productName}.exe");
+				case EBuildOutputKind.Directory:
+				default: return directory;
+			}
+		}
+
+		/// <summary>
+		/// 清理路径段中的非法字符。
+		/// </summary>
+		/// <param name="value">原值。</param>
+		/// <returns>可安全用作目录名的值。</returns>
+		private static string SanitizePathSegment(string value)
+		{
+			if (string.IsNullOrEmpty(value)) return "_";
+			var invalid = Path.GetInvalidFileNameChars();
+			var chars   = value.ToCharArray();
+			for (var i = 0; i < chars.Length; i++)
+			{
+				for (var j = 0; j < invalid.Length; j++)
+				{
+					if (chars[i] != invalid[j]) continue;
+					chars[i] = '_';
+					break;
+				}
+			}
+
+			return new string(chars);
+		}
+	}
+}

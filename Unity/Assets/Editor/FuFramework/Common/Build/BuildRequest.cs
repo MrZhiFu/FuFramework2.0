@@ -1,0 +1,72 @@
+using System.IO;
+using Newtonsoft.Json;
+
+// ReSharper disable once CheckNamespace
+namespace FuFramework.Core.Editor
+{
+	/// <summary>
+	/// 一张构建订单：描述本次要出什么包。菜单和命令行都应先拼成这张订单，再交给统一的构建管线。
+	/// </summary>
+	public sealed class BuildRequest
+	{
+		/// <summary>
+		/// 目标平台编号（对应 BuildCatalog 中的平台）。
+		/// </summary>
+		[JsonProperty("platform")]
+		public string Platform { get; set; } = "Android";
+
+		/// <summary>
+		/// 构建范围（里程碑 1 仅支持 PkgOnly）。
+		/// </summary>
+		[JsonProperty("scope")]
+		public string Scope { get; set; } = "PkgOnly";
+
+		/// <summary>
+		/// 编译变体（dev / release；perf 在里程碑 1 尚未实现）。
+		/// </summary>
+		[JsonProperty("variant")]
+		public string Variant { get; set; } = "release";
+
+		/// <summary>
+		/// 渠道编号（0 表示默认渠道）。
+		/// </summary>
+		[JsonProperty("channelId")]
+		public int ChannelId { get; set; }
+
+		/// <summary>
+		/// 环境编号（test / pre / production）。
+		/// </summary>
+		[JsonProperty("environmentId")]
+		public string EnvironmentId { get; set; } = "production";
+
+		/// <summary>
+		/// 应用版本号；为空时使用 PlayerSettings 当前值。
+		/// </summary>
+		[JsonProperty("version")]
+		public string Version { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 产物根目录；相对路径按 Unity 工程根目录解析。
+		/// </summary>
+		[JsonProperty("outputRoot")]
+		public string OutputRoot { get; set; } = "Builds";
+
+		/// <summary>
+		/// 从 JSON 文件读取构建订单。
+		/// </summary>
+		/// <param name="path">JSON 文件路径。</param>
+		/// <returns>构建订单。</returns>
+		public static BuildRequest Load(string path)
+		{
+			var json = File.ReadAllText(path);
+			return JsonConvert.DeserializeObject<BuildRequest>(json)
+			       ?? throw new InvalidDataException($"构建订单反序列化为空：{path}");
+		}
+
+		/// <summary>
+		/// 序列化为 JSON，便于写入 state.json 或日志。
+		/// </summary>
+		/// <returns>JSON 文本。</returns>
+		public string ToJson() => JsonConvert.SerializeObject(this, Formatting.Indented);
+	}
+}

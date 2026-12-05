@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using AOT.Framework.Core.Log;
+
+// ReSharper disable once CheckNamespace
+namespace FuFramework.Core.Editor
+{
+	/// <summary>
+	/// 构建数据总表：平台、渠道、环境、服务器。里程碑 1 只读，后续再提供编辑窗口。
+	/// </summary>
+	public sealed class BuildCatalog : ScriptableObject
+	{
+		/// <summary>
+		/// 数据资产路径（相对 Unity 工程根）。
+		/// </summary>
+		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/BuildCatalog.asset";
+
+		/// <summary>
+		/// 平台列表。
+		/// </summary>
+		[SerializeField] private List<BuildPlatformDefinition> m_platforms = new();
+
+		/// <summary>
+		/// 渠道列表。
+		/// </summary>
+		[SerializeField] private List<BuildChannelDefinition> m_channels = new();
+
+		/// <summary>
+		/// 环境列表。
+		/// </summary>
+		[SerializeField] private List<BuildEnvironmentDefinition> m_environments = new();
+
+		/// <summary>
+		/// 平台列表。
+		/// </summary>
+		public IReadOnlyList<BuildPlatformDefinition> Platforms => m_platforms;
+
+		/// <summary>
+		/// 渠道列表。
+		/// </summary>
+		public IReadOnlyList<BuildChannelDefinition> Channels => m_channels;
+
+		/// <summary>
+		/// 环境列表。
+		/// </summary>
+		public IReadOnlyList<BuildEnvironmentDefinition> Environments => m_environments;
+
+		/// <summary>
+		/// 查找或创建构建数据资产。
+		/// </summary>
+		/// <returns>构建数据资产（必定非空）。</returns>
+		public static BuildCatalog EnsureCatalog()
+		{
+			var catalog = AssetDatabase.LoadAssetAtPath<BuildCatalog>(ASSET_PATH);
+			if (catalog != null) return catalog;
+
+			catalog = CreateInstance<BuildCatalog>();
+			catalog.m_platforms.Add(new BuildPlatformDefinition("Android", BuildTarget.Android, EBuildOutputKind.Apk, "Android"));
+			catalog.m_platforms.Add(new BuildPlatformDefinition("iOS", BuildTarget.iOS, EBuildOutputKind.Directory, "iOS"));
+			catalog.m_platforms.Add(new BuildPlatformDefinition("Windows", BuildTarget.StandaloneWindows64, EBuildOutputKind.Exe, "Windows"));
+			catalog.m_platforms.Add(new BuildPlatformDefinition("WebGL", BuildTarget.WebGL, EBuildOutputKind.Directory, "WebGL"));
+
+			catalog.m_channels.Add(new BuildChannelDefinition(0, "default", string.Empty, string.Empty, string.Empty,
+				string.Empty, string.Empty, null, null));
+
+			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "https://cdn.test.fu/",
+				EBuildSelectionPolicy.RuntimeSelectable, 1, 0,
+				"Assets/Resources/GameSetting/GameSettingConfig_Test.asset",
+				new List<BuildServerDefinition>
+				{
+					new(1, "测试1服", "https://game1.test.fu"),
+					new(2, "测试2服", "https://game2.test.fu"),
+				}));
+			catalog.m_environments.Add(new BuildEnvironmentDefinition("pre", "预发布环境", "https://cdn.pre.fu/",
+				EBuildSelectionPolicy.Fixed, 1, 0, string.Empty,
+				new List<BuildServerDefinition> { new(1, "预发布1服", "https://game1.pre.fu") }));
+			catalog.m_environments.Add(new BuildEnvironmentDefinition("production", "正式环境", "https://cdn.production.fu/",
+				EBuildSelectionPolicy.Fixed, 1, 0,
+				"Assets/Resources/GameSetting/GameSettingConfig_Release.asset",
+				new List<BuildServerDefinition>
+				{
+					new(1, "正式1服", "https://game1.production.fu"),
+					new(2, "正式2服", "https://game2.production.fu"),
+				}));
+
+			var directory = Path.GetDirectoryName(ASSET_PATH);
+			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+
+			AssetDatabase.CreateAsset(catalog, ASSET_PATH);
+			AssetDatabase.SaveAssets();
+			FuLogger.LogInfo($"已创建构建数据资产：{ASSET_PATH}");
+			return catalog;
+		}
+
+		/// <summary>
+		/// 按编号查找平台。
+		/// </summary>
+		/// <param name="platformId">平台编号。</param>
+		/// <returns>平台定义；不存在时返回 null。</returns>
+		public BuildPlatformDefinition FindPlatform(string platformId)
+		{
+			for (var i = 0; i < m_platforms.Count; i++)
+			{
+				if (string.Equals(m_platforms[i].PlatformId, platformId, StringComparison.OrdinalIgnoreCase))
+					return m_platforms[i];
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// 按编号查找渠道；0 返回默认渠道。
+		/// </summary>
+		/// <param name="channelId">渠道编号。</param>
+		/// <returns>渠道定义；不存在时返回 null。</returns>
+		public BuildChannelDefinition FindChannel(int channelId)
+		{
+			for (var i = 0; i < m_channels.Count; i++)
+			{
+				if (m_channels[i].ChannelId == channelId) return m_channels[i];
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// 按编号查找环境。
+		/// </summary>
+		/// <param name="environmentId">环境编号。</param>
+		/// <returns>环境定义；不存在时返回 null。</returns>
+		public BuildEnvironmentDefinition FindEnvironment(string environmentId)
+		{
+			for (var i = 0; i < m_environments.Count; i++)
+			{
+				if (string.Equals(m_environments[i].EnvironmentId, environmentId, StringComparison.OrdinalIgnoreCase))
+					return m_environments[i];
+			}
+
+			return null;
+		}
+	}
+}

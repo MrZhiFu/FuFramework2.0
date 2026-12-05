@@ -54,6 +54,11 @@ namespace FuFramework.Core.Editor
 		private const string PENDING_ALLOW_DEBUGGING_KEY = "FuFramework.Build.Pending.OriginalAllowDebugging";
 
 		/// <summary>
+		/// 待续跑构建请求：构建编号（构建订单入口使用；为空表示旧菜单路径）。
+		/// </summary>
+		private const string PENDING_BUILD_ID_KEY = "FuFramework.Build.Pending.BuildId";
+
+		/// <summary>
 		/// EditorPrefs 键后缀：是否存在待续跑构建请求标记（跨编辑器重启保留，用于判断上次是否在待构建期间关闭）。
 		/// </summary>
 		private const string PENDING_PREFS_FLAG_SUFFIX = "Flag";
@@ -98,7 +103,8 @@ namespace FuFramework.Core.Editor
 		/// <param name="stripping">原裁剪级别</param>
 		/// <param name="development">原 Development 开关</param>
 		/// <param name="allowDebugging">原 AllowDebugging 开关</param>
-		private static void SavePendingBuild(EBuildPlatform platform, EBuildMode mode, string symbols, Il2CppCompilerConfiguration compiler, ManagedStrippingLevel stripping, bool development, bool allowDebugging)
+		/// <param name="buildId">构建订单编号；旧菜单路径传空串</param>
+		private static void SavePendingBuild(EBuildPlatform platform, EBuildMode mode, string symbols, Il2CppCompilerConfiguration compiler, ManagedStrippingLevel stripping, bool development, bool allowDebugging, string buildId = "")
 		{
 			SessionState.SetBool(PENDING_BUILD_KEY, true);
 			SessionState.SetInt(PENDING_PLATFORM_KEY, (int)platform);
@@ -108,6 +114,7 @@ namespace FuFramework.Core.Editor
 			SessionState.SetInt(PENDING_STRIPPING_KEY, (int)stripping);
 			SessionState.SetBool(PENDING_DEVELOPMENT_KEY, development);
 			SessionState.SetBool(PENDING_ALLOW_DEBUGGING_KEY, allowDebugging);
+			SessionState.SetString(PENDING_BUILD_ID_KEY, buildId ?? string.Empty);
 
 			// 同时写 EditorPrefs：SessionState 只活到编辑器关闭，中途退出编辑器会丢失原设置，
 			// 导致宏 / IL2CPP / Development 被永久遗留；EditorPrefs 跨重启保留，供下次启动恢复。
@@ -125,6 +132,16 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private static void ClearPendingBuild()
 		{
+			ClearPendingSessionState();
+			ClearPendingPrefs();
+		}
+
+		/// <summary>
+		/// 只清除 SessionState 中的待续跑请求，保留 EditorPrefs 的原设置备份。
+		/// 构建订单续跑期间编辑器被杀掉时，下次启动仍能恢复原设置。
+		/// </summary>
+		private static void ClearPendingSessionState()
+		{
 			SessionState.EraseBool(PENDING_BUILD_KEY);
 			SessionState.EraseInt(PENDING_PLATFORM_KEY);
 			SessionState.EraseInt(PENDING_MODE_KEY);
@@ -133,7 +150,14 @@ namespace FuFramework.Core.Editor
 			SessionState.EraseInt(PENDING_STRIPPING_KEY);
 			SessionState.EraseBool(PENDING_DEVELOPMENT_KEY);
 			SessionState.EraseBool(PENDING_ALLOW_DEBUGGING_KEY);
+			SessionState.EraseString(PENDING_BUILD_ID_KEY);
+		}
 
+		/// <summary>
+		/// 清除 EditorPrefs 中的原设置备份。
+		/// </summary>
+		private static void ClearPendingPrefs()
+		{
 			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_FLAG_SUFFIX));
 			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_PLATFORM_SUFFIX));
 			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_SYMBOLS_SUFFIX));
@@ -228,13 +252,39 @@ namespace FuFramework.Core.Editor
 			var stripping      = (ManagedStrippingLevel)SessionState.GetInt(PENDING_STRIPPING_KEY, (int)ManagedStrippingLevel.Medium);
 			var development    = SessionState.GetBool(PENDING_DEVELOPMENT_KEY, false);
 			var allowDebugging = SessionState.GetBool(PENDING_ALLOW_DEBUGGING_KEY, false);
+			var buildId        = SessionState.GetString(PENDING_BUILD_ID_KEY, string.Empty);
 
 			var target = GetBuildTarget(platform);
 			var group  = BuildPipeline.GetBuildTargetGroup(target);
 
-			// 先清请求再执行，避免失败时重复触发
-			ClearPendingBuild();
+			// 构建订单路径：只清 SessionState，保留 EditorPrefs 的原设置备份。
+			// 续跑期间编辑器被杀掉时，下次启动仍能按 EditorPrefs 恢复原设置。
+			if (!string.IsNullOrEmpty(buildId))
+			{
+				ClearPendingSessionState();
+				try
+				{
+					if (EditorApplication.isPlaying)
+					{
+						FuLogger.LogError("待续跑构建时编辑器处于 Play 模式，已中止。");
+						return;
+					}
 
+					var result = BuildRunner.Resume(buildId);
+					if (result != EBuildRunResult.Succeeded)
+						FuLogger.LogError($"构建订单续跑未成功：{buildId}（{result}）");
+				}
+				finally
+				{
+					ClearPendingPrefs();
+					RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
+				}
+
+				return;
+			}
+
+			// 旧菜单路径：先清请求再执行，避免失败时重复触发。
+			ClearPendingBuild();
 			try
 			{
 				if (EditorApplication.isPlaying)

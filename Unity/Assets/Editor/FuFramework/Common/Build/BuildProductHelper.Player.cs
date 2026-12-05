@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -15,20 +16,81 @@ namespace FuFramework.Core.Editor
 	public static partial class BuildProductHelper
 	{
 		/// <summary>
-		/// 统一构建核心：平台守卫 → 签名守卫 → 构建设置 → BuildPlayer → 清理后备目录 → 复制Steam配置 → 打开产物。
-		/// 所有平台入口共用；构建失败不产生"构建成功"日志，也不打开产物目录。
-		/// 热更程序集由 HybridCLR 的 FilterHotFixAssemblies 构建钩子自动排除出 Player，无需改 asmdef。
+		/// 菜单路径的 Player 构建入口：按模式生成输出目录，再交给统一构建核心。
 		/// </summary>
 		/// <param name="target">目标平台</param>
 		/// <param name="outputKind">产物形态</param>
 		/// <param name="mode">构建模式（用于输出路径中的模式段）</param>
 		private static void BuildPlayer(BuildTarget target, EPlayerOutput outputKind, EBuildMode mode)
 		{
-			if (!EnsureActiveBuildTarget(target)) return;
-			if ((target == BuildTarget.Android) && !EnsureLegacyInputHandlerForBuild()) return;
-			if ((target == BuildTarget.Android) && !EnsureAndroidSigning()) return;
-
 			UpdateBuildTime();
+			var outputPath = BuildOutputPath(target, mode);
+			var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
+			BuildPlayerAtPath(target, outputKind, buildPath, out _);
+		}
+
+		/// <summary>
+		/// 构建订单路径的 Player 构建入口：使用调用方给定的产物路径。
+		/// </summary>
+		/// <param name="target">目标平台</param>
+		/// <param name="outputKindName">产物形态名称（Apk / Aab / Exe / Directory）。</param>
+		/// <param name="buildPath">产物路径。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否成功。</returns>
+		internal static bool BuildPlayerForRequest(BuildTarget target, string outputKindName, string buildPath, out string error)
+		{
+			error = null;
+			if (!Enum.TryParse(outputKindName, true, out EPlayerOutput outputKind))
+			{
+				error = $"未知的产物形态：{outputKindName}";
+				return false;
+			}
+
+			try
+			{
+				return BuildPlayerAtPath(target, outputKind, buildPath, out error);
+			}
+			catch (Exception e)
+			{
+				error = $"构建 Player 异常：{e.Message}";
+				FuLogger.LogError(error);
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// 统一构建核心：平台守卫 → 签名守卫 → 构建设置 → BuildPlayer → 清理后备目录 → 复制Steam配置。
+		/// 构建失败不产生"构建成功"日志，也不打开产物目录。
+		/// 热更程序集由 HybridCLR 的 FilterHotFixAssemblies 构建钩子自动排除出 Player，无需改 asmdef。
+		/// </summary>
+		/// <param name="target">目标平台</param>
+		/// <param name="outputKind">产物形态</param>
+		/// <param name="buildPath">传给 BuildPlayer 的产物路径。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否成功。</returns>
+		private static bool BuildPlayerAtPath(BuildTarget target, EPlayerOutput outputKind, string buildPath, out string error)
+		{
+			error = null;
+			if (!EnsureActiveBuildTarget(target))
+			{
+				error = $"当前构建目标平台不是 {target}";
+				return false;
+			}
+
+			if (target == BuildTarget.Android)
+			{
+				if (!EnsureLegacyInputHandlerForBuild())
+				{
+					error = "Active Input Handling 为 Both，Android 构建会弹模态警告框";
+					return false;
+				}
+
+				if (!EnsureAndroidSigning())
+				{
+					error = "Android 签名不完整";
+					return false;
+				}
+			}
 
 			// 构建设置：Splash 由 ProjectSettingEditor 启动时统一重置，此处不再重复设置
 			if (target == BuildTarget.Android)
@@ -40,8 +102,7 @@ namespace FuFramework.Core.Editor
 
 			AssetDatabase.SaveAssets();
 
-			var outputPath = BuildOutputPath(target, mode);
-			var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
+			var outputPath = ResolveOutputPath(buildPath, outputKind);
 			EnsureOutputContainer(outputPath, outputKind);
 
 			// 执行构建：构建窗口的 Development/AllowDebugging 设置需显式转成 BuildOptions（API 构建不会自动沿用）
@@ -55,8 +116,9 @@ namespace FuFramework.Core.Editor
 			var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
 			if (buildReport.summary.result != BuildResult.Succeeded)
 			{
-				FuLogger.LogError($"构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）");
-				return;
+				error = $"构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）";
+				FuLogger.LogError(error);
+				return false;
 			}
 
 			// 删除 BackUpThisFolder_ButDontShipItWithYourGame 备份文件夹。
@@ -71,8 +133,32 @@ namespace FuFramework.Core.Editor
 
 			FuLogger.LogInfo($"构建成功:{buildPath}");
 
-			// 构建完成后自动打开产物所在目录
-			EditorUtility.RevealInFinder(File.Exists(buildPath) || Directory.Exists(buildPath) ? buildPath : outputPath);
+			// 构建完成后自动打开产物所在目录（批处理模式不打开）
+			if (!Application.isBatchMode)
+				EditorUtility.RevealInFinder(File.Exists(buildPath) || Directory.Exists(buildPath) ? buildPath : outputPath);
+			return true;
+		}
+
+		/// <summary>
+		/// 从产物路径反推用于清理/复制配置的输出目录。
+		/// </summary>
+		/// <param name="buildPath">产物路径。</param>
+		/// <param name="outputKind">产物形态。</param>
+		/// <returns>输出目录。</returns>
+		private static string ResolveOutputPath(string buildPath, EPlayerOutput outputKind)
+		{
+			switch (outputKind)
+			{
+				case EPlayerOutput.Apk:
+				case EPlayerOutput.Aab:
+					return Path.ChangeExtension(buildPath, null) ?? buildPath;
+				case EPlayerOutput.Exe:
+				case EPlayerOutput.App:
+					return Path.GetDirectoryName(buildPath) ?? buildPath;
+				case EPlayerOutput.Directory:
+				default:
+					return buildPath;
+			}
 		}
 
 		/// <summary>

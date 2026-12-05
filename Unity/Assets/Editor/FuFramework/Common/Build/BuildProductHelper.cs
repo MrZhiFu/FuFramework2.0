@@ -329,6 +329,9 @@ namespace FuFramework.Core.Editor
 			PlayerSettings.SetManagedStrippingLevel(group, stripping);
 			EditorUserBuildSettings.development    = development;
 			EditorUserBuildSettings.allowDebugging = allowDebugging;
+
+			// PlayerSettings 的修改需要落盘，否则编辑器重启后会读到构建期间的临时值。
+			AssetDatabase.SaveAssets();
 		}
 
 		/// <summary>
