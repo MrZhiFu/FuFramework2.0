@@ -896,7 +896,7 @@ protected override void OnInit()
 // 异步处理器：直接 await，无需"void 包装方法 + UniTaskVoid 主体 + .Forget()"三件套，无需 try/catch
 private async UniTask OnBtnLoginClick(EventContext ctx)
 {
-    var rsp = await WebModule.Instance.Post<RspLogin>(url, req, Token); // Token 必传（铁律）
+    var rsp = await ModuleManager.GetModule<WebModule>().Post<RspLogin>(url, req, Token); // Token 必传（铁律）
     // ...后续逻辑
 }
 

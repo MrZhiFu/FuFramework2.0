@@ -127,6 +127,7 @@ private static void QueueInvoking(List<Action> invokeList, List<Action> waitInvo
 ### 5.1 基础生命周期事件监听
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Mono;
 using UnityEngine;
 
@@ -135,7 +136,7 @@ public class LifecycleExample : MonoBehaviour
     private void Start()
     {
         // 获取 Mono 管理器
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         
         // 添加 Update 监听器
         monoModule.AddUpdateListener(OnUpdate);
@@ -181,7 +182,7 @@ public class LifecycleExample : MonoBehaviour
     private void OnDestroy()
     {
         // 移除监听器（可选，管理器会自动清理）
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         monoModule.RemoveUpdateListener(OnUpdate);
         monoModule.RemoveFixedUpdateListener(OnFixedUpdate);
         monoModule.RemoveLateUpdateListener(OnLateUpdate);
@@ -193,6 +194,7 @@ public class LifecycleExample : MonoBehaviour
 ### 5.2 应用程序事件监听
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Mono;
 using UnityEngine;
 
@@ -200,7 +202,7 @@ public class ApplicationEventExample : MonoBehaviour
 {
     private void Start()
     {
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         
         // 添加应用程序暂停/恢复监听器
         monoModule.AddOnApplicationPauseListener(OnApplicationPauseChanged);
@@ -288,7 +290,7 @@ public class ApplicationEventExample : MonoBehaviour
     private void OnDestroy()
     {
         // 移除监听器
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         monoModule.RemoveOnApplicationPauseListener(OnApplicationPauseChanged);
         monoModule.RemoveOnApplicationFocusListener(OnApplicationFocusChanged);
     }
@@ -298,6 +300,7 @@ public class ApplicationEventExample : MonoBehaviour
 ### 5.3 非 MonoBehaviour 对象使用生命周期事件
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Mono;
 using System;
 
@@ -316,7 +319,7 @@ public class GameLogicManager
     {
         if (isInitialized) return;
         
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         
         // 注册生命周期事件监听器
         monoModule.AddUpdateListener(OnUpdate);
@@ -369,7 +372,7 @@ public class GameLogicManager
     private void Cleanup()
     {
         // 资源清理逻辑
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         monoModule.RemoveUpdateListener(OnUpdate);
         monoModule.RemoveFixedUpdateListener(OnFixedUpdate);
         monoModule.RemoveDestroyListener(OnDestroy);
@@ -406,6 +409,7 @@ public class GameController : MonoBehaviour
 ### 5.4 性能监控示例
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Mono;
 using System.Diagnostics;
 
@@ -417,7 +421,7 @@ public class PerformanceMonitor
     
     public PerformanceMonitor()
     {
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         monoModule.AddUpdateListener(OnUpdateWithTiming);
     }
     
@@ -469,6 +473,8 @@ Hotfix.Framework/Mono/
 ### 8.1 监听器管理原则
 
 ```csharp
+using Hotfix.Framework.Core;
+
 public class BestPracticeExample : MonoBehaviour
 {
     private Action m_updateAction;
@@ -484,7 +490,7 @@ public class BestPracticeExample : MonoBehaviour
     private void OnEnable()
     {
         // 在启用时添加监听器
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         monoModule.AddUpdateListener(m_updateAction);
         monoModule.AddFixedUpdateListener(m_fixedUpdateAction);
     }
@@ -492,7 +498,7 @@ public class BestPracticeExample : MonoBehaviour
     private void OnDisable()
     {
         // 在禁用时移除监听器
-        var monoModule = GlobalModule.MonoModule;
+        var monoModule = ModuleManager.GetModule<MonoModule>();
         monoModule.RemoveUpdateListener(m_updateAction);
         monoModule.RemoveFixedUpdateListener(m_fixedUpdateAction);
     }
@@ -512,13 +518,15 @@ public class BestPracticeExample : MonoBehaviour
 ### 8.2 条件执行优化
 
 ```csharp
+using Hotfix.Framework.Core;
+
 public class ConditionalExecution : MonoBehaviour
 {
     private bool m_isActive = true;
     
     private void Start()
     {
-        GlobalModule.MonoModule.AddUpdateListener(OnUpdate);
+        ModuleManager.GetModule<MonoModule>().AddUpdateListener(OnUpdate);
     }
     
     private void OnUpdate()
@@ -539,13 +547,15 @@ public class ConditionalExecution : MonoBehaviour
 ### 8.3 批量操作优化
 
 ```csharp
+using Hotfix.Framework.Core;
+
 public class BatchOperationExample : MonoBehaviour
 {
     private List<System.Action> m_pendingActions = new List<System.Action>();
     
     private void Start()
     {
-        GlobalModule.MonoModule.AddUpdateListener(ProcessPendingActions);
+        ModuleManager.GetModule<MonoModule>().AddUpdateListener(ProcessPendingActions);
     }
     
     private void ProcessPendingActions()

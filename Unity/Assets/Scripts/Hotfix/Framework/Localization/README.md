@@ -59,7 +59,6 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Instance` | `LocalizationModule` | 模块静态单例 |
 | `Language` | `ELanguage` | 获取或设置当前语言（设置时会持久化并广播事件） |
 
 系统语言映射私有方法 `FromSystemLanguage()`（初始化时无持久化记录时使用）内部委托配置生成的 `LaunchLanguageRegistry.FromSystemLanguage`（AOT 程序集），与 AOT 侧同一事实源；跨程序集返回值按枚举名转换（两份 `ELanguage` 数值一致但类型不同）。
@@ -82,7 +81,7 @@ string GetL10nText(string key, params object[] args)
 
 取词逻辑内联在 `LocalizationModule` 的 `GetL10nText` 单入口中（无独立 Provider 类与接口，也无双层转发）。
 
-按语种拆分后，`TbLocalization` 由 `TableManager` 随语言切换加载**目标语种文件**（文件内只含 `key` + 该语种），模块通过 `ConfigModule.Instance.GetConfig<TbLocalization>()` 获取并缓存当前语言表。
+按语种拆分后，`TbLocalization` 由 `TableManager` 随语言切换加载**目标语种文件**（文件内只含 `key` + 该语种），模块通过 `ModuleManager.GetModule<ConfigModule>().GetConfig<TbLocalization>()` 获取并缓存当前语言表。
 
 文本查找逻辑：
 1. 从当前语种表按 key 查找配置行（行缺失记错误日志并返回 `[key]` 占位）
@@ -91,7 +90,7 @@ string GetL10nText(string key, params object[] args)
 4. 若有 `args` 参数，使用 `string.Format` 格式化
 5. 当前语种与英语兜底都缺失时返回 `[key]` 占位符
 
-> 英语兜底加载的取消令牌由**注入的加载器内部持有**（`HotfixLauncher.LoadEnglishTableAsync` 使用 `GlobalModule.AssetModule.Token`），即随 AssetModule 生命周期取消；模块自身不持有该链路令牌。
+> 英语兜底加载的取消令牌由**注入的加载器内部持有**（`HotfixLauncher.LoadEnglishTableAsync` 使用 `ModuleManager.GetModule<AssetModule>().Token`），即随 AssetModule 生命周期取消；模块自身不持有该链路令牌。
 
 ### 4.3 LanguageChangeEventArgs
 
@@ -208,7 +207,7 @@ public class UITextUpdater
 Localization/
 ├── LanguageChangeEventArgs.cs        # 语言变更事件
 ├── LocalizationModule.cs             # 模块生命周期与内部实现（取词/英语兜底懒加载/存档/广播）
-├── LocalizationModule.API.cs         # 模块公共 API（单例/语言读写/GetL10nText/SetLanguageAsync）
+├── LocalizationModule.API.cs         # 模块公共 API（语言读写/GetL10nText/SetLanguageAsync）
 └── README.md                         # 本文档
 ```
 

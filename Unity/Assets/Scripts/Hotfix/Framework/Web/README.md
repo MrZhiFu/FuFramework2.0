@@ -65,7 +65,6 @@ Web 管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Instance` | `WebModule` | 模块静态单例 |
 | `Timeout` | `float` | 请求超时时间（秒），默认 5 |
 | `MaxConnectionPerServer` | `int` | 每个服务器的最大并发连接数，默认 8 |
 | `ReqTimeout` | `TimeSpan`（只读） | 请求超时时间的 TimeSpan 表示 |
@@ -243,7 +242,7 @@ public class WebExample
     public async UniTask<string> FetchServerData()
     {
         // 简单的 GET 请求
-        var result = await WebModule.Instance.GetToString("https://api.example.com/server/info", token);
+        var result = await ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/server/info", token);
 
         // result.Result 为服务器返回的原始字符串
         return result.Result;
@@ -258,7 +257,7 @@ public class WebExample
             { "size", "20" }
         };
 
-        var result = await WebModule.Instance.GetToString(
+        var result = await ModuleManager.GetModule<WebModule>().GetToString(
             "https://api.example.com/server/list",
             query,
             token
@@ -275,7 +274,7 @@ public class WebExample
             { "Authorization", "Bearer xxx-token" }
         };
 
-        var result = await WebModule.Instance.GetToString(
+        var result = await ModuleManager.GetModule<WebModule>().GetToString(
             "https://api.example.com/server/info",
             null,      // 无 queryString
             header,
@@ -292,6 +291,7 @@ public class WebExample
 ```csharp
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Web;
 
 public async UniTask<string> LoginRequest()
@@ -304,7 +304,7 @@ public async UniTask<string> LoginRequest()
         { "password", "123456" }
     };
 
-    var result = await WebModule.Instance.PostToString(
+    var result = await ModuleManager.GetModule<WebModule>().PostToString(
         "https://api.example.com/auth/login",
         formData,
         token
@@ -319,6 +319,7 @@ public async UniTask<string> LoginRequest()
 ```csharp
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Web;
 
 // 定义响应数据类
@@ -338,7 +339,7 @@ public async UniTask<LoginResponse> LoginAndParse()
     };
 
     // 1. 获取原始 JSON 字符串
-    var stringResult = await WebModule.Instance.PostToString(
+    var stringResult = await ModuleManager.GetModule<WebModule>().PostToString(
         "https://api.example.com/auth/login",
         formData,
         token
@@ -364,13 +365,14 @@ public async UniTask<LoginResponse> LoginAndParse()
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using System.Text;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Web;
 
 public async UniTask DownloadConfigFile()
 {
     var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）
     // GET 字节数组请求
-    var bufferResult = await WebModule.Instance.GetToBytes(
+    var bufferResult = await ModuleManager.GetModule<WebModule>().GetToBytes(
         "https://cdn.example.com/asset/config.json",
         token
     );
@@ -386,13 +388,14 @@ public async UniTask DownloadConfigFile()
 ```csharp
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Web;
 
 public async UniTask FetchWithUserData()
 {
     var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）
     // userData 在请求时会原样传递到结果中，方便识别请求来源
-    var result = await WebModule.Instance.GetToString(
+    var result = await ModuleManager.GetModule<WebModule>().GetToString(
         "https://api.example.com/data",
         token,
         userData: "RequestFromMainUI"
@@ -408,6 +411,7 @@ public async UniTask FetchWithUserData()
 ```csharp
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Web;
 using Hotfix.Framework.Network;
 
@@ -421,7 +425,7 @@ public async UniTask SendPbRequest()
         // Post<T> 负责序列化、发送、接收、反序列化全过程。
         // 协议失败（响应消息头解析失败/Id 无效/类型不匹配/反序列化失败）抛 InvalidOperationException，
         // 网络/超时抛对应异常，调用方取消抛 OperationCanceledException——均需 try-catch 或交由上层统一处理。
-        MyResponseMessage response = await WebModule.Instance.Post<MyResponseMessage>(
+        MyResponseMessage response = await ModuleManager.GetModule<WebModule>().Post<MyResponseMessage>(
             "https://api.example.com/proto/endpoint",
             request,
             token
@@ -443,20 +447,22 @@ public async UniTask SendPbRequest()
 ### 5.7 并发控制
 
 ```csharp
+using Hotfix.Framework.Core;
+
 // 设置最大并发连接数
-WebModule.Instance.MaxConnectionPerServer = 3;
+ModuleManager.GetModule<WebModule>().MaxConnectionPerServer = 3;
 
 // 超时设置（秒）
-WebModule.Instance.Timeout = 10f;
+ModuleManager.GetModule<WebModule>().Timeout = 10f;
 
 // 并发发送多个请求（自动排队，控制在 MaxConnectionPerServer 以内）
 var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）
 var tasks = new[]
 {
-    WebModule.Instance.GetToString("https://api.example.com/data1", token),
-    WebModule.Instance.GetToString("https://api.example.com/data2", token),
-    WebModule.Instance.GetToString("https://api.example.com/data3", token),
-    WebModule.Instance.GetToString("https://api.example.com/data4", token),
+    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data1", token),
+    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data2", token),
+    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data3", token),
+    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data4", token),
 };
 
 var results = await UniTask.WhenAll(tasks);

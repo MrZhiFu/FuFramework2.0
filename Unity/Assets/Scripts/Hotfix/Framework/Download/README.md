@@ -49,7 +49,7 @@ Todo → Doing → Done
 
 ### 4.1 DownloadModule
 
-下载管理模块，继承自 `ModuleBase`。采用分片组织：`DownloadModule.cs` 承载生命周期与内部实现，公共 API（单例 `Instance`、配置属性及添加/移除/查询接口）统一收敛在 `DownloadModule.API.cs`。模块内部实现类均已独立为 `Task/`、`Agent/` 下的顶层 `internal` 类，不再作为模块嵌套类。
+下载管理模块，继承自 `ModuleBase`。采用分片组织：`DownloadModule.cs` 承载生命周期与内部实现，公共 API（配置属性及添加/移除/查询接口）统一收敛在 `DownloadModule.API.cs`。模块内部实现类均已独立为 `Task/`、`Agent/` 下的顶层 `internal` 类，不再作为模块嵌套类。
 
 **核心属性：**
 
@@ -221,7 +221,7 @@ m_downloadModule.Paused = false;
 Download/
 ├── DownloadModule.cs                          # 模块核心（生命周期 / 内部实现 / 私有回调）
 ├── DownloadModule.Const.cs                    # 模块常量分部（下载运行时参数，单一事实源）
-├── DownloadModule.API.cs                      # 模块公共 API（单例 Instance / 属性 / 添加·移除·查询接口）
+├── DownloadModule.API.cs                      # 模块公共 API（属性 / 添加·移除·查询接口）
 ├── Task/                                      # 下载任务域（顶层 internal 类）
 │   ├── DownloadTask.cs                        # 下载任务（继承 TaskBase）
 │   ├── DownloadTaskStatus.cs                  # 下载任务状态枚举
@@ -247,7 +247,7 @@ Download/
 
 ## 7. 依赖
 
-- **Hotfix.Framework.Core**：提供 ModuleBase、GlobalModule 等基础能力
+- **Hotfix.Framework.Core**：提供 ModuleBase、ModuleManager 等基础能力
 - **Hotfix.Framework.TaskPool**：任务池（TaskPool/TaskBase/ITaskAgent），负责 DownloadTask 调度与 DownloadAgent 管理
 - **Hotfix.Framework.Event**：事件系统
 - **Hotfix.Framework.ReferencePool**：引用池

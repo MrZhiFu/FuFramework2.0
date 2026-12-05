@@ -74,8 +74,10 @@ FuFramework RedDot 模块是游戏框架的红点提示系统，用于管理 UI 
 红点管理模块，继承自 `ModuleBase`。系统启动时自动在 `OnInit()` 中从 Luban 配置表 `TbRedDot` 构建静态节点树。
 
 ```csharp
-// 模块单例
-public static RedDotModule Instance { get; private set; }
+// 获取模块实例
+using Hotfix.Framework.Core;
+using Hotfix.Framework.RedDot;
+var redDotModule = ModuleManager.GetModule<RedDotModule>();
 ```
 
 **核心方法：**
@@ -164,26 +166,28 @@ FGUI 自定义组件，放置到界面后自动解析 `customData` 中的 `red_d
 ### 5.1 注册 Calculator
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.RedDot;
 using Hotfix.Framework.Event;
 
 // 为邮件红点注册计算函数，当邮件数据变更事件触发时自动重算（触发事件传事件参数类型）
-RedDotModule.Instance.Register(ERedDotKey.Mail, () =>
+ModuleManager.GetModule<RedDotModule>().Register(ERedDotKey.Mail, () =>
 {
     return MailManager.Instance.GetUnreadCount();
 }, typeof(MailChangedEventArgs));
 
 // 注销 Calculator（恢复为不活跃状态）
-RedDotModule.Instance.Unregister(ERedDotKey.Mail);
+ModuleManager.GetModule<RedDotModule>().Unregister(ERedDotKey.Mail);
 ```
 
 ### 5.2 业务层触发重算
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
 
 // 邮件数据变更时广播事件，触发所有监听该事件的 Calculator 重算
-GlobalModule.EventModule.Broadcast(MailChangedEventArgs.Create());
+ModuleManager.GetModule<EventModule>().Broadcast(MailChangedEventArgs.Create());
 ```
 
 ### 5.3 监听红点变化（UI 端）
@@ -200,7 +204,7 @@ using Hotfix.Framework.Event;
 // 方式二：手动订阅 EventModule（类型键；订阅放 OnInit，窗口类由挂起机制托管，无需配对退订）
 private void InitEvent()
 {
-    GlobalModule.EventModule.Subscribe<RedDotChangedEventArgs>(OnRedDotChanged);
+    ModuleManager.GetModule<EventModule>().Subscribe<RedDotChangedEventArgs>(OnRedDotChanged);
 }
 
 private void OnRedDotChanged(GameEventArgs e)
@@ -211,7 +215,7 @@ private void OnRedDotChanged(GameEventArgs e)
     {
         if (key == ERedDotKey.Mail)
         {
-            var state = RedDotModule.Instance.GetState(key);
+            var state = ModuleManager.GetModule<RedDotModule>().GetState(key);
             // 根据 state.Count / state.DisplayMode 更新 UI
         }
     }
@@ -222,20 +226,20 @@ private void OnRedDotChanged(GameEventArgs e)
 
 ```csharp
 // 批量同步（列表变化时调用，框架自动增删动态节点）
-RedDotModule.Instance.SyncDynamicNode(ERedDotKey.Mail, mailIds, id => GetMailCount(id));
+ModuleManager.GetModule<RedDotModule>().SyncDynamicNode(ERedDotKey.Mail, mailIds, id => GetMailCount(id));
 
 // 查询动态节点状态
-var state = RedDotModule.Instance.GetState("__dynamic__Mail_1001");
+var state = ModuleManager.GetModule<RedDotModule>().GetState("__dynamic__Mail_1001");
 ```
 
 ### 5.5 已读持久化
 
 ```csharp
 // 标记邮件红点为已读（计数归零 + 持久化，重启后保持）
-RedDotModule.Instance.MarkRead(ERedDotKey.Mail);
+ModuleManager.GetModule<RedDotModule>().MarkRead(ERedDotKey.Mail);
 
 // 检查是否已读
-if (RedDotModule.Instance.IsRead(ERedDotKey.Mail))
+if (ModuleManager.GetModule<RedDotModule>().IsRead(ERedDotKey.Mail))
 {
     // ...
 }
@@ -251,7 +255,7 @@ if (RedDotModule.Instance.IsRead(ERedDotKey.Mail))
 ```csharp
 // 配置表中将某节点 CleanStrategy 设为 ViewAutoClean
 // 在界面关闭时调用：
-RedDotModule.Instance.TryAutoClean(ERedDotKey.Mail);
+ModuleManager.GetModule<RedDotModule>().TryAutoClean(ERedDotKey.Mail);
 // 只有 CleanStrategy == ERedDotCleanStrategy.ViewAutoClean 的节点才会被递归清除
 ```
 
@@ -271,7 +275,7 @@ RedDot/
 
 ## 7. 依赖
 
-- **Hotfix.Framework.Core**：提供 `ModuleBase` 基类、`ModuleManager`、`GlobalModule`
+- **Hotfix.Framework.Core**：提供 `ModuleBase` 基类、`ModuleManager`
 - **Hotfix.Framework.Config**：配置表系统（`ConfigModule`、Luban `TbRedDot`）
 - **Hotfix.Framework.ReferencePool**：引用池（`ReferencePool`）
 - **Hotfix.Framework.Event**：事件系统（`EventModule`、`GameEventArgs`）

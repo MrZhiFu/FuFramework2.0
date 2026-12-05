@@ -7,7 +7,7 @@
 | 模块基类 | `Core/ModuleBase.cs` |
 | 模块管理器（注册/驱动/销毁） | `Core/ModuleManager.cs` |
 | 帧驱动（MonoSingleton） | `Core/GameDriven.cs` |
-| 全局模块访问入口 | `Core/GlobalModule.cs` |
+| ~~全局模块访问入口~~ | 已删除（R1），改用 `ModuleManager.GetModule<T>()` |
 | 单例基类 | `Core/Singleton/` |
 | 异步工具 | `Core/Async/` |
 | 数据结构（池化集合等） | `Core/DataStruct/` |

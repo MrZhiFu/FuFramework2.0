@@ -65,7 +65,7 @@ IHeartBeatMessage → 心跳消息
 
 | | 账号登录（`WinLogin`） | 游戏业务（`WinPlayerList` 之后） |
 |---|---|---|
-| 通道 | HTTP（`WebModule.Instance.Post`） | TCP/WS 长连接（`NetworkModule`） |
+| 通道 | HTTP（`ModuleManager.GetModule<WebModule>().Post`） | TCP/WS 长连接（`NetworkModule`） |
 | 性质 | 一次性、无状态、低频 | 持续、有状态、高频 |
 | 产物 | token + 角色列表 | 数据基线 + 增量推送 |
 
@@ -93,7 +93,6 @@ WinPlayerList（TCP）:  选角色 → CreateChannel → SuspendNotifyDispatch�
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Instance` | `NetworkModule` | 模块单例 |
 | `Channel` | `INetworkChannel` | 当前网络频道（未创建时为 `null`） |
 
 **核心方法：**
@@ -178,10 +177,11 @@ NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyBagInfoChanged),
 若服务器在基线建立前就可能推送，用阀门保护：
 
 ```csharp
-NetworkModule.Instance.SuspendNotifyDispatch();                  // 连接后、拉取基线前：推送进缓冲队列（保持到达顺序）
-var bag = await NetworkModule.Instance.Call(new ReqBagInfo());   // 建立基线
-NetworkModule.Instance.ResumeNotifyDispatch();                   // 基线就绪：按序回放缓冲
-NetworkModule.Instance.ClearNotifyBuffer();                      // 登出/切换账号：丢弃旧会话推送（防串号）
+var networkModule = ModuleManager.GetModule<NetworkModule>();
+networkModule.SuspendNotifyDispatch();                  // 连接后、拉取基线前：推送进缓冲队列（保持到达顺序）
+var bag = await networkModule.Call(new ReqBagInfo());   // 建立基线
+networkModule.ResumeNotifyDispatch();                   // 基线就绪：按序回放缓冲
+networkModule.ClearNotifyBuffer();                      // 登出/切换账号：丢弃旧会话推送（防串号）
 ```
 
 缓冲上限 1024 条（超出丢弃最旧并警告）；回放中可再次挂起（剩余留在队列）。
@@ -294,7 +294,7 @@ public class NetworkExample
     public void Init()
     {
         // 创建网络频道（模块内唯一；传输由编译宏在创建时决定 TCP/WS）
-        NetworkModule.Instance.CreateChannel();
+        ModuleManager.GetModule<NetworkModule>().CreateChannel();
 
         // 注册消息处理器（使用 NotifyMessageHandlerRegistry）
         NotifyMessageHandlerRegistry.Add(new LoginMessageHandler());
@@ -304,11 +304,11 @@ public class NetworkExample
     public void Connect()
     {
         // 连接服务器（转发频道 Connect；WebGL 平台底层自动使用 WebSocket 实现）
-        NetworkModule.Instance.Connect(new Uri("tcp://127.0.0.1:8888"));
+        ModuleManager.GetModule<NetworkModule>().Connect(new Uri("tcp://127.0.0.1:8888"));
 
         // 日常收发：业务侧只写这两行
-        // var resp = await NetworkModule.Instance.Call(new ReqBagInfo());
-        // NetworkModule.Instance.Send(moveNotify);
+        // var resp = await ModuleManager.GetModule<NetworkModule>().Call(new ReqBagInfo());
+        // ModuleManager.GetModule<NetworkModule>().Send(moveNotify);
     }
 }
 ```
@@ -465,7 +465,7 @@ Network/
    分别对应编译宏 `ENABLE_NETWORK_REQ_LOG` / `ENABLE_NETWORK_RSP_LOG`（Editor 类：`NetworkLogScriptingDefineSymbols`）
 2. **日志效果**：开启后每收/发一条消息打印 `消息ID、UniqueId、消息内容(Json)`
 3. **过滤高频消息**（如心跳、移动同步）：调用
-   `NetworkModule.Instance.Channel.SetIgnoreLogNetworkIds(sendIds, receiveIds)` 传入要忽略打印的消息 ID 列表
+   `ModuleManager.GetModule<NetworkModule>().Channel.SetIgnoreLogNetworkIds(sendIds, receiveIds)` 传入要忽略打印的消息 ID 列表
    （传 null 清空对应列表；两列表独立，null 安全）
 
 > 注意：宏变更会触发全量重编译，团队协作时不要长期开启；日志在主线程输出，高频包建议配合忽略列表使用。

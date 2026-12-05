@@ -63,7 +63,6 @@ FuFramework Storage 模块是游戏框架的本地数据持久化系统，提供
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Instance` | `StorageModule` | 模块单例 |
 | `Count` | `int` | 存储数据项数量 |
 | `DirRoot` | `string` | 数据根目录（常量 "GameData"） |
 

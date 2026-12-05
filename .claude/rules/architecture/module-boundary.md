@@ -26,7 +26,7 @@ OnInit → OnUpdate / OnLateUpdate / OnFixedUpdate / OnSecondUpdate → OnDispos
 
 ## 访问方式
 
-通过 `GlobalModule.<模块名>` 访问（内部延迟初始化单例）。**禁止**在模块外 new 模块实例或调用其构造函数。
+统一经 `ModuleManager.GetModule<T>()`（`Hotfix.Framework.Core`）访问。`GlobalModule` 已删除（R1），**禁止**再新增 `GlobalModule` 或模块 `static Instance`；也**禁止**在模块外 new 模块实例或调用其构造函数。
 
 ## 分部文件约定
 
@@ -49,7 +49,7 @@ AOT(Framework 工具) ← Hotfix/Framework/模块 ← Hotfix/Game 业务
 ```
 
 - 单向：上层引用下层，**禁止反向**。
-- 模块之间不直接引用对方的私有实现；需要跨模块能力时通过 `GlobalModule.Xxx` 的公开 API。
+- 模块之间不直接引用对方的私有实现；需要跨模块能力时通过 `ModuleManager.GetModule<XxxModule>()` 取公开 API。
 - `Core/`（ModuleBase/ModuleManager/GameDriven）是基座，业务模块可引用它，它不得引用任何业务模块。
 
 ## 生命周期与异步

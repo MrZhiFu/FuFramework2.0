@@ -98,7 +98,10 @@ Luban 的清理模型是「输出目录 = 本轮生成物的集合」：`LocalFi
 ## 运行时访问
 
 ```csharp
-GlobalModule.ConfigModule.GetConfig<T>();
+using Hotfix.Framework.Core;
+using Hotfix.Framework.Config;
+
+ModuleManager.GetModule<ConfigModule>().GetConfig<T>();
 ```
 
 自定义命名：`L-<表名>.xlsx` → `Tb<表名>`。

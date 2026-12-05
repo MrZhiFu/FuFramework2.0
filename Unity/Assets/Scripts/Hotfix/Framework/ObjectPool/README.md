@@ -125,7 +125,7 @@ ObjectBase 生命周期:
 
 ### 4.1 ObjectPoolModule
 
-对象池管理模块，继承自 `ModuleBase`，通过 `GlobalModule.ObjectPoolModule` 提供全局的对象池创建、获取和销毁功能。
+对象池管理模块，继承自 `ModuleBase`，通过 `ModuleManager.GetModule<ObjectPoolModule>()` 提供全局的对象池创建、获取和销毁功能。
 
 **核心功能：**
 
@@ -182,9 +182,12 @@ public sealed partial class ObjectPoolModule : ModuleBase
 **访问入口：**
 
 ```csharp
-// 所有操作统一通过 GlobalModule.ObjectPoolModule 访问
-GlobalModule.ObjectPoolModule.CreateObjectPool<T>("池名称");
-GlobalModule.ObjectPoolModule.GetObjectPool<T>("池名称");
+using Hotfix.Framework.Core;
+
+// 所有操作统一通过 ModuleManager.GetModule<ObjectPoolModule>() 访问
+var objectPoolModule = ModuleManager.GetModule<ObjectPoolModule>();
+objectPoolModule.CreateObjectPool<T>("池名称");
+objectPoolModule.GetObjectPool<T>("池名称");
 ```
 
 **内存管理：**
@@ -470,7 +473,7 @@ public class BulletManager
     public void Init()
     {
         // 获取对象池模块
-        var objectPoolModule = GlobalModule.ObjectPoolModule;
+        var objectPoolModule = ModuleManager.GetModule<ObjectPoolModule>();
 
         // 创建子弹对象池
         m_bulletPool = objectPoolModule.CreateObjectPool<BulletObject>(
@@ -633,7 +636,7 @@ ObjectPool/
 | Hotfix.Framework.Core          | 提供 ModuleBase 基类、TypeNamePair、FuLogger |
 | Hotfix.Framework.ReferencePool | 提供 IReference 接口，通过 `ReferencePool` 访问引用池 |
 
-> 使用对象池前必须先注册 `ObjectPoolModule`（`HotfixLauncher.RegisterBaseModules()` 已保证），通过 `GlobalModule.ObjectPoolModule` 访问。
+> 使用对象池前必须先注册 `ObjectPoolModule`（`HotfixLauncher.RegisterBaseModules()` 已保证），通过 `ModuleManager.GetModule<ObjectPoolModule>()` 访问。
 
 ## 8. 最佳实践
 
@@ -675,13 +678,15 @@ protected internal override void OnRecycle()
 ### 8.2 对象池管理器封装
 
 ```csharp
+using Hotfix.Framework.Core;
+
 public static class GameObjectPool
 {
     private static ObjectPoolModule s_Module;
 
     public static void Init()
     {
-        s_Module = GlobalModule.ObjectPoolModule;
+        s_Module = ModuleManager.GetModule<ObjectPoolModule>();
     }
 
     /// <summary>

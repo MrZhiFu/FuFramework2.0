@@ -58,10 +58,13 @@ Idle → Executing → Completed / Cancelled / Failed
 
 引导管理模块，继承自 `ModuleBase`。
 
-**静态属性：**
+**模块获取：**
 
 ```csharp
-GuideModule Instance { get; }    // 模块单例
+using Hotfix.Framework.Core;
+using Hotfix.Framework.Guide;
+
+var guideModule = ModuleManager.GetModule<GuideModule>();
 ```
 
 **公开属性：**
@@ -196,7 +199,7 @@ public interface IGuideAction
 
 ### 4.5 GuideActionImpl
 
-`IGuideAction` 的默认实现类，通过 FairyGUI 窗口实现遮罩、对话框和 UI 高亮效果。内部使用 `GlobalModule.UIModule.OpenUIAsync<T>` 异步打开引导相关 UI 窗口（`WinClickGuide`、`WinDialogGuide`、`WinGlobalMask`）。
+`IGuideAction` 的默认实现类，通过 FairyGUI 窗口实现遮罩、对话框和 UI 高亮效果。内部使用 `ModuleManager.GetModule<UIModule>().OpenUIAsync<T>` 异步打开引导相关 UI 窗口（`WinClickGuide`、`WinDialogGuide`、`WinGlobalMask`）。
 
 ## 5. 使用示例
 
@@ -212,7 +215,7 @@ public class GuideExample
 
     public void Init()
     {
-        m_guideModule = GuideModule.Instance;
+        m_guideModule = ModuleManager.GetModule<GuideModule>();
     }
 
     // 在需要触发引导的地方调用
@@ -365,7 +368,7 @@ Guide/
 
 1. **引导 ID 管理**：在 Luban 配置表中统一定义引导 ID，避免硬编码
 2. **步骤粒度**：每个步骤应完成一个单一的引导目标，保持步骤简洁
-3. **设置 GuideAction**：在启动引导前需先设置 `GuideModule.Instance.GuideAction`，否则步骤的引导 UI 不会显示
+3. **设置 GuideAction**：在启动引导前需先设置 `ModuleManager.GetModule<GuideModule>().GuideAction`，否则步骤的引导 UI 不会显示
 4. **容错处理**：`ClickUIStep` 会在找不到目标 UI 时输出警告但不阻塞流程
 5. **跳过支持**：在配置表中为可跳过的步骤设置 `CanJump = true`
 6. **事件驱动**：通过事件监听引导流程变化，实现 UI 层的响应逻辑

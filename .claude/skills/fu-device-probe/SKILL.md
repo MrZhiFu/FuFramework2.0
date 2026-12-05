@@ -41,7 +41,7 @@ public class Probe
 {
     public static object Main()
     {
-        return new { frame = UnityEngine.Time.frameCount, module = typeof(GlobalModule).FullName };
+        return new { frame = UnityEngine.Time.frameCount, module = typeof(ModuleManager).FullName };
     }
 }
 ```

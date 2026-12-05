@@ -76,10 +76,13 @@ int Count                        // 配置表数量
 string[] CfgNames        // 所有配置表名称（快照）
 ```
 
-**静态属性：**
+**模块获取：**
 
 ```csharp
-ConfigModule Instance { get; }   // 模块单例
+using Hotfix.Framework.Config;
+using Hotfix.Framework.Core;
+
+var configModule = ModuleManager.GetModule<ConfigModule>();
 ```
 
 ### 4.2 IDataTable / IDataTable<T>
@@ -155,13 +158,13 @@ public class ConfigExample
         //（生成表的构造函数接收数据加载委托，业务侧无需手动 new / AddConfig）
 
         // 获取配置表（泛型方式）
-        var tbItem = ConfigModule.Instance.GetConfig<TbItem>();
+        var tbItem = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>();
 
         // 获取配置表（名称方式）
-        var tbItem2 = ConfigModule.Instance.GetConfig("TbItem");
+        var tbItem2 = ModuleManager.GetModule<ConfigModule>().GetConfig("TbItem");
 
         // 检查配置表是否存在
-        if (ConfigModule.Instance.HasConfig<TbItem>())
+        if (ModuleManager.GetModule<ConfigModule>().HasConfig<TbItem>())
         {
             // 使用配置...
         }
@@ -173,7 +176,7 @@ public class ConfigExample
 
 ```csharp
 // 获取配置表
-var itemTable = ConfigModule.Instance.GetConfig<TbItem>();
+var itemTable = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>();
 
 // 按 Id 查询
 var item = itemTable.Get(1001);

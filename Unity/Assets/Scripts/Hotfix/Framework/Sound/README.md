@@ -65,7 +65,6 @@ FuFramework Sound 模块是游戏框架的声音管理系统，基于 Unity Audi
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Instance` | `SoundModule` | 模块单例 |
 | `SoundGroupCount` | `int` | 声音组数量 |
 | `AudioMixer` | `AudioMixer` | 声音混响器 |
 

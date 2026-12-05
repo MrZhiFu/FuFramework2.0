@@ -52,7 +52,7 @@ Unknown → WillInit → Inited → WillShow → Showed → WillHide → Hidden 
 
 ### 4.1 EntityModule
 
-实体管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异步对象）。通过静态单例 `EntityModule.Instance` 获取。采用 **partial class 拆分**：`EntityModule.cs`（字段/生命周期/私有处理与加载回调）、`EntityModule.API.cs`（公共 API，本小节列出的公开接口均出自该文件）。
+实体管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异步对象）。通过 `ModuleManager.GetModule<EntityModule>()` 获取。采用 **partial class 拆分**：`EntityModule.cs`（字段/生命周期/私有处理与加载回调）、`EntityModule.API.cs`（公共 API，本小节列出的公开接口均出自该文件）。
 
 > **可取消异步**：`EntityModule` 实现 `ICancelAsync`（`Token` + `CancelAsync`）。
 > 模块销毁（`OnDispose`）时触发 `Token` 取消，在途 `ShowEntityAsync` 的资源加载随之中止：完成回调识别
@@ -62,10 +62,13 @@ Unknown → WillInit → Inited → WillShow → Showed → WillHide → Hidden 
 > （新 Token = 新生命周期）并重置关闭标记，重启后可正常使用。
 > `ShowEntityAsync` 的 `CancellationToken` 参数**必传**（调用方生命周期令牌，窗口传 `WinBase.Token`），与模块自身 Token 竞速。
 
-**静态属性：**
+**模块获取：**
 
 ```csharp
-EntityModule Instance { get; }   // 模块单例
+using Hotfix.Framework.Core;
+using Hotfix.Framework.Entity;
+
+var entityModule = ModuleManager.GetModule<EntityModule>();
 ```
 
 **属性：**
@@ -371,6 +374,7 @@ void ReleaseEntity(object entityAssetHandle, object entityGo)
 ### 5.1 定义实体逻辑
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Entity;
 using UnityEngine;
 
@@ -400,7 +404,7 @@ public class BulletLogic : EntityLogic
 
         if (Vector3.Distance(CachedTransform.position, Vector3.zero) > 50f)
         {
-            EntityModule.Instance.HideEntity(Entity);
+            ModuleManager.GetModule<EntityModule>().HideEntity(Entity);
         }
     }
 
@@ -423,7 +427,7 @@ public class BulletManager
 
     public void Init()
     {
-        m_entityModule = EntityModule.Instance;
+        m_entityModule = ModuleManager.GetModule<EntityModule>();
     }
 
     public async UniTask<Entity> FireBullet(int entityId, Vector3 direction)
