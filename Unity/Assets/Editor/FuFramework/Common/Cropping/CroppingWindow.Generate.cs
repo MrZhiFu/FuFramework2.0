@@ -4,7 +4,6 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 using AOT.Framework.Core.Log;
-using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -36,7 +35,7 @@ namespace FuFramework.Core.Editor
 
 			try
 			{
-				var targetType = UtilityAOT.Assembly.GetType(targetTypeName);
+				var targetType = FindType(targetTypeName);
 				if (targetType == null)
 				{
 					ShowNotification(new GUIContent { text = $"找不到类型: {targetTypeName}" });

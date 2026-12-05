@@ -15,7 +15,6 @@ using Hotfix.Framework.Network;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Timer;
-using Hotfix.Framework.Mono;
 using Hotfix.Framework.Event;
 using Hotfix.Framework.FSM;
 using Hotfix.Framework.UI;
@@ -110,11 +109,11 @@ namespace Hotfix
 		/// </summary>
 		private static void HookGameDriven()
 		{
-			GameDriven.Instance.m_OnUpdate          = ModuleManager.Update;
-			GameDriven.Instance.m_OnLateUpdate      = ModuleManager.LateUpdate;
-			GameDriven.Instance.m_OnFixedUpdate     = ModuleManager.FixedUpdate;
-			GameDriven.Instance.m_OnPerSecondUpdate = ModuleManager.PerSecondUpdate;
-			GameDriven.Instance.m_DisposeModules    = ModuleManager.Dispose;
+			GameDriven.Instance.m_OnUpdate           = ModuleManager.Update;
+			GameDriven.Instance.m_OnLateUpdate       = ModuleManager.LateUpdate;
+			GameDriven.Instance.m_OnFixedUpdate      = ModuleManager.FixedUpdate;
+			GameDriven.Instance.m_OnPerSecondUpdate  = ModuleManager.PerSecondUpdate;
+			GameDriven.Instance.m_DisposeModules     = ModuleManager.Dispose;
 		}
 
 		/// <summary>
@@ -127,7 +126,6 @@ namespace Hotfix
 			ModuleManager.RegisterModule<ProcedureModule>();
 			ModuleManager.RegisterModule<EventModule>();
 			ModuleManager.RegisterModule<ObjectPoolModule>();
-			ModuleManager.RegisterModule<MonoModule>();
 			ModuleManager.RegisterModule<TimerModule>();
 			ModuleManager.RegisterModule<AssetModule>();
 			ModuleManager.RegisterModule<UIModule>();

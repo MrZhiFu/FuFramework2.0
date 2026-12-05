@@ -27,26 +27,9 @@ namespace Hotfix.Framework.Localization
 		public UniTask CancelAsync() => m_barrier.CancelAsync();
 
 		/// <summary>
-		/// 获取或设置当前使用的语言（同步切换：仅改标记/存档/广播，不加载资源——按语种拆分后资源加载走 SetLanguageAsync）。
+		/// 获取当前使用的语言。切换语言一律走 <see cref="SetLanguageAsync"/>（需确保目标语种资源就绪并重填表）。
 		/// </summary>
-		public ELanguage Language
-		{
-			get => m_language;
-			set
-			{
-				if (value == ELanguage.Unspecified)
-				{
-					FuLogger.LogError("设置本地化语言失败，语言为 Unspecified（未指定），已忽略本次设置");
-					return;
-				}
-
-				if (value == m_language) return;
-				var oldLanguage = m_language;
-				m_language = value;
-
-				ApplyLanguageChange(oldLanguage, value);
-			}
-		}
+		public ELanguage Language => m_language;
 
 		/// <summary>
 		/// 获取当前语言下的多语言文本（查询型消费门面）。

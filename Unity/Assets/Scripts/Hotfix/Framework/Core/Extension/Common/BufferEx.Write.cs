@@ -161,34 +161,6 @@ namespace Hotfix.Framework.Core
 		}
 
 		/// <summary>
-		/// 在给定的偏移量位置，向缓冲区中写入字节序列，不写入长度信息。
-		/// 与 <see cref="WriteBytes"/> 不同，本方法不写前缀长度，仅原样拷贝字节。
-		/// </summary>
-		/// <param name="buffer">目标缓冲区。</param>
-		/// <param name="value">要写入的字节数组，不能为 null。</param>
-		/// <param name="offset">偏移量。</param>
-		/// <exception cref="ArgumentNullException"><paramref name="value"/> 为 null。</exception>
-		/// <exception cref="ArgumentOutOfRangeException">偏移量为负或写入越界。</exception>
-		public static unsafe void WriteBytesWithoutLength(this byte[] buffer, byte[] value, ref int offset)
-		{
-			if (value == null)
-			{
-				throw new ArgumentNullException(nameof(value));
-			}
-
-			if (offset < 0 || offset + value.Length > buffer.Length)
-			{
-				throw new ArgumentOutOfRangeException(nameof(offset), "缓冲区写入越界");
-			}
-
-			fixed (byte* ptr = buffer, valPtr = value)
-			{
-				Buffer.MemoryCopy(valPtr, ptr + offset, value.Length, value.Length);
-				offset += value.Length;
-			}
-		}
-
-		/// <summary>
 		/// 将字节数组写入到缓冲区中，同时更新偏移量。写入内容为「长度前缀(4 字节) + 字节序列」。
 		/// </summary>
 		/// <param name="buffer">目标缓冲区。</param>

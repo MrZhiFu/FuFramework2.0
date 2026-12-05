@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using AOT.Framework.Core.Log;
-using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -40,7 +39,7 @@ namespace FuFramework.Core.Editor
 				var result           = new List<string>();
 				var searchLower      = m_searchText.ToLower();
 
-				var assemblies = UtilityAOT.Assembly.GetAssemblies();
+				var assemblies = AppDomain.CurrentDomain.GetAssemblies();
 				foreach (var assembly in assemblies)
 				{
 					var types = GetAssemblyTypes(assembly, out var partialLoad);
@@ -94,6 +93,27 @@ namespace FuFramework.Core.Editor
 				FuLogger.LogError($"搜索类型时出错: {ex.Message}");
 				ShowNotification(new GUIContent { text = "搜索失败，请查看控制台日志" });
 			}
+		}
+
+		/// <summary>
+		/// 在已加载程序集中查找类型（Editor 侧反射，防裁剪窗口专用）。
+		/// </summary>
+		/// <param name="fullName">类型全名</param>
+		/// <returns>找到的类型；未找到返回 null</returns>
+		private static System.Type FindType(string fullName)
+		{
+			if (string.IsNullOrEmpty(fullName)) return null;
+
+			var type = System.Type.GetType(fullName);
+			if (type != null) return type;
+
+			foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+			{
+				type = assembly.GetType(fullName);
+				if (type != null) return type;
+			}
+
+			return null;
 		}
 
 		/// <summary>
