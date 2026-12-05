@@ -43,6 +43,16 @@ namespace Hotfix.Framework.Core
 		public Action m_DisposeModules;
 
 		/// <summary>
+		/// 应用暂停/恢复委托。启动完成后由 Hotfix 侧挂接，指向 ModuleManager.OnApplicationPause。
+		/// </summary>
+		public Action<bool> m_OnApplicationPause;
+
+		/// <summary>
+		/// 应用焦点变化委托。启动完成后由 Hotfix 侧挂接，指向 ModuleManager.OnApplicationFocus。
+		/// </summary>
+		public Action<bool> m_OnApplicationFocus;
+
+		/// <summary>
 		/// 每秒更新累计时间
 		/// </summary>
 		private float m_perSecondUpdateTimer;
@@ -97,6 +107,24 @@ namespace Hotfix.Framework.Core
 		}
 
 		/// <summary>
+		/// 应用暂停/恢复回调（切后台、锁屏等）：转发给已挂接的模块分发方法。
+		/// </summary>
+		/// <param name="pauseStatus">true 表示进入后台/暂停，false 表示恢复。</param>
+		private void OnApplicationPause(bool pauseStatus)
+		{
+			m_OnApplicationPause?.Invoke(pauseStatus);
+		}
+
+		/// <summary>
+		/// 应用焦点变化回调：转发给已挂接的模块分发方法。
+		/// </summary>
+		/// <param name="focusStatus">true 表示获得焦点，false 表示失去焦点。</param>
+		private void OnApplicationFocus(bool focusStatus)
+		{
+			m_OnApplicationFocus?.Invoke(focusStatus);
+		}
+
+		/// <summary>
 		/// 应用退出回调：Unity 在 OnDestroy 之前调用（QuitGame/Application.Quit/编辑器停止播放均触发）。
 		/// 通知时间防作弊组件落盘最后状态（下次启动据此校验时间可信性；缺失会扩大"关游戏间隔"的误判窗口）。
 		/// </summary>
@@ -131,11 +159,13 @@ namespace Hotfix.Framework.Core
 
 			DisposeModulesOnce();
 
-			m_DisposeModules    = null;
-			m_OnUpdate          = null;
-			m_OnLateUpdate      = null;
-			m_OnFixedUpdate     = null;
-			m_OnPerSecondUpdate = null;
+			m_DisposeModules      = null;
+			m_OnUpdate            = null;
+			m_OnLateUpdate        = null;
+			m_OnFixedUpdate       = null;
+			m_OnPerSecondUpdate   = null;
+			m_OnApplicationPause  = null;
+			m_OnApplicationFocus  = null;
 
 			base.OnDispose();
 		}

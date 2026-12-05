@@ -183,6 +183,48 @@ namespace Hotfix.Framework.Core
 		}
 
 		/// <summary>
+		/// 应用暂停/恢复分发：由 GameDriven 的 Unity 回调驱动，逐模块调用 OnApplicationPause。
+		/// </summary>
+		/// <param name="pauseStatus">true 表示进入后台/暂停，false 表示恢复。</param>
+		public static void OnApplicationPause(bool pauseStatus)
+		{
+			foreach (var module in ModuleList)
+			{
+				if (!module.IsAlive) continue;
+				try
+				{
+					module.OnApplicationPause(pauseStatus);
+				}
+				catch (Exception e)
+				{
+					if (ShouldLogModuleError(module))
+						FuLogger.LogError($"模块 {module.GetType().Name} 在 OnApplicationPause 中抛出异常: {e}");
+				}
+			}
+		}
+
+		/// <summary>
+		/// 应用焦点变化分发：由 GameDriven 的 Unity 回调驱动，逐模块调用 OnApplicationFocus。
+		/// </summary>
+		/// <param name="focusStatus">true 表示获得焦点，false 表示失去焦点。</param>
+		public static void OnApplicationFocus(bool focusStatus)
+		{
+			foreach (var module in ModuleList)
+			{
+				if (!module.IsAlive) continue;
+				try
+				{
+					module.OnApplicationFocus(focusStatus);
+				}
+				catch (Exception e)
+				{
+					if (ShouldLogModuleError(module))
+						FuLogger.LogError($"模块 {module.GetType().Name} 在 OnApplicationFocus 中抛出异常: {e}");
+				}
+			}
+		}
+
+		/// <summary>
 		/// 释放框架模块(逆序释放,后注册的先关闭)。
 		/// 幂等：已释放（IsAlive=false）的模块跳过，重复调用不会二次 OnDispose；
 		/// 模块实例保留在 ModuleList 中，供重启时重新初始化复用（见 RegisterModule）。

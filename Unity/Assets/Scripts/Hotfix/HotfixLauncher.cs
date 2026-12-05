@@ -114,6 +114,8 @@ namespace Hotfix
 			GameDriven.Instance.m_OnFixedUpdate      = ModuleManager.FixedUpdate;
 			GameDriven.Instance.m_OnPerSecondUpdate  = ModuleManager.PerSecondUpdate;
 			GameDriven.Instance.m_DisposeModules     = ModuleManager.Dispose;
+			GameDriven.Instance.m_OnApplicationPause = ModuleManager.OnApplicationPause;
+			GameDriven.Instance.m_OnApplicationFocus = ModuleManager.OnApplicationFocus;
 		}
 
 		/// <summary>

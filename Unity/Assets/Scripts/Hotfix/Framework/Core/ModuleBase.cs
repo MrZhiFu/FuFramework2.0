@@ -52,6 +52,18 @@ namespace Hotfix.Framework.Core
 		protected internal virtual void OnSecondUpdate() { }
 
 		/// <summary>
+		/// 应用暂停/恢复（由 GameDriven 的 Unity 回调经 ModuleManager 转发）。
+		/// </summary>
+		/// <param name="pauseStatus">true 表示进入后台/暂停，false 表示恢复。</param>
+		protected internal virtual void OnApplicationPause(bool pauseStatus) { }
+
+		/// <summary>
+		/// 应用获得/失去焦点（由 GameDriven 的 Unity 回调经 ModuleManager 转发）。
+		/// </summary>
+		/// <param name="focusStatus">true 表示获得焦点，false 表示失去焦点。</param>
+		protected internal virtual void OnApplicationFocus(bool focusStatus) { }
+
+		/// <summary>
 		/// 释放。释放本模块资源，并把静态状态置为可重建态，供下一次 OnInit 重新初始化。
 		/// </summary>
 		protected internal virtual void OnDispose() { }
