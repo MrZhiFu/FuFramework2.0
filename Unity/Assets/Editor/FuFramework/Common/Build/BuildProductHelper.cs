@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using HybridCLR.Editor.Commands;
 using UnityEditor;
@@ -269,35 +268,6 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 计算应用模式设置后的脚本宏串：移除受管宏后追加当前模式宏，非受管宏保持不变。
-		/// </summary>
-		/// <param name="currentSymbols">当前脚本宏串</param>
-		/// <param name="settings">模式设置</param>
-		/// <returns>应用后的脚本宏串</returns>
-		private static string ComposeSymbolString(string currentSymbols, BuildModeSettings settings)
-		{
-			var symbols = new List<string>(currentSymbols.Split(';'));
-
-			// 先移除全部受管宏（含空串），保留 ENABLE_UI_FAIRYGUI、MOREMOUNTAINS_* 等非受管宏
-			for (var i = symbols.Count - 1; i >= 0; i--)
-			{
-				if (string.IsNullOrEmpty(symbols[i]) || IsManagedSymbol(symbols[i])) symbols.RemoveAt(i);
-			}
-
-			var extraSymbols = settings.ExtraDefineSymbols;
-			if (extraSymbols != null)
-			{
-				foreach (var symbol in extraSymbols)
-				{
-					if (string.IsNullOrEmpty(symbol) || symbols.Contains(symbol)) continue;
-					symbols.Add(symbol);
-				}
-			}
-
-			return string.Join(";", symbols);
-		}
-
-		/// <summary>
 		/// 应用模式设置：写入脚本宏、IL2CPP 编译配置、裁剪级别与 Development 开关。
 		/// </summary>
 		/// <param name="group">目标平台的构建分组</param>
@@ -332,21 +302,6 @@ namespace FuFramework.Core.Editor
 
 			// PlayerSettings 的修改需要落盘，否则编辑器重启后会读到构建期间的临时值。
 			AssetDatabase.SaveAssets();
-		}
-
-		/// <summary>
-		/// 判断是否属于构建管线的受管脚本宏。
-		/// </summary>
-		/// <param name="symbol">脚本宏</param>
-		/// <returns>是否受管</returns>
-		private static bool IsManagedSymbol(string symbol)
-		{
-			foreach (var managed in sr_managedSymbols)
-			{
-				if (managed == symbol) return true;
-			}
-
-			return false;
 		}
 
 		/// <summary>

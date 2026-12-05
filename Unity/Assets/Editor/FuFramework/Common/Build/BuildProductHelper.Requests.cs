@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using AOT.Framework.Core.Log;
 
@@ -73,26 +74,29 @@ namespace FuFramework.Core.Editor
 		internal static bool HasPendingBuild() => SessionState.GetBool(PENDING_BUILD_KEY, false);
 
 		/// <summary>
-		/// Android 构建预检：Input Handling 与签名。
+		/// Android 构建预检：只检查 Input Handling。签名在 player 步骤前按渠道身份应用并校验。
 		/// </summary>
 		/// <returns>是否通过。</returns>
 		internal static bool CheckAndroidBuildPrerequisites()
 		{
-			return EnsureLegacyInputHandlerForBuild() && EnsureAndroidSigning();
+			return EnsureLegacyInputHandlerForBuild();
 		}
 
 		/// <summary>
-		/// 按变体应用构建设置；若脚本宏变化需要域重载，则写入 Pending 并返回 reloadRequired=true。
+		/// 按变体应用构建设置，并把渠道 defines 与变体宏合并；若脚本宏变化需要域重载，则写入 Pending 并返回 reloadRequired=true。
 		/// </summary>
 		/// <param name="target">目标平台。</param>
 		/// <param name="variant">变体（dev / release）。</param>
 		/// <param name="buildId">构建编号。</param>
+		/// <param name="channelDefines">渠道显式宏。</param>
 		/// <param name="original">无重载时返回原始设置，供构建后还原。</param>
 		/// <param name="reloadRequired">是否需要等待域重载后续跑。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否成功应用。</returns>
 		internal static bool ApplyVariantSettings(BuildTarget target, string variant, string buildId,
-		                                          out BuildOriginalSettings original, out bool reloadRequired, out string error)
+		                                          IReadOnlyList<string> channelDefines,
+		                                          out BuildOriginalSettings original, out bool reloadRequired,
+		                                          out string error)
 		{
 			original       = default;
 			reloadRequired = false;
@@ -123,7 +127,7 @@ namespace FuFramework.Core.Editor
 
 			if (target == BuildTarget.Android && !CheckAndroidBuildPrerequisites())
 			{
-				error = "Android 构建预检未通过（Input Handling 或签名）";
+				error = "Android 构建预检未通过（Input Handling）";
 				return false;
 			}
 
@@ -136,13 +140,15 @@ namespace FuFramework.Core.Editor
 			var originalStripping      = PlayerSettings.GetManagedStrippingLevel(group);
 			var originalDevelopment    = EditorUserBuildSettings.development;
 			var originalAllowDebugging = EditorUserBuildSettings.allowDebugging;
-			var desiredSymbols         = ComposeSymbolString(originalSymbols, settings);
+			var desiredSymbols         = ComposeSymbolString(originalSymbols, settings, channelDefines);
 
 			if (desiredSymbols != originalSymbols)
 			{
 				SavePendingBuild(platform, mode, originalSymbols, originalCompiler, originalStripping,
 					originalDevelopment, originalAllowDebugging, buildId);
 				ApplyModeSettings(group, desiredSymbols, settings);
+				// 宏 / IL2CPP / Development 必须落盘，避免后台重载前只存在于内存。
+				AssetDatabase.SaveAssets();
 
 				// 命令行/脚本触发时 Unity 不一定会立刻发现 define 变化；
 				// 显式请求一次脚本重编译，确保域重载后 Pending 能续跑。
@@ -152,6 +158,8 @@ namespace FuFramework.Core.Editor
 			}
 
 			ApplyModeSettings(group, desiredSymbols, settings);
+			// 宏 / IL2CPP / Development 必须落盘，避免后台重载前只存在于内存。
+			AssetDatabase.SaveAssets();
 			original = new BuildOriginalSettings(group, originalSymbols, originalCompiler, originalStripping,
 				originalDevelopment, originalAllowDebugging);
 			return true;

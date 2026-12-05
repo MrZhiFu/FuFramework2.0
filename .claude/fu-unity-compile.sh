@@ -12,6 +12,7 @@
 #   2 = Unity 编辑器未连接
 #   3 = 等待超时，编译未结束（不能当作通过）
 #   4 = 读不到编译状态（unity-cli 返回异常）
+#   5 = 编译完成但未检测到域重载（改动未生效，不能当作通过）
 set -u
 
 # 禁止自更新：CLI 是版本库文件，自更新会覆盖它并污染工作区（还会阻塞退出上百秒）
@@ -39,6 +40,20 @@ if ! CLI_PORT="$(fu_resolve_unity_cli_port "$UNITY_CLI" "$UNITY_PROJECT_DIR" "$U
   exit 2
 fi
 cli() { "$UNITY_CLI" --port "$CLI_PORT" "$@"; }
+
+# ---------- 域重载确认准备 ----------
+# 只等 isCompiling=false 不够：编译结束后域重载可能被推迟（尤其在编辑器失焦时）。
+# 记录日志基线，编译后必须看到新的 "Reloading assemblies" 才判定改动真正生效。
+LOG_FILE="${LOCALAPPDATA//\\//}/Unity/Editor/Editor.log"
+LOG_SIZE_BEFORE=0
+if [ -f "$LOG_FILE" ]; then
+  LOG_SIZE_BEFORE=$(wc -c < "$LOG_FILE" 2>/dev/null | tr -d '[:space:]')
+  [ -n "$LOG_SIZE_BEFORE" ] || LOG_SIZE_BEFORE=0
+fi
+new_log_contains_reload() {
+  [ -f "$LOG_FILE" ] || return 1
+  tail -c +$((LOG_SIZE_BEFORE + 1)) "$LOG_FILE" 2>/dev/null | grep -q "Reloading assemblies"
+}
 
 # 连不上就没法继续，直接退出 2，避免后面的命令逐个超时拖时间
 if ! cli system ping --timeout-ms "$UNITY_CLI_TIMEOUT_MS" >/dev/null 2>&1; then
@@ -68,11 +83,27 @@ fi
 # 编译是异步的：刷新后要等 isCompiling 变 false 才能读错误数，否则读到的是上一轮状态
 state=""
 compiling="unknown"
+saw_compiling=0
 elapsed=0
+
+# 先观察最多 5 秒：轮询间隔可能错过极短的编译窗口；出现编译或新的域重载即视为有变化。
+observe=0
+while [ "$observe" -lt 5 ]; do
+  if new_log_contains_reload; then break; fi
+  state=$(cli tool call get_compilation_state --output json --timeout-ms "$UNITY_CLI_TIMEOUT_MS" 2>/dev/null)
+  compiling=$(printf '%s' "$state" | grep -o '"isCompiling"[[:space:]]*:[[:space:]]*[a-z]*' | grep -o 'true\|false' | head -1)
+  if [ "$compiling" = "true" ]; then saw_compiling=1; break; fi
+  sleep 1
+  observe=$((observe + 1))
+done
+
 while [ "$elapsed" -lt "$WAIT_SECONDS" ]; do
   state=$(cli tool call get_compilation_state --output json --timeout-ms "$UNITY_CLI_TIMEOUT_MS" 2>/dev/null)
   # JSON 字段用 grep 提取，不依赖 jq（Git Bash 环境不保证有 jq）
   compiling=$(printf '%s' "$state" | grep -o '"isCompiling"[[:space:]]*:[[:space:]]*[a-z]*' | grep -o 'true\|false' | head -1)
+  if [ "$compiling" = "true" ]; then
+    saw_compiling=1
+  fi
   if [ "$compiling" = "false" ]; then
     break
   fi
@@ -101,7 +132,34 @@ if [ -z "${errors:-}" ]; then
 fi
 
 if [ "$errors" = "0" ]; then
-  echo "[fu-unity-compile] PASS: no compile errors."
+  # 域重载确认：编译通过不等于改动生效；后台可能把重载推迟到窗口聚焦。
+  if [ -f "$LOG_FILE" ]; then
+    if new_log_contains_reload; then
+      echo "[fu-unity-compile] PASS: no compile errors (domain reload confirmed)."
+    elif [ "$saw_compiling" = "1" ]; then
+      reload_wait=0
+      reload_ok=0
+      while [ "$reload_wait" -lt 60 ]; do
+        sleep 1
+        reload_wait=$((reload_wait + 1))
+        if new_log_contains_reload; then
+          reload_ok=1
+          break
+        fi
+      done
+      if [ "$reload_ok" != "1" ]; then
+        echo "[fu-unity-compile] ERROR: compile finished but no domain reload detected within 60s."
+        echo "[fu-unity-compile] The editor may be deferring the reload until it regains focus; do not treat this as pass."
+        exit 5
+      fi
+      echo "[fu-unity-compile] PASS: no compile errors (domain reload confirmed)."
+    else
+      echo "[fu-unity-compile] PASS: no compile errors (no code changes detected; nothing to reload)."
+    fi
+  else
+    echo "[fu-unity-compile] WARN: cannot verify domain reload (Editor.log not found at $LOG_FILE)."
+    echo "[fu-unity-compile] PASS: no compile errors."
+  fi
   # 验收护栏：编译通过才清 pending 标记（PostToolUse 设、Stop 钩子查）。
   # 编译是项目全局状态：一次通过覆盖所有会话的改动，故清全部会话 marker。
   rm -f /tmp/.claude-cs-verify-pending /tmp/.claude-cs-verify-pending-*

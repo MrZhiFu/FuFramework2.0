@@ -68,7 +68,7 @@ namespace FuFramework.Core.Editor
 
 			if (target == BuildTarget.Android && !BuildProductHelper.CheckAndroidBuildPrerequisites())
 			{
-				FuLogger.LogError("Android 构建预检未通过（Input Handling 或签名）。");
+				FuLogger.LogError("Android 构建预检未通过（Input Handling）。");
 				return EBuildRunResult.Failed;
 			}
 
@@ -82,7 +82,7 @@ namespace FuFramework.Core.Editor
 			state.SetStep(BuildStepNames.Prepare, BuildStepStatus.Running);
 			BuildStateStore.Save(state);
 
-			if (!BuildProductHelper.ApplyVariantSettings(target, request.Variant, buildId,
+			if (!BuildProductHelper.ApplyVariantSettings(target, request.Variant, buildId, channel.Defines,
 				    out var original, out var reloadRequired, out var applyError))
 			{
 				state.MarkFailed(BuildStepNames.Prepare, applyError);
@@ -181,7 +181,25 @@ namespace FuFramework.Core.Editor
 
 				if (!RunStep(state, BuildStepNames.Player, () =>
 				    {
-					    var buildPath = BuildPlayerPath(state.Request, platform);
+					    var catalog = BuildCatalog.EnsureCatalog();
+					    var channel = catalog.FindChannel(state.Request.ChannelId);
+					    if (channel == null) return $"构建数据中不存在渠道：{state.Request.ChannelId}";
+
+					    var group = BuildPipeline.GetBuildTargetGroup(target);
+					    if (!BuildChannelIdentity.TryApplyChannelIdentity(channel, catalog, group, out var identityError))
+						    return identityError;
+
+					    var applicationId = string.IsNullOrEmpty(channel.ApplicationId)
+						    ? PlayerSettings.GetApplicationIdentifier(group)
+						    : channel.ApplicationId;
+					    state.Artifacts["applicationId"]    = applicationId;
+					    state.Artifacts["productName"]      = PlayerSettings.productName;
+					    state.Artifacts["iconPath"]         = channel.IconPath ?? string.Empty;
+					    state.Artifacts["signingProfileId"] = channel.SigningProfileId ?? string.Empty;
+					    state.Artifacts["defines"]          = JoinDefines(channel.Defines);
+					    BuildStateStore.Save(state);
+
+					    var buildPath = BuildPlayerPath(state.Request, platform, applicationId);
 					    var succeeded = BuildProductHelper.BuildPlayerForRequest(target, platform.OutputKind.ToString(),
 						    buildPath, out var error);
 					    if (succeeded) state.Artifacts["playerPath"] = buildPath;
@@ -208,6 +226,9 @@ namespace FuFramework.Core.Editor
 			{
 				if (restoreSettings) BuildProductHelper.RestoreVariantSettings(original);
 				PlayerSettings.bundleVersion = originalVersion;
+				BuildChannelIdentity.ApplyDefaultIdentity();
+				// 身份恢复必须落盘，否则中断/完成后 ProjectSettings.asset 仍残留渠道包名/图标。
+				AssetDatabase.SaveAssets();
 			}
 		}
 
@@ -346,8 +367,9 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		/// <param name="request">构建订单。</param>
 		/// <param name="platform">平台定义。</param>
+		/// <param name="applicationId">本次渠道生效的包名。</param>
 		/// <returns>产物路径。</returns>
-		private static string BuildPlayerPath(BuildRequest request, BuildPlatformDefinition platform)
+		private static string BuildPlayerPath(BuildRequest request, BuildPlatformDefinition platform, string applicationId)
 		{
 			var root = string.IsNullOrEmpty(request.OutputRoot) ? "Builds" : request.OutputRoot;
 			var rootFull = Path.IsPathRooted(root) ? root : Path.Combine(BuildStateStore.ProjectRoot, root);
@@ -355,7 +377,7 @@ namespace FuFramework.Core.Editor
 			var stamp   = DateTime.Now.ToString("yyyy-MM-dd-HHmmss");
 			var directory = Path.Combine(rootFull, SanitizePathSegment(platform.PlatformId),
 				SanitizePathSegment(request.Scope), SanitizePathSegment(request.Variant),
-				SanitizePathSegment(Application.identifier), SanitizePathSegment(version), stamp);
+				SanitizePathSegment(applicationId), SanitizePathSegment(version), stamp);
 
 			switch (platform.OutputKind)
 			{
@@ -365,6 +387,25 @@ namespace FuFramework.Core.Editor
 				case EBuildOutputKind.Directory:
 				default: return directory;
 			}
+		}
+
+		/// <summary>
+		/// 把渠道宏列表拼成分号串（manifest 记录用）。
+		/// </summary>
+		/// <param name="defines">渠道宏列表。</param>
+		/// <returns>分号串；空列表返回空串。</returns>
+		private static string JoinDefines(System.Collections.Generic.IReadOnlyList<string> defines)
+		{
+			if (defines == null || defines.Count == 0) return string.Empty;
+			var builder = new System.Text.StringBuilder();
+			for (var i = 0; i < defines.Count; i++)
+			{
+				if (string.IsNullOrEmpty(defines[i])) continue;
+				if (builder.Length > 0) builder.Append(';');
+				builder.Append(defines[i]);
+			}
+
+			return builder.ToString();
 		}
 
 		/// <summary>

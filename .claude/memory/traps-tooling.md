@@ -41,18 +41,27 @@
 | 编辑器或 headless（`-batchmode`）构建卡在 "Checking prerequisites" / 日志停在 `Detecting Android SDK`、CPU 空转 | 环境缺少 `JAVA_HOME` / `ANDROID_HOME`：Unity 自带 SDK 与 JDK 在 `Editor/Data/PlaybackEngines/AndroidPlayer/{SDK,OpenJDK}`，显式设置后构建通过。不要先怀疑构建代码或 CLI |
 | 构建卡在 `Detecting Android SDK` 数分钟以上，Unity 标题显示 `Detecting Android SDK (busy for XX:XX)`，桥全部超时；进程列表有 `java.exe ... SdkManagerCli --list`，其 TCP 连接 ESTABLISHED 到 Google 仓库 IP 但无数据 | 与缺环境变量无关：`sdkmanager --list` 远程抓清单时 JVM 默认超时为无限，网络到 `dl.google.com` 黑洞时永久等待。设**用户级** `SDKMANAGER_OPTS=-Dsun.net.client.defaultConnectTimeout=3000 -Dsun.net.client.defaultReadTimeout=5000` 并重启 Unity；该变量只作用于 `sdkmanager.bat`（含 `%SDKMANAGER_OPTS%`），不影响 Gradle/其它 JVM。实测 `Detecting Android SDK` 从挂死变为 5.3s 通过，远程失败自动回退 `%USERPROFILE%\.android\cache` 本地清单。可手动跑 `java.exe ... SdkManagerCli --list` 复现/验证 |
 | `eval_csharp` 里用 `EditorApplication.delayCall` 调度后台执行，CLI 返回成功但事后毫无动静 | Unity 的 `delayCall` 在编辑器失去焦点时会等待聚焦（bridge 源码 `EvalCompiler.WarmUpWhenIdle` 的注释亦说明此点）；后台自动化改用 `EditorApplication.update` 一次性回调（回调内先 `-=` 再执行），update 在后台仍会 tick |
+| 构建停在「已应用变体设置，等待域重载后续跑」很久不动，点一下 Unity 才继续 | `Pending` 续跑与 `ProjectSettingEditor` 的 Input 设置曾用 `EditorApplication.delayCall`（等窗口聚焦）；已统一改为 `EditorApplication.update` 一次性回调（`SchedulePendingTick` / `ScheduleEnsureLegacyInputHandler`）。`fu-unity-compile.sh` 现在会检查 Editor.log 新增 `Reloading assemblies`，未出现则 exit 5，避免把「未生效」误判为通过 |
 | headless（`-batchmode`）构建订单第一次运行只应用宏并退出、没有出包 | 改宏触发域重载，batchmode 不会自动续跑。两遍法：第一遍应用变体设置，第二遍用相同订单再跑；或构建前把变体宏/编译器/Development 预先落盘 |
 | 点击 Debug/Release 构建菜单后 CLI 立刻返回、似乎没开始构建 | 构建为**两阶段**设计：先改脚本宏触发域重载并立即返回，重载后由 `BuildProductHelper.Pending.cs` 自动续跑。以 `Editor.log` 与 `Builds/<平台>/<模式>/` 产物为准，勿判定失败 |
 | 按旧文档或旧模板手动把 Unity 安装目录的 `libil2cpp` 替换为 HybridCLR 版 | 当前 HybridCLR 版本全平台**本地安装即可**，官方明确不需要建立该引用（仅全局安装特殊场景保留）；手动替换会给后续升级带来"先还原原目录"的负担。旧模板里的"打印替换命令"工具应删除 |
 | 编辑器反复弹 "native platform backends for the new input system are not enabled ... RESTART" | Input System 包已安装但 `Active Input Handling = Old`：该提示每次域重载都弹（包内 `InputSystem.ShowRestartWarning`，`s_SystemObject` 不持久）。本项目输入走旧版 Input，包仅为 bridge 输入工具而装——把 bridge 对包的依赖一并剥离、移除包即根除 |
 | 移除/未安装某包后，第三方插件报 `CS0103`（如 `MMNVRumble` 不存在） | 插件把可选能力绑定在"包存在"上：NiceVibrations 的 Rumble 程序集用 `defineConstraints: MOREMOUNTAINS_INPUTSYSTEM_INSTALLED` 绑定 Input System，且调用处由项目宏 `MOREMOUNTAINS_NICEVIBRATIONS_RUMBLE` 开启。项目未用手柄震动时，**去掉平台宏即可**，无需删插件或改厂商代码 |
+| 手动改了包名 / 应用名 / 图标 / keystore，下次域重载或重启又被改回 | `ProjectSettingEditor` 现在调用 `BuildChannelIdentity.ApplyDefaultIdentity()`，default 渠道是唯一基线；要改身份改 `BuildCatalog.asset` 的 default 渠道 |
+| 生产渠道包名正确但编辑器里被重置为 default | 身份在 player 步骤前应用、构建结束恢复；域重载会重新应用 default，这是预期。检查是否在 player 步骤之外读包名 |
+| 构建在 player 前失败，state.json 写 `缺少签名密码环境变量` | 本机未设 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`（User 级设置后需重启 Unity）；密码不落仓库 |
+| 设置 Android 图标后没有生效或残留旧图标 | `BuildChannelIdentity` 用 `PlayerSettings.GetIconSizesForTargetGroup` 取槽位数再 `SetIconsForTargetGroup`；空路径写入全 null 清空。修改后需 `AssetDatabase.SaveAssets` 并重新出包 |
+| 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildCatalog.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
+| 渠道 APK 的 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1，本轮未改；多渠道连续构建会累加 |
+| `BuildProductHelper.cs` 顶部仍有 `ANDROID_KEYSTORE_PATH` 等四个常量 | 渠道签名改造后已无引用，属于死代码；因每任务 ≤3 文件限制本轮未删，后续单独清理 |
+| `eval_csharp` 里给 `EditorApplication.update` 挂回调报 CS0029 | 委托类型必须写 `UnityEditor.EditorApplication.CallbackFunction`，不能写 `System.Action` |
 
 ## 构建模式设置（无需手改，由 `BuildProfile` 统一应用与还原）
 
 | 对象 | 现状 |
 |---|---|
 | `BuildProfile.asset`（菜单 `FuFramework/Build/构建设置…`） | Debug：Development + AllowDebugging、IL2CPP Debug、Stripping Medium、Test 宏组；Release：IL2CPP Master、Release 宏组。`BuildProductHelper` 构建前应用、构建后还原，**不用再手改** `ProjectSettings.asset` 的 stripping/编译器配置 |
-| Android 签名 | 四项自动填入（`Tools/Keystore` 测试钥，keystore 用工程相对路径 `../Tools/...`） |
+| Android 签名 | 由 default 渠道身份 / 渠道签名档案在 player 步骤前应用；密码从环境变量 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS` 读取，keystore 仍用工程相对路径 `../Tools/...` |
 | `EditorUserBuildSettings.development/allowDebugging` | 已自动转成 `BuildOptions.Development/AllowDebugging`；直接走菜单 `FuFramework/Build/<平台>/Debug|Release` |
 | `Launcher.unity` 的 `m_playModeOverride` | 保持 `None`：编辑器 `EditorSimulate`、设备 `OfflinePlay`（StreamingAssets 内置资源）、WebGL `WebPlay`；只有需要联机热更时才临时设为 `HostPlay` |
 

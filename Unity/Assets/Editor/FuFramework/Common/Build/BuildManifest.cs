@@ -64,6 +64,36 @@ namespace FuFramework.Core.Editor
 		public string ChannelName { get; set; } = string.Empty;
 
 		/// <summary>
+		/// 本次构建生效的包名。
+		/// </summary>
+		[JsonProperty("applicationId")]
+		public string ApplicationId { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 本次构建生效的应用名。
+		/// </summary>
+		[JsonProperty("productName")]
+		public string ProductName { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 渠道图标路径（空表示无图标）。
+		/// </summary>
+		[JsonProperty("iconPath")]
+		public string IconPath { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 渠道签名档案编号。
+		/// </summary>
+		[JsonProperty("signingProfileId")]
+		public string SigningProfileId { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 渠道显式脚本宏（不含密码）。
+		/// </summary>
+		[JsonProperty("defines")]
+		public string[] Defines { get; set; } = Array.Empty<string>();
+
+		/// <summary>
 		/// 环境编号。
 		/// </summary>
 		[JsonProperty("environmentId")]
@@ -166,6 +196,11 @@ namespace FuFramework.Core.Editor
 				Variant         = state.Request.Variant,
 				ChannelId       = state.Request.ChannelId,
 				ChannelName     = state.Artifacts.TryGetValue("channelName", out var channelName) ? channelName : string.Empty,
+				ApplicationId    = ReadArtifact(state, "applicationId"),
+				ProductName      = ReadArtifact(state, "productName"),
+				IconPath         = ReadArtifact(state, "iconPath"),
+				SigningProfileId = ReadArtifact(state, "signingProfileId"),
+				Defines          = SplitDefines(ReadArtifact(state, "defines")),
 				EnvironmentId   = state.Request.EnvironmentId,
 				AppVersion      = state.Artifacts.TryGetValue("appVersion", out var appVersion) ? appVersion : PlayerSettings.bundleVersion,
 				BuildNumber     = state.Artifacts.TryGetValue("buildNumber", out var buildNumber) ? buildNumber : GetBuildNumber(),
@@ -178,6 +213,28 @@ namespace FuFramework.Core.Editor
 
 			File.WriteAllText(Path.Combine(directory, "manifest.json"),
 				JsonConvert.SerializeObject(manifest, Formatting.Indented));
+		}
+
+		/// <summary>
+		/// 读取构建产物字典中的值。
+		/// </summary>
+		/// <param name="state">构建状态。</param>
+		/// <param name="key">键。</param>
+		/// <returns>值；不存在时返回空串。</returns>
+		private static string ReadArtifact(BuildState state, string key)
+		{
+			return state.Artifacts.TryGetValue(key, out var value) ? value : string.Empty;
+		}
+
+		/// <summary>
+		/// 把分号串拆成宏数组。
+		/// </summary>
+		/// <param name="value">分号串。</param>
+		/// <returns>宏数组；空串返回空数组。</returns>
+		private static string[] SplitDefines(string value)
+		{
+			if (string.IsNullOrEmpty(value)) return Array.Empty<string>();
+			return value.Split(';');
 		}
 
 		/// <summary>

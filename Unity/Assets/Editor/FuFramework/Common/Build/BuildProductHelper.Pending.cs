@@ -168,6 +168,26 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 待续跑构建的一次性 update 回调槽位；后台也会 tick，避免依赖编辑器聚焦。
+		/// </summary>
+		private static EditorApplication.CallbackFunction s_pendingTick;
+
+		/// <summary>
+		/// 把待续跑构建排到下一次编辑器 update 执行（去重；执行前先移除自身）。
+		/// </summary>
+		private static void SchedulePendingTick()
+		{
+			if (s_pendingTick != null) return;
+			s_pendingTick = () =>
+			{
+				EditorApplication.update -= s_pendingTick;
+				s_pendingTick = null;
+				ExecutePendingBuild();
+			};
+			EditorApplication.update += s_pendingTick;
+		}
+
+		/// <summary>
 		/// 域重载后恢复在线时，按标记来源决定续跑或恢复：
 		///     SessionState 有标记 → 域重载（编辑器未关闭），按原逻辑调度续跑构建；
 		///     仅 EditorPrefs 有标记 → 编辑器曾在待构建期间关闭后重启，恢复原设置并清理，不自动续跑。
@@ -178,8 +198,7 @@ namespace FuFramework.Core.Editor
 			var hasSessionPending = SessionState.GetBool(PENDING_BUILD_KEY, false);
 			if (hasSessionPending)
 			{
-				EditorApplication.delayCall -= ExecutePendingBuild;
-				EditorApplication.delayCall += ExecutePendingBuild;
+				SchedulePendingTick();
 				return;
 			}
 
@@ -241,7 +260,7 @@ namespace FuFramework.Core.Editor
 			// 重载后可能仍在编译或导入资源，等空闲后再继续
 			if (EditorApplication.isCompiling || EditorApplication.isUpdating)
 			{
-				EditorApplication.delayCall += ExecutePendingBuild;
+				SchedulePendingTick();
 				return;
 			}
 

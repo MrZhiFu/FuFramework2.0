@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using UnityEditor;
 using UnityEngine;
+using BuildChannelIdentity = FuFramework.Core.Editor.BuildChannelIdentity;
 
 // ReSharper disable once CheckNamespace
 namespace Unity.Editor
@@ -26,9 +27,9 @@ namespace Unity.Editor
 		[InitializeOnLoadMethod]
 		private static void Start()
 		{
-			// ========== 应用标识 ==========
-			PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.fustudio.frameworkDemo"); // Android 包名
-			PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS,     "com.fustudio.frameworkDemo"); // iOS Bundle ID
+			// ========== 项目身份（default 渠道统一基线） ==========
+			// default 渠道是包名 / 应用名 / 图标 / 签名的唯一事实源；构建结束也恢复到它。
+			BuildChannelIdentity.ApplyDefaultIdentity();
 
 			// ========== 启动画面 ==========
 			// 不在这里强制关闭 Splash：Unity Personal 许可证下该写入会被引擎静默忽略并反复改写序列化值，
@@ -38,7 +39,6 @@ namespace Unity.Editor
 			// PlayerSettings.SplashScreen.showUnityLogo = false;
 
 			// ========== 项目信息 ==========
-			PlayerSettings.productName = "FuFrameworkDemo"; // 应用名称
 			PlayerSettings.companyName = "FuStudio";        // 公司名称
 
 			// ========== 屏幕方向(只允许横屏) ==========
@@ -59,7 +59,7 @@ namespace Unity.Editor
 			// 项目输入链路只依赖旧版 Input（FairyGUI 未启用 FAIRYGUI_INPUT_SYSTEM、SRDebugger 快捷键读 Input.*）。
 			// Both 会被 Unity 判定为 Android 不受支持并弹模态警告框阻塞自动化打包，故强制为 Input Manager (Old)。
 			// 该设置变更会触发脚本重编译，延后到启动初始化完成后再应用。
-			EditorApplication.delayCall += EnsureLegacyInputHandler;
+			ScheduleEnsureLegacyInputHandler();
 
 #if UNITY_ANDROID
 			// ========== Android 平台设置 ==========
@@ -128,6 +128,26 @@ namespace Unity.Editor
 			property.intValue = 0;
 			serializedObject.ApplyModifiedProperties();
 			AssetDatabase.SaveAssets();
+		}
+
+		/// <summary>
+		/// Input 设置的一次性 update 回调槽位；后台也会 tick，避免依赖编辑器聚焦。
+		/// </summary>
+		private static EditorApplication.CallbackFunction s_inputHandlerTick;
+
+		/// <summary>
+		/// 把 Input 设置应用排到下一次编辑器 update 执行（去重；执行前先移除自身）。
+		/// </summary>
+		private static void ScheduleEnsureLegacyInputHandler()
+		{
+			if (s_inputHandlerTick != null) return;
+			s_inputHandlerTick = () =>
+			{
+				EditorApplication.update -= s_inputHandlerTick;
+				s_inputHandlerTick = null;
+				EnsureLegacyInputHandler();
+			};
+			EditorApplication.update += s_inputHandlerTick;
 		}
 	}
 }

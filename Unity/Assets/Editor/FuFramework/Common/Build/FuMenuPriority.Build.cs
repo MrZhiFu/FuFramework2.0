@@ -21,6 +21,11 @@ namespace FuFramework.Core.Editor
 		public const int BUILD_SETTINGS = BUILD_SETTINGS_BASE + 0;
 
 		/// <summary>
+		/// 打开渠道与签名窗口。
+		/// </summary>
+		public const int BUILD_CATALOG = BUILD_SETTINGS_BASE + 1;
+
+		/// <summary>
 		/// 构建订单段基准值。
 		/// </summary>
 		private const int BUILD_REQUEST_BASE = BUILD_SETTINGS_BASE + 10;

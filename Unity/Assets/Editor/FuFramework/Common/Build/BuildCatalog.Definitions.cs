@@ -277,6 +277,11 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private List<string> m_validPlatforms = new();
 
 		/// <summary>
+		/// 该渠道显式附加的脚本宏（如 CHANNEL_HUAWEI），与变体宏合并后生效。
+		/// </summary>
+		[SerializeField] private List<string> m_defines = new();
+
+		/// <summary>
 		/// 创建一个空的渠道定义（供 Unity 序列化使用）。
 		/// </summary>
 		public BuildChannelDefinition() { }
@@ -293,19 +298,22 @@ namespace FuFramework.Core.Editor
 		/// <param name="cdnSubdir">CDN 子目录。</param>
 		/// <param name="sdkPackages">SDK 来源清单。</param>
 		/// <param name="validPlatforms">允许的平台编号。</param>
+		/// <param name="defines">渠道显式脚本宏。</param>
 		public BuildChannelDefinition(int channelId, string channelName, string applicationId, string productName,
 		                              string iconPath, string signingProfileId, string cdnSubdir,
-		                              IReadOnlyList<string> sdkPackages, IReadOnlyList<string> validPlatforms)
+		                              IReadOnlyList<string> sdkPackages, IReadOnlyList<string> validPlatforms,
+		                              IReadOnlyList<string> defines)
 		{
-			m_channelId     = channelId;
-			m_channelName   = channelName;
-			m_applicationId = applicationId;
-			m_productName   = productName;
-			m_iconPath      = iconPath;
+			m_channelId        = channelId;
+			m_channelName      = channelName;
+			m_applicationId    = applicationId;
+			m_productName      = productName;
+			m_iconPath         = iconPath;
 			m_signingProfileId = signingProfileId;
 			m_cdnSubdir        = cdnSubdir;
 			m_sdkPackages      = CopyList(sdkPackages);
 			m_validPlatforms   = CopyList(validPlatforms);
+			m_defines          = CopyList(defines);
 		}
 
 		/// <summary>
@@ -352,6 +360,11 @@ namespace FuFramework.Core.Editor
 		/// 允许的平台编号。
 		/// </summary>
 		public IReadOnlyList<string> ValidPlatforms => m_validPlatforms;
+
+		/// <summary>
+		/// 渠道显式脚本宏。
+		/// </summary>
+		public IReadOnlyList<string> Defines => m_defines;
 
 		/// <summary>
 		/// 复制字符串列表，避免外部修改配置资产内部列表。

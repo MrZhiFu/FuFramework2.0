@@ -191,23 +191,17 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// Android 签名守卫：构建前自动填入签名四项（密码经 PlayerSettings API 设置只驻留编辑器会话，不落盘），再校验齐全。
-		/// 密钥文件与密码来源 Tools/Keystore/（测试签名，随仓库分发；正式发布前须换钥）。
+		/// Android 签名校验：签名四项由渠道身份在 player 前应用；此处只检查是否齐全。
 		/// </summary>
-		/// <returns>是否通过</returns>
+		/// <returns>是否通过。</returns>
 		private static bool EnsureAndroidSigning()
 		{
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keystoreName)) PlayerSettings.Android.keystoreName = ANDROID_KEYSTORE_PATH;
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keyaliasName)) PlayerSettings.Android.keyaliasName = ANDROID_KEY_ALIAS;
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keystorePass)) PlayerSettings.Android.keystorePass = ANDROID_KEYSTORE_PASS;
-			if (string.IsNullOrEmpty(PlayerSettings.Android.keyaliasPass)) PlayerSettings.Android.keyaliasPass = ANDROID_KEY_ALIAS_PASS;
-
 			var hasSigning = !string.IsNullOrEmpty(PlayerSettings.Android.keystoreName)
 			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keyaliasName)
 			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keyaliasPass)
 			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keystorePass);
 			if (hasSigning) return true;
-			FuLogger.LogError("签名密钥不完整,取消打包Android产物");
+			FuLogger.LogError("Android 签名不完整：请确认渠道签名档案存在、default 身份已应用、密码环境变量已设置。");
 			return false;
 		}
 

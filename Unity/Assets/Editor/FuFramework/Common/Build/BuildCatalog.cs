@@ -29,6 +29,11 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private List<BuildChannelDefinition> m_channels = new();
 
 		/// <summary>
+		/// 签名档案列表。
+		/// </summary>
+		[SerializeField] private List<BuildSigningProfileDefinition> m_signingProfiles = new();
+
+		/// <summary>
 		/// 环境列表。
 		/// </summary>
 		[SerializeField] private List<BuildEnvironmentDefinition> m_environments = new();
@@ -42,6 +47,11 @@ namespace FuFramework.Core.Editor
 		/// 渠道列表。
 		/// </summary>
 		public IReadOnlyList<BuildChannelDefinition> Channels => m_channels;
+
+		/// <summary>
+		/// 签名档案列表。
+		/// </summary>
+		public IReadOnlyList<BuildSigningProfileDefinition> SigningProfiles => m_signingProfiles;
 
 		/// <summary>
 		/// 环境列表。
@@ -63,8 +73,19 @@ namespace FuFramework.Core.Editor
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Windows", BuildTarget.StandaloneWindows64, EBuildOutputKind.Exe, "Windows"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("WebGL", BuildTarget.WebGL, EBuildOutputKind.Directory, "WebGL"));
 
-			catalog.m_channels.Add(new BuildChannelDefinition(0, "default", string.Empty, string.Empty, string.Empty,
-				string.Empty, string.Empty, null, null));
+			catalog.m_signingProfiles.Add(new BuildSigningProfileDefinition(
+				"default", "../Tools/Keystore/user.keystore", "fukey", "FU_KEYSTORE_PASS", "FU_KEYALIAS_PASS"));
+			catalog.m_signingProfiles.Add(new BuildSigningProfileDefinition(
+				"huawei", "../Tools/Keystore/huawei.keystore", "huaweikey", "FU_KEYSTORE_PASS", "FU_KEYALIAS_PASS"));
+
+			catalog.m_channels.Add(new BuildChannelDefinition(0, "default",
+				"com.fustudio.frameworkDemo", "FuFrameworkDemo",
+				"Assets/Editor/FuFramework/Common/Build/ChannelIcons/default.png", "default",
+				string.Empty, null, null, null));
+			catalog.m_channels.Add(new BuildChannelDefinition(1, "huawei",
+				"com.fustudio.frameworkDemo.huawei", "FuFrameworkDemo-Huawei",
+				"Assets/Editor/FuFramework/Common/Build/ChannelIcons/huawei.png", "huawei",
+				string.Empty, null, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" }));
 
 			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "https://cdn.test.fu/",
 				EBuildSelectionPolicy.RuntimeSelectable, 1, 0,
@@ -124,6 +145,44 @@ namespace FuFramework.Core.Editor
 			}
 
 			return null;
+		}
+
+		/// <summary>
+		/// 按编号查找签名档案。
+		/// </summary>
+		/// <param name="profileId">档案编号。</param>
+		/// <returns>签名档案；不存在时返回 null。</returns>
+		public BuildSigningProfileDefinition FindSigningProfile(string profileId)
+		{
+			if (string.IsNullOrEmpty(profileId)) return null;
+			for (var i = 0; i < m_signingProfiles.Count; i++)
+			{
+				if (string.Equals(m_signingProfiles[i].ProfileId, profileId, StringComparison.Ordinal))
+					return m_signingProfiles[i];
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// 收集全部渠道的显式宏（去重），用于构建前清掉上一渠道遗留的宏。
+		/// </summary>
+		/// <returns>宏列表。</returns>
+		public List<string> GetAllChannelDefines()
+		{
+			var result = new List<string>();
+			for (var i = 0; i < m_channels.Count; i++)
+			{
+				var defines = m_channels[i].Defines;
+				for (var j = 0; j < defines.Count; j++)
+				{
+					var symbol = defines[j];
+					if (string.IsNullOrEmpty(symbol) || result.Contains(symbol)) continue;
+					result.Add(symbol);
+				}
+			}
+
+			return result;
 		}
 
 		/// <summary>

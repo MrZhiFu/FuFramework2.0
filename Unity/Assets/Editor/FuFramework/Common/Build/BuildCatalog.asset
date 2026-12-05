@@ -32,13 +32,37 @@ MonoBehaviour:
   m_channels:
   - m_channelId: 0
     m_channelName: default
-    m_applicationId: 
-    m_productName: 
-    m_iconPath: 
-    m_signingProfileId: 
+    m_applicationId: com.fustudio.frameworkDemo
+    m_productName: FuFrameworkDemo
+    m_iconPath: Assets/Editor/FuFramework/Common/Build/ChannelIcons/default.png
+    m_signingProfileId: default
     m_cdnSubdir: 
     m_sdkPackages: []
     m_validPlatforms: []
+    m_defines: []
+  - m_channelId: 1
+    m_channelName: huawei
+    m_applicationId: com.fustudio.frameworkDemo.huawei
+    m_productName: FuFrameworkDemo-Huawei
+    m_iconPath: Assets/Editor/FuFramework/Common/Build/ChannelIcons/huawei.png
+    m_signingProfileId: huawei
+    m_cdnSubdir: 
+    m_sdkPackages: []
+    m_validPlatforms:
+    - Android
+    m_defines:
+    - CHANNEL_HUAWEI
+  m_signingProfiles:
+  - m_profileId: default
+    m_keystorePath: ../Tools/Keystore/user.keystore
+    m_keyalias: fukey
+    m_keystorePassEnv: FU_KEYSTORE_PASS
+    m_keyaliasPassEnv: FU_KEYALIAS_PASS
+  - m_profileId: huawei
+    m_keystorePath: ../Tools/Keystore/huawei.keystore
+    m_keyalias: huaweikey
+    m_keystorePassEnv: FU_KEYSTORE_PASS
+    m_keyaliasPassEnv: FU_KEYALIAS_PASS
   m_environments:
   - m_environmentId: test
     m_displayName: "\u6D4B\u8BD5\u73AF\u5883"
