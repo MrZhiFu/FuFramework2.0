@@ -239,6 +239,7 @@ var state = ModuleManager.GetModule<RedDotModule>().GetState("__dynamic__Bag_100
 
 ```csharp
 // 标记背包红点为已读（计数归零 + 持久化，重启后保持）
+// 注意：仅叶子节点可 MarkRead；非叶子节点会告警并忽略（其 TotalCount 由子节点聚合，单清自身 RawCount 不会归零）
 ModuleManager.GetModule<RedDotModule>().MarkRead(ERedDotKey.Bag);
 
 // 检查是否已读

@@ -206,4 +206,5 @@ Scene/
 2. 使用 `Additive` 模式加载的场景需要手动卸载
 3. 场景加载是异步操作，不要在加载完成前访问场景内容
 4. `SetActiveScene` 已公开；模块订阅 Unity `SceneManager.activeSceneChanged` 并广播 `ActiveSceneChangedEventArgs`（Single 加载或业务调用 `SetActiveScene` 均触发）
+5. **加载失败**：`AssetModule.LoadSceneAsync` 以异常表达失败；`SceneModule.LoadSceneAsync` 在 catch 中先广播 `LoadSceneFailureEventArgs` 再原样抛出——调用方捕获异常，订阅者收事件
 5. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途加载、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节

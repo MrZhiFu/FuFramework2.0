@@ -183,6 +183,14 @@ namespace Hotfix.Framework.RedDot
 		{
 			if (!sr_nodeDict.TryGetValue(key, out var node)) return;
 
+			// 非叶子节点禁止 MarkRead：只清自身 RawCount 不会让 TotalCount 归零（子节点计数仍在），
+			// 会表现为“已读但仍显示红点”。业务应逐叶子标记；如产品需要“全部已读”，另行设计递归语义。
+			if (node.GetChildren().Count > 0)
+			{
+				FuLogger.LogWarning($"[RedDot] 非叶子节点 '{key}' 不支持 MarkRead，请逐叶子标记");
+				return;
+			}
+
 			node.IsRead = true;
 			node.SetCount(0);
 

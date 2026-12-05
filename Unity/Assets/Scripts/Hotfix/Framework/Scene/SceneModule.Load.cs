@@ -97,6 +97,22 @@ namespace Hotfix.Framework.Scene
 				sceneOperationHandle.Completed += OnLoadSceneCompleted;
 				return sceneOperationHandle;
 			}
+			catch (OperationCanceledException)
+			{
+				// 取消属调用方/生命周期主动中止，不是加载失败：不广播失败事件
+				throw;
+			}
+			catch (Exception e)
+			{
+				// AssetModule 以异常表达加载失败：先转播失败事件，再原样抛出（调用方仍按异常契约处理）
+				if (EventRegister != null)
+				{
+					var failureArgs = LoadSceneFailureEventArgs.Create(GetSceneName(sceneAssetPath), EOperationStatus.Failed, e.Message, userData);
+					EventRegister.Broadcast(failureArgs);
+				}
+
+				throw;
+			}
 			finally
 			{
 				m_loadingSceneSet.Remove(sceneAssetPath); // 成功/异常均移除占位
@@ -144,25 +160,20 @@ namespace Hotfix.Framework.Scene
 			}
 
 			if (sceneHandleData == null) return;
-			if (sceneHandle.Status == EOperationStatus.Succeeded)
+
+			// 失败句柄由 AssetModule 的异常契约拦截（LoadSceneAsync 的 catch 中广播失败事件并重抛），
+			// 正常不会进入本回调；保留防御兜底，避免契约变化时把失败句柄登记为已加载。
+			if (sceneHandle.Status != EOperationStatus.Succeeded)
 			{
-				// 加载成功：登记已加载字典（失败不登记，否则 IsLoaded 恒 true 导致无法重试）
-				m_loadedSceneDict.Add(assetPath, sceneHandle);
-				FuLogger.LogInfo($"加载场景 '{sceneHandle.SceneName}' 成功！");
-				var loadSceneSuccessEventArgs = LoadSceneSuccessEventArgs.Create(sceneHandle.SceneName, sceneHandleData.m_UserData);
-				EventRegister.Broadcast(loadSceneSuccessEventArgs);
-			}
-			else
-			{
-				// 加载失败：先读取状态信息，再释放句柄（避免 provider/句柄残留，场景未加载时 YooAsset 无法自动回收）
-				var sceneName    = sceneHandle.SceneName;
-				var status       = sceneHandle.Status;
-				var errorMessage = $"[SceneModule] 加载场景 '{sceneName}' 失败!, 加载状态 '{status}', 错误信息 '{sceneHandle.Error}'.";
-				FuLogger.LogError(errorMessage);
 				sceneHandle.Release();
-				var loadSceneFailureEventArgs = LoadSceneFailureEventArgs.Create(sceneName, status, errorMessage, sceneHandleData.m_UserData);
-				EventRegister.Broadcast(loadSceneFailureEventArgs);
+				return;
 			}
+
+			// 加载成功：登记已加载字典（失败不登记，否则 IsLoaded 恒 true 导致无法重试）
+			m_loadedSceneDict.Add(assetPath, sceneHandle);
+			FuLogger.LogInfo($"加载场景 '{sceneHandle.SceneName}' 成功！");
+			var loadSceneSuccessEventArgs = LoadSceneSuccessEventArgs.Create(sceneHandle.SceneName, sceneHandleData.m_UserData);
+			EventRegister.Broadcast(loadSceneSuccessEventArgs);
 		}
 
 		#endregion
