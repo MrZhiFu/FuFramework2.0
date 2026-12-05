@@ -11,13 +11,13 @@ namespace Hotfix.Framework.Network
 	/// 网络管理模块的公共 API。
 	/// 功能：
 	///     1. 单频道模型：模块直接持有唯一网络频道，传输实现由编译宏在创建时决定（TCP/WS）。
-	///     2. 业务侧通过 Call/Send 门面收发消息，不感知频道对象与频道名。
+	///     2. 业务侧通过 CallAsync/Send 门面收发消息，不感知频道对象与频道名。
 	/// </summary>
 	public sealed partial class NetworkModule : ModuleBase
 	{
 		/// <summary>
 		/// 当前网络频道。未创建时为 null。
-		/// 业务侧优先使用 Call/Send 门面，仅在需要频道级配置（如 SetIgnoreLogNetworkIds）时直接触碰频道对象。
+		/// 业务侧优先使用 CallAsync/Send 门面，仅在需要频道级配置（如 SetIgnoreLogNetworkIds）时直接触碰频道对象。
 		/// </summary>
 		public INetworkChannel Channel => m_networkChannel;
 
@@ -170,7 +170,7 @@ namespace Hotfix.Framework.Network
 		#region 消息发送
 
 		/// <summary>
-		/// 向服务器发起 RPC 调用：发送请求并挂起等待响应（转发当前频道 Call；
+		/// 向服务器发起 RPC 调用：发送请求并挂起等待响应（转发当前频道 CallAsync；
 		/// Req→Resp 编译期配对与响应类型推断同频道接口，业务侧无需感知频道）。
 		/// 铁律 5：cancellationToken 必传；取消时从在途表清理本请求并以 <see cref="OperationCanceledException"/> 结束等待。
 		/// </summary>
@@ -178,8 +178,8 @@ namespace Hotfix.Framework.Network
 		/// <param name="msgObj">请求消息对象。</param>
 		/// <param name="cancellationToken">取消令牌（调用方生命周期持有者传入）。</param>
 		/// <returns>服务器响应消息；响应类型与 TResponse 不符时抛出异常。</returns>
-		public UniTask<TResponse> Call<TResponse>(IRequestMessage<TResponse> msgObj, CancellationToken cancellationToken) where TResponse : MessageObject, IResponseMessage
-			=> GetChannel().Call(msgObj, cancellationToken);
+		public UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj, CancellationToken cancellationToken) where TResponse : MessageObject, IResponseMessage
+			=> GetChannel().CallAsync(msgObj, cancellationToken);
 
 		/// <summary>
 		/// 向服务器单向发送消息（发完即忘，转发当前频道 Send）。

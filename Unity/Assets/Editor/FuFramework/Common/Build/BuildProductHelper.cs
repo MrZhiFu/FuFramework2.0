@@ -4,7 +4,7 @@ using System.IO;
 using HybridCLR.Editor.Commands;
 using UnityEditor;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
+using AOT.Framework.Core.Log;
 using GameSettingConfig = AOT.Framework.ModuleSetting.Runtime.GameSettingConfig;
 
 // ReSharper disable once CheckNamespace
@@ -186,7 +186,7 @@ namespace FuFramework.Core.Editor
 			// 注：域重载后的续跑走 ExecutePendingBuild，不经过本入口，不会在此被误拦。
 			if (SessionState.GetBool(PENDING_BUILD_KEY, false))
 			{
-				Debug.LogWarning("[BuildProductHelper] 已存在进行中的构建请求，本次触发已忽略，避免重复打包。");
+				FuLogger.LogWarning("已存在进行中的构建请求，本次触发已忽略，避免重复打包。");
 				return;
 			}
 
@@ -255,13 +255,13 @@ namespace FuFramework.Core.Editor
 			// 热更产物必须在资源包之前重建（DLL → 资源包顺序铁律）
 			if (!CompileAndCopyHotfixInternal())
 			{
-				Debug.LogError("[BuildProductHelper] 热更产物准备失败，中止打包。");
+				FuLogger.LogError("热更产物准备失败，中止打包。");
 				return;
 			}
 
 			if (profile.BuildResourceBundleBeforePlayer && !BuildResourceBundle())
 			{
-				Debug.LogError("[BuildProductHelper] 资源包构建失败，中止打包。");
+				FuLogger.LogError("资源包构建失败，中止打包。");
 				return;
 			}
 
@@ -358,13 +358,13 @@ namespace FuFramework.Core.Editor
 				var releaseConfig = AssetDatabase.LoadAssetAtPath<GameSettingConfig>(GAME_SETTING_RELEASE_PATH);
 				if (releaseConfig == null)
 				{
-					Debug.LogError($"[BuildProductHelper] Release 构建缺少正式服运行时配置:{GAME_SETTING_RELEASE_PATH}，已中止。请先创建并填写正式服配置。");
+					FuLogger.LogError($"Release 构建缺少正式服运行时配置:{GAME_SETTING_RELEASE_PATH}，已中止。请先创建并填写正式服配置。");
 					return false;
 				}
 
 				if (string.IsNullOrEmpty(releaseConfig.ServerUrl) || string.IsNullOrEmpty(releaseConfig.ResCdnRootUrl))
 				{
-					Debug.LogError("[BuildProductHelper] Release 构建的正式服配置 ServerUrl / ResCdnRootUrl 不能为空，已中止。");
+					FuLogger.LogError("Release 构建的正式服配置 ServerUrl / ResCdnRootUrl 不能为空，已中止。");
 					return false;
 				}
 
@@ -374,13 +374,13 @@ namespace FuFramework.Core.Editor
 			var testConfig = AssetDatabase.LoadAssetAtPath<GameSettingConfig>(GAME_SETTING_TEST_PATH);
 			if (testConfig == null)
 			{
-				Debug.LogWarning($"[BuildProductHelper] Debug 构建缺少测试服运行时配置:{GAME_SETTING_TEST_PATH}，将继续构建。");
+				FuLogger.LogWarning($"Debug 构建缺少测试服运行时配置:{GAME_SETTING_TEST_PATH}，将继续构建。");
 				return true;
 			}
 
 			if (string.IsNullOrEmpty(testConfig.ServerUrl))
 			{
-				Debug.LogWarning("[BuildProductHelper] Debug 构建的测试服配置 ServerUrl 为空，将继续构建。");
+				FuLogger.LogWarning("Debug 构建的测试服配置 ServerUrl 为空，将继续构建。");
 			}
 
 			return true;
@@ -397,13 +397,13 @@ namespace FuFramework.Core.Editor
 
 			if (!BuildHotfixHelper.CopyHotfixCode())
 			{
-				Debug.LogError("[BuildProductHelper] 复制热更 DLL 失败，中止热更链。");
+				FuLogger.LogError("复制热更 DLL 失败，中止热更链。");
 				return false;
 			}
 
 			if (!BuildHotfixHelper.CopyAOTCode())
 			{
-				Debug.LogError("[BuildProductHelper] 复制 AOT 补充元数据失败，中止热更链。");
+				FuLogger.LogError("复制 AOT 补充元数据失败，中止热更链。");
 				return false;
 			}
 

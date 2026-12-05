@@ -8,7 +8,7 @@ namespace Hotfix.Framework.Network
 	/// <summary>
 	/// 推送（Notify）消息处理方法特性（**声明用**）。
 	/// 仅服务服务器推送：目标方法的消息类型必须实现 INotifyMessage（构造期校验）；
-	/// Resp 响应由 Call 的 await 经 RPC 配对消费，不进入消息派发，因此 Req/Resp 类型不可标注本特性。
+	/// Resp 响应由 CallAsync 的 await 经 RPC 配对消费，不进入消息派发，因此 Req/Resp 类型不可标注本特性。
 	/// 声明即生效：生成脚本扫描本特性产出静态绑定委托（宿主经 static Instance 捕获），
 	/// 业务侧无需实现接口、无需手动注册。
 	///

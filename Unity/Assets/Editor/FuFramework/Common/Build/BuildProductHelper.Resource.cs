@@ -1,6 +1,6 @@
 using System;
 using UnityEditor;
-using Debug = UnityEngine.Debug;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -54,11 +54,11 @@ namespace FuFramework.Core.Editor
 			var buildResult = pipeline.Run(buildParameters, true);
 			if (!buildResult.Success)
 			{
-				Debug.LogError($"[BuildProductHelper] 资源包构建失败：{packageName} {packageVersion}（{buildResult.ErrorInfo}）");
+				FuLogger.LogError($"资源包构建失败：{packageName} {packageVersion}（{buildResult.ErrorInfo}）");
 				return false;
 			}
 
-			Debug.Log($"[BuildProductHelper] 资源包构建成功：{packageName} {packageVersion} → {buildResult.OutputPackageDirectory}");
+			FuLogger.LogInfo($"资源包构建成功：{packageName} {packageVersion} → {buildResult.OutputPackageDirectory}");
 			AssetDatabase.Refresh();
 			return true;
 		}

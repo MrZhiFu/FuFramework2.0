@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
-using UnityEngine;
+using AOT.Framework.Core.Log;
 using UnityEditor;
 using UnityEditor.Compilation;
 
@@ -72,7 +72,7 @@ namespace FuFramework.Editor.Network
 
 			var missingText = missingInGen.Count > 0 ? "\n  缺少绑定（新增未生成）："  + FormatCounts(missingInGen) : string.Empty;
 			var staleText   = staleInGen.Count   > 0 ? "\n  多余绑定（已删除未清理）：" + FormatCounts(staleInGen) : string.Empty;
-			Debug.LogError("[推送注册表过期] 业务源码的 [NotifyMessageHandler] 与 MessageRegistry.gen.cs 不一致："
+			FuLogger.LogError("[推送注册表过期] 业务源码的 [NotifyMessageHandler] 与 MessageRegistry.gen.cs 不一致："
 			               + missingText + staleText
 			               + "\n请运行菜单 FuFramework/网络/重新生成推送注册表（或 Protobuf/gen-proto-registry.bat），否则这些推送将静默失效（服务器不会补发）。");
 		}
@@ -84,18 +84,18 @@ namespace FuFramework.Editor.Network
 		{
 			if (!TryCompare(out var missingInGen, out var staleInGen))
 			{
-				Debug.LogError("[推送注册表] 比对失败（生成物或源码缺失），详见上一条日志。");
+				FuLogger.LogError("[推送注册表] 比对失败（生成物或源码缺失），详见上一条日志。");
 				return;
 			}
 
 			if (missingInGen.Count == 0 && staleInGen.Count == 0)
 			{
 				var bindingCount = sr_bindPattern.Matches(File.ReadAllText(Path.GetFullPath(GEN_FILE_PATH))).Count;
-				Debug.Log($"<color=green>[推送注册表] 一致：{bindingCount} 条绑定与业务源码声明完全匹配。</color>");
+				FuLogger.LogInfo($"<color=green>[推送注册表] 一致：{bindingCount} 条绑定与业务源码声明完全匹配。</color>");
 				return;
 			}
 
-			Debug.LogError($"[推送注册表过期] 缺少绑定 {missingInGen.Count} 条、多余绑定 {staleInGen.Count} 条，请运行菜单 FuFramework/网络/重新生成推送注册表。");
+			FuLogger.LogError($"[推送注册表过期] 缺少绑定 {missingInGen.Count} 条、多余绑定 {staleInGen.Count} 条，请运行菜单 FuFramework/网络/重新生成推送注册表。");
 		}
 
 		/// <summary>
@@ -130,7 +130,7 @@ namespace FuFramework.Editor.Network
 			var genFullPath = Path.GetFullPath(GEN_FILE_PATH);
 			if (!File.Exists(genFullPath))
 			{
-				Debug.LogError($"[推送注册表] 生成物不存在：{GEN_FILE_PATH}——请运行菜单 FuFramework/网络/重新生成推送注册表。");
+				FuLogger.LogError($"[推送注册表] 生成物不存在：{GEN_FILE_PATH}——请运行菜单 FuFramework/网络/重新生成推送注册表。");
 				return false;
 			}
 

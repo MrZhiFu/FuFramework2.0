@@ -104,7 +104,7 @@ namespace Hotfix.Game.UI
 
 			// 创建角色
 			var rspPlayerCreate =
-				await ModuleManager.GetModule<WebModule>().Post<RspPlayerCreate>(GameApiUrl.Combine(nameof(ReqPlayerCreate)), req, Token);
+				await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerCreate>(GameApiUrl.Combine(nameof(ReqPlayerCreate)), req, Token);
 			if (rspPlayerCreate.ErrorCode > 0)
 			{
 				FuLogger.LogError("登录失败，错误信息:" + rspPlayerCreate.ErrorCode);
@@ -117,7 +117,7 @@ namespace Hotfix.Game.UI
 			// 获取角色列表
 			var reqPlayerList = new ReqPlayerList { Id = req.Id };
 			var rspPlayerList =
-				await ModuleManager.GetModule<WebModule>().Post<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)),
+				await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)),
 					reqPlayerList, Token);
 			if (rspPlayerList.ErrorCode > 0)
 			{

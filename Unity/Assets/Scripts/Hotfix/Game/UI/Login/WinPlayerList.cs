@@ -81,7 +81,7 @@ namespace Hotfix.Game.UI
 
 		/// <summary>
 		/// 角色登录进游戏（TCP）：事务已抽入 <see cref="GameSessionFlow.LoginFlowAsync"/>
-		/// （挂阀门 → Call 建立基线 → 恢复派发，失败收尾在其中）。Token 随界面关闭自动取消。
+		/// （挂阀门 → CallAsync 建立基线 → 恢复派发，失败收尾在其中）。Token 随界面关闭自动取消。
 		/// 与 WinLogin.UserLoginAsync（账号登录，HTTP）分工：账号层管"你是谁"，进游戏层管"建立会话与数据基线"。
 		/// </summary>
 		private async UniTaskVoid PlayerLoginAsync()
@@ -94,7 +94,7 @@ namespace Hotfix.Game.UI
 
 			// 加载主场景。注意不用窗口 Token：Close(this) 已取消它，此后的链路（场景加载/开主界面）
 			// 寿命比选角窗口长，归"进游戏事务"所有（GameSessionFlow.TransactionToken）。
-			await ModuleManager.GetModule<SceneModule>().LoadSceneByName("Main", GameSessionFlow.TransactionToken);
+			await ModuleManager.GetModule<SceneModule>().LoadSceneByNameAsync("Main", GameSessionFlow.TransactionToken);
 
 			// 场景加载完成到开窗之间可能已被登出取消，开窗前再确认一次，避免登出后又弹出主界面
 			GameSessionFlow.TransactionToken.ThrowIfCancellationRequested();

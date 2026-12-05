@@ -1,6 +1,6 @@
 using UnityEditor;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -162,7 +162,7 @@ namespace FuFramework.Core.Editor
 			if (!EditorPrefs.GetBool(PendingPrefsKey(PENDING_PREFS_FLAG_SUFFIX), false)) return;
 
 			// 编辑器重启后 SessionState 已清空，项目仍停留在构建时写入的模式设置，需还原原设置。
-			Debug.LogWarning("[BuildProductHelper] 检测到上次在待构建期间关闭了编辑器，已恢复构建前的脚本宏 / IL2CPP / Development 设置；本次不会自动续跑构建。");
+			FuLogger.LogWarning("检测到上次在待构建期间关闭了编辑器，已恢复构建前的脚本宏 / IL2CPP / Development 设置；本次不会自动续跑构建。");
 			RestorePersistedPendingSettings();
 			ClearPendingBuild();
 		}
@@ -239,7 +239,7 @@ namespace FuFramework.Core.Editor
 			{
 				if (EditorApplication.isPlaying)
 				{
-					Debug.LogError("[BuildProductHelper] 待续跑构建时编辑器处于 Play 模式，已中止。");
+					FuLogger.LogError("待续跑构建时编辑器处于 Play 模式，已中止。");
 					return;
 				}
 

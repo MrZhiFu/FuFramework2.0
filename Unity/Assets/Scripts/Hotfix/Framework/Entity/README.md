@@ -455,11 +455,13 @@ public class BulletManager
 
 ```csharp
 // 将特效依附到角色上
+var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）；窗口传 WinBase.Token
 var playerEntity = m_entityModule.GetEntity(playerEntityId);
 var effectEntity = await m_entityModule.ShowEntityAsync<EffectLogic>(
     effectEntityId,
     "Assets/Prefabs/Effect.prefab",
-    "EffectGroup"
+    "EffectGroup",
+    token
 );
 
 // 按照 Transform 路径依附

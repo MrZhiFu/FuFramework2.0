@@ -5,7 +5,7 @@ namespace Hotfix.Framework.Download
 	/// <summary>
 	/// 下载任务的状态。
 	/// </summary>
-	internal enum DownloadTaskStatus : byte
+	internal enum EDownloadTaskStatus : byte
 	{
 		/// <summary>
 		/// 准备下载。

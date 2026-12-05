@@ -1,7 +1,7 @@
 ﻿#if UNITY_WEBGL
 
 using UnityEditor;
-using UnityEngine;
+using AOT.Framework.Core.Log;
 
 
 // ReSharper disable once CheckNamespace
@@ -38,7 +38,7 @@ namespace FuFramework.Core.Editor
 			if (ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL)
 			    && ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL))
 			{
-				Debug.LogWarning($"微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 与抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 同时存在，将移除抖音宏定义");
+				FuLogger.LogWarning($"微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 与抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 同时存在，将移除抖音宏定义");
 			}
 
 			// 两者互斥，开启微信前先移除抖音宏定义，避免同时开启
@@ -49,7 +49,7 @@ namespace FuFramework.Core.Editor
 				ScriptingDefineSymbols.AddScriptingDefineSymbol(ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL);
 			}
 
-			Debug.Log($"微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 已经打开");
+			FuLogger.LogInfo($"微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 已经打开");
 		}
 
 
@@ -72,7 +72,7 @@ namespace FuFramework.Core.Editor
 			if (ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL)
 			    && ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL))
 			{
-				Debug.LogWarning($"抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 与微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 同时存在，将移除微信宏定义");
+				FuLogger.LogWarning($"抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 与微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 同时存在，将移除微信宏定义");
 			}
 
 			// 两者互斥，开启抖音前先移除微信宏定义，避免同时开启
@@ -83,7 +83,7 @@ namespace FuFramework.Core.Editor
 				ScriptingDefineSymbols.AddScriptingDefineSymbol(ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL);
 			}
 
-			Debug.Log($"抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 已经打开");
+			FuLogger.LogInfo($"抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 已经打开");
 		}
 
 		/// <summary>

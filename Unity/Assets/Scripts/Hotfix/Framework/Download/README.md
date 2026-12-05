@@ -93,7 +93,7 @@ int RemoveAllDownloads()
 
 | 属性 | 说明 |
 |------|------|
-| `Status` | 下载任务状态（`DownloadTaskStatus`：Todo/Doing/Done/Error） |
+| `Status` | 下载任务状态（`EDownloadTaskStatus`：Todo/Doing/Done/Error） |
 | `DownloadedFullPath` | 下载后存放全路径 |
 | `DownloadUri` | 远程下载地址 |
 | `FlushSize` | 缓冲区写入磁盘的临界大小（字节） |

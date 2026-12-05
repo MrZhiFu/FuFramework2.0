@@ -54,7 +54,7 @@ namespace Hotfix.Framework.Network
 		/// 向远程主机单向发送消息包（发完即忘，不等待服务器回复）。
 		/// 消息仅加入发送队列即返回，由后续帧的 ProcessSend 异步序列化发出；
 		/// 服务器若回包，作为一条独立消息走消息分发（DispatchNotify），与本次发送无程序上的关联。
-		/// 适用于无回复预期的通知类消息（聊天发言、移动同步等）；一问一答请用 <see cref="Call{TResponse}"/>。
+		/// 适用于无回复预期的通知类消息（聊天发言、移动同步等）；一问一答请用 <see cref="CallAsync{TResponse}"/>。
 		/// </summary>
 		/// <typeparam name="T">消息包类型。</typeparam>
 		/// <param name="msgObj">要发送的消息包。</param>
@@ -80,10 +80,10 @@ namespace Hotfix.Framework.Network
 		/// <code>
 		/// // 一问一答：响应类型自动推断（示例取自 WinPlayerList.PlayerLoginAsync）
 		/// var reqPlayerLogin  = new ReqPlayerLogin { Id = 1 };
-		/// var rspPlayerLogin = await channel.Call(reqPlayerLogin);
+		/// var rspPlayerLogin = await channel.CallAsync(reqPlayerLogin);
 		/// PlayerManager.Instance.PlayerInfo = rspPlayerLogin.PlayerInfo;
 		/// </code>
 		/// </example>
-		UniTask<TResponse> Call<TResponse>(IRequestMessage<TResponse> msgObj) where TResponse : MessageObject, IResponseMessage;
+		UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj) where TResponse : MessageObject, IResponseMessage;
 	}
 }

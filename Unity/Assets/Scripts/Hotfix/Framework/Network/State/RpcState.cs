@@ -101,7 +101,7 @@ namespace Hotfix.Framework.Network
 		/// <param name="msgObj">要发送的消息对象，必须实现IRequestMessage接口。</param>
 		/// <param name="cancellationToken">取消令牌；取消时从在途表移除本请求并以 <see cref="OperationCanceledException"/> 结束等待。</param>
 		/// <returns>返回一个任务，该任务在收到响应时完成，并返回IResponseMessage。</returns>
-		public async UniTask<IResponseMessage> Call(MessageObject msgObj, CancellationToken cancellationToken)
+		public async UniTask<IResponseMessage> CallAsync(MessageObject msgObj, CancellationToken cancellationToken)
 		{
 			// 入口即已取消：不入表、不等待，直接以取消结束
 			cancellationToken.ThrowIfCancellationRequested();

@@ -4,7 +4,7 @@ using System.Text;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using UnityEditor;
-using Debug = UnityEngine.Debug;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -82,7 +82,7 @@ namespace FuFramework.Core.Editor
 			}
 			catch (Exception ex)
 			{
-				Debug.LogError($"[批处理执行异常] {ex.Message}\n命令: {cmdPath}");
+				FuLogger.LogError($"[批处理执行异常] {ex.Message}\n命令: {cmdPath}");
 				return false;
 			}
 			finally
@@ -249,7 +249,7 @@ namespace FuFramework.Core.Editor
 			// 完整输出合并为一条 Log 级日志；警告行已内嵌黄色 rich text，不改变日志级别
 			if (fullLog.Length > 0)
 			{
-				Debug.Log(fullLog);
+				FuLogger.LogInfo(fullLog);
 			}
 
 			if (process.ExitCode != 0)

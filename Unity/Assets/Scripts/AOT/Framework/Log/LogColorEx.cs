@@ -63,7 +63,7 @@ namespace AOT.Framework.Core.Log
 		/// <summary>
 		/// 类名自动取色调色板（深色控制台底可读；顺序不影响同类名的稳定取色）。
 		/// </summary>
-		private static readonly Color[] palette =
+		private static readonly Color[] sr_palette =
 		{
 			Green, Teal, Red, Orange, Yellow, SkyBlue, Blue, Purple, Pink, Lime
 		};
@@ -105,7 +105,7 @@ namespace AOT.Framework.Core.Log
 			var dotIndex  = fileName.IndexOf('.');
 			var className = dotIndex > 0 ? fileName.Substring(0, dotIndex) : fileName;
 
-			return $"[{className}]".Color(palette[PaletteIndexOf(className)]);
+			return $"[{className}]".Color(sr_palette[PaletteIndexOf(className)]);
 		}
 
 		/// <summary>
@@ -124,7 +124,7 @@ namespace AOT.Framework.Core.Log
 					hash *= 16777619;
 				}
 
-				return (int)(hash % palette.Length);
+				return (int)(hash % sr_palette.Length);
 			}
 		}
 

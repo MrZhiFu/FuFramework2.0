@@ -65,7 +65,7 @@ IHeartBeatMessage → 心跳消息
 
 | | 账号登录（`WinLogin`） | 游戏业务（`WinPlayerList` 之后） |
 |---|---|---|
-| 通道 | HTTP（`ModuleManager.GetModule<WebModule>().Post`） | TCP/WS 长连接（`NetworkModule`） |
+| 通道 | HTTP（`ModuleManager.GetModule<WebModule>().PostAsync<T>`） | TCP/WS 长连接（`NetworkModule`） |
 | 性质 | 一次性、无状态、低频 | 持续、有状态、高频 |
 | 产物 | token + 角色列表 | 数据基线 + 增量推送 |
 
@@ -77,7 +77,7 @@ IHeartBeatMessage → 心跳消息
 ```
 WinLogin（HTTP）:      账号+密码 → token → 角色列表 → WinPlayerList
 WinPlayerList（TCP）:  选角色 → CreateChannel → SuspendNotifyDispatch（挂阀门）
-                       → Call(ReqPlayerLogin) 建立全量基线 → ResumeNotifyDispatch（回放缓冲）→ WinMain
+                       → CallAsync(ReqPlayerLogin) 建立全量基线 → ResumeNotifyDispatch（回放缓冲）→ WinMain
 ```
 
 为什么登录不用 TCP：登录洪峰不该挤占游戏服的会话内存（无状态服务加机器即可扩容）；HTTPS 传密码是行业标准；登录服重启不影响在线玩家。一句话：**HTTP 管"你是谁"，TCP 管"你在游戏里发生了什么"**。
@@ -87,7 +87,7 @@ WinPlayerList（TCP）:  选角色 → CreateChannel → SuspendNotifyDispatch�
 
 ### 4.1 NetworkModule
 
-网络管理模块，继承自 `ModuleBase`，是网络系统的统一入口。**单频道模型**：模块直接持有唯一网络频道，业务侧通过 `Call`/`Send` 门面收发消息，无需感知频道对象与频道名。
+网络管理模块，继承自 `ModuleBase`，是网络系统的统一入口。**单频道模型**：模块直接持有唯一网络频道，业务侧通过 `CallAsync`/`Send` 门面收发消息，无需感知频道对象与频道名。
 
 **核心属性：**
 
@@ -105,7 +105,7 @@ void Connect(Uri address, object userData = null)   // 转发频道 Connect
 void Close()                                        // 转发频道 Close（可重连）
 
 // 消息收发门面（业务侧日常入口，无需感知频道对象）
-UniTask<TResponse> Call<TResponse>(IRequestMessage<TResponse> msgObj)   // RPC：Req→Resp 编译期配对
+UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj, CancellationToken cancellationToken)   // RPC：Req→Resp 编译期配对（token 必传）
 void Send<T>(T msgObj)                                                  // 单向：发完即忘
 ```
 
@@ -124,7 +124,7 @@ public interface INetworkChannel
 
     // 消息发送
     void Send<T>(T msgObj) where T : MessageObject;                  // 单向消息（发完即忘）
-    UniTask<TResponse> Call<TResponse>(IRequestMessage<TResponse> msgObj)  // RPC 调用（Req→Resp 编译期配对）
+    UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj)  // RPC 调用（Req→Resp 编译期配对）
         where TResponse : MessageObject, IResponseMessage;
 }
 ```
@@ -173,13 +173,13 @@ NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyBagInfoChanged),
 
 **推送派发阀门（基线未就绪窗口期）**
 
-推送多为增量更新，依赖业务先建立数据基线（如登录后先 `Call` 全量背包，之后的增量推送才有意义）。
+推送多为增量更新，依赖业务先建立数据基线（如登录后先 `CallAsync` 全量背包，之后的增量推送才有意义）。
 若服务器在基线建立前就可能推送，用阀门保护：
 
 ```csharp
 var networkModule = ModuleManager.GetModule<NetworkModule>();
 networkModule.SuspendNotifyDispatch();                  // 连接后、拉取基线前：推送进缓冲队列（保持到达顺序）
-var bag = await networkModule.Call(new ReqBagInfo());   // 建立基线
+var bag = await networkModule.CallAsync(new ReqBagInfo());   // 建立基线
 networkModule.ResumeNotifyDispatch();                   // 基线就绪：按序回放缓冲
 networkModule.ClearNotifyBuffer();                      // 登出/切换账号：丢弃旧会话推送（防串号）
 ```
@@ -296,9 +296,8 @@ public class NetworkExample
         // 创建网络频道（模块内唯一；传输由编译宏在创建时决定 TCP/WS）
         ModuleManager.GetModule<NetworkModule>().CreateChannel();
 
-        // 注册消息处理器（使用 NotifyMessageHandlerRegistry）
-        NotifyMessageHandlerRegistry.Add(new LoginMessageHandler());
-        NotifyMessageHandlerRegistry.Add(new GameMessageHandler());
+        // 消息处理器由生成注册表统一绑定（[NotifyMessageHandler] 声明即生效），
+        // 在 NetworkModule.OnInit 的 RegisterAll 中一次性完成，无需手动注册。
     }
 
     public void Connect()
@@ -307,7 +306,7 @@ public class NetworkExample
         ModuleManager.GetModule<NetworkModule>().Connect(new Uri("tcp://127.0.0.1:8888"));
 
         // 日常收发：业务侧只写这两行
-        // var resp = await ModuleManager.GetModule<NetworkModule>().Call(new ReqBagInfo());
+        // var resp = await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqBagInfo());
         // ModuleManager.GetModule<NetworkModule>().Send(moveNotify);
     }
 }
@@ -336,7 +335,7 @@ public async UniTask<LoginResponse> LoginAsync(string username, string password)
 
     try
     {
-        var response = await m_channel.Call(request);
+        var response = await m_channel.CallAsync(request);
         return response;
     }
     catch (TimeoutException)

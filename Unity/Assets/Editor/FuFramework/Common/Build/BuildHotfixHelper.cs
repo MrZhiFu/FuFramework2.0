@@ -4,6 +4,7 @@ using System.Text;
 using HybridCLR.Editor.Commands;
 using UnityEditor;
 using UnityEngine;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -49,7 +50,7 @@ namespace FuFramework.Core.Editor
 			var srcDir = Path.Combine(HOT_FIX_ASSEMBLIES_DIR, EditorUserBuildSettings.activeBuildTarget.ToString());
 			if (!Directory.Exists(srcDir))
 			{
-				Debug.LogError($"[BuildHotfixHelper] 热更DLL源目录不存在：{srcDir}。请先执行 HybridCLR/Compile/* 或 Generate/All 生成热更DLL。");
+				FuLogger.LogError($"热更DLL源目录不存在：{srcDir}。请先执行 HybridCLR/Compile/* 或 Generate/All 生成热更DLL。");
 				return false;
 			}
 
@@ -59,7 +60,7 @@ namespace FuFramework.Core.Editor
 				var srcRelativePath = Path.Combine(srcDir, hotfix);
 				if (!File.Exists(srcRelativePath))
 				{
-					Debug.LogError($"[BuildHotfixHelper] 热更DLL不存在：{srcRelativePath}。请先执行 HybridCLR/Compile/* 或 Generate/All 生成热更DLL。");
+					FuLogger.LogError($"热更DLL不存在：{srcRelativePath}。请先执行 HybridCLR/Compile/* 或 Generate/All 生成热更DLL。");
 					return false;
 				}
 			}
@@ -87,7 +88,7 @@ namespace FuFramework.Core.Editor
 				if (!isExpected)
 				{
 					staleFile.Delete();
-					Debug.Log($"清理热更代码旧产物--{staleFile.FullName}");
+					FuLogger.LogInfo($"清理热更代码旧产物--{staleFile.FullName}");
 				}
 			}
 
@@ -95,7 +96,7 @@ namespace FuFramework.Core.Editor
 			{
 				var srcRelativePath = Path.Combine(srcDir, hotfix);
 				File.Copy(srcRelativePath, Path.Combine(CODE_DIR, $"{hotfix}.bytes"), true);
-				Debug.Log($"复制热更代码DLL--{srcRelativePath}到{CODE_DIR}完成");
+				FuLogger.LogInfo($"复制热更代码DLL--{srcRelativePath}到{CODE_DIR}完成");
 			}
 
 			AssetDatabase.Refresh();
@@ -113,14 +114,14 @@ namespace FuFramework.Core.Editor
 			var directoryInfo = new DirectoryInfo(Application.dataPath);
 			if (directoryInfo.Parent == null)
 			{
-				Debug.LogError("[BuildHotfixHelper] 无法定位工程根目录，复制AOT代码中止。");
+				FuLogger.LogError("无法定位工程根目录，复制AOT代码中止。");
 				return false;
 			}
 
 			var path = Path.Combine(directoryInfo.Parent.FullName, "HybridCLRData", "AssembliesPostIl2CppStrip", EditorUserBuildSettings.activeBuildTarget.ToString());
 			if (!Directory.Exists(path))
 			{
-				Debug.LogError($"[BuildHotfixHelper] AOT裁剪程序集目录不存在：{path}。请先打一次主包（或执行 HybridCLR/Generate/AotDlls）生成裁剪AOT DLL。");
+				FuLogger.LogError($"AOT裁剪程序集目录不存在：{path}。请先打一次主包（或执行 HybridCLR/Generate/AotDlls）生成裁剪AOT DLL。");
 				return false;
 			}
 
@@ -133,7 +134,7 @@ namespace FuFramework.Core.Editor
 				var srcFile = new FileInfo(Path.Combine(aotCodeDir.FullName, aotDll));
 				if (!srcFile.Exists)
 				{
-					Debug.LogError($"[BuildHotfixHelper] 补充元数据清单内的程序集在裁剪池中缺失：{aotDll}。请重跑 HybridCLR/Generate/All 后重试。");
+					FuLogger.LogError($"补充元数据清单内的程序集在裁剪池中缺失：{aotDll}。请重跑 HybridCLR/Generate/All 后重试。");
 					return false;
 				}
 			}
@@ -157,7 +158,7 @@ namespace FuFramework.Core.Editor
 				stringBuilder.AppendLine(aotDll);
 			}
 
-			Debug.Log($"按 PatchedAOTAssemblyList 复制 {AOTGenericReferences.PatchedAOTAssemblyList.Count} 个AOT补充元数据DLL到{AOT_CODE_DIR}完成：\n{stringBuilder}");
+			FuLogger.LogInfo($"按 PatchedAOTAssemblyList 复制 {AOTGenericReferences.PatchedAOTAssemblyList.Count} 个AOT补充元数据DLL到{AOT_CODE_DIR}完成：\n{stringBuilder}");
 			AssetDatabase.Refresh();
 			return true;
 		}

@@ -14,7 +14,7 @@ namespace Hotfix.Framework.Web
 	/// <summary>
 	/// Web 管理模块的公共 API。
 	/// 功能：
-	///     1. 提供 GET/POST 请求：字符串（GetToString/PostToString）、字节数组（GetToBytes/PostToBytes）、Pb 强类型（Post&lt;T&gt;）。
+	///     1. 提供 GET/POST 请求：字符串（GetToStringAsync/PostToStringAsync）、字节数组（GetToBytesAsync/PostToBytesAsync）、Pb 强类型（PostAsync&lt;T&gt;）。
 	///     2. 提供超时（Timeout/ReqTimeout）与每服务器并发上限（MaxConnectionPerServer）配置。
 	///     3. 实现 ICancelAsync：Token 观察生命周期取消，CancelAsync 供框架重启排水等待。
 	/// </summary>
@@ -66,9 +66,9 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字符串结果。</returns>
-		public UniTask<WebStringResult> GetToString(string url, CancellationToken token, object userData = null)
+		public UniTask<WebStringResult> GetToStringAsync(string url, CancellationToken token, object userData = null)
 		{
-			return GetToStringReq(url, null, null, token, userData);
+			return GetToStringReqAsync(url, null, null, token, userData);
 		}
 
 		/// <summary>
@@ -79,9 +79,9 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字符串结果。</returns>
-		public UniTask<WebStringResult> GetToString(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+		public UniTask<WebStringResult> GetToStringAsync(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
 		{
-			return GetToStringReq(url, queryString, null, token, userData);
+			return GetToStringReqAsync(url, queryString, null, token, userData);
 		}
 
 		#endregion
@@ -95,9 +95,9 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字节数组结果。</returns>
-		public UniTask<WebBufferResult> GetToBytes(string url, CancellationToken token, object userData = null)
+		public UniTask<WebBufferResult> GetToBytesAsync(string url, CancellationToken token, object userData = null)
 		{
-			return GetToBytesReq(url, null, null, token, userData);
+			return GetToBytesReqAsync(url, null, null, token, userData);
 		}
 
 		/// <summary>
@@ -108,9 +108,9 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字节数组结果。</returns>
-		public UniTask<WebBufferResult> GetToBytes(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+		public UniTask<WebBufferResult> GetToBytesAsync(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
 		{
-			return GetToBytesReq(url, queryString, null, token, userData);
+			return GetToBytesReqAsync(url, queryString, null, token, userData);
 		}
 
 		#endregion
@@ -125,8 +125,8 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字符串结果。</returns>
-		public UniTask<WebStringResult> PostToString(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
-			=> PostToStringReq(url, from, null, null, token, userData);
+		public UniTask<WebStringResult> PostToStringAsync(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
+			=> PostToStringReqAsync(url, from, null, null, token, userData);
 
 		/// <summary>
 		/// 发送 POST 请求，返回字符串。
@@ -137,8 +137,8 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字符串结果。</returns>
-		public UniTask<WebStringResult> PostToString(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
-			=> PostToStringReq(url, from, queryString, null, token, userData);
+		public UniTask<WebStringResult> PostToStringAsync(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+			=> PostToStringReqAsync(url, from, queryString, null, token, userData);
 
 		#endregion
 
@@ -152,8 +152,8 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字节数组结果。</returns>
-		public UniTask<WebBufferResult> PostToBytes(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
-			=> PostToBytesReq(url, from, null, null, token, userData);
+		public UniTask<WebBufferResult> PostToBytesAsync(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
+			=> PostToBytesReqAsync(url, from, null, null, token, userData);
 
 		/// <summary>
 		/// 发送 POST 请求，返回字节数组。
@@ -164,8 +164,8 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字节数组结果。</returns>
-		public UniTask<WebBufferResult> PostToBytes(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
-			=> PostToBytesReq(url, from, queryString, null, token, userData);
+		public UniTask<WebBufferResult> PostToBytesAsync(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+			=> PostToBytesReqAsync(url, from, queryString, null, token, userData);
 
 		#endregion
 
@@ -184,9 +184,9 @@ namespace Hotfix.Framework.Web
 		/// <see cref="InvalidOperationException"/>；网络错误/超时抛 <see cref="TimeoutException"/> 或通用异常；
 		/// 调用方取消抛 <see cref="OperationCanceledException"/>。调用方应 try-catch 或交由上层统一处理。
 		/// </remarks>
-		public async UniTask<T> Post<T>(string url, MessageObject msgObj, CancellationToken token) where T : MessageObject, IResponseMessage
+		public async UniTask<T> PostAsync<T>(string url, MessageObject msgObj, CancellationToken token) where T : MessageObject, IResponseMessage
 		{
-			var webBufferResult = await PostPbReq(url, msgObj, token);
+			var webBufferResult = await PostPbReqAsync(url, msgObj, token);
 			if (webBufferResult.IsNull())
 				throw new InvalidOperationException($"Web 请求未返回结果: {url}");
 

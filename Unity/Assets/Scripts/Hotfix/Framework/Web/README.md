@@ -73,31 +73,31 @@ Web 管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异
 
 ```csharp
 // GET 请求，返回字符串（token 必传：调用方生命周期取消令牌，如窗口关闭时中止）
-UniTask<WebStringResult> GetToString(string url, CancellationToken token, object userData = null)
-UniTask<WebStringResult> GetToString(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+UniTask<WebStringResult> GetToStringAsync(string url, CancellationToken token, object userData = null)
+UniTask<WebStringResult> GetToStringAsync(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
 
 // GET 请求，返回字节数组
-UniTask<WebBufferResult> GetToBytes(string url, CancellationToken token, object userData = null)
-UniTask<WebBufferResult> GetToBytes(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+UniTask<WebBufferResult> GetToBytesAsync(string url, CancellationToken token, object userData = null)
+UniTask<WebBufferResult> GetToBytesAsync(string url, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
 ```
 
 **核心方法 — POST 请求：**
 
 ```csharp
 // POST 请求，返回字符串
-UniTask<WebStringResult> PostToString(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
-UniTask<WebStringResult> PostToString(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+UniTask<WebStringResult> PostToStringAsync(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
+UniTask<WebStringResult> PostToStringAsync(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
 
 // POST 请求，返回字节数组
-UniTask<WebBufferResult> PostToBytes(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
-UniTask<WebBufferResult> PostToBytes(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
+UniTask<WebBufferResult> PostToBytesAsync(string url, Dictionary<string, object> from, CancellationToken token, object userData = null)
+UniTask<WebBufferResult> PostToBytesAsync(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, CancellationToken token, object userData = null)
 ```
 
 **核心方法 — Pb 请求：**
 
 ```csharp
 // 发送 Pb POST 请求，返回强类型消息
-UniTask<T> Post<T>(string url, MessageObject message, CancellationToken token) where T : MessageObject, IResponseMessage
+UniTask<T> PostAsync<T>(string url, MessageObject message, CancellationToken token) where T : MessageObject, IResponseMessage
 ```
 
 > **`CancellationToken` 必传（无默认值）**：所有请求方法要求调用方提供取消令牌——窗口等生命周期所有者传 `Token`，模块内部传模块自身 `m_barrier.Token`。
@@ -125,8 +125,8 @@ Web 请求数据基类 `WebDataBase`，实现 `IDisposable`。包含请求的基
 ### 4.3 WebJsonDataBase（基类）与子类
 
 JSON 请求数据基类（抽象），继承 `WebDataBase`，承载请求头 `Header` 与表单 `Form`。按结果类型拆分子类：
-- `WebJsonStringData`：字符串结果（`GetToString`/`PostToString`），持有 `UniTaskCompletionSource<WebStringResult>`；
-- `WebJsonBytesData`：字节数组结果（`GetToBytes`/`PostToBytes`），持有 `UniTaskCompletionSource<WebBufferResult>`。
+- `WebJsonStringData`：字符串结果（`GetToStringAsync`/`PostToStringAsync`），持有 `UniTaskCompletionSource<WebStringResult>`；
+- `WebJsonBytesData`：字节数组结果（`GetToBytesAsync`/`PostToBytesAsync`），持有 `UniTaskCompletionSource<WebBufferResult>`。
 
 POST 请求的 `Form` 类型为 `Dictionary<string, object>`。`OnUpdate` 经 `UpdateJsonReq` 出队后由 `SendJsonReq` 构建并发送，完成回调经共享骨架 `SendRequest` 按子类完成写回协议（字符串/字节数组）写回。
 
@@ -242,7 +242,7 @@ public class WebExample
     public async UniTask<string> FetchServerData()
     {
         // 简单的 GET 请求
-        var result = await ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/server/info", token);
+        var result = await ModuleManager.GetModule<WebModule>().GetToStringAsync("https://api.example.com/server/info", token);
 
         // result.Result 为服务器返回的原始字符串
         return result.Result;
@@ -257,7 +257,7 @@ public class WebExample
             { "size", "20" }
         };
 
-        var result = await ModuleManager.GetModule<WebModule>().GetToString(
+        var result = await ModuleManager.GetModule<WebModule>().GetToStringAsync(
             "https://api.example.com/server/list",
             query,
             token
@@ -274,7 +274,7 @@ public class WebExample
             { "Authorization", "Bearer xxx-token" }
         };
 
-        var result = await ModuleManager.GetModule<WebModule>().GetToString(
+        var result = await ModuleManager.GetModule<WebModule>().GetToStringAsync(
             "https://api.example.com/server/info",
             null,      // 无 queryString
             header,
@@ -304,7 +304,7 @@ public async UniTask<string> LoginRequest()
         { "password", "123456" }
     };
 
-    var result = await ModuleManager.GetModule<WebModule>().PostToString(
+    var result = await ModuleManager.GetModule<WebModule>().PostToStringAsync(
         "https://api.example.com/auth/login",
         formData,
         token
@@ -339,7 +339,7 @@ public async UniTask<LoginResponse> LoginAndParse()
     };
 
     // 1. 获取原始 JSON 字符串
-    var stringResult = await ModuleManager.GetModule<WebModule>().PostToString(
+    var stringResult = await ModuleManager.GetModule<WebModule>().PostToStringAsync(
         "https://api.example.com/auth/login",
         formData,
         token
@@ -372,7 +372,7 @@ public async UniTask DownloadConfigFile()
 {
     var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）
     // GET 字节数组请求
-    var bufferResult = await ModuleManager.GetModule<WebModule>().GetToBytes(
+    var bufferResult = await ModuleManager.GetModule<WebModule>().GetToBytesAsync(
         "https://cdn.example.com/asset/config.json",
         token
     );
@@ -395,7 +395,7 @@ public async UniTask FetchWithUserData()
 {
     var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）
     // userData 在请求时会原样传递到结果中，方便识别请求来源
-    var result = await ModuleManager.GetModule<WebModule>().GetToString(
+    var result = await ModuleManager.GetModule<WebModule>().GetToStringAsync(
         "https://api.example.com/data",
         token,
         userData: "RequestFromMainUI"
@@ -422,10 +422,10 @@ public async UniTask SendPbRequest()
 
     try
     {
-        // Post<T> 负责序列化、发送、接收、反序列化全过程。
+        // PostAsync<T> 负责序列化、发送、接收、反序列化全过程。
         // 协议失败（响应消息头解析失败/Id 无效/类型不匹配/反序列化失败）抛 InvalidOperationException，
         // 网络/超时抛对应异常，调用方取消抛 OperationCanceledException——均需 try-catch 或交由上层统一处理。
-        MyResponseMessage response = await ModuleManager.GetModule<WebModule>().Post<MyResponseMessage>(
+        MyResponseMessage response = await ModuleManager.GetModule<WebModule>().PostAsync<MyResponseMessage>(
             "https://api.example.com/proto/endpoint",
             request,
             token
@@ -459,10 +459,10 @@ ModuleManager.GetModule<WebModule>().Timeout = 10f;
 var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）
 var tasks = new[]
 {
-    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data1", token),
-    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data2", token),
-    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data3", token),
-    ModuleManager.GetModule<WebModule>().GetToString("https://api.example.com/data4", token),
+    ModuleManager.GetModule<WebModule>().GetToStringAsync("https://api.example.com/data1", token),
+    ModuleManager.GetModule<WebModule>().GetToStringAsync("https://api.example.com/data2", token),
+    ModuleManager.GetModule<WebModule>().GetToStringAsync("https://api.example.com/data3", token),
+    ModuleManager.GetModule<WebModule>().GetToStringAsync("https://api.example.com/data4", token),
 };
 
 var results = await UniTask.WhenAll(tasks);
@@ -506,7 +506,7 @@ Web/
 2. **超时设置**：根据请求类型设置合理的超时时间，通过 `Timeout` 属性配置
 3. **并发控制**：合理配置 `MaxConnectionPerServer`，避免服务器压力过大
 4. **强类型解析**：使用 `ToHttpJsonResultData<T>()` 扩展方法将 JSON 字符串解析为强类型对象
-5. **序列化选择**：大数据量传输使用 Pb 格式（`Post<T>`），减少带宽和解析开销
+5. **序列化选择**：大数据量传输使用 Pb 格式（`PostAsync<T>`），减少带宽和解析开销
 6. **UserData 追踪**：利用 `userData` 参数传递请求上下文，方便在回调中识别请求来源
 
 ## 9. 注意事项
@@ -521,5 +521,5 @@ Web/
 8. GET 请求的 `queryString` 参数会通过 `NormalizeURL` 自动拼接到 URL 上
 9. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途请求、新请求被拒绝、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
 10. **超时契约**：`UnityWebRequest` 超时（`ConnectionError` + error 文本含 "timeout"）统一抛 `TimeoutException`（与旧 `HttpWebRequest` 行为一致），其余请求失败抛通用 `Exception`；超时粒度为整秒
-11. **`Post<T>` 协议契约**：`Post<T>` 不做静默失败——响应消息头解析失败（`MessageHttpObject` 为空/Id 无效）、响应类型与 `T` 不匹配、反序列化失败时均抛 `InvalidOperationException`（含 URL 与期望/实际类型），返回的 `T` 恒非 null；调用方应 try-catch 或交由上层统一处理
+11. **`PostAsync<T>` 协议契约**：`PostAsync<T>` 不做静默失败——响应消息头解析失败（`MessageHttpObject` 为空/Id 无效）、响应类型与 `T` 不匹配、反序列化失败时均抛 `InvalidOperationException`（含 URL 与期望/实际类型），返回的 `T` 恒非 null；调用方应 try-catch 或交由上层统一处理
 12. **调用方取消令牌（必传）**：请求方法要求传入调用方 `CancellationToken`——窗口等生命周期所有者传 `WinBase.Token`，模块内部传模块自身 `m_barrier.Token`；调用方取消（如界面关闭）时在途请求抛 `OperationCanceledException`（与模块 `OnDispose` 取消同语义）

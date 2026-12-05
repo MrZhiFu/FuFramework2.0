@@ -33,7 +33,7 @@ namespace Hotfix.Framework.Network
 		/// 说明：
 		///     1. 仅校验状态后将消息加入发送队列，本方法立即返回；
 		///        序列化与实际发出由后续帧的 ProcessSend/ProcessSendMessage 完成；
-		///     2. 不等待服务器回复；需要一问一答请使用 Call（内部第一步就是调用本方法）。
+		///     2. 不等待服务器回复；需要一问一答请使用 CallAsync（内部第一步就是调用本方法）。
 		/// 详细说明与示例见 <see cref="INetworkChannel.Send{T}"/>。
 		/// </summary>
 		/// <typeparam name="T">消息包类型。</typeparam>

@@ -13,8 +13,8 @@ namespace Hotfix.Framework.Network
 	public sealed partial class NetworkModule
 	{
 		/// <summary>
-		/// 发起重发（调试专用）：经非泛型 CallForDebug 走完整 RPC 链路（Send + 挂表等待配对回包）。
-		/// 频道不存在时记日志放弃；未连接由 CallForDebug 内的 IsOpen 守卫快速失败（protected 不可外部判）。
+		/// 发起重发（调试专用）：经非泛型 CallForDebugAsync 走完整 RPC 链路（Send + 挂表等待配对回包）。
+		/// 频道不存在时记日志放弃；未连接由 CallForDebugAsync 内的 IsOpen 守卫快速失败（protected 不可外部判）。
 		/// </summary>
 		/// <param name="msgObj">已由 JSON 反序列化出的请求消息对象（UniqueId 保持新分配值）</param>
 		internal void ResendForDebug(MessageObject msgObj)
@@ -26,7 +26,7 @@ namespace Hotfix.Framework.Network
 				return;
 			}
 
-			m_networkChannel.CallForDebug(msgObj).Forget();
+			m_networkChannel.CallForDebugAsync(msgObj).Forget();
 		}
 
 		/// <summary>

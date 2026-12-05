@@ -34,6 +34,8 @@ proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部
 
 ## 3. 使用说明
 
+> 下文示例统一经 `ModuleManager.GetModule<T>()` 访问模块，需 `using Hotfix.Framework.Core;`（`ModuleManager`）与对应模块的命名空间（如 `Hotfix.Framework.Config`、`Hotfix.Framework.Network`、`Hotfix.Framework.RedDot`、`Hotfix.Framework.Event`）。
+
 ### 3.1 添加新界面
 
 1. 在 FairyGUI 编辑器中设计界面并发布
@@ -44,13 +46,13 @@ proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部
 
 1. 在 `Config/Excels/` 下新建 xlsx（命名规则与生成流程见 `Config/README.md`）
 2. 跑 `Config/gen-client-bin.bat` 生成代码到 `Game/AutoGen/Tables/`
-3. 通过 `GlobalModule.ConfigModule.GetConfig<T>()` 获取
+3. 通过 `ModuleManager.GetModule<ConfigModule>().GetConfig<T>()` 获取
 
 ### 3.3 添加协议
 
 1. 在 `Protobuf/Proto/<模块>.proto` 中定义消息：文件头写 `option module = N;`，每条 Req/Rsp/Notify 消息体内写 `option opcode = M;` 显式锚定（取值 [10, 65535]，缺失导出报错；DTO 禁止标注）
 2. 运行 Unity 菜单 `FuFramework/网络/导出Proto—全部` 导出两端 C# 与语义常量 `MessageIds.gen.cs`
-3. 请求-响应（RPC）：业务侧 `await NetworkModule.Instance.Call(new ReqXxx { ... })`——响应类型自动推断，超时/断线以异常抛出（须捕获）
+3. 请求-响应（RPC）：业务侧 `await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqXxx { ... }, token)`——响应类型自动推断，超时/断线以异常抛出（须捕获）
 4. 服务器推送：业务类上标注 `[NotifyMessageHandler(typeof(NotifyXxx), nameof(OnXxx))]` 声明即生效（宿主须继承 `Singleton<T>` 或提供 `static Instance`，方法 `internal` 以上，方法名用 `On` 前缀）；跑一次 `FuFramework/网络/重新生成推送注册表`，之后由编译期守卫保证不漏
 
 ### 3.4 添加红点
@@ -58,8 +60,8 @@ proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部
 红点节点由 Luban 配置表 `TbRedDot` 定义（静态节点树在 `RedDotModule.OnInit()` 自动构建），业务侧只需注册 Calculator：
 
 1. 在配置表 `TbRedDot` 中定义红点节点（Key 对应 `ERedDotKey` 枚举，由配置生成）
-2. 业务模块注册计算函数并声明触发事件：`RedDotModule.Instance.Register(ERedDotKey.Bag_Item, () => GetItemCount(), typeof(BagChangedEventArgs));`——只有叶子节点可注册，触发事件传**项目中真实存在的事件参数类型**（当前为 `BagChangedEventArgs`；注册参数类型是 `RedDotKey` struct，`ERedDotKey` 经隐式转换传入）。
-3. 业务数据变更时广播对应事件（`GlobalModule.EventModule.Broadcast(...)`），框架自动重算并批量广播 `RedDotChangedEventArgs` 通知 UI
+2. 业务模块注册计算函数并声明触发事件：`ModuleManager.GetModule<RedDotModule>().Register(ERedDotKey.Bag_Item, () => GetItemCount(), typeof(BagChangedEventArgs));`——只有叶子节点可注册，触发事件传**项目中真实存在的事件参数类型**（当前为 `BagChangedEventArgs`；注册参数类型是 `RedDotKey` struct，`ERedDotKey` 经隐式转换传入）。
+3. 业务数据变更时广播对应事件（`ModuleManager.GetModule<EventModule>().Broadcast(...)`），框架自动重算并批量广播 `RedDotChangedEventArgs` 通知 UI
 
 动态红点（如每封邮件）用 `SyncDynamicNode` 批量同步；已读持久化用 `MarkRead`（仅静态键）。完整 API 与约束见 `Framework/RedDot/README.md`。
 

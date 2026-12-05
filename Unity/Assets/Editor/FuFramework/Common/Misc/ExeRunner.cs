@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -41,7 +41,7 @@ namespace FuFramework.Core.Editor
 			var exePath = GetHttpCdnExePath();
 			if (string.IsNullOrEmpty(exePath))
 			{
-				Debug.LogError("[启动 HttpCDN 失败] 未找到 miniserve.exe，请确保 Tools/HttpCDN 目录存在");
+				FuLogger.LogError("[启动 HttpCDN 失败] 未找到 miniserve.exe，请确保 Tools/HttpCDN 目录存在");
 				return;
 			}
 
@@ -66,12 +66,12 @@ namespace FuFramework.Core.Editor
 
 				process.Start();
 
-				Debug.Log($"[HttpCDN 已启动] {exePath}");
-				Debug.Log($"[HttpCDN 访问地址] http://localhost:8080");
+				FuLogger.LogInfo($"[HttpCDN 已启动] {exePath}");
+				FuLogger.LogInfo($"[HttpCDN 访问地址] http://localhost:8080");
 			}
 			catch (Exception e)
 			{
-				Debug.LogError($"[启动 HttpCDN 失败] {e.Message}");
+				FuLogger.LogError($"[启动 HttpCDN 失败] {e.Message}");
 			}
 		}
 
@@ -125,11 +125,11 @@ namespace FuFramework.Core.Editor
 				try
 				{
 					System.IO.Directory.CreateDirectory(cdnPath);
-					Debug.Log($"[HttpCDN] 已创建 CDN 目录: {cdnPath}");
+					FuLogger.LogInfo($"[HttpCDN] 已创建 CDN 目录: {cdnPath}");
 				}
 				catch (Exception e)
 				{
-					Debug.LogError($"[HttpCDN] 创建 CDN 目录失败: {e.Message}");
+					FuLogger.LogError($"[HttpCDN] 创建 CDN 目录失败: {e.Message}");
 					return null;
 				}
 			}
@@ -168,18 +168,18 @@ namespace FuFramework.Core.Editor
 
 				if (result.Success)
 				{
-					Debug.Log($"[执行程序完成] {exePath} {arguments}");
+					FuLogger.LogInfo($"[执行程序完成] {exePath} {arguments}");
 				}
 				else
 				{
-					Debug.LogWarning($"[执行程序退出码非零] ExitCode={process.ExitCode}, Exe={exePath}");
+					FuLogger.LogWarning($"[执行程序退出码非零] ExitCode={process.ExitCode}, Exe={exePath}");
 				}
 			}
 			catch (Exception ex)
 			{
 				result.Success = false;
 				result.Error   = ex.Message;
-				Debug.LogError($"[执行程序异常] {ex.Message}\n程序: {exePath}");
+				FuLogger.LogError($"[执行程序异常] {ex.Message}\n程序: {exePath}");
 			}
 			finally
 			{

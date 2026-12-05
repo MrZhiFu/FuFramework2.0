@@ -1,9 +1,9 @@
 using System.IO;
 using System.Diagnostics;
 using System.Text;
+using AOT.Framework.Core.Log;
 using UnityEngine;
 using UnityEditor;
-using Debug = UnityEngine.Debug;
 using FuMenuPriority = FuFramework.Core.Editor.FuMenuPriority;
 
 // ReSharper disable once CheckNamespace
@@ -82,7 +82,7 @@ namespace FuFramework.Localization.Editor
 
 			AssetDatabase.Refresh();
 
-			Debug.Log($"[L10nKeysCleaner] {scriptName} 执行{(success ? "完成" : "失败")}，" +
+			FuLogger.LogInfo($"{scriptName} 执行{(success ? "完成" : "失败")}，" +
 					  $"耗时 {stopwatch.Elapsed.TotalSeconds:F2}s，输出：\n{output}");
 
 			var operationStr = isPreview ? "预览冗余多语言 key" : "执行清理冗余多语言 key";

@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using AOT.Framework.Core.Log;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -150,7 +151,7 @@ namespace FuFramework.ReferencePool.Editor
 				}
 				catch (Exception e)
 				{
-					Debug.LogError($"移除所有引用池失败，异常为“{e.InnerException?.Message ?? e.Message}”.");
+					FuLogger.LogError($"移除所有引用池失败，异常为“{e.InnerException?.Message ?? e.Message}”.");
 				}
 			}
 
@@ -275,7 +276,7 @@ namespace FuFramework.ReferencePool.Editor
 				}
 				catch (Exception e)
 				{
-					Debug.LogError($"移除引用池 {poolType.Name} 的闲置引用失败，异常为“{e.InnerException?.Message ?? e.Message}”.");
+					FuLogger.LogError($"移除引用池 {poolType.Name} 的闲置引用失败，异常为“{e.InnerException?.Message ?? e.Message}”.");
 				}
 			}
 

@@ -8,7 +8,7 @@ using UnityEngine.Networking;
 namespace Hotfix.Framework.Web
 {
 	/// <summary>
-	/// 字节数组结果 JSON 请求数据（GetToBytes / PostToBytes）。
+	/// 字节数组结果 JSON 请求数据（GetToBytesAsync / PostToBytesAsync）。
 	/// </summary>
 	public sealed class WebJsonBytesData : WebJsonDataBase
 	{

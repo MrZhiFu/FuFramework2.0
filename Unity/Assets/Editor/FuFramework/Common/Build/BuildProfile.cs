@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -169,7 +170,7 @@ namespace FuFramework.Core.Editor
 
 			AssetDatabase.CreateAsset(profile, ASSET_PATH);
 			AssetDatabase.SaveAssets();
-			UnityEngine.Debug.Log($"[BuildProfile] 已创建构建配置资产:{ASSET_PATH}");
+			FuLogger.LogInfo($"已创建构建配置资产:{ASSET_PATH}");
 			return profile;
 		}
 

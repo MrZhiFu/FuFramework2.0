@@ -16,7 +16,7 @@ namespace Hotfix.Game.Network
 	/// 分流顺序（敏感）：
 	///     非 Lost（主动关闭）→ 忽略；未进游戏（PlayerInfo 为空）→ 忽略；
 	///     被顶标记 → 弹提示回登录（不自动重连）；
-	///     否则 → 启动重连事务（StartReconnectFlow，Task 7 填充完整实现）。
+	///     否则 → 启动重连事务（StartReconnectFlowAsync，Task 7 填充完整实现）。
 	/// </summary>
 	public class ReconnectManager : Singleton<ReconnectManager>
 	{
@@ -36,7 +36,7 @@ namespace Hotfix.Game.Network
 		private bool m_isReconnecting;
 
 		/// <summary>
-		/// 重连事务令牌签发器（Task 7 的 StartReconnectFlow 使用其 Token；CancelReconnect 供登出/取消按钮调用）
+		/// 重连事务令牌签发器（Task 7 的 StartReconnectFlowAsync 使用其 Token；CancelReconnect 供登出/取消按钮调用）
 		/// </summary>
 		private readonly CancellationTokenIssuer m_reconnectIssuer = new();
 
@@ -125,7 +125,7 @@ namespace Hotfix.Game.Network
 			}
 
 			if (m_isReconnecting) return; // 重入防护：已有重连事务在跑
-			_ = StartReconnectFlow(new Uri($"tcp://{WinPlayerList.serverIp}:{WinPlayerList.serverPort}"));
+			StartReconnectFlowAsync(new Uri($"tcp://{WinPlayerList.serverIp}:{WinPlayerList.serverPort}")).Forget();
 		}
 
 		#endregion
@@ -136,7 +136,7 @@ namespace Hotfix.Game.Network
 		/// 失败 → "重连失败"框（再试一次=从拨号重头 / 返回登录）；取消 → 走登出。
 		/// 重入防护：m_isReconnecting 在分流处检查；本方法负责置位/复位。
 		/// </summary>
-		private async UniTask StartReconnectFlow(Uri address)
+		private async UniTask StartReconnectFlowAsync(Uri address)
 		{
 			m_isReconnecting = true;
 			m_reconnectIssuer.Recreate(); // 每轮新 Token：CancelReconnect 只取消本轮
@@ -165,7 +165,7 @@ namespace Hotfix.Game.Network
 					// 重连失败（退避耗尽或重登失败）：交玩家手选
 					ModuleManager.GetModule<UIModule>().CloseAll();
 					var dialogData = new WinDialogMessageBox.DialogMessageBoxData("重连失败，请重试或返回登录。",
-					                                                              () => StartReconnectFlow(address).Forget(),        // 再试一次：重头再来，计数天然重置
+					                                                              () => StartReconnectFlowAsync(address).Forget(),        // 再试一次：重头再来，计数天然重置
 					                                                              () => GameSessionFlow.LogoutFlowAsync().Forget()); // 返回登录
 					await ModuleManager.GetModule<UIModule>().OpenAsync<WinDialogMessageBox>(dialogData);
 				}

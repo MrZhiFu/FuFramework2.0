@@ -17,7 +17,7 @@ namespace FuFramework.Network.Editor
 		/// <summary>
 		/// 每行显示的字节数。
 		/// </summary>
-		private const int BytesPerLine = 16;
+		private const int BYTES_PER_LINE = 16;
 
 		/// <summary>
 		/// 预格式化的行文本。
@@ -59,22 +59,22 @@ namespace FuFramework.Network.Editor
 		/// </summary>
 		private void Load(byte[] bytes)
 		{
-			var lineCount = (bytes.Length + BytesPerLine - 1) / BytesPerLine;
+			var lineCount = (bytes.Length + BYTES_PER_LINE - 1) / BYTES_PER_LINE;
 			m_lines   = new string[lineCount];
 			var hexSb = new StringBuilder(bytes.Length * 2);
 
 			for (var line = 0; line < lineCount; line++)
 			{
-				var offset = line * BytesPerLine;
-				var count  = Math.Min(BytesPerLine, bytes.Length - offset);
+				var offset = line * BYTES_PER_LINE;
+				var count  = Math.Min(BYTES_PER_LINE, bytes.Length - offset);
 				var sb     = new StringBuilder(64);
 
 				sb.Append(offset.ToString("X8"));
 				sb.Append("  ");
 
-				for (var i = 0; i < BytesPerLine; i++)
+				for (var i = 0; i < BYTES_PER_LINE; i++)
 				{
-					if (i == BytesPerLine / 2) sb.Append("  "); // 半行分隔（第 8/9 字节之间，加宽到 2 空格）
+					if (i == BYTES_PER_LINE / 2) sb.Append("  "); // 半行分隔（第 8/9 字节之间，加宽到 2 空格）
 
 					if (i < count)
 					{
@@ -86,7 +86,7 @@ namespace FuFramework.Network.Editor
 						sb.Append("  ");
 					}
 
-					sb.Append(i == BytesPerLine - 1 ? "" : " "); // 行尾不加尾空格
+					sb.Append(i == BYTES_PER_LINE - 1 ? "" : " "); // 行尾不加尾空格
 				}
 
 				m_lines[line] = sb.ToString();
@@ -105,7 +105,7 @@ namespace FuFramework.Network.Editor
 			}
 
 			GUILayout.FlexibleSpace();
-			GUILayout.Label($"{m_lines.Length} 行 × {BytesPerLine} B", EditorStyles.miniLabel);
+			GUILayout.Label($"{m_lines.Length} 行 × {BYTES_PER_LINE} B", EditorStyles.miniLabel);
 			EditorGUILayout.EndHorizontal();
 
 			m_scroll = EditorGUILayout.BeginScrollView(m_scroll, GUILayout.ExpandHeight(true));

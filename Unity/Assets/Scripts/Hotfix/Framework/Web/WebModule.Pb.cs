@@ -99,7 +99,7 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>返回 WebBufferResult 类型的异步任务。</returns>
-		private UniTask<WebBufferResult> PostPbReq(string url, MessageObject msgObj, CancellationToken token, object userData = null)
+		private UniTask<WebBufferResult> PostPbReqAsync(string url, MessageObject msgObj, CancellationToken token, object userData = null)
 		{
 			m_barrier.Token.ThrowIfCancellationRequested(); // 模块已销毁（Token 取消）则拒绝新请求
 			token.ThrowIfCancellationRequested();         // 调用方已取消则拒绝新请求

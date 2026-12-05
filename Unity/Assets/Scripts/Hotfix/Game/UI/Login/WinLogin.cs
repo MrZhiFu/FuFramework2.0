@@ -105,7 +105,7 @@ namespace Hotfix.Game.UI
 				Platform = UtilityAOT.Application.PlatformName
 			};
 
-			var rspLogin = await ModuleManager.GetModule<WebModule>().Post<RspUserLogin>(GameApiUrl.Combine(nameof(ReqUserLogin)), req, Token);
+			var rspLogin = await ModuleManager.GetModule<WebModule>().PostAsync<RspUserLogin>(GameApiUrl.Combine(nameof(ReqUserLogin)), req, Token);
 			if (rspLogin.ErrorCode > 0)
 			{
 				FuLogger.LogError("登录失败，错误信息:" + rspLogin.ErrorCode);
@@ -114,7 +114,7 @@ namespace Hotfix.Game.UI
 
 			// 获取角色列表
 			var reqPlayerList  = new ReqPlayerList { Id = rspLogin.Id };
-			var rspPlayerList = await ModuleManager.GetModule<WebModule>().Post<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)), reqPlayerList, Token);
+			var rspPlayerList = await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)), reqPlayerList, Token);
 			if (rspPlayerList.ErrorCode > 0)
 			{
 				FuLogger.LogError("登录失败，错误信息:" + rspPlayerList.ErrorCode);
@@ -141,7 +141,7 @@ namespace Hotfix.Game.UI
 		private void OnInputUserNameFocusOut(EventContext ctx)
 		{
 			// if (_soundId != -1)
-			// SoundModule.Instance.PauseSound(_soundId);
+			// ModuleManager.GetModule<SoundModule>().PauseSound(_soundId);
 		}
 
 		private void OnInputPasswordChanged(EventContext ctx)
@@ -152,10 +152,10 @@ namespace Hotfix.Game.UI
 		private void OnInputPasswordFocusOut(EventContext ctx)
 		{
 			// if (_soundId != -1)
-			// SoundModule.Instance.ResumeSound(_soundId);
+			// ModuleManager.GetModule<SoundModule>().ResumeSound(_soundId);
 		}
 
-		// Example: RedDotModule.Instance.RegisterLeaf(ERedDotKey.Bag_Item, () => GetBagRedDotCount(), "BagChanged");
+		// Example: ModuleManager.GetModule<RedDotModule>().RegisterLeaf(ERedDotKey.Bag_Item, () => GetBagRedDotCount(), "BagChanged");
 
 		#endregion
 	}

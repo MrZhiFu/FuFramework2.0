@@ -199,7 +199,7 @@ public interface IGuideAction
 
 ### 4.5 GuideActionImpl
 
-`IGuideAction` 的默认实现类，通过 FairyGUI 窗口实现遮罩、对话框和 UI 高亮效果。内部使用 `ModuleManager.GetModule<UIModule>().OpenUIAsync<T>` 异步打开引导相关 UI 窗口（`WinClickGuide`、`WinDialogGuide`、`WinGlobalMask`）。
+`IGuideAction` 的默认实现类，通过 FairyGUI 窗口实现遮罩、对话框和 UI 高亮效果。内部使用 `ModuleManager.GetModule<UIModule>().OpenAsync<T>` 异步打开引导相关 UI 窗口（`WinClickGuide`、`WinDialogGuide`、`WinGlobalMask`）。
 
 ## 5. 使用示例
 

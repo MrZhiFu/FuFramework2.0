@@ -20,7 +20,7 @@ namespace Hotfix.Framework.Network
 	///    再用 Id 查出真实类型，最后才按该类型反序列化 Body。
 	///
 	/// 收发链路（客户端与服务器各持一份同构类，即同一份协议）：
-	///   发送：WebModule.PostPbReq → 套信封(Id/UniqueId/Body) → 整体 protobuf 序列化 → POST 出去；
+	///   发送：WebModule.PostAsync&lt;T&gt; → 套信封(Id/UniqueId/Body) → 整体 protobuf 序列化 → POST 出去；
 	///   接收：服务器 HttpHandler 先解信封 → 拿 Id 查类型 → 反序列化 Body → SetMessageId/SetUniqueId；
 	///   响应：服务器处理完同样套一封新信封返回（Id + 原请求 UniqueId 原样带回 + 响应 Body），
 	///         客户端靠原样返回的 UniqueId 对上自己发出的请求（RPC 配对）。

@@ -72,11 +72,11 @@ FuFramework Sound 模块是游戏框架的声音管理系统，基于 Unity Audi
 
 ```csharp
 // 播放声音
-UniTask<int> PlaySound(string soundAssetName, string groupName, string extension = ".mp3", int serialId = -1,
+UniTask<int> PlaySoundAsync(string soundAssetName, string groupName, string extension = ".mp3", int serialId = -1,
     SoundParams soundParams = null, SoundParams3D soundParams3D = null, object userData = null, Action onPlayEnd = null)
-UniTask<int> PlaySound3DPos(string soundAssetName, string groupName, Vector3 worldPosition, string extension = ".mp3",
+UniTask<int> PlaySound3DPosAsync(string soundAssetName, string groupName, Vector3 worldPosition, string extension = ".mp3",
     int serialId = -1, SoundParams soundParams = null, object userData = null, Action onPlayEnd = null)
-UniTask<int> PlaySoundToEntity(string soundAssetName, string groupName, Entity.Entity bindingEntity,
+UniTask<int> PlaySoundToEntityAsync(string soundAssetName, string groupName, Entity.Entity bindingEntity,
     string extension = ".mp3", int serialId = -1, SoundParams soundParams = null, object userData = null, Action onPlayEnd = null)
 
 // 停止声音
@@ -192,7 +192,7 @@ var soundParams = SoundParams.Create();
 soundParams.Volume = 0.8f;
 soundParams.Loop = true;
 soundParams.FadeInSeconds = 2f;
-int bgmSerialId = await m_soundModule.PlaySound(
+int bgmSerialId = await m_soundModule.PlaySoundAsync(
     soundAssetName: "MainTheme.ogg",
     groupName: "BGM",
     soundParams: soundParams
@@ -201,7 +201,7 @@ int bgmSerialId = await m_soundModule.PlaySound(
 // 播放 UI 按钮音效
 var sfxParams = SoundParams.Create();
 sfxParams.Volume = 1f;
-int sfxSerialId = await m_soundModule.PlaySound(
+int sfxSerialId = await m_soundModule.PlaySoundAsync(
     soundAssetName: "UI_Click.wav",
     groupName: "SFX",
     soundParams: sfxParams
@@ -211,24 +211,24 @@ int sfxSerialId = await m_soundModule.PlaySound(
 ### 5.3 播放 3D 声音
 
 ```csharp
-// 播放 3D 脚步声（使用 PlaySoundToEntity 绑定实体）
+// 播放 3D 脚步声（使用 PlaySoundToEntityAsync 绑定实体）
 var footstepParams = SoundParams.Create();
 footstepParams.Volume = 1f;
 footstepParams.SpatialBlend = 1f;
 footstepParams.MaxDistance = 50f;
-int footstepSerialId = await m_soundModule.PlaySoundToEntity(
+int footstepSerialId = await m_soundModule.PlaySoundToEntityAsync(
     soundAssetName: "Footstep.ogg",
     groupName: "3D",
     bindingEntity: playerEntity,
     soundParams: footstepParams
 );
 
-// 在指定世界位置播放 3D 声音（使用 PlaySound3DPos）
+// 在指定世界位置播放 3D 声音（使用 PlaySound3DPosAsync）
 var explosionParams = SoundParams.Create();
 explosionParams.Volume = 1f;
 explosionParams.SpatialBlend = 1f;
 explosionParams.MaxDistance = 100f;
-int explosionSerialId = await m_soundModule.PlaySound3DPos(
+int explosionSerialId = await m_soundModule.PlaySound3DPosAsync(
     soundAssetName: "Explosion.ogg",
     groupName: "3D",
     worldPosition: new Vector3(10, 0, 5),

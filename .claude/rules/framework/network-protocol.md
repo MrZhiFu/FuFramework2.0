@@ -58,7 +58,7 @@ internal void OnNotifyBagInfoChanged(NotifyBagInfoChanged msg) { }
 ## 网络模块（单频道门面）
 
 - `NetworkModule` **直接持有唯一连接**。频道字典、频道名字、`GetNetworkChannel` 整套已拆（GameFramework 遗产），**勿加回**。
-- 业务侧只写 `ModuleManager.GetModule<NetworkModule>().Call(req)` / `.Send(x)`。
+- 业务侧只写 `ModuleManager.GetModule<NetworkModule>().CallAsync(req, token)` / `.Send(x)`。
 - TCP/WS 由编译宏在 `CreateChannel` 内决定（WebGL → WebSocket），与业务无关。
 - **换线由服务器决定**。未来加多连接时封装在 `NetworkModule` 内部，不要把选线决策摊回业务调用点。
 - 消息契约接口在 `Interface/`：`IRequestMessage(+泛型)`、`IResponseMessage`、`INotifyMessage`、`IHeartBeatMessage`。**只有真多态才配接口**。

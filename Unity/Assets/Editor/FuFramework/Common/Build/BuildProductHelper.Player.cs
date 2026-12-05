@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.Callbacks;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -55,7 +55,7 @@ namespace FuFramework.Core.Editor
 			var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
 			if (buildReport.summary.result != BuildResult.Succeeded)
 			{
-				Debug.LogError($"[BuildProductHelper] 构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）");
+				FuLogger.LogError($"构建失败：{target} → {buildPath}（result={buildReport.summary.result}, errors={buildReport.summary.totalErrors}）");
 				return;
 			}
 
@@ -69,7 +69,7 @@ namespace FuFramework.Core.Editor
 				CopySteamWorksConfig(new DirectoryInfo(outputPath));
 			}
 
-			Debug.Log($"[BuildProductHelper] 构建成功:{buildPath}");
+			FuLogger.LogInfo($"构建成功:{buildPath}");
 
 			// 构建完成后自动打开产物所在目录
 			EditorUtility.RevealInFinder(File.Exists(buildPath) || Directory.Exists(buildPath) ? buildPath : outputPath);
@@ -83,7 +83,7 @@ namespace FuFramework.Core.Editor
 		private static bool EnsureActiveBuildTarget(BuildTarget target)
 		{
 			if (EditorUserBuildSettings.activeBuildTarget == target) return true;
-			Debug.LogError($"[BuildProductHelper] 当前构建目标平台是 {EditorUserBuildSettings.activeBuildTarget}, 请先切换到 {target} 平台!");
+			FuLogger.LogError($"当前构建目标平台是 {EditorUserBuildSettings.activeBuildTarget}, 请先切换到 {target} 平台!");
 			return false;
 		}
 
@@ -100,7 +100,7 @@ namespace FuFramework.Core.Editor
 			var property = new SerializedObject(projectSettings[0]).FindProperty("activeInputHandler");
 			if (property == null || property.intValue != 2) return true;
 
-			Debug.LogError("[BuildProductHelper] Active Input Handling 为 Both，Android 构建会弹模态警告框阻塞打包。请改为 Input Manager (Old)（编辑器重启时 ProjectSettingEditor 会自动修正）。");
+			FuLogger.LogError("Active Input Handling 为 Both，Android 构建会弹模态警告框阻塞打包。请改为 Input Manager (Old)（编辑器重启时 ProjectSettingEditor 会自动修正）。");
 			return false;
 		}
 
@@ -121,7 +121,7 @@ namespace FuFramework.Core.Editor
 			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keyaliasPass)
 			                 && !string.IsNullOrEmpty(PlayerSettings.Android.keystorePass);
 			if (hasSigning) return true;
-			Debug.LogError("[BuildProductHelper] 签名密钥不完整,取消打包Android产物");
+			FuLogger.LogError("签名密钥不完整,取消打包Android产物");
 			return false;
 		}
 

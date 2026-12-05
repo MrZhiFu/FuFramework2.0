@@ -51,15 +51,15 @@ FuFramework Scene 模块是游戏框架的场景管理系统，基于 YooAsset �
 > 模块销毁（`OnDispose`）时触发 `Token` 取消，在途场景加载随之中止（释放句柄、不登记加载字典，
 > 抛 `OperationCanceledException`），加载/卸载完成回调也不再广播事件与登记，杜绝旧生命周期残留；
 > `OnInit` 重建 `CancellationBarrier`（新 Token = 新生命周期），重启后可正常使用。
-> `LoadScene`/`LoadSceneByName` 的 `CancellationToken` 参数**必传**（调用方生命周期令牌，窗口传 `WinBase.Token`），与模块自身 Token 竞速。
+> `LoadSceneAsync`/`LoadSceneByNameAsync` 的 `CancellationToken` 参数**必传**（调用方生命周期令牌，窗口传 `WinBase.Token`），与模块自身 Token 竞速。
 
 **核心方法：**
 
 ```csharp
 // 加载场景（token 必传：调用方生命周期取消令牌）
-UniTask<SceneHandle> LoadScene(string sceneAssetPath, CancellationToken token, LoadSceneMode sceneMode = LoadSceneMode.Additive,
+UniTask<SceneHandle> LoadSceneAsync(string sceneAssetPath, CancellationToken token, LoadSceneMode sceneMode = LoadSceneMode.Additive,
     object userData = null)
-UniTask<SceneHandle> LoadSceneByName(string sceneAssetName, CancellationToken token, LoadSceneMode sceneMode = LoadSceneMode.Additive,
+UniTask<SceneHandle> LoadSceneByNameAsync(string sceneAssetName, CancellationToken token, LoadSceneMode sceneMode = LoadSceneMode.Additive,
     object userData = null)
 
 // 卸载场景
@@ -114,7 +114,7 @@ public class SceneExample
     {
         var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）；窗口传 WinBase.Token
         // 异步加载场景
-        SceneHandle handle = await m_sceneModule.LoadScene(
+        SceneHandle handle = await m_sceneModule.LoadSceneAsync(
             "Assets/Game/Scenes/GameScene.unity",
             token,
             LoadSceneMode.Single
@@ -126,7 +126,7 @@ public class SceneExample
     public async UniTask LoadAdditiveSceneAsync()
     {
         // 叠加加载场景（不卸载当前场景，Additive 是默认值）
-        SceneHandle handle = await m_sceneModule.LoadScene(
+        SceneHandle handle = await m_sceneModule.LoadSceneAsync(
             sceneAssetPath: "Assets/Game/Scenes/Dungeon_01.unity"
         );
     }

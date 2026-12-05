@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using AOT.Framework.Core.Log;
 using System;
 using UnityEditor;
 using UnityEngine;
@@ -361,7 +362,7 @@ namespace FuFramework.Timer.Editor
 			}
 			catch (Exception e)
 			{
-				Debug.LogError($"计时器调试面板调用 {method.Name} 失败，异常为“{e.InnerException?.Message ?? e.Message}”.");
+				FuLogger.LogError($"计时器调试面板调用 {method.Name} 失败，异常为“{e.InnerException?.Message ?? e.Message}”.");
 			}
 		}
 
@@ -430,7 +431,7 @@ namespace FuFramework.Timer.Editor
 				return;
 			}
 
-			Debug.LogWarning("[计时器调试] 启动堆栈中未找到可跳转的业务代码帧（无文件行号信息）.");
+			FuLogger.LogWarning("[计时器调试] 启动堆栈中未找到可跳转的业务代码帧（无文件行号信息）.");
 		}
 
 		#endregion

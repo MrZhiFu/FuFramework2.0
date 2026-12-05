@@ -15,7 +15,7 @@ namespace Hotfix.Framework.Download
 		/// <summary>
 		/// 获取或设置下载任务的状态。
 		/// </summary>
-		public DownloadTaskStatus Status { get; set; } = DownloadTaskStatus.Todo;
+		public EDownloadTaskStatus Status { get; set; } = EDownloadTaskStatus.Todo;
 
 		/// <summary>
 		/// 获取下载后存放全路径。
@@ -41,7 +41,7 @@ namespace Hotfix.Framework.Download
 
 			DownloadedFullPath = null;
 			DownloadUri        = null;
-			Status             = DownloadTaskStatus.Todo;
+			Status             = EDownloadTaskStatus.Todo;
 		}
 
 		/// <summary>

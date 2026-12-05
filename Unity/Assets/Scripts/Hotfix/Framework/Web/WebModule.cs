@@ -60,8 +60,8 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字符串请求的任务。</returns>
-		private UniTask<WebStringResult> GetToStringReq(string url, Dictionary<string, string> queryString, Dictionary<string, string> header,
-		                                                CancellationToken token, object userData = null)
+		private UniTask<WebStringResult> GetToStringReqAsync(string url, Dictionary<string, string> queryString, Dictionary<string, string> header,
+		                                                    CancellationToken token, object userData = null)
 		{
 			// 模块已销毁或调用方已取消则拒绝新请求；先标准化 URL，避免后续抛异常时 TCS 已建未入队
 			m_barrier.Token.ThrowIfCancellationRequested();
@@ -86,7 +86,7 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字节数组请求的任务。</returns>
-		private UniTask<WebBufferResult> GetToBytesReq(string url, Dictionary<string, string> queryString, Dictionary<string, string> header, CancellationToken token, object userData = null)
+		private UniTask<WebBufferResult> GetToBytesReqAsync(string url, Dictionary<string, string> queryString, Dictionary<string, string> header, CancellationToken token, object userData = null)
 		{
 			// 模块已销毁或调用方已取消则拒绝新请求；先标准化 URL，避免后续抛异常时 TCS 已建未入队
 			m_barrier.Token.ThrowIfCancellationRequested();
@@ -112,9 +112,9 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字符串请求的任务。</returns>
-		private UniTask<WebStringResult> PostToStringReq(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, Dictionary<string, string> header,
-		                                                 CancellationToken token,
-		                                                 object userData = null)
+		private UniTask<WebStringResult> PostToStringReqAsync(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, Dictionary<string, string> header,
+		                                                     CancellationToken token,
+		                                                     object userData = null)
 		{
 			// 模块已销毁或调用方已取消则拒绝新请求；先标准化 URL，避免后续抛异常时 TCS 已建未入队
 			m_barrier.Token.ThrowIfCancellationRequested();
@@ -140,8 +140,8 @@ namespace Hotfix.Framework.Web
 		/// <param name="token">调用方取消令牌。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>字节数组请求的任务。</returns>
-		private UniTask<WebBufferResult> PostToBytesReq(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, Dictionary<string, string> header, CancellationToken token,
-		                                                object userData = null)
+		private UniTask<WebBufferResult> PostToBytesReqAsync(string url, Dictionary<string, object> from, Dictionary<string, string> queryString, Dictionary<string, string> header, CancellationToken token,
+		                                                    object userData = null)
 		{
 			// 模块已销毁或调用方已取消则拒绝新请求；先标准化 URL，避免后续抛异常时 TCS 已建未入队
 			m_barrier.Token.ThrowIfCancellationRequested();

@@ -14,7 +14,7 @@ namespace Hotfix.Game.Network
 {
 	/// <summary>
 	/// 游戏会话流：会话建立（进游戏）与销毁（登出）的对称操作，登录窗口与重连编排共用。
-	/// 进游戏：挂起推送派发 → Call(ReqPlayerLogin) 建立全量基线 → 恢复派发；失败收尾（清缓冲+解除挂起）在内，异常上抛。
+	/// 进游戏：挂起推送派发 → CallAsync(ReqPlayerLogin) 建立全量基线 → 恢复派发；失败收尾（清缓冲+解除挂起）在内，异常上抛。
 	/// 登出：取消进游戏事务 → 终止重连 → 清玩家状态 → 清推送缓冲 → 关频道（Active，不触发自动重连）→ 卸载主场景 → 关全部窗口 → 回登录界面。
 	/// </summary>
 	public static class GameSessionFlow
@@ -59,7 +59,7 @@ namespace Hotfix.Game.Network
 			try
 			{
 				var reqPlayerLogin  = new ReqPlayerLogin { Id = playerId };
-				var rspPlayerLogin = await ModuleManager.GetModule<NetworkModule>().Call(reqPlayerLogin, cancellationToken);
+				var rspPlayerLogin = await ModuleManager.GetModule<NetworkModule>().CallAsync(reqPlayerLogin, cancellationToken);
 				PlayerManager.Instance.PlayerInfo = rspPlayerLogin.PlayerInfo;
 
 				// 基线就绪：恢复派发，缓冲推送按到达顺序回放

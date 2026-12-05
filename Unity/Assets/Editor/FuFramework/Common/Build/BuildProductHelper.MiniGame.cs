@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -70,7 +70,7 @@ namespace FuFramework.Core.Editor
 			var buildOutput = BuildOutputPath(BuildTarget.WebGL, mode);
 			if (!RunMiniGameConvert(platform, buildOutput)) return;
 
-			Debug.Log($"[BuildProductHelper] 小游戏转换成功:{buildOutput}");
+			FuLogger.LogInfo($"小游戏转换成功:{buildOutput}");
 		}
 
 		/// <summary>
@@ -92,8 +92,8 @@ namespace FuFramework.Core.Editor
 			if (hasSdk && hasFileSystem) return true;
 
 			var displayName = isWeChat ? "微信" : "抖音";
-			Debug.LogError(
-				$"[BuildProductHelper] {displayName}小游戏依赖未就绪，无法构建。待办清单：\n" +
+			FuLogger.LogError(
+				$"{displayName}小游戏依赖未就绪，无法构建。待办清单：\n" +
 				$"1. 安装并导入{displayName}小游戏 SDK（期望程序集/类型含：{sdkKeyword}）。\n" +
 				"2. 导入 YooAsset Mini Game Sample（提供微信 / 抖音资源文件系统）。\n" +
 				$"3. 适配 LaunchAssetHelper 到 YooAsset 3.0.5 API（期望文件系统类型：{fileSystemTypeName}）。");
@@ -108,7 +108,7 @@ namespace FuFramework.Core.Editor
 		/// <returns>是否转换成功</returns>
 		private static bool RunMiniGameConvert(EBuildPlatform _platform, string _buildOutput)
 		{
-			Debug.LogError("小游戏转换未接入：待安装 SDK 后实现");
+			FuLogger.LogError("小游戏转换未接入：待安装 SDK 后实现");
 			return false;
 		}
 

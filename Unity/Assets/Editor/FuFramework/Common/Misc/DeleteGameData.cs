@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -30,17 +31,17 @@ namespace FuFramework.Core.Editor
 
 				if (FileUtil.DeleteFileOrDirectory(dataPath))
 				{
-					Debug.Log($"成功删除游戏数据: {dataPath}");
+					FuLogger.LogInfo($"成功删除游戏数据: {dataPath}");
 				}
 				else
 				{
-					Debug.LogError($"删除失败，请手动删除目录: {dataPath}");
+					FuLogger.LogError($"删除失败，请手动删除目录: {dataPath}");
 					EditorUtility.RevealInFinder(dataPath);
 				}
 			}
 			else
 			{
-				Debug.Log($"游戏数据目录不存在: {dataPath}");
+				FuLogger.LogInfo($"游戏数据目录不存在: {dataPath}");
 			}
 
 			AssetDatabase.Refresh();

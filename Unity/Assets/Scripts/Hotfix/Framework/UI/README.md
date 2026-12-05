@@ -865,7 +865,7 @@ public class EventExampleWin : WinBase
 ```
 玩家点击 → FairyGUI 总线同步调包装回调 Invoke(ctx)
   → InvokeCore 挂起，await 业务处理器
-      → 处理器里 await WebModule.Post(url, req, Token)   ← 取消挂在这里
+      → 处理器里 await WebModule.PostAsync<T>(url, req, Token)   ← 取消挂在这里
   → 处理器跑完：结果被完整消化（OCE 静默吞 / 其他异常 LogError）
 
 窗口关闭 → _OnClose → Cancel + 广播全树（IWinLifecycleAware）
@@ -896,7 +896,7 @@ protected override void OnInit()
 // 异步处理器：直接 await，无需"void 包装方法 + UniTaskVoid 主体 + .Forget()"三件套，无需 try/catch
 private async UniTask OnBtnLoginClick(EventContext ctx)
 {
-    var rsp = await ModuleManager.GetModule<WebModule>().Post<RspLogin>(url, req, Token); // Token 必传（铁律）
+    var rsp = await ModuleManager.GetModule<WebModule>().PostAsync<RspLogin>(url, req, Token); // Token 必传（铁律）
     // ...后续逻辑
 }
 

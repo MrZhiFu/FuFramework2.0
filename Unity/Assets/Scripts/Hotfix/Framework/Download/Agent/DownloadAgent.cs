@@ -116,7 +116,7 @@ namespace Hotfix.Framework.Download
 			m_helper.OnUpdate();
 
 			// 检查Task是否为null，避免空引用异常
-			if (Task == null || Task.Status != DownloadTaskStatus.Doing) return;
+			if (Task == null || Task.Status != EDownloadTaskStatus.Doing) return;
 
 			WaitTime += unscaledDeltaTime;
 			if (WaitTime < DownloadModule.TIMEOUT_SECONDS) return;
@@ -159,7 +159,7 @@ namespace Hotfix.Framework.Download
 			task.CheckNull("[DownloadAgent] 任务不能为空.");
 
 			Task        = task;
-			Task.Status = DownloadTaskStatus.Doing;
+			Task.Status = EDownloadTaskStatus.Doing;
 			var downloadFile = $"{Task.DownloadedFullPath}.download";
 
 			try
@@ -372,7 +372,7 @@ namespace Hotfix.Framework.Download
 
 			File.Move($"{Task.DownloadedFullPath}.download", Task.DownloadedFullPath);
 
-			Task.Status = DownloadTaskStatus.Done;
+			Task.Status = EDownloadTaskStatus.Done;
 			Task.Done   = true;
 
 			// 只在Task不为null时触发成功事件
@@ -400,7 +400,7 @@ namespace Hotfix.Framework.Download
 				if (e.DeleteDownloading)
 					File.Delete($"{Task.DownloadedFullPath}.download");
 
-				Task.Status = DownloadTaskStatus.Error;
+				Task.Status = EDownloadTaskStatus.Error;
 				Task.Done   = true;
 
 				// 只在Task不为null时触发失败事件
