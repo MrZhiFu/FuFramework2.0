@@ -49,3 +49,9 @@ Asset · Config · Core · Download · Entity · Event · FSM · Guide · Locali
 ## 模块文档
 
 每个模块有 `README.md`：`Unity/Assets/Scripts/Hotfix/Framework/<模块>/README.md`。改模块前先读它。
+
+## 资源导入与 `.meta`（硬规则）
+
+- **禁止手写 `.meta`**（含“复制模板改 GUID”）。新增/拆分 `.cs` 后不要创建 meta；运行 `bash .claude/fu-unity-compile.sh`（内部 `refresh_assets`）或让 Unity 聚焦触发导入，由 Unity 生成 GUID 与导入设置。
+- 删除文件时其 `.meta` 一并删除；发现手写 meta，删除后让 Unity 重新生成即可。
+- 原因：`.meta` 的 GUID 与导入设置必须由 Unity 资产管线生成；手写 GUID 可能与既有资产冲突、格式不完整，导致场景/预制体引用与导入状态失真。该问题曾一次性出现 34 个手写 meta，已全部删除并由 Unity 重生。

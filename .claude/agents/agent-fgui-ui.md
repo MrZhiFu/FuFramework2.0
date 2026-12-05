@@ -19,6 +19,7 @@ tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 3. **`GetChild(name)` 不做索引化**；巨型界面拆 Comp 组件。
 4. **API 签名查 `Tools/FairyGUI-Editor-master/plugin/LuaAPI/`**，不要凭记忆。
 5. FGUI 插件行为只能由用户在编辑器内实测，你无法自动验证。
+6. **禁止手写 `.meta`**：新增/拆分 Unity 文件后不要创建或复制 `.meta`；由主会话刷新资源、让 Unity 自动生成 GUID（见 `rules/architecture/project-structure.md` 的「资源导入与 .meta」）。
 
 ## 工作方式
 

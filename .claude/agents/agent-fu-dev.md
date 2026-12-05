@@ -13,6 +13,7 @@ tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 3. **禁止修改生成文件**：`*.Gen.cs`、`Hotfix/Game/AutoGen/**`、`Config/Excels` 以外的生成产物。
 4. **禁止提交**：不做任何 `git add` / `commit`。
 5. **禁止跑编译**：不要执行 `fu-unity-compile.sh` 或 unity-cli 命令——完成后向主会话报告，由主会话验证。
+6. **禁止手写 `.meta`**：新增/拆分文件后不要创建或复制 `.meta`；由主会话刷新资源、让 Unity 自动生成 GUID（见 `rules/architecture/project-structure.md` 的「资源导入与 .meta」）。
 
 ## 工作方式
 
