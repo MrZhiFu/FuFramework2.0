@@ -1,44 +1,62 @@
 ## Actor入队透明 ##
-GeekServer编译期间会自动注入入队代码(**AgentWeaver**), 开发人员无需入队逻辑, 只需要像调用普通函数一样书写逻辑。  
+本服务器编译期间由 Roslyn 源生成器 `AgentGenerator`（`ISourceGenerator`）自动注入入队代码, 生成 `{Super}Wrapper` 分部类, 开发人员无需入队逻辑, 只需要像调用普通函数一样书写逻辑。  
 ```c#
-//编译期间会注入一个继承自xxxCompAgent的wrapper类,来实现自动入队
-//同时SendAsync内部自动处理了线程上下文,开发者只需要像调用普通函数一样书写逻辑
-public class ServerCompAgentWrapper : ServerCompAgent
+//编译期间会生成一个继承自xxxComponentAgent的Wrapper分部类,来实现自动入队
+//同时入队逻辑内部自动处理了线程上下文,开发者只需要像调用普通函数一样书写逻辑
+public partial class ServerComponentAgentWrapper : ServerComponentAgent
 {
 	public override Task CheckCrossDay()
 	{
-		return base.Actor.SendAsync((Func<Task>)base.CheckCrossDay, isAwait: false, 10000);
+		(bool needEnqueue, long chainId) = base.Actor.WorkerActor.IsNeedEnqueue();
+		if (!needEnqueue)
+		{
+			return base.CheckCrossDay();
+		}
+		return base.Actor.WorkerActor.Enqueue(() => base.CheckCrossDay(), chainId, false, int.MaxValue);
 	}
 
 	public override Task<int> GetDaysFromOpenServer()
 	{
-		return base.Actor.SendAsync((Func<Task<int>>)base.GetDaysFromOpenServer, isAwait: true, 10000);
+		(bool needEnqueue, long chainId) = base.Actor.WorkerActor.IsNeedEnqueue();
+		if (!needEnqueue)
+		{
+			return base.GetDaysFromOpenServer();
+		}
+		return base.Actor.WorkerActor.Enqueue(() => base.GetDaysFromOpenServer(), chainId, false, int.MaxValue);
 	}
 }
 
-var serverComp = await EntityMgr.GetCompAgent<ServerCompAgent>(ActorType.Server);
+//服务器类型常量为 GlobalConst.ActorTypeServer (129), 代理所属 Actor 类型由组件注册信息自动推断
+var serverComp = await ActorManager.GetComponentAgent<ServerComponentAgent>();
 //使用方式(就像调用普通函数一样,无需关心多线程或入队)
 _ = serverComp.CheckCrossDay();
 
 ```
 ## 线程上下文 ##
-GeekServer内部会自动处理线程上下文，由RuntimeContext实现，主要用于环路调用检测，以及判断是否需要入队，其内部使用**AsyncLocal**实现
+本服务器内部会自动处理线程上下文，由 `FuFramework.Core.Abstractions.RuntimeContext` 实现，主要用于环路调用检测，以及判断是否需要入队，其内部使用 **AsyncLocal** 实现
 ```c#
-internal class RuntimeContext
+namespace FuFramework.Core.Abstractions;
+
+public static class RuntimeContext
 {
-    internal static long Current => callCtx.Value;
-    internal static AsyncLocal<long> callCtx = new AsyncLocal<long>();
+    private static readonly AsyncLocal<long> ChainContext = new AsyncLocal<long>();
+    private static readonly AsyncLocal<long> ActorContext = new AsyncLocal<long>();
+
+    public static long CurrentChainId => ChainContext.Value;
+    public static long CurrentActor => ActorContext.Value;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void SetContext(long callChainId)
+    public static void SetContext(long callChainId, long actorId)
     {
-        callCtx.Value = callChainId;
+        ChainContext.Value = callChainId;
+        ActorContext.Value = actorId;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void ResetContext()
+    public static void ResetContext()
     {
-        callCtx.Value = 0;
+        ChainContext.Value = 0L;
+        ActorContext.Value = 0L;
     }
 }
 ```

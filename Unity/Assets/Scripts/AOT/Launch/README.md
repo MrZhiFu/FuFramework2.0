@@ -12,9 +12,13 @@ Launch 是 AOT 入口之后的第一阶段，负责**线性异步启动流程**�
 ```
 Launch/
 ├── LaunchProcess.cs         # 启动流程编排（线性 async，完成后反射进入热更）
+├── LaunchProcess.Retry.cs   # 失败重试与启动错误弹窗（partial）
 ├── LaunchAssetHelper.cs     # YooAsset 资源初始化助手 + AOT/Hotfix 共享状态
 ├── LaunchView.cs            # 加载界面 View（实现 ILaunchView）—— 自包含 FairyGUI 包
 ├── ILaunchView.cs           # 加载界面接口（定义在 AOT，供 HotfixLauncher 消费）
+├── Localization/               # AOT 本地化（门面 + AutoGen 生成代码）
+│   ├── LaunchLocalization.cs
+│   └── AutoGen/                # LaunchL10nKey / ELanguage / LaunchLanguageRegistry
 ├── UI/                         # FairyGUI 自动生成代码
 │   └── WinLauncher.Gen.cs
 └── UpdateConfig/
@@ -49,14 +53,14 @@ Launcher.Start()
 
 | 方法 | 说明 |
 |------|------|
-| `RunAsync()` | 总入口：创建加载界面后循环执行 `RunStartupOnceAsync`，失败时弹窗等待重试/退出 |
-| `RunStartupOnceAsync()` | 执行一次完整资源链路；成功移交热更返回 null，失败返回错误详情 |
-| `ReqRemoteUpdateConfigAsync()` | 向 CDN 获取 `RemoteUpdateConfig.json`，最多 3 次 |
-| `RequestVersionWithRetryAsync()` / `UpdateManifestWithRetryAsync()` | 版本/清单请求，各最多 3 次、单次 15 秒超时 |
-| `CreateAndDownloadAsync(updateConfig)` | 创建 YooAsset 下载器并下载，最多 3 次 |
-| `LoadHotfixAndHandoffAsync()` | 加载 AOT 元数据 + Hotfix.dll，返回是否成功移交 |
+| `RunAsync(cancellationToken)` | 总入口：创建加载界面后循环执行 `RunStartupOnceAsync`，失败时弹窗等待重试/退出 |
+| `RunStartupOnceAsync(cancellationToken)` | 执行一次完整资源链路；成功移交热更返回 null，失败返回错误详情 |
+| `ReqRemoteUpdateConfigAsync(cancellationToken)` | 向 CDN 获取 `RemoteUpdateConfig.json`，最多 3 次 |
+| `RequestVersionWithRetryAsync(cancellationToken)` / `UpdateManifestWithRetryAsync(packageVersion, cancellationToken)` | 版本/清单请求，各最多 3 次、单次 15 秒超时 |
+| `CreateAndDownloadAsync(updateConfig, cancellationToken)` | 创建 YooAsset 下载器并下载，最多 3 次 |
+| `LoadHotfixAndHandoffAsync(cancellationToken)` | 加载 AOT 元数据 + Hotfix.dll，返回是否成功移交 |
 | `EnterHotfixAsync()` | 反射查找 Hotfix 程序集并调用 `HotfixLauncher.MainAsync()` |
-| `ShowStartupErrorAsync(detail)` | 弹启动失败对话框，返回 true=重试、false=退出 |
+| `ShowStartupErrorAsync(detail, cancellationToken)` | 弹启动失败对话框，返回 true=重试、false=退出 |
 
 强更判断逻辑在 `RunStartupOnceAsync` 中：若 `RemoteUpdateConfig.ForceUpdate == true`，弹出更新对话框并中止后续流程。
 
@@ -66,12 +70,11 @@ Launcher.Start()
 
 | 方法 | 说明 |
 |------|------|
-| `InitPackageAsync()` | 初始化资源包（编辑器/离线模式，参数从 `GameSetting.Instance` 读取），返回是否成功 |
-| `InitPackageAsync(url, backupUrl)` | 初始化资源包（联机模式，指定 CDN 地址），返回是否成功 |
-| `RequestVersionAsync(timeoutSeconds)` | 请求资源包最新版本号；失败返回 null |
-| `UpdateManifestAsync(version, timeoutSeconds)` | 更新资源清单；失败返回 false |
+| `InitPackageAsync(url, backupUrl, cancellationToken)` | 初始化资源包（编辑器/离线传 `null, null`，联机传 CDN 地址），返回是否成功 |
+| `RequestVersionAsync(timeoutSeconds, cancellationToken)` | 请求资源包最新版本号；失败返回 null |
+| `UpdateManifestAsync(version, timeoutSeconds, cancellationToken)` | 更新资源清单；失败返回 false |
 | `CreateDownloader()` | 创建资源下载器 |
-| `LoadDllBytesAsync(path)` | 加载原始文件（用于 AOT 元数据和 Hotfix.dll） |
+| `LoadDllBytesAsync(path, cancellationToken)` | 加载原始文件（用于 AOT 元数据和 Hotfix.dll） |
 | `LastError` | 最近一次失败原因，供启动流程展示 |
 
 初始化成功后 AOT 内部置位 `s_yooAssetInitialized`，防止重复调用 `YooAssets.Initialize()`；热更侧 `AssetModule` 直接复用 AOT 已创建的默认包，不再次初始化。

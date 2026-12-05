@@ -17,8 +17,12 @@ protected internal virtual void OnUpdate(float deltaTime, float unscaledDeltaTim
 protected internal virtual void OnLateUpdate(float deltaTime, float unscaledDeltaTime) { }
 protected internal virtual void OnFixedUpdate() { }
 protected internal virtual void OnSecondUpdate() { }
+protected internal virtual void OnApplicationPause(bool pauseStatus) { }
+protected internal virtual void OnApplicationFocus(bool focusStatus) { }
 protected internal virtual void OnDispose() { }
 ```
+
+应用暂停/焦点回调由 `GameDriven` 的 Unity 回调经 `ModuleManager` 转发，业务模块直接覆写 `OnApplicationPause` / `OnApplicationFocus`。
 
 帧驱动由 Hotfix 侧 `GameDriven`（MonoSingleton）持有委托完成，模块不自己起 MonoBehaviour。
 
@@ -49,7 +53,7 @@ protected internal virtual void OnDispose() { }
 
 ## 对象池
 
-`ObjectPoolModule` + `ReferencePoolModule`。高频短命对象走池，归还时**必须复位字段**（`MergeFrom`/`Clear` 陷阱：不复位会把上次状态带给下一个使用者）。
+`ObjectPoolModule` + 静态 `ReferencePool`（`Core/ReferencePool/`）。高频短命对象走池，归还时**必须复位字段**（`Clear` 复位陷阱：不复位会把上次状态带给下一个使用者）。
 
 ## 优化决策原则
 

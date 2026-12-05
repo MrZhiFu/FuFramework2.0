@@ -98,8 +98,8 @@ void Broadcast(GameEventArgs eventArgs)
 void BroadcastNow(GameEventArgs eventArgs)
 
 // 挂起/重放（由框架在窗口生命周期自动调用，业务勿手动调）
-void Suspend()                          // 窗口关闭时：按账本逐条总线退订，账本保留即重放清单
-void Resume()                           // 窗口打开时（先于业务 OnOpen）：按账本重放订阅
+internal void Suspend()                 // 窗口关闭时：按账本逐条总线退订，账本保留即重放清单
+internal void Resume()                  // 窗口打开时（先于业务 OnOpen）：按账本重放订阅
 
 // 释放
 void Clear()                            // 清理（自动调用 UnSubscribeAll，并复位挂起标志）
@@ -355,8 +355,7 @@ Event/
 ## 9. 依赖
 
 - Unity  : 2021.3 LTS 或更高版本
-- Hotfix.Framework.Core  : 框架核心模块
-- Hotfix.Framework.ReferencePool  : 引用池模块
+- Hotfix.Framework.Core  : 框架核心模块（含 ReferencePool 引用池）
 
 ***
 

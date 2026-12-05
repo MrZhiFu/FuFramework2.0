@@ -9,7 +9,7 @@ FuFramework Scene 模块是游戏框架的场景管理系统，基于 YooAsset �
 - **异步加载**：基于 YooAsset + UniTask 的异步场景加载，避免卡顿
 - **进度回调**：加载过程中提供实时进度反馈
 - **场景卸载**：支持异步场景卸载
-- **事件通知**：覆盖加载/卸载成功、失败、进度更新和激活场景切换事件
+- **事件通知**：覆盖加载/卸载成功、失败、进度更新（激活场景切换事件类已定义，但当前未接线：SetActiveScene 零调用方）
 - **YooAsset 集成**：场景作为资源通过 YooAsset 管理，支持 AssetBundle 模式
 
 ## 3. 核心概念
@@ -30,7 +30,7 @@ FuFramework Scene 模块是游戏框架的场景管理系统，基于 YooAsset �
 │  │  - LoadSceneFailureEventArgs  (加载失败)            │   │
 │  │  - UnloadSceneSuccessEventArgs(卸载成功)            │   │
 │  │  - UnloadSceneFailureEventArgs(卸载失败)            │   │
-│  │  - ActiveSceneChangedEventArgs (激活场景切换)       │   │
+│  │  - ActiveSceneChangedEventArgs (未接线)             │   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
                               │
@@ -90,7 +90,7 @@ void GetAllUnloadingSceneAssetPaths(List<string> results)
 | `LoadSceneFailureEventArgs` | 场景加载失败（含错误信息） |
 | `UnloadSceneSuccessEventArgs` | 场景卸载成功 |
 | `UnloadSceneFailureEventArgs` | 场景卸载失败 |
-| `ActiveSceneChangedEventArgs` | Unity 激活场景切换通知 |
+| `ActiveSceneChangedEventArgs` | Unity 激活场景切换通知（当前未接线：SetActiveScene 零调用方） |
 
 ## 5. 使用示例
 
@@ -126,8 +126,10 @@ public class SceneExample
     public async UniTask LoadAdditiveSceneAsync()
     {
         // 叠加加载场景（不卸载当前场景，Additive 是默认值）
+        var token = CancellationToken.None; // 调用方生命周期取消令牌（必传）；窗口传 WinBase.Token
         SceneHandle handle = await m_sceneModule.LoadSceneAsync(
-            sceneAssetPath: "Assets/Game/Scenes/Dungeon_01.unity"
+            sceneAssetPath: "Assets/Game/Scenes/Dungeon_01.unity",
+            token: token
         );
     }
 }
@@ -158,7 +160,7 @@ eventModule.Subscribe<LoadSceneSuccessEventArgs>(e =>
     Debug.Log("场景加载成功");
 });
 
-// 监听激活场景切换
+// 监听激活场景切换（注意：当前未接线——SetActiveScene 为私有且零调用方，事件不会广播）
 eventModule.Subscribe<ActiveSceneChangedEventArgs>(e =>
 {
     var args = e as ActiveSceneChangedEventArgs;
@@ -170,15 +172,16 @@ eventModule.Subscribe<ActiveSceneChangedEventArgs>(e =>
 
 ```text
 Scene/
-├── Runtime/
-│   ├── SceneModule.cs                # 场景管理模块
-│   ├── Event/
-│   │   ├── ActiveSceneChangedEventArgs.cs
-│   │   ├── LoadSceneFailureEventArgs.cs
-│   │   ├── LoadSceneSuccessEventArgs.cs
-│   │   ├── LoadSceneUpdateEventArgs.cs
-│   │   ├── UnloadSceneFailureEventArgs.cs
-│   │   └── UnloadSceneSuccessEventArgs.cs
+├── SceneModule.cs                    # 场景管理模块
+├── SceneModule.Load.cs               # 场景加载分部（加载编排与进度/成败广播）
+├── SceneModule.Unload.cs             # 场景卸载分部
+├── Event/
+│   ├── ActiveSceneChangedEventArgs.cs
+│   ├── LoadSceneFailureEventArgs.cs
+│   ├── LoadSceneSuccessEventArgs.cs
+│   ├── LoadSceneUpdateEventArgs.cs
+│   ├── UnloadSceneFailureEventArgs.cs
+│   └── UnloadSceneSuccessEventArgs.cs
 └── README.md                         # 本文档
 ```
 
@@ -202,5 +205,5 @@ Scene/
 1. 场景资源路径必须与 YooAsset 中配置的资源路径一致
 2. 使用 `Additive` 模式加载的场景需要手动卸载
 3. 场景加载是异步操作，不要在加载完成前访问场景内容
-4. 激活场景切换会触发 `ActiveSceneChangedEventArgs` 事件
+4. 激活场景切换事件 `ActiveSceneChangedEventArgs` 当前未接线（`SetActiveScene` 为私有且零调用方，不会触发）
 5. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途加载、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节

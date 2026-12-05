@@ -16,11 +16,8 @@ Framework/
 │   └── LogColorEx.cs            # 日志颜色扩展（富文本染色、类名标签取色）
 ├── Extension/                   # 扩展方法
 │   └── TypeEx.cs                # Type 扩展方法
-├── Localization/                # 本地化辅助
-│   └── ELanguageHelper.cs       # 系统语言 → ELanguage 映射（枚举为配置生成，定义于 AOT/Launch/Localization）
 └── Utility/                     # 静态工具类
     ├── Utility.Application.cs   # 平台判断、打开 URL
-    ├── Utility.Assembly.cs      # 反射获取类型和程序集
     ├── Utility.Asset.Path.cs    # 资源路径处理
     ├── Utility.File.cs          # 文件读写、复制、删除
     ├── Utility.File.WithBSA.cs  # BSA 文件支持
@@ -28,6 +25,8 @@ Framework/
     ├── Utility.Path.cs          # 路径规范化、平台适配
     └── Utility.Version.cs       # 版本号解析与比较
 ```
+
+> 系统语言 → ELanguage 映射位于 `AOT/Launch/Localization/AutoGen/LaunchLanguageRegistry.cs`（`FromSystemLanguage`）。
 
 ## 3. 日志系统（FuLogger）
 
@@ -49,18 +48,18 @@ Framework/
 
 ## 4. 工具类（Utility）
 
-### 4.1 Utility.Application
+### 4.1 UtilityAOT.Application
 
 平台判断和 URL 打开：
 - `PlatformName` — 平台名称（Android/MacOs/iOS/WebGL/Windows）
 - `IsEditor` / `IsAndroid` / `IsWebGL` / `IsWindows` / `IsLinux` / `IsMacOsx` / `IsIOS` — 平台布尔属性
 - `OpenURL(string url)` — 打开 URL
 
-### 4.2 Utility.File
+### 4.2 UtilityAOT.File
 
 跨平台文件操作：`ReadAllBytes`、`ReadAllText`、`ReadAllLines`、`WriteAllBytes`、`WriteAllText`、`WriteAllLines`、`Copy`、`Delete`、`Move`、`CleanDirectory`、`GetBytesSizeWithUnit` 等。
 
-### 4.3 Utility.Json
+### 4.3 UtilityAOT.Json
 
 基于 Newtonsoft.Json 的序列化工具：`ToJson`、`ToObject<T>`。
 
@@ -68,19 +67,18 @@ Framework/
 
 | 类 | 功能 |
 |----|------|
-| `Utility.Asset.Path` | 资源路径处理，跨平台路径转换 |
-| `Utility.Path` | 路径规范化、获取相对路径 |
-| `Utility.Assembly` | 反射获取类型、所有程序集 |
-| `Utility.Version` | 版本号解析与比较 |
+| `UtilityAOT.AssetPath` | 资源路径处理，跨平台路径转换 |
+| `UtilityAOT.Path` | 路径规范化、获取相对路径 |
+| `UtilityAOT.Version` | 版本号解析与比较 |
 
 ## 5. 与 Hotfix Framework Core 的关系
 
 | 功能 | AOT Core | Hotfix Framework Core |
 |------|----------|----------------------|
 | 日志 | ✅ `FuLogger` | — |
-| 平台判断 | ✅ `Utility.Application` | — |
-| 文件操作 | ✅ `Utility.File` | — |
-| JSON | ✅ `Utility.Json` | — |
+| 平台判断 | ✅ `UtilityAOT.Application` | — |
+| 文件操作 | ✅ `UtilityAOT.File` | — |
+| JSON | ✅ `UtilityAOT.Json` | — |
 | 模块系统 | — | ✅ `ModuleBase`、`ModuleManager` |
 | 属性绑定 | — | ✅ `BindableProperty` |
 | 数据结构 | — | ✅ `FuLinkedList`、`FuMultiDictionary` 等 |

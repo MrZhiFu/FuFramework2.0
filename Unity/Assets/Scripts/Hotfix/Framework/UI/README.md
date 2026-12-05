@@ -30,7 +30,7 @@ UIModule (UI管理模块)
     ├── m_waitRecycleQueue (待回收界面队列)
     ├── m_winObjPool (界面实例对象池)
     ├── PkgManager (FUI包管理器)
-    └── Blur (背景模糊: UIModule.Blur + BlurCapture)
+    └── Blur (背景模糊: UIModule.Blur + BlurCaptureComp)
 
 GComponent (FairyGUI)
     ↑
@@ -148,8 +148,8 @@ public WinBase GetTop(EUILayer? uiLayer = null)
 public WinBase[] GetAllLoaded()
 
 // 查询界面
-public bool Has<T>() where T : WinBase
 public bool Has(int serialId)
+public bool Has(string winName)
 public bool IsLoading(string winName)
 
 // 界面组管理
@@ -300,8 +300,10 @@ public void Add(WinBase win)
 public void Remove(WinBase win)
 public bool Has(int serialId)
 public bool Has(string winName)
+public bool Has<T>() where T : WinBase
 public WinBase Get(int serialId)
 public WinBase Get(string winName)
+public T Get<T>() where T : WinBase
 public WinBase[] GetAll()
 
 // 刷新界面组状态
@@ -337,7 +339,7 @@ FairyGUI 包管理器，负责 UI 包的加载、缓存和卸载管理。
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | m_loadedPkgDict | Dictionary<string, UIPackage> | 已加载的包 |
-| m_loadingTasks | Dictionary<string, UniTask<UIPackage>> | 正在加载的任务 |
+| m_loadingTasks | Dictionary<string, UniTaskCompletionSource<UIPackage>> | 正在加载的任务 |
 | m_loadingCts | Dictionary<string, CancellationTokenSource> | 取消令牌源 |
 | m_pkgAssetLoaderDict | Dictionary<string, AssetLoadRegister> | 资源加载器 |
 | m_pkgRefCountDict | Dictionary<string, int> | 包引用计数 |
@@ -425,7 +427,7 @@ LoadPkgAsync (公共入口：缓存检查 + 去重 + 任务管理，立即执行
 public static WinObject Create(string winName, WinBase winBase)
 
 // 释放时调用
-protected override void OnRelease()
+protected internal override void OnDispose()
 ```
 
 ### 3.7 自定义组件
@@ -547,14 +549,14 @@ public enum EUITweenType
 
 自 v2.x 起，UI 界面的基本属性（Layer、TweenType、TweenDuration、AdjustNotch、PauseCoveredUI）由 `UIConfig` 配置表驱动，不再通过代码 override。
 
-- **配置表路径**: `Config/Excels/Tables/U-UIConfig-UI配置表.xlsx`
+- **配置表路径**: `Config/Excels/Tables/U-UIConfig-c-UI配置表.xlsx`
 - **查询配置**: 运行时通过 `win.UIConfig` 获取当前 UI 的配置行，各属性自动从配置表读取
-- **新增 UI**: 在 Excel 中添加一行（WinName 为 key），运行 `gen-client-bin.bat` 重新生成代码
+- **新增 UI**: 在 Excel 中添加一行（Name 为 key，值取 WinBase.WinName），运行 `gen-client-bin.bat` 重新生成代码
 - **配置列说明**:
 
 | 列名 | 类型 | 说明 |
 |------|------|------|
-| WinName | string | UI 标识 key，与 WinBase.WinName 对应 |
+| Name | string | UI 标识 key（值取 WinBase.WinName） |
 | Layer | EUILayer | 界面层级（SceneUI=0, MainUI=1500, ...） |
 | TweenType | EUITweenType | 动画类型（None=0, Fade=1, Custom=2） |
 | TweenDuration | float | 动画时长（默认 0.3s） |
@@ -590,7 +592,7 @@ Debug.Log($"Layer={config.Layer}, TweenType={config.TweenType}, Blur={config.Blu
 
 **核心原理：**
 
-- **截屏**：FairyGUI `StageCamera` 的 `clearFlags=Depth`（只清深度保留颜色），其 `OnRenderImage` 的 `source` 即"场景 + UI"完整合成帧；`BlurCapture` 组件在捕获帧将其 Blit 到半分辨率 RT
+- **截屏**：FairyGUI `StageCamera` 的 `clearFlags=Depth`（只清深度保留颜色），其 `OnRenderImage` 的 `source` 即"场景 + UI"完整合成帧；`BlurCaptureComp` 组件在捕获帧将其 Blit 到半分辨率 RT
 - **冻结帧**：采集于界面出现前，不含界面自身 → 无自反馈
 - **Shader**：`UIBlurBackground`（三级星型模糊 + 压暗 + 渐变，BRP 版）。半分辨率下 `_BlurSize=1.6`，`_MaskPower=0.35`，`_BlurProgress` 逐帧驱动
 
@@ -598,13 +600,13 @@ Debug.Log($"Layer={config.Layer}, TweenType={config.TweenType}, Blur={config.Blu
 
 | 组件 | 职责 |
 |------|------|
-| `BlurCapture`（Utility/BlurCapture.cs） | 截屏组件（MonoBehaviour），由 `UIModule.InitBlur` 动态挂载到 StageCamera；默认禁用，非捕获帧零开销 |
+| `BlurCaptureComp`（Utility/BlurCaptureComp.cs） | 截屏组件（MonoBehaviour），由 `UIModule.InitBlur` 动态挂载到 StageCamera；默认禁用，非捕获帧零开销 |
 | `UIModule.Blur`（UIModule.Blur.cs） | 协调器：管理半分辨率 RT、模糊材质、全屏覆盖层、模糊界面层级集合、渐入动画 |
 
 **生命周期：**
 
 ```
-UIModule.OnInit → InitBlur（挂载 BlurCapture + 异步加载 Shader，重建 CancellationBarrier）
+UIModule.OnInit → InitBlur（挂载 BlurCaptureComp + 异步加载 Shader，重建 CancellationBarrier）
 _OpenAsync → OnWinOpeningAsync（捕获冻结）
 CreateFuiWin → OnWinOpened（显示覆盖层 + 渐入）
 Close/CloseNow → OnWinClosed（隐藏/重定位覆盖层）
@@ -676,12 +678,12 @@ public class WinMain : WinBase
         Debug.Log("主界面关闭");
     }
     
-    private void OnStartButtonClick()
+    private void OnStartButtonClick(EventContext ctx)
     {
         Debug.Log("开始游戏按钮点击");
     }
     
-    private void OnSettingButtonClick()
+    private void OnSettingButtonClick(EventContext ctx)
     {
         Debug.Log("设置按钮点击");
         CloseSelf();
@@ -766,7 +768,7 @@ public class AnimatedWin : WinBase
 
 界面的层级不再在代码中 override，改为在 UIConfig 配置表中设置。
 
-在 Excel 配置表（`Config/Excels/Tables/U-UIConfig-UI配置表.xlsx`）中，为每个 UI 设置对应的 Layer 列值：
+在 Excel 配置表（`Config/Excels/Tables/U-UIConfig-c-UI配置表.xlsx`）中，为每个 UI 设置对应的 Layer 列值：
 
 | Layer 列值 | EUILayer 枚举 | 用途 |
 |-----------|--------------|------|
@@ -1056,9 +1058,10 @@ Hotfix.Framework/UI/
 ├── Utility/
 │   ├── SafeAreaHelper.cs          # 安全区辅助工具
 │   ├── GObjectSafeAreaExt.cs      # GObject安全区扩展方法
-│   └── BlurCapture.cs             # 背景模糊截屏组件
+│   └── BlurCaptureComp.cs         # 背景模糊截屏组件
 ├── Fui/
 │   ├── FuiPkgManager.cs           # FUI包管理器
+│   ├── FuiPkgManager.Ref.cs       # FUI包管理器引用计数分部
 │   ├── FuiEventRegister.cs        # FUI事件注册器
 │   └── CustomLoader.cs            # 自定义加载器
 ├── Event/
@@ -1069,7 +1072,7 @@ Hotfix.Framework/UI/
 └── README.md                      # 本文档
 ```
 
-> 注：`EUILayer` / `EUITweenType` 枚举为 Luban 生成代码，位于 `Hotfix.Game.AutoGen.Tables`，不在 UI 模块目录。
+> 注：`EUILayer` / `EUITweenType` 枚举为 Luban 生成代码，命名空间为 `Hotfix.Game.Config`（文件位于 `Game/AutoGen/Tables/Generate/`），不在 UI 模块目录。
 
 ## 6. 依赖模块
 
@@ -1095,7 +1098,7 @@ Hotfix.Framework/UI/
 
 ### 7.2 界面生命周期
 
-完整的 8 个生命周期阶段：
+完整的 10 个生命周期阶段：
 
 1. **OnInit**：初始化，只执行一次
 2. **OnOpen**：打开，每次打开执行
@@ -1105,6 +1108,8 @@ Hotfix.Framework/UI/
 6. **OnBeCover**：被覆盖，被其他界面遮挡时执行
 7. **OnReveal**：恢复显示，从被遮挡恢复时执行
 8. **OnClose**：关闭，界面关闭时执行
+9. **OnRecycle**：回收，界面回收时执行
+10. **OnDispose**：销毁，界面销毁时执行
 
 ### 7.3 对象池管理
 
@@ -1139,7 +1144,7 @@ Hotfix.Framework/UI/
 
 1. **GRoot 移位**：UIModule 初始化时，将 GRoot 移动到安全区起始位置，并缩放到安全区大小
 2. **普通 UI 自动适配**：挂载在 GRoot 下的 UI 自动约束在安全区内，无需额外处理
-3. **全屏 UI 反向偏移**：需要覆盖刘海的界面设置 `AdjustNotch = false`，框架自动通过负偏移让其扩展到 GRoot 之外
+3. **全屏 UI 反向偏移**：需要覆盖刘海的界面在 UIConfig 配置表中把 AdjustNotch 设为 false，框架自动通过负偏移让其扩展到 GRoot 之外
 4. **方向切换检测**：SafeAreaHelper 每帧比对 `Screen.safeArea`，变化时触发回调重新适配
 
 ```
@@ -1172,7 +1177,7 @@ Hotfix.Framework/UI/
 7. **背景模糊 Shader 防剥离**：`UIBlurBackground` 仅运行时经 YooAsset 加载，构建时无材质/场景引用会被 Unity Shader Stripping 裁掉，**必须**加入 `ProjectSettings → Graphics → Always Included Shaders`
 8. **叠加模糊界面的已知限制**：顶层模糊界面关闭后，下层模糊界面背板可能出现"自身被再次模糊"的视觉瑕疵（单 Pass 冻结帧固有限制，叠加属低频场景）
 9. **模糊冻结帧特性**：模糊背景为界面打开前的静态画面，若背后有高频动画（如加载转圈），模糊后该动画静止属正常现象
-10. **模糊性能**：背景模糊有渲染开销（半分辨率 25 次采样/像素），仅弹窗等需要视觉聚焦的界面开启 `Blur`；非捕获帧 `BlurCapture` 禁用，零额外开销
+10. **模糊性能**：背景模糊有渲染开销（半分辨率 25 次采样/像素），仅弹窗等需要视觉聚焦的界面开启 `Blur`；非捕获帧 `BlurCaptureComp` 禁用，零额外开销
 11. **取消与重启**：见 §3.1「可取消异步」——销毁取消在途模糊加载（句柄释放、不写回状态）、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
 
 ## 10. 常见问题

@@ -163,7 +163,7 @@ public class DownloadTask : TaskBase
 
     public void Initialize(int serialId, string url, string savePath, object userData = null)
     {
-        base.Initialize(serialId, "Download", DefaultPriority, userData);
+        base.Initialize(serialId, "Download", DEFAULT_PRIORITY, userData);
         Url = url;
         SavePath = savePath;
         Progress = 0f;
@@ -300,8 +300,6 @@ public enum EStartTaskStatus : byte
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.TaskPool;
-using Hotfix.Framework.ReferencePool;
 
 public class TaskPoolExample : MonoBehaviour
 {
@@ -405,20 +403,19 @@ taskPool.Paused = false;
 
 ```
 TaskPool/
-├── 
-│   ├── TaskPool.cs              # 任务池核心类
-│   ├── TaskBase.cs              # 任务基类
-│   ├── ITaskAgent.cs            # 任务代理接口
-│   ├── TaskInfo.cs              # 任务信息结构体
-│   ├── ETaskStatus.cs            # 任务状态枚举
-│   ├── EStartTaskStatus.cs       # 启动状态枚举
-├── README.md                    # 本文档
+├── TaskPool.cs              # 任务池核心类
+├── TaskPool.Info.cs         # 任务信息查询分部
+├── TaskBase.cs              # 任务基类
+├── ITaskAgent.cs            # 任务代理接口
+├── TaskInfo.cs              # 任务信息结构体
+├── TaskStatus.cs            # 任务状态枚举（ETaskStatus）
+├── StartTaskStatus.cs       # 启动状态枚举（EStartTaskStatus）
+└── README.md                # 本文档
 ```
 
 ## 6. 依赖模块
 
-- **Core**: 提供 FuLinkedList、FuException、FuGuardEx 等工具类
-- **ReferencePoolModule**: 提供引用池管理，用于任务对象的复用
+- **Core**: 提供 FuLinkedList、FuGuardEx、ReferencePool 等工具类（`ReferencePool` 负责任务对象复用）
 
 ## 7. 设计特点
 
@@ -454,5 +451,5 @@ TaskPool/
 1. **线程安全**：TaskPool 设计为单线程使用，需在主线程调用 Update
 2. **代理数量**：合理设置代理数量，过多会占用资源，过少会降低并发度
 3. **任务清理**：完成的任务会自动释放回 ReferencePool，无需手动处理
-4. **暂停机制**：暂停后不会处理新任务，但正在执行的任务会继续直到完成
+4. **暂停机制**：暂停后 `Update` 直接返回，正在执行与等待中的任务整体冻结，恢复后继续
 5. **错误处理**：通过 EStartTaskStatus.UnknownError 标记错误任务，会自动释放

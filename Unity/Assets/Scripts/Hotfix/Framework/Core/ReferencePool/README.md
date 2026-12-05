@@ -32,7 +32,7 @@ ReferencePool (引用池静态基座：纯 C# 静态类，不继承 ModuleBase�
     │   ├── AcquireReferenceCount          # 已获取引用数量
     │   └── ReleaseReferenceCount          # 已释放引用数量
     │
-    └── m_referenceCollectionDict: Dictionary<Type, ReferenceCollection>
+    └── sr_referenceCollectionDict: Dictionary<Type, ReferenceCollection>
         # 类型到引用集合的映射
 
 
@@ -55,7 +55,7 @@ ReferencePoolInfo (结构体)
 │                ReferencePool                          │
 │                    (静态基座)                                 │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │   m_referenceCollectionDict: Dictionary<Type,       │   │
+│  │   sr_referenceCollectionDict: Dictionary<Type,       │   │
 │  │                ReferenceCollection>                 │   │
 │  │                                                       │   │
 │  │  ┌─────────────────┐  ┌─────────────────┐           │   │
@@ -111,7 +111,7 @@ Recycle(reference)
     └── Recycle(reference) (ReferenceCollection)
         │
         ├── lock (m_freeStack)
-        │   ├── if (m_freeStack.Contains(reference))   # 无条件检测，重复释放即抛异常
+        │   ├── if (m_inPoolSet.Contains(reference))   # 无条件检测，重复释放即抛异常
         │   │       throw Exception("重复释放")
         │   ├── reference.Clear()           # 清理对象状态（查重之后）
         │   └── m_freeStack.Push(reference)
@@ -138,14 +138,13 @@ Recycle(reference)
 ### 3.4 生命周期管理
 
 ```
-【模块生命周期】
+【全局清理（非模块生命周期）】
 
-OnDispose()
+ReferencePool.ClearAll()（由 GameDriven.RestartGameAsync 等重启流程显式调用）
     │
-    └── ClearAll()
-        ├── 遍历所有 ReferenceCollection
-        ├── 每个 collection.RemoveAll()
-        └── 清空 m_referenceCollectionDict
+    ├── 遍历所有 ReferenceCollection
+    ├── 每个 collection.RemoveAll()
+    └── 保留 sr_referenceCollectionDict 条目与计数（迟到 Recycle 仍自洽）
 
 
 【引用集合生命周期】
@@ -153,7 +152,7 @@ OnDispose()
 创建 (首次获取某类型引用时)
     │
     ├── new ReferenceCollection(type)
-    └── 添加到 m_referenceCollectionDict
+    └── 添加到 sr_referenceCollectionDict
 
 使用 (Acquire/Recycle)
     │
@@ -315,7 +314,6 @@ public readonly struct ReferencePoolInfo
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.ReferencePool;
 
 /// <summary>
 /// 网络消息类 - 实现 IReference 接口支持引用池
@@ -352,7 +350,6 @@ public class NetworkMessage : IReference
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.ReferencePool;
 using UnityEngine;
 
 public class ReferencePoolExample : MonoBehaviour
@@ -378,7 +375,6 @@ public class ReferencePoolExample : MonoBehaviour
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.ReferencePool;
 using UnityEngine;
 
 public class NetworkMessageSystem : MonoBehaviour
@@ -451,7 +447,6 @@ public class NetworkMessageSystem : MonoBehaviour
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.ReferencePool;
 using UnityEngine;
 
 // 游戏事件基类
@@ -538,7 +533,6 @@ public class EventSystem : MonoBehaviour
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.ReferencePool;
 using UnityEngine;
 
 public class ReferencePoolMonitor : MonoBehaviour
@@ -586,7 +580,6 @@ public class ReferencePoolMonitor : MonoBehaviour
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.ReferencePool;
 using UnityEngine;
 
 /// <summary>
@@ -634,7 +627,7 @@ public class SafeObjectUsage : MonoBehaviour
 
 ```
 ReferencePool/
-├── ReferencePool.cs                     # 引用池管理模块（内部管理 + 生命周期）
+├── ReferencePool.cs                     # 引用池静态基座（集合字典管理 + 全局清理）
 ├── ReferencePool.API.cs                 # 引用池管理模块公共 API
 ├── ReferenceCollection.cs                     # 引用集合（Stack），顶层 internal 类
 ├── IReference.cs                              # 引用接口
@@ -646,16 +639,16 @@ ReferencePool/
 
 | 模块 | 说明 |
 |------|------|
-| Hotfix.Framework.Core | 提供 ModuleBase 基类 |
+| Hotfix.Framework.Core | 同命名空间（静态基座，非模块） |
 
-> 使用引用池前必须先注册 `ReferencePool`（`HotfixLauncher.RegisterBaseModules()` 已保证），通过 `ReferencePool` 访问。
+> `ReferencePool` 为静态基座，无需注册，直接静态调用即可；与模块系统无依赖关系。
 
 ## 8. 最佳实践
 
 ### 8.1 实现 IReference 规范
 
 ```csharp
-using Hotfix.Framework.ReferencePool;
+using Hotfix.Framework.Core;
 
 public class MyReference : IReference
 {
@@ -685,7 +678,6 @@ public class MyReference : IReference
 
 ```csharp
 using Hotfix.Framework.Core;
-using Hotfix.Framework.ReferencePool;
 using UnityEngine;
 
 public class ObjectPoolManager : MonoBehaviour

@@ -11,15 +11,16 @@ paths:
 
 ```
 OnInit → OnUpdate / OnLateUpdate / OnFixedUpdate / OnSecondUpdate → OnDispose
+（另有应用级回调 OnApplicationPause / OnApplicationFocus）
 ```
 
-对应方法：`protected internal virtual void OnInit()`、`OnUpdate(float deltaTime, float unscaledDeltaTime)`、`OnLateUpdate(...)`、`OnFixedUpdate()`、`OnSecondUpdate()`、`OnDispose()`。
+对应方法：`protected internal virtual void OnInit()`、`OnUpdate(float deltaTime, float unscaledDeltaTime)`、`OnLateUpdate(...)`、`OnFixedUpdate()`、`OnSecondUpdate()`、`OnApplicationPause(bool)`、`OnApplicationFocus(bool)`、`OnDispose()`。
 
 ## 注册位置与顺序
 
 全部注册在 `Unity/Assets/Scripts/Hotfix/HotfixLauncher.cs`，分两组：
 
-- `RegisterBaseModules()`——基础模块（Config/Fsm/Procedure/Event/ObjectPool/Mono/Timer/Asset/UI/Storage/Localization）
+- `RegisterBaseModules()`——基础模块（Config/Fsm/Procedure/Event/ObjectPool/Timer/Asset/UI/Storage/Localization）
 - `RegisterFeatureModules()`——功能模块（RedDot/Guide/Model/Scene/Sound/Entity/Download/Web/Network）
 
 **注册顺序不可随意改**：基础模块必须先于依赖它们的功能模块。**依赖只靠注册顺序保证**——新增模块必须评估落在 `RegisterBaseModules` 还是 `RegisterFeatureModules`，以及它与相邻模块的先后关系。
@@ -38,7 +39,7 @@ OnInit → OnUpdate / OnLateUpdate / OnFixedUpdate / OnSecondUpdate → OnDispos
 | `XxxModule.Const.cs` | 常量与静态只读字段收敛（模块常量只放这里，不散落主文件） |
 | `XxxModule.API.cs` | 运行时观察者/便捷 API |
 | `XxxModule.Debug.cs` | Editor 调试（整文件 `#if UNITY_EDITOR` 包裹） |
-| 其他按功能 | 如 `NetworkModule.Reconnect.cs`、`NetworkModule.State.cs` |
+| 其他按功能 | 如 `NetworkModule.Reconnect.cs`、`Fsm.State.cs`、`WebModule.Debug.State.cs` |
 
 单文件超 500 行必须拆。
 

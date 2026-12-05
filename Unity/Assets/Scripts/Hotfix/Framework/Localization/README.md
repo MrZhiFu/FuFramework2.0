@@ -10,9 +10,9 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 - **配置表驱动**：本地化文本存储在 Luban 配置表 `TbLocalization` 中，策划可独立维护
 - **按语种拆分**：产物拆成每语种一个文件（`Bundles/Config/Localization/tblocalization_<语言>.bytes`，文件数随语种清单自动增减），切换语言只加载目标语种，避免全部语种同时驻留内存
 - **英语兜底懒加载**：目标语种译文为空时二段查询英语表（首次 miss 触发异步加载，加载完成后后续查询生效，不阻塞当前调用）
-- **运行时切换**：通过 `Language` 属性动态切换语言，自动广播 `LanguageChangeEventArgs` 事件
+- **运行时切换**：通过 `SetLanguageAsync` 异步切换语言（确保目标语种资源就绪 → 重填表 → 广播 `LanguageChangeEventArgs`）
 - **持久化存储**：语言设置通过 `StorageModule` 持久化保存，下次启动自动恢复
-- **系统语言检测**：`SystemLanguage` 静态属性可获取当前系统语言
+- **系统语言检测**：系统语言取自 `Application.systemLanguage`，由私有 `FromSystemLanguage()` 经配置生成的语言注册表 `LaunchLanguageRegistry.FromSystemLanguage` 映射为 `ELanguage`
 
 ## 3. 核心概念
 
@@ -43,9 +43,9 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 
 命名空间：`Hotfix.Game.Config`（**由 Luban 配置生成，禁止手写**）
 
-定义源：`Config/Excels/__enums__.xlsx` 语言 sheet。当前 7 成员：`Unspecified=0` + 6 语言成员（`ChineseSimplified`、`ChineseTraditional`、`English`、`Japanese`、`Korean`、`Spanish`，value 连续编号）。语种清单的运行时事实源是 AOT 程序集的配置生成类 `LaunchLanguageRegistry`（语种条目/系统语言映射/兜底常量），本枚举与它由同一份数据生成。
+定义源：`Config/Excels/__enums__.xlsx` 语言 sheet。当前 7 成员：`Unspecified=0` + 6 语言成员（`ChineseSimplified=1`、`ChineseTraditional=2`、`English=3`、`Japanese=8`、`Korean=9`、`Spanish=13`，value 非连续编号）。语种清单的运行时事实源是 AOT 程序集的配置生成类 `LaunchLanguageRegistry`（语种条目/系统语言映射/兜底常量），本枚举与它由同一份数据生成。
 
-**扩语言/删语种（纯数据操作，零代码改动）**：枚举 sheet 追加/删除成员（value 顺延）→ `TbLocalization` 加/删语言列 → `TbLanguageDef`（`Config/Excels/Tables/L-LanguageDef-c-语言定义.xlsx`）加/删行（`system_language` 填 Unity 系统语言映射）→ 重跑 `gen-client-bin`。取词为 key+value 直读（拆分产物统一两字段，语言维度消失）；系统语言映射由 `LaunchLanguageRegistry.FromSystemLanguage` 数据驱动；**English 兜底语种不可删除**。语言元数据（显示名/旗帜 icon/分隔符/是否可见）由语言定义表管理。
+**扩语言/删语种（纯数据操作，零代码改动）**：枚举 sheet 追加/删除成员（新增成员取未占用值）→ `TbLocalization` 加/删语言列 → `TbLanguageDef`（`Config/Excels/Tables/L-LanguageDef-c-语言定义.xlsx`）加/删行（`system_language` 填 Unity 系统语言映射）→ 重跑 `gen-client-bin`。取词为 key+value 直读（拆分产物统一两字段，语言维度消失）；系统语言映射由 `LaunchLanguageRegistry.FromSystemLanguage` 数据驱动；**English 兜底语种不可删除**。语言元数据（显示名/旗帜 icon/分隔符/是否可见）由语言定义表管理。
 
 **LanguageDef 字段级变更**：加列零改动（注册表 Entry 为字段包，新列自动进 `Entry.Fields`，取值 `GetField("列名")` 返回原字符串，bool/int 由消费端解析）；删/改必需列（language/name/system_language）生成期报错，其余列缺失无害退化。
 
@@ -59,7 +59,7 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Language` | `ELanguage` | 获取或设置当前语言（设置时会持久化并广播事件） |
+| `Language` | `ELanguage` | 获取当前语言（只读；切换走 `SetLanguageAsync`） |
 
 系统语言映射私有方法 `FromSystemLanguage()`（初始化时无持久化记录时使用）内部委托配置生成的 `LaunchLanguageRegistry.FromSystemLanguage`（AOT 程序集），与 AOT 侧同一事实源；跨程序集返回值按枚举名转换（两份 `ELanguage` 数值一致但类型不同）。
 
@@ -70,7 +70,7 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 string GetL10nText(string key, params object[] args)
 ```
 
-`Language` 属性的 setter 内部会：
+`SetLanguageAsync` 成功（内部 `ApplyLanguageChange`）后会：
 1. 通过 `StorageModule` 持久化语言设置
 2. **同步语言偏好到 PlayerPrefs**（`LaunchLocalization.LANGUAGE_PREF_KEY`，字符串名）——AOT 启动阶段从 PlayerPrefs 读偏好，两源不同步会导致下次启动 AOT 界面语言与本侧不一致（见第 12 节）
 3. 通过 `EventModule` 广播 `LanguageChangeEventArgs` 事件
@@ -86,11 +86,11 @@ string GetL10nText(string key, params object[] args)
 文本查找逻辑：
 1. 从当前语种表按 key 查找配置行（行缺失记错误日志并返回 `[key]` 占位）
 2. 取该行 `Value`（拆分产物每文件只含当前语种，语言维度已消失）；为空（未翻译）时进入**二段查询**：查英语兜底表
-3. 英语兜底表为**懒加载**：首次 miss 触发异步加载（`HotfixLauncher` 注入的 `EnglishTableLoader` 直取英语文件，不走语言路由）；加载未就绪时本次同步返回空串，加载完成后后续查询生效。并发 miss 通过 `UniTaskCompletionSource` 共享同一次加载，失败/取消后允许重试
+3. 英语兜底表为**懒加载**：首次 miss 触发异步加载（`HotfixLauncher` 注入的 `EnglishTableLoader` 直取英语文件，不走语言路由）；加载未就绪时本次同步返回 `[key]` 占位符（不会返回空串），加载完成后后续查询生效。并发 miss 通过 `UniTaskCompletionSource` 共享同一次加载，失败/取消后允许重试
 4. 若有 `args` 参数，使用 `string.Format` 格式化
 5. 当前语种与英语兜底都缺失时返回 `[key]` 占位符
 
-> 英语兜底加载的取消令牌由**注入的加载器内部持有**（`HotfixLauncher.LoadEnglishTableAsync` 使用 `ModuleManager.GetModule<AssetModule>().Token`），即随 AssetModule 生命周期取消；模块自身不持有该链路令牌。
+> 英语兜底加载的取消令牌由 **`LocalizationModule` 传入 `m_barrier.Token`**，注入的加载器（`HotfixLauncher.LoadEnglishTableAsync`）仅透传该令牌、不自持也不读 `AssetModule.Token`，因此随本模块生命周期取消。
 
 ### 4.3 LanguageChangeEventArgs
 
@@ -102,7 +102,7 @@ string GetL10nText(string key, params object[] args)
 
 | 成员 | 类型 | 说明 |
 |------|------|------|
-| `EventId` | `string`（静态只读） | 事件编号：`typeof(LanguageChangeEventArgs).FullName` |
+| `Id` | `string`（继承自 `BaseEventArgs`，只读） | 事件编号：`GetType().FullName` |
 | `ELanguage` | `ELanguage` | 切换后的当前语言 |
 | `OldELanguage` | `ELanguage` | 切换前的旧语言 |
 
@@ -146,14 +146,13 @@ public class LocalizationExample
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Localization;
 
-// 切换到英语
-ModuleManager.GetModule<LocalizationModule>().Language = ELanguage.English;
+// 切换到英语（加载/下载目标语种资源 → 重填表 → 持久化并广播；失败返回 false 并回滚）
+var ok = await ModuleManager.GetModule<LocalizationModule>().SetLanguageAsync(ELanguage.English, token);
 
 // 切换到简体中文
-ModuleManager.GetModule<LocalizationModule>().Language = ELanguage.ChineseSimplified;
+await ModuleManager.GetModule<LocalizationModule>().SetLanguageAsync(ELanguage.ChineseSimplified, token);
 
-// 语言设置会自动持久化，下次启动时恢复
-// 设置时会自动广播 LanguageChangeEventArgs 事件
+// token 由调用方生命周期所有者提供（窗口/模块的 CancellationToken）
 ```
 
 **配置表自动重译**：含 `text` 字段的配置表（如 Achievement/Item）在语言切换时会自动重译——`TableManager`（手写分部 `TableManager.Localization.cs`）订阅 `LanguageChangeEventArgs`，广播前由 `LocalizationModule` 先调 `ReloadLocalizationAsync` 重填本地化表（失败回滚语言），广播后 `RefreshTranslateText` 对全部含 text 字段的表执行全量同步重译。生成层为**条件生成**：无 text 字段的表不生成 `TranslateText` 链（无空转）；重译单次调用是 `TryGetValue + Value 直读`（**无 string.Format**——Format 仅在带 args 的查询时发生，配置表重译不带 args），成本与 text 字段规模线性相关（万行级约 1~2ms，十万行级约 20ms 才有掉帧风险，淹没在切语言本身的 bundle 下载+表重填耗时里）。业务侧取配置表文本是**读时快照**——切语言后已打开的窗口靠监听语言事件重新 SetData 刷新，bean 字段直读的组件在下次读取时自动拿到新译文。
@@ -227,7 +226,7 @@ Localization/
 2. **避免硬编码**：所有用户可见文本都应通过 `GetL10nText` 获取
 3. **缓存文本**：频繁使用的文本可在初始化时缓存，避免重复查询
 4. **语言变更时刷新**：UI 界面应监听 `LanguageChangeEventArgs` 事件，及时刷新文本
-5. **兜底语言**：目标语种译文为空时二段查询英语兜底表（懒加载：首次 miss 触发加载，加载完成后后续查询生效；首次 miss 可能短暂返回空串）
+5. **兜底语言**：目标语种译文为空时二段查询英语兜底表（懒加载：首次 miss 触发加载，加载完成后后续查询生效；首次 miss 若英语表尚未就绪则返回 `[key]` 占位符）
 6. **参数格式化**：需要动态内容的文本使用 `params object[] args` 参数，配置表中使用 `{0}`、`{1}` 等占位符
 
 ## 9. 注意事项
@@ -236,7 +235,7 @@ Localization/
 2. 本地化文本 Key 在配置表中必须唯一
 3. 取不到译文（key 在表中不存在，或目标语种与英语兜底皆为空）时，`GetL10nText` 返回 `[key]` 占位符并输出错误日志
 4. 语言设置存储在本地，卸载游戏后不会丢失
-5. 设置语言为 `ELanguage.Unspecified` 视为非法输入：记错误日志并忽略（`Language` setter 不改语言、`SetLanguageAsync` 返回 false），不抛异常
+5. 设置语言为 `ELanguage.Unspecified` 视为非法输入：记错误日志并忽略（`SetLanguageAsync` 返回 false），不抛异常
 
 ## 10. 扩展：新增多语言资源类型
 
@@ -296,9 +295,9 @@ Localization/
 | 热更期 | StorageModule 文件（键 `Language`，枚举名字符串） | `LocalizationModule.OnInit`（读不到时回落系统语言） |
 
 **同步契约**（违反会导致下次启动 AOT 界面语言与本侧不一致）：
-1. 热更侧切换语言（`LocalizationModule.Language` setter）：写 StorageModule 后**必须同步写 PlayerPrefs**
+1. 热更侧切换语言（`SetLanguageAsync` 成功后的 `ApplyLanguageChange`）：写 StorageModule 后**必须同步写 PlayerPrefs**
 2. `OnInit` 启动收敛：把最终语言回写 PlayerPrefs，修正旧版本漂移
-3. Hotfix 引用 `LaunchLocalization` 用别名 `using LaunchLocalization = AOT.Launch.Localization.LaunchLocalization;`（两份生成的 `ELanguage` 会 CS0104）
+3. Hotfix 引用 AOT 本地化用 `using AOT.Launch.Localization;`，并给热更侧枚举起别名 `using ELanguage = Hotfix.Game.Config.ELanguage;`（两份生成的 `ELanguage` 同名会 CS0104）
 
 ## 13. 多语言表健康检查工具（CleanL10nKeys）
 
@@ -312,7 +311,7 @@ Localization/
 | 4 | FGUI 硬编码文本 | 未绑定 L10n 的静态中文（推动声明式化） |
 | 5 | key 命名规范 | `^[a-z][a-z0-9_]*$` |
 
-**Unity 菜单**（`FuFramework/多语言检查/`）：`生成现存问题报告`(1002) → `打开现存问题报告`(1003) → `清理多语言配置表`(1004，确认对话框后删行)。
+**Unity 菜单**（`FuFramework/多语言检查/`）：`生成现存问题报告`(1010) → `打开现存问题报告`(1011) → `清理多语言配置表`(1012，确认对话框后删行)。
 
 **自引用排除**（检查正确性的关键）：生成的 `L10nKey.cs`/`LaunchL10nKey.cs`（含全部 is_code key 字面量）不作为引用源；配置数据扫描范围为 `Bundles/Config/Data/*.bytes`，本地化拆分产物在 `Bundles/Config/Localization/tblocalization_*.bytes`，天然不在扫描范围内（否则所有 key 永远"被引用"）。
 

@@ -37,7 +37,7 @@ DisposeObjectFilterCallback<T>
 
 【数据结构】
 ObjectInfo (结构体)
-    ├── 属性: Name, Locked, CustomCanDisposeFlag, Priority, LastUseTime, SpawnCount, IsInUse
+    ├── 属性: Name, Target, Locked, CustomCanDisposeFlag, Priority, LastUseTime, SpawnCount, IsInUse
     └── 用途: 对象信息展示（Inspector 面板）
 
 TypeNamePair (Core 模块)
@@ -79,7 +79,7 @@ TypeNamePair (Core 模块)
 注册 (Register)
     │
     ▼
-┌─────────┐     获取 (Get)      ┌─────────┐
+┌─────────┐     获取 (Spawn)    ┌─────────┐
 │  空闲   │ ───────────────────▶ │ 使用中  │
 │ (In Pool)│                     │ (In Use)│
 └─────────┘ ◀─────────────────── └─────────┘
@@ -176,8 +176,8 @@ public sealed partial class ObjectPoolModule : ModuleBase
 
 > 对象池与池内对象**必须命名**：
 > - 对象池：`CreateObjectPool<T>(poolName, ...)` 必须提供非空的 `poolName`，用于区分同类型的多个池
-> - 池内对象：`ObjectBase.Initialize(name, ...)` 必须提供非空的对象名，用于 `Get(name)` 按名获取
-> - 空名在创建/注册时会抛出 `InvalidOperationException`，不允许存在无名池或无名对象
+> - 池内对象：`ObjectBase.Initialize(name, ...)` 必须提供非空的对象名，用于 `Spawn(name)` 按名获取
+> - 空名行为：池名为空时 `CreateObjectPool` 抛 `InvalidOperationException`；对象名为空时 `Initialize` 记录错误并忽略本次初始化（不抛异常）；`Spawn`/`CanSpawn` 传入空名会抛 `InvalidOperationException`
 
 **访问入口：**
 
@@ -245,6 +245,8 @@ public sealed partial class ObjectPool<T> : ObjectPoolBase where T : ObjectBase
     public T Spawn(string name)                     // 获取（生成）对象
     public void Recycle(T obj)                      // 回收对象
     public void Recycle(object target)              // 通过目标对象回收
+    public bool TryRecycle(T obj)                   // 尝试回收对象（找不到目标时不抛异常）
+    public bool TryRecycle(object target)           // 尝试通过目标对象回收
     public bool CanSpawn(string name)               // 检查指定名称对象是否可获取
 
     // 销毁控制
@@ -307,7 +309,7 @@ public abstract class ObjectBase : IReference
     public object Target { get; private set; }     // 目标真实对象（如 GameObject）
     public bool Locked { get; set; }               // 是否被加锁
     public int Priority { get; set; }              // 优先级
-    public double LastUseTime { get; internal set; }  // 最后使用时间（单调时钟秒数 Time.unscaledTimeAsDouble）
+    public double LastUseTime { get; private set; }  // 最后使用时间（单调时钟秒数 Time.unscaledTimeAsDouble）
     public virtual bool CustomCanDisposeFlag => true;   // 自定义销毁标记
     public int SpawnCount { get; private set; }       // 获取计数（引用计数）
     public bool IsInUse => SpawnCount > 0;            // 是否正在使用
@@ -368,7 +370,6 @@ public delegate List<T> DisposeObjectFilterCallback<T>(
 ```csharp
 using Hotfix.Framework.Core;
 using Hotfix.Framework.ObjectPool;
-using Hotfix.Framework.ReferencePool;
 using UnityEngine;
 
 // 定义子弹对象类
@@ -396,7 +397,7 @@ public class BulletObject : ObjectBase
     /// <summary>
     /// 对象被获取时的回调
     /// </summary>
-    protected internal override void OnSpawn()
+    protected override void OnSpawn()
     {
         base.OnSpawn();
         if (Target is GameObject gameObject)
@@ -411,7 +412,7 @@ public class BulletObject : ObjectBase
     /// <summary>
     /// 对象被回收时的回调
     /// </summary>
-    protected internal override void OnRecycle()
+    protected override void OnRecycle()
     {
         base.OnRecycle();
         if (Target is GameObject gameObject)
@@ -575,7 +576,7 @@ DisposeObjectFilterCallback<BulletObject> customFilter = (candidates, count, exp
 };
 
 // 使用自定义策略销毁对象
-m_bulletPool.Dispose(customFilter);
+m_bulletPool.Dispose(m_bulletPool.CanDisposeCount, customFilter);
 ```
 
 ### 5.5 对象池监控和管理
@@ -622,7 +623,8 @@ ObjectPool/
 ├── Pool/
 │   ├── ObjectPool.cs                       # 泛型对象池定义（字段/属性/构造/生命周期）
 │   ├── ObjectPool.Manage.cs                # 对象存取与管理
-│   └── ObjectPool.Dispose.cs               # 对象销毁与筛选
+│   ├── ObjectPool.Dispose.cs               # 对象销毁与筛选
+│   └── ObjectPool.Select.cs                # 销毁顺序比较与最大堆部分选择
 ├── ObjectPoolModule.cs                     # 对象池管理模块（生命周期、低内存、内部方法）
 ├── ObjectPoolModule.Const.cs               # 对象池管理模块常量分部（创建池默认参数，单一事实源）
 ├── ObjectPoolModule.API.cs                 # 对象池管理模块公共 API（创建/查询/销毁）
@@ -633,8 +635,8 @@ ObjectPool/
 
 | 模块                        | 说明                                               |
 | ------------------------- | ------------------------------------------------ |
-| Hotfix.Framework.Core          | 提供 ModuleBase 基类、TypeNamePair、FuLogger |
-| Hotfix.Framework.ReferencePool | 提供 IReference 接口，通过 `ReferencePool` 访问引用池 |
+| Hotfix.Framework.Core          | 提供 ModuleBase 基类、TypeNamePair、IReference 接口与 `ReferencePool`（Core/ReferencePool/） |
+| AOT.Framework.Core.Log         | 提供 FuLogger |
 
 > 使用对象池前必须先注册 `ObjectPoolModule`（`HotfixLauncher.RegisterBaseModules()` 已保证），通过 `ModuleManager.GetModule<ObjectPoolModule>()` 访问。
 
@@ -662,13 +664,13 @@ public override void Clear()
 }
 
 // 3. 在 OnSpawn/OnRecycle 中控制 GameObject 显隐
-protected internal override void OnSpawn()
+protected override void OnSpawn()
 {
     base.OnSpawn();
     (Target as GameObject)?.SetActive(true);
 }
 
-protected internal override void OnRecycle()
+protected override void OnRecycle()
 {
     base.OnRecycle();
     (Target as GameObject)?.SetActive(false);
@@ -764,7 +766,7 @@ public static class GameObjectPool
 var msg = ReferencePool.Acquire<NetworkMessage>();
 ReferencePool.Recycle(msg);
 
-// 对象池：Register 注册、Get 获取（池空返回 null）、Recycle 回收
+// 对象池：Register 注册、Spawn 获取（池空返回 null）、Recycle 回收
 pool.Register(obj, true);
 var obj = pool.Spawn("EntityName");
 pool.Recycle(obj);

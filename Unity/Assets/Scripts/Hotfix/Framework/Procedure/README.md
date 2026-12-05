@@ -6,7 +6,7 @@ FuFramework Procedure 模块是游戏框架的流程管理系统，基于有限�
 
 ## 2. 核心特性
 
-- **基于 FSM**：继承自有限状态机模块，提供成熟的状态管理能力
+- **基于 FSM**：内部持有 `FsmModule` 引用，通过 `Fsm` 实例驱动流程（`ProcedureModule : ModuleBase`），提供成熟的状态管理能力
 - **流程管理**：统一管理游戏各个阶段的流程转换
 - **生命周期**：完整的流程生命周期管理（初始化、进入、更新、离开、销毁）
 - **编辑器优先级**：支持流程优先级设置（仅在 Editor 下生效，用于 Inspector 展示排序）
@@ -210,6 +210,7 @@ public abstract class ProcedureBase : FsmStateBase
 ### 5.1 定义自定义流程类
 
 ```csharp
+using AOT.Framework.Core.Log;
 using Hotfix.Framework.Procedure;
 using Hotfix.Framework.FSM;
 using Hotfix.Framework.Core;
@@ -462,9 +463,8 @@ if (m_procedureModule.HasProcedure<BattleProcedure>())
 
 ```text
 Procedure/
-├── Runtime/
-│   ├── ProcedureModule.cs                           # 流程管理模块
-│   ├── ProcedureBase.cs                             # 流程基类
+├── ProcedureBase.cs                                 # 流程基类（继承 FsmStateBase）
+├── ProcedureModule.cs                               # 流程管理模块
 └── README.md                                        # 本文档
 ```
 
@@ -473,7 +473,8 @@ Procedure/
 ## 8. 依赖
 
 - **Unity**: 2021.3 LTS 或更高版本
-- **Hotfix.Framework.Core**: 框架核心模块（ModuleBase、ModuleManager、FuLogger）
+- **Hotfix.Framework.Core**: 框架核心模块（ModuleBase、ModuleManager）
+- **AOT.Framework.Core.Log**: 日志层（FuLogger）
 - **Hotfix.Framework.FSM**: 有限状态机模块（FsmModule、Fsm、FsmStateBase）
 
 ---

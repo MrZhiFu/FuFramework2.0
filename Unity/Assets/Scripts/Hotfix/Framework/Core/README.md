@@ -26,6 +26,7 @@ Unity 引擎帧回调
 │    m_OnUpdate / m_OnLateUpdate                │
 │    m_OnFixedUpdate / m_OnPerSecondUpdate      │
 │    m_DisposeModules                           │
+│    m_OnApplicationPause / m_OnApplicationFocus│
 └───────────────┬──────────────────────────────┘
                 │ 启动完成后由 HotfixLauncher.HookGameDriven 挂接
                 ▼
@@ -41,7 +42,7 @@ Unity 引擎帧回调
 
 要点：
 
-- **模块不自己起 MonoBehaviour、不写 Update**。帧回调统一经 `GameDriven` 委托进入 `ModuleManager`，再由 `ModuleManager` 分发到各模块。
+- **模块不自己起 MonoBehaviour、不写 Update**。帧回调统一经 `GameDriven` 委托进入 `ModuleManager`，再由 `ModuleManager` 分发到各模块；应用暂停/焦点回调（`OnApplicationPause` / `OnApplicationFocus`）同样经这条链路转发。
 - `GameDriven : MonoSingleton<GameDriven>`，首次访问 `GameDriven.Instance` 时自动创建 `DontDestroyOnLoad` 的 GameObject。实际创建点是热更侧 `HotfixLauncher.HookGameDriven()`。
 - **AOT / Hotfix 边界**：AOT 的 `LaunchProcess` 反射查找 `Hotfix.HotfixLauncher.MainAsync` 并调用；AOT 绝不直接引用 `GameDriven` 或任何 `Hotfix` 类型。`GameDriven` 属于 `Hotfix` 程序集。
 
@@ -65,6 +66,10 @@ public abstract class ModuleBase
 
     protected internal virtual void OnSecondUpdate() { }
 
+    protected internal virtual void OnApplicationPause(bool pauseStatus) { }
+
+    protected internal virtual void OnApplicationFocus(bool focusStatus) { }
+
     protected internal virtual void OnDispose() { }
 }
 ```
@@ -77,6 +82,8 @@ public abstract class ModuleBase
 | `OnLateUpdate(...)` | `ModuleManager.LateUpdate` | 同上 |
 | `OnFixedUpdate()` | `ModuleManager.FixedUpdate` | 固定帧 |
 | `OnSecondUpdate()` | `ModuleManager.PerSecondUpdate` | 无缩放时间累计器 |
+| `OnApplicationPause(bool)` | `ModuleManager.OnApplicationPause` | Unity 应用暂停/恢复回调 |
+| `OnApplicationFocus(bool)` | `ModuleManager.OnApplicationFocus` | Unity 应用焦点回调 |
 | `OnDispose()` | `ModuleManager.Dispose` | — |
 
 > 命名注意：模块方法是 **`OnSecondUpdate`**，管理器的驱动方法是 **`PerSecondUpdate`**，`GameDriven` 的委托字段是 **`m_OnPerSecondUpdate`**。三者不同名，勿混用。
@@ -136,7 +143,7 @@ public static async UniTask CancelAllAsync();
 
 1. `HookGameDriven()`——把 `ModuleManager` 方法挂到 `GameDriven` 委托。
 2. `RegisterBaseModules()`——基础模块（不依赖配置数据）：
-   `Config → Fsm → Procedure → Event → ObjectPool → Mono → Timer → Asset → UI → Storage → Localization`
+   `Config → Fsm → Procedure → Event → ObjectPool → Timer → Asset → UI → Storage → Localization`
 3. `InitDependenciesAsync(launchView)`——加载配置表与公共 UI 资源、注入多语言取词委托。
 4. `RegisterFeatureModules()`——功能模块（可能依赖配置数据）：
    `RedDot → Guide → Model → Scene → Sound → Entity → Download → Web → Network`
@@ -321,7 +328,7 @@ public sealed class MyModule : ModuleBase
 | 类 | 说明 |
 |---|---|
 | `FuBidirectionalDictionary<T1, T2>` | 双向字典，支持键值互查 |
-| `FuLinkedList<T>` / `FuLinkedListRange<T>` | 带节点缓存队列的优化链表，减少 GC |
+| `FuLinkedList<T>` / `FuLinkedListRange<T>` | `FuLinkedList<T>` 为带节点缓存的优化链表；`FuLinkedListRange<T>` 为 readonly struct 链表区间视图（`IEnumerable<T>`） |
 | `FuLRUCache<TKey, TValue>` | 泛型 LRU 缓存，容量满自动淘汰最少使用项 |
 | `FuMultiDictionary<TKey, TValue>` | 多值字典，一键对应多个值 |
 | `TypeNamePair` | 类型 + 名称的组合值结构体 |
@@ -355,7 +362,7 @@ public sealed class MyModule : ModuleBase
 | `Singleton<T>` | 纯 C# 单例基类（`Instance => s_instance ??= new T()`） |
 | `MonoSingleton<T>` | MonoBehaviour 单例基类，首次访问 `Instance` 自动创建并 `DontDestroyOnLoad` |
 | `BindableProperty<T>` | 可绑定属性，值变化自动回调 |
-| `FuSerializer` | 序列化器基类，支持版本化序列化/反序列化回调 |
+| `FuSerializer<T>` | 序列化器基类（泛型），支持版本化序列化/反序列化回调 |
 | `ReferencePool` | 引用池（`Acquire<T>()` / `Recycle()` / `ClearAll()`） |
 | `TaskPool<T>` | 任务池，基于 `Update` 轮询调度任务代理（下载、资源加载、Web 请求等） |
 

@@ -10,8 +10,6 @@ FuFramework Web 模块是游戏框架的 HTTP 请求管理系统，基于 `Unity
 - **请求队列**：内置请求队列，支持并发控制（`MaxConnectionPerServer`）
 - **异步支持**：基于 `UniTask<T>`（`UniTaskCompletionSource<T>`）的 async/await 异步请求
 - **可取消异步**：实现 `ICancelAsync`（`Token` + `CancelAsync`），模块销毁时在途请求随之中止，新请求被拒绝
-- **JSON 结果封装**：统一的 `HttpJsonResult` 响应结构（Code/Message/Data — PascalCase）
-- **泛型结果解析**：`HttpJsonResultData<T>` 封装解析结果，`IsSuccess` 为独立属性
 - **Pb 序列化**：使用 `application/x-protobuf` content type，内置消息路由
 - **跨平台**：自动适配 WebGL 和非 WebGL 平台
 
@@ -97,7 +95,7 @@ UniTask<WebBufferResult> PostToBytesAsync(string url, Dictionary<string, object>
 
 ```csharp
 // 发送 Pb POST 请求，返回强类型消息
-UniTask<T> PostAsync<T>(string url, MessageObject message, CancellationToken token) where T : MessageObject, IResponseMessage
+UniTask<T> PostAsync<T>(string url, MessageObject msgObj, CancellationToken token) where T : MessageObject, IResponseMessage
 ```
 
 > **`CancellationToken` 必传（无默认值）**：所有请求方法要求调用方提供取消令牌——窗口等生命周期所有者传 `Token`，模块内部传模块自身 `m_barrier.Token`。
@@ -132,65 +130,9 @@ POST 请求的 `Form` 类型为 `Dictionary<string, object>`。`OnUpdate` 经 `U
 
 ### 4.4 WebPbData
 
-Pb 请求数据类，继承 `WebDataBase`。使用 `application/x-protobuf` content type，内部 `SendData` 为 `byte[]`。实现完成写回协议：`Complete` 提取字节数组为 `WebBufferResult` 写回任务完成源。`OnUpdate` 经 `UpdatePbReq` 出队后由 `SendPbReq` 构建并发送，完成回调同样经共享骨架 `SendRequest` 写回。
+Pb 请求数据类，继承 `WebDataBase`。使用 `application/x-protobuf` content type，内部公有只读字段 `m_SendData` 为 `byte[]`。实现完成写回协议：`Complete` 提取字节数组为 `WebBufferResult` 写回任务完成源。`OnUpdate` 经 `UpdatePbReq` 出队后由 `SendPbReq` 构建并发送，完成回调同样经共享骨架 `SendRequest` 写回。
 
-### 4.5 HttpJsonResult
-
-HTTP JSON 消息响应结构，用于反序列化服务器返回的原始 JSON。
-
-命名空间：`Hotfix.Framework.Web`
-
-```csharp
-public sealed class HttpJsonResult
-{
-    // JSON 属性名 "code"，PascalCase 为 Code
-    public int Code { get; set; }
-
-    // JSON 属性名 "message"，PascalCase 为 Message
-    public string Message { get; set; }
-
-    // JSON 属性名 "data"，PascalCase 为 Data（JSON 字符串）
-    public string Data { get; set; }
-}
-```
-
-### 4.6 HttpJsonResultData\<T\>
-
-解析后的泛型结果类。
-
-命名空间：`Hotfix.Framework.Web`
-
-```csharp
-public sealed class HttpJsonResultData<T>
-{
-    // 是否成功（独立属性，由 Helper 解析时设置）
-    public bool IsSuccess { get; set; }
-
-    // 响应码（0 表示成功）
-    public int Code { get; set; }
-
-    // 反序列化后的数据对象
-    public T Data { get; set; }
-}
-```
-
-注意：`HttpJsonResultData<T>` 没有 `Message` 属性。错误信息可通过 `Code` 判断。
-
-### 4.7 HttpJsonResultHelper
-
-JSON 结果解析辅助类，提供扩展方法将 JSON 字符串转换为 `HttpJsonResultData<T>`。
-
-```csharp
-// 扩展方法：将 JSON 字符串解析为泛型结果
-HttpJsonResultData<T> ToHttpJsonResultData<T>(this string jsonResult) where T : class, new()
-```
-
-解析逻辑：
-1. 反序列化为 `HttpJsonResult`
-2. 若 `Code != 0`：`IsSuccess = false`，设置 `Code`
-3. 若 `Code == 0`：`IsSuccess = true`，反序列化 `Data` 字段为 `T`
-
-### 4.8 WebBufferResult
+### 4.5 WebBufferResult
 
 字节数组结果封装类。
 
@@ -207,7 +149,7 @@ public sealed class WebBufferResult
 }
 ```
 
-### 4.9 WebStringResult
+### 4.6 WebStringResult
 
 字符串结果封装类。
 
@@ -265,26 +207,10 @@ public class WebExample
 
         return result.Result;
     }
-
-    // 带请求头
-    public async UniTask<string> FetchWithHeader()
-    {
-        var header = new Dictionary<string, string>
-        {
-            { "Authorization", "Bearer xxx-token" }
-        };
-
-        var result = await ModuleManager.GetModule<WebModule>().GetToStringAsync(
-            "https://api.example.com/server/info",
-            null,      // 无 queryString
-            header,
-            token
-        );
-
-        return result.Result;
-    }
 }
 ```
+
+> **公共 API 不暴露自定义请求头**：`GetToStringAsync` 仅提供 `(url, token, userData)` 与 `(url, queryString, token, userData)` 两种重载，请求头由模块内部统一管理，调用方无法追加自定义 Header。
 
 ### 5.2 POST JSON 请求
 
@@ -321,6 +247,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Web;
+using Newtonsoft.Json;
 
 // 定义响应数据类
 public class LoginResponse
@@ -338,24 +265,14 @@ public async UniTask<LoginResponse> LoginAndParse()
         { "password", "123456" }
     };
 
-    // 1. 获取原始 JSON 字符串
     var stringResult = await ModuleManager.GetModule<WebModule>().PostToStringAsync(
         "https://api.example.com/auth/login",
         formData,
         token
     );
 
-    // 2. 通过扩展方法解析为强类型结果
-    var jsonData = stringResult.Result.ToHttpJsonResultData<LoginResponse>();
-
-    if (jsonData.IsSuccess)
-    {
-        return jsonData.Data; // LoginResponse 对象
-    }
-    else
-    {
-        throw new System.Exception($"请求失败，错误码: {jsonData.Code}");
-    }
+    // 自行反序列化；服务端错误信封契约见 rules/framework/network-protocol.md
+    return JsonConvert.DeserializeObject<LoginResponse>(stringResult.Result);
 }
 ```
 
@@ -423,7 +340,7 @@ public async UniTask SendPbRequest()
     try
     {
         // PostAsync<T> 负责序列化、发送、接收、反序列化全过程。
-        // 协议失败（响应消息头解析失败/Id 无效/类型不匹配/反序列化失败）抛 InvalidOperationException，
+        // 协议失败（响应为 HTTP 200 + JSON 错误信封 code/message、响应消息头解析失败/Id 无效/类型不匹配/反序列化失败）抛 InvalidOperationException，
         // 网络/超时抛对应异常，调用方取消抛 OperationCanceledException——均需 try-catch 或交由上层统一处理。
         MyResponseMessage response = await ModuleManager.GetModule<WebModule>().PostAsync<MyResponseMessage>(
             "https://api.example.com/proto/endpoint",
@@ -477,6 +394,14 @@ Web/
 ├── WebModule.API.cs                # Web 管理模块公共 API（GET/POST 字符串/字节/Pb）
 ├── WebModule.Json.cs               # JSON 请求处理（出队/构建/发送，partial）
 ├── WebModule.Pb.cs                 # Pb 请求处理（出队/构建/发送，partial）
+├── WebModule.Debug.State.cs        # Editor 调试埋点与调试查询接口（整文件 #if UNITY_EDITOR）
+├── WebModule.Debug.Manual.cs       # Editor 调试手动测试请求（整文件 #if UNITY_EDITOR）
+├── Debug/                          # 调试数据结构（整文件 #if UNITY_EDITOR）
+│   ├── EWebRequestState.cs         # 请求实时状态枚举
+│   ├── EWebRequestResult.cs        # 请求终结结果枚举
+│   ├── WebLiveRequestInfo.cs       # 实时请求信息
+│   ├── WebLogEntry.cs              # 最近请求记录条目
+│   └── WebModuleDebugInfo.cs       # 模块调试信息快照
 ├── Data/                           # 请求数据类
 │   ├── Base/                       # 请求数据基类
 │   │   ├── WebDataBase.cs          # Web 请求数据基类（基本信息 + 完成写回协议）
@@ -485,7 +410,6 @@ Web/
 │   ├── WebJsonBytesData.cs         # 字节数组结果 JSON 请求数据
 │   └── WebPbData.cs                # Pb 请求数据
 ├── Result/                         # 请求结果类
-│   ├── HttpJsonResultHelper.cs     # HTTP JSON 结果结构（HttpJsonResult/HttpJsonResultData）与解析扩展
 │   ├── WebBufferResult.cs          # 字节数组结果封装
 │   └── WebStringResult.cs          # 字符串结果封装
 └── README.md                       # 本文档
@@ -505,7 +429,7 @@ Web/
 1. **错误处理**：使用 try-catch 捕获 `UniTask` 中抛出的异常（超时、网络错误等）
 2. **超时设置**：根据请求类型设置合理的超时时间，通过 `Timeout` 属性配置
 3. **并发控制**：合理配置 `MaxConnectionPerServer`，避免服务器压力过大
-4. **强类型解析**：使用 `ToHttpJsonResultData<T>()` 扩展方法将 JSON 字符串解析为强类型对象
+4. **强类型解析**：字符串结果用 `Newtonsoft.Json` 自行反序列化（不再提供内置 JSON 结果封装）
 5. **序列化选择**：大数据量传输使用 Pb 格式（`PostAsync<T>`），减少带宽和解析开销
 6. **UserData 追踪**：利用 `userData` 参数传递请求上下文，方便在回调中识别请求来源
 
@@ -513,13 +437,10 @@ Web/
 
 1. 所有请求方法返回 `UniTask<T>`（基于 `UniTaskCompletionSource<T>`）且 **`CancellationToken` 参数必传**（无默认值）；队列处理为 fire-and-forget（发起即返回，结果经完成回调写回 TCS），调用方应 `await` 或处理异常
 2. POST 方法的 body 参数类型为 `Dictionary<string, object>`（序列化为 JSON 发送），非原始字符串
-3. `HttpJsonResult` 的属性使用 PascalCase（`Code`、`Message`、`Data`），JSON 序列化时映射为小写
-4. `HttpJsonResultData<T>` 的 `IsSuccess` 是独立属性（setter 为 public），由 `HttpJsonResultHelper` 设置
-5. `HttpJsonResultData<T>` 没有 `Message` 属性，错误时通过 `Code` 判断
-6. `WebBufferResult` / `WebStringResult` 使用 `Result` 属性（非 `Data`）
-7. 全平台统一使用 `UnityWebRequest`；请求结束在完成回调中调用 `Dispose` 释放原生资源（官方强制，成败皆需）
-8. GET 请求的 `queryString` 参数会通过 `NormalizeURL` 自动拼接到 URL 上
-9. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途请求、新请求被拒绝、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
-10. **超时契约**：`UnityWebRequest` 超时（`ConnectionError` + error 文本含 "timeout"）统一抛 `TimeoutException`（与旧 `HttpWebRequest` 行为一致），其余请求失败抛通用 `Exception`；超时粒度为整秒
-11. **`PostAsync<T>` 协议契约**：`PostAsync<T>` 不做静默失败——响应消息头解析失败（`MessageHttpObject` 为空/Id 无效）、响应类型与 `T` 不匹配、反序列化失败时均抛 `InvalidOperationException`（含 URL 与期望/实际类型），返回的 `T` 恒非 null；调用方应 try-catch 或交由上层统一处理
+3. `WebBufferResult` / `WebStringResult` 使用 `Result` 属性（非 `Data`）
+4. 全平台统一使用 `UnityWebRequest`；请求结束在完成回调中调用 `Dispose` 释放原生资源（官方强制，成败皆需）
+5. GET 请求的 `queryString` 参数会通过 `NormalizeURL` 自动拼接到 URL 上
+6. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途请求、新请求被拒绝、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
+7. **超时契约**：`UnityWebRequest` 超时（`ConnectionError` + error 文本含 "timeout"）统一抛 `TimeoutException`（与旧 `HttpWebRequest` 行为一致），其余请求失败抛通用 `Exception`；超时粒度为整秒
+8. **`PostAsync<T>` 协议契约**：`PostAsync<T>` 不做静默失败——HTTP 200 + JSON 错误信封（正文为 JSON 对象且含 `code` 或 `message` 字段）、响应消息头解析失败（`MessageHttpObject` 为空/Id 无效）、响应类型与 `T` 不匹配、反序列化失败时均抛 `InvalidOperationException`（含 URL 与期望/实际类型），返回的 `T` 恒非 null；调用方应 try-catch 或交由上层统一处理
 12. **调用方取消令牌（必传）**：请求方法要求传入调用方 `CancellationToken`——窗口等生命周期所有者传 `WinBase.Token`，模块内部传模块自身 `m_barrier.Token`；调用方取消（如界面关闭）时在途请求抛 `OperationCanceledException`（与模块 `OnDispose` 取消同语义）

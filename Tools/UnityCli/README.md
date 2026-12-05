@@ -59,7 +59,7 @@ Unity/Packages/com.akiojin.unity-cli-bridge/
    Tools/UnityCli/unity-cli.exe tool list | wc -l    # 应比纯上游多 2 个（当前 156）
    ```
 
-> `Tests/` 目录已从嵌入包中删除：上游的测试程序集会被当普通代码编译，往 `tool list` 里塞 4 个假的 `test_*` 工具。
+> `Editor/Tests/` 下的上游测试源码**仍保留在嵌入包中**（3 个 NUnit 测试文件），但**未接入测试编译**：该目录没有独立 `.asmdef`，`Editor/UnityCliBridge.Editor.asmdef` 也未引用 NUnit，因此不会成为可运行的测试程序集，也不会向 `tool list` 注入 `test_*` 工具。
 
 > 本机 GitHub release 下载常因网络中断失败，用 `curl -L -C -` 断点续传补救。
 

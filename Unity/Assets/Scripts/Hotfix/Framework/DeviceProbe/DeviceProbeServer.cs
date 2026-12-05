@@ -73,9 +73,8 @@ namespace Hotfix.Framework.DeviceProbe
 
 			s_issuer = new CancellationTokenIssuer();
 			s_started = true;
-			// 退出 Play 模式 / 退出游戏时释放监听端口，否则静态 TcpListener 会一直占着 6500：
-			// 本项目关闭了 Domain Reload，静态对象跨 Play 会话存活，端口不释放会让
-			// `adb forward tcp:6500` 报「每个套接字地址只允许使用一次 (10048)」。
+			// 退出 Play 模式 / 退出游戏时释放监听端口，避免静态 TcpListener 未关闭时端口被占用；
+			// 否则下次启动或 `adb forward tcp:6500` 可能报「每个套接字地址只允许使用一次 (10048)」。
 			Application.quitting += Stop;
 			FuLogger.LogInfo($"真机探针服务已启动：127.0.0.1:{LISTEN_PORT}");
 			AcceptLoopAsync(s_issuer.Token).Forget();

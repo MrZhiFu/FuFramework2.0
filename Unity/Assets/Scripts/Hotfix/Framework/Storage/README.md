@@ -21,11 +21,11 @@ FuFramework Storage 模块是游戏框架的本地数据持久化系统，提供
 ┌─────────────────────────────────────────────────────────────┐
 │                     StorageModule                            │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  m_storageHelperDict (Dictionary<string, StorageHelper>)│  │
+│  │  m_helpers (Dictionary<string, StorageHelper>)          │  │
 │  │  - 按名称管理所有存储实例                             │   │
 │  └─────────────────────────────────────────────────────┘   │
 │  ┌─────────────────────────────────────────────────────┐   │
-│  │  DataRootDir = "GameData"                           │   │
+│  │  DIR_ROOT = "GameData"                              │   │
 │  │  - 数据存储根目录（Application.persistentDataPath 下）│   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
@@ -50,7 +50,7 @@ FuFramework Storage 模块是游戏框架的本地数据持久化系统，提供
 ### 3.2 数据序列化格式
 
 ```
-| GMD (3 bytes) | 键值对数量 (int) | Key1 | Value1 | Key2 | Value2 | ... |
+| GMD (3 bytes) | 版本号 (1 byte) | 键值对数量 (7-bit 变长 int) | Key1 | Value1 | Key2 | Value2 | ... |
 ```
 
 ## 4. 核心类说明
@@ -63,8 +63,8 @@ FuFramework Storage 模块是游戏框架的本地数据持久化系统，提供
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Count` | `int` | 存储数据项数量 |
-| `DirRoot` | `string` | 数据根目录（常量 "GameData"） |
+| `Count` | `int` | 存储文件（`StorageHelper`）数量 |
+| `DIR_ROOT` | `const string` | 数据根目录名（"GameData"） |
 
 **核心方法：**
 
@@ -101,7 +101,7 @@ void RemoveAllData()
 
 // 持久化
 bool Save(string fileName = DefaultFileName)
-bool SaveAll()
+void SaveAll()
 bool Load(string fileName = DefaultFileName)
 void LoadAll()
 ```
@@ -236,12 +236,13 @@ m_storageModule.SaveAll();
 
 ```text
 Storage/
-├── Runtime/
-│   ├── StorageModule.cs           # 存储管理模块
-│   ├── StorageModule.Const.cs     # 存储管理模块常量分部（路径/默认文件名，单一事实源）
-│   ├── StorageHelper.cs           # 存储辅助器
-│   ├── Data.cs                    # 数据容器 (SortedDictionary)
-│   ├── DataSerializer.cs          # 数据序列化器 (GMD 头)
+├── StorageModule.cs               # 存储管理模块（生命周期与内部实现）
+├── StorageModule.API.cs           # 存储管理模块公共 API（分部）
+├── StorageModule.Const.cs         # 存储管理模块常量分部（路径/默认文件名，单一事实源）
+├── StorageHelper.cs               # 存储辅助器
+├── StorageHelper.Save.cs          # 存储辅助器保存分部（序列化落盘与原子写替换）
+├── Data.cs                        # 数据容器 (SortedDictionary)
+├── DataSerializer.cs              # 数据序列化器 (GMD 头)
 └── README.md                      # 本文档
 ```
 

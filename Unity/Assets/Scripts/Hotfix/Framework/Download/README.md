@@ -9,7 +9,7 @@ FuFramework Download 模块是游戏框架的下载管理系统，基于任务�
 - **任务池调度**：基于 `TaskPool` 的任务调度机制，支持并发下载和优先级控制
 - **断点续传**：通过 `DownloadHandler` 支持 HTTP Range 请求，实现断点续传
 - **速度监控**：`DownloadCounter` 通过链表节点实时计算下载速度
-- **超时控制**：`DownloadTask` 支持可配置的超时时间
+- **超时控制**：下载超时为模块常量（固定 30 秒），不可按任务调整
 - **异步支持**：基于 `UniTask` 的 async/await 异步模式
 - **丰富事件**：覆盖下载开始、进度更新、成功、失败全流程事件
 
@@ -96,10 +96,9 @@ int RemoveAllDownloads()
 | `Status` | 下载任务状态（`EDownloadTaskStatus`：Todo/Doing/Done/Error） |
 | `DownloadedFullPath` | 下载后存放全路径 |
 | `DownloadUri` | 远程下载地址 |
-| `FlushSize` | 缓冲区写入磁盘的临界大小（字节） |
-| `Timeout` | 超时时间（秒） |
 
 > `SerialId`/`Tag`/`Priority`/`UserData`/`Description` 等继承自 `TaskBase`。
+> 写盘临界（`DownloadModule.FLUSH_SIZE_BYTES` = 1 MiB）与超时（`DownloadModule.TIMEOUT_SECONDS` = 30f）为模块常量，代理处直取，不在任务上配置。
 
 ### 4.4 DownloadCounter
 
@@ -254,9 +253,9 @@ Download/
 ## 7. 依赖
 
 - **Hotfix.Framework.Core**：提供 ModuleBase、ModuleManager 等基础能力
-- **Hotfix.Framework.TaskPool**：任务池（TaskPool/TaskBase/ITaskAgent），负责 DownloadTask 调度与 DownloadAgent 管理
+- **Hotfix.Framework.Core（TaskPool）**：任务池（`Core/TaskPool/` 下的 TaskPool/TaskBase/ITaskAgent），负责 DownloadTask 调度与 DownloadAgent 管理
 - **Hotfix.Framework.Event**：事件系统
-- **Hotfix.Framework.ReferencePool**：引用池
+- **Hotfix.Framework.Core（ReferencePool）**：引用池（与上条同程序集）
 - **UnityEngine.Networking**：UnityWebRequest / DownloadHandlerScript 底层下载
 - **UniTask**：异步支持
 
@@ -264,6 +263,6 @@ Download/
 
 1. **断点续传**：需要服务器支持 HTTP Range 请求（返回 206 Partial Content）
 2. **并发控制**：通过添加的下载代理数量控制并发数
-3. **超时设置**：根据文件大小合理设置超时时间
+3. **超时**：固定 30 秒（`DownloadModule.TIMEOUT_SECONDS`），不可按任务调整；大文件依靠断点续传，而非延长超时
 4. **线程安全**：下载操作通过 UnityWebRequest 在后台线程执行，回调在主线程
 5. **资源释放**：下载完成后会自动释放 UnityWebRequest 资源

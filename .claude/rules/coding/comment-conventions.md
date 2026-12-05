@@ -61,7 +61,7 @@ White = 1,
 
 | 用途 | 写法 |
 |---|---|
-| 占位/示例 | `// Example:Subscribe(XxxEventArgs.EventId, OnXxxEventHandler);` |
+| 占位/示例 | `// Example:Subscribe<XxxEventArgs>(OnXxxEventHandler);` |
 | 待完成 | `// TODO：刷新逻辑` |
 | 格式保护 | `//@formatter:off` / `//@formatter:on` |
 | ReSharper 抑制 | `// ReSharper disable once CheckNamespace`（每个文件 namespace 前都要有） |

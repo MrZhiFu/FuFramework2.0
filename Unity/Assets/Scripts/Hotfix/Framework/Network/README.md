@@ -100,9 +100,9 @@ WinPlayerList（TCP）:  选角色 → CreateChannel → SuspendNotifyDispatch�
 ```csharp
 // 频道生命周期（单频道模型：模块内唯一，传输由编译宏在创建时决定 TCP/WS）
 INetworkChannel CreateChannel()
-bool DestroyChannel()
-void Connect(Uri address, object userData = null)   // 转发频道 Connect
-void Close()                                        // 转发频道 Close（可重连）
+void DestroyChannel()
+void Connect(Uri address)                              // 转发频道 Connect
+void Close(ENetworkCloseReason reason = ENetworkCloseReason.Active)   // 转发频道 Close（可重连）
 
 // 消息收发门面（业务侧日常入口，无需感知频道对象）
 UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj, CancellationToken cancellationToken)   // RPC：Req→Resp 编译期配对（token 必传）
@@ -116,11 +116,15 @@ void Send<T>(T msgObj)                                                  // 单�
 ```csharp
 public interface INetworkChannel
 {
+    INetworkSocket Socket { get; }
     bool Connected { get; }
+    IHeartBeatReqCreator HeartBeatReqCreator { get; }              // 游戏侧实现，经生成物注册
 
     // 连接管理
-    void Connect(Uri address, object userData = null);
-    void Close();
+    void Connect(Uri address);
+    void Close(ENetworkCloseReason reason = ENetworkCloseReason.Active);
+    void RegisterHeartBeatReqCreator(IHeartBeatReqCreator handler);
+    void SetIgnoreLogNetworkIds(List<int> sendIds, List<int> receiveIds);  // 调试日志忽略列表
 
     // 消息发送
     void Send<T>(T msgObj) where T : MessageObject;                  // 单向消息（发完即忘）
@@ -179,7 +183,7 @@ NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyBagInfoChanged),
 ```csharp
 var networkModule = ModuleManager.GetModule<NetworkModule>();
 networkModule.SuspendNotifyDispatch();                  // 连接后、拉取基线前：推送进缓冲队列（保持到达顺序）
-var bag = await networkModule.CallAsync(new ReqBagInfo());   // 建立基线
+var bag = await networkModule.CallAsync(new ReqBagInfo(), token);   // 建立基线（token 必传）
 networkModule.ResumeNotifyDispatch();                   // 基线就绪：按序回放缓冲
 networkModule.ClearNotifyBuffer();                      // 登出/切换账号：丢弃旧会话推送（防串号）
 ```
@@ -306,7 +310,7 @@ public class NetworkExample
         ModuleManager.GetModule<NetworkModule>().Connect(new Uri("tcp://127.0.0.1:8888"));
 
         // 日常收发：业务侧只写这两行
-        // var resp = await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqBagInfo());
+        // var resp = await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqBagInfo(), token);
         // ModuleManager.GetModule<NetworkModule>().Send(moveNotify);
     }
 }
@@ -322,10 +326,10 @@ var moveNotify = new PlayerMoveNotify
     Y = 0f,
     Z = 3.2f
 };
-m_channel.Send(moveNotify);
+ModuleManager.GetModule<NetworkModule>().Send(moveNotify);
 
 // RPC 调用（请求-响应模式）：响应类型由请求的 IRequestMessage<TResponse> 映射接口自动推断
-public async UniTask<LoginResponse> LoginAsync(string username, string password)
+public async UniTask<LoginResponse> LoginAsync(string username, string password, CancellationToken cancellationToken)
 {
     var request = new LoginRequest
     {
@@ -335,7 +339,7 @@ public async UniTask<LoginResponse> LoginAsync(string username, string password)
 
     try
     {
-        var response = await m_channel.CallAsync(request);
+        var response = await ModuleManager.GetModule<NetworkModule>().CallAsync(request, cancellationToken);
         return response;
     }
     catch (TimeoutException)
@@ -389,6 +393,11 @@ Network/
 ├── Channel/                                          # 网络频道（接口与实现同居，internal）
 │   ├── INetworkChannel.cs                            # 网络频道接口
 │   ├── NetworkChannelBase.cs                         # 网络频道基类
+│   ├── NetworkChannelBase.API.cs                     # 频道公共 API 分部
+│   ├── NetworkChannelBase.Connection.cs              # 频道连接管理分部
+│   ├── NetworkChannelBase.HeartBeat.cs               # 频道心跳分部
+│   ├── NetworkChannelBase.Receive.cs                 # 频道接收入口分部
+│   ├── NetworkChannelBase.Send.cs                    # 频道发送分部
 │   ├── NetworkChannelHelper.cs                       # 频道编解码器（无状态静态类：信封读写/外部装配委托）
 │   ├── SystemTcpNetworkChannel.cs                    # TCP 频道实现
 │   └── WebSocketNetworkChannel.cs                    # WebSocket 频道实现
@@ -413,13 +422,16 @@ Network/
 │   ├── NotifyMessageHandlerRegistry.cs               # 推送处理注册表（[NotifyMessageHandler] 绑定/派发）
 │   └── AutoGen/
 │       └── MessageRegistry.gen.cs                      # 自动生成：消息与方法注册表 + 委托分派（勿手改）
+├── Debug/                                            # 网络调试采集（#if UNITY_EDITOR，不进包）
+│   ├── NetworkDebug.cs                               # 调试采集静态类（环形队列/JSON/二进制快照）
+│   └── NetworkMessageRecord.cs                       # 单条收发记录
 ├── State/                                            # 频道内部状态（internal）
 │   ├── ConnectState.cs                               # 连接状态
 │   ├── HeartBeatState.cs                             # 心跳状态
 │   ├── SendState.cs                                  # 发送状态
 │   ├── ReceiveState.cs                               # 接收状态
 │   ├── RpcState.cs                                   # RPC 状态
-│   └── RpcMessageData.cs                             # RPC 等待数据
+│   └── RpcState.MessageData.cs                             # RPC 等待数据（RpcMessageData）
 ├── Event/                                            # 网络事件参数
 │   ├── NetworkConnectedEventArgs.cs
 │   ├── NetworkClosedEventArgs.cs
@@ -433,9 +445,8 @@ Network/
 
 ## 7. 依赖
 
-- **Hotfix.Framework.Core**：提供 ModuleBase 基类、数据结构、工具方法
+- **Hotfix.Framework.Core**：提供 ModuleBase 基类、数据结构、工具方法（含 `ReferencePool`/`IReference`）
 - **Hotfix.Framework.Event**：事件系统
-- **Hotfix.Framework.ReferencePool**：引用池
 - **UniTask**：异步 RPC 支持
 
 ## 8. 最佳实践
@@ -444,7 +455,7 @@ Network/
 2. **消息处理器注册**：在游戏启动流程中集中注册所有消息处理器
 3. **RPC 超时处理**：所有 RPC 调用应设置合理的超时时间并处理超时异常
 4. **断线重连**：监听 `NetworkClosedEventArgs` 事件，实现自动重连逻辑
-5. **消息压缩**：大消息（>1KB）启用压缩，减少网络传输量
+5. **消息压缩**：包体超过 512 字节（`NetworkModule.LIMIT_COMPRESS_LENGTH`）即启用压缩，减少网络传输量
 
 ## 9. 注意事项
 

@@ -22,7 +22,7 @@ description: >
 
 ### 普通表：4 行表头（数据行首列留空，从第 2 列起）
 
-以 `U-UIConfig-UI配置表.xlsx` 为准：
+以 `U-UIConfig-c-UI配置表.xlsx` 为准：
 
 | 行 | A 列 | B 列起 |
 |---|---|---|
@@ -32,16 +32,17 @@ description: >
 | 4 | `##` | 中文注释（可含换行） |
 | 5+ | 留空 | 数据 |
 
-### 本地化表：3 行表头 + 固定列
+### 本地化表：4 行表头 + 固定列
 
-以 `L-Localization-通用.xlsx` 为准。**必须有 `is_code` 列**（缺失时生成直接报错终止）：
+以 `L-Localization-c-通用.xlsx` 为准。**必须有 `is_code` 列**（缺失时生成直接报错终止）：
 
 | 行 | 内容 |
 |---|---|
-| 1 | `##var`、`#Description`、`key`、`is_code`、6 个语言列（`ChineseSimplified`/`ChineseTraditional`/`English`/`Japanese`/`Korean`/`Spanish`，与 `ELanguage` 对齐；扩语言时加列） |
+| 1 | `##var`、`key`、`is_code`、6 个语言列（`ChineseSimplified`/`ChineseTraditional`/`English`/`Japanese`/`Korean`/`Spanish`，与 `ELanguage` 对齐；扩语言时加列） |
 | 2 | `##type`（key/语言列 = `string`，is_code = `bool`） |
-| 3 | `##` 中文说明 |
-| 4+ | 数据；key 前缀按模块（`common_*`、`aot_*` …） |
+| 3 | `##group`（is_code 列填 `none`，其余留空） |
+| 4 | `##` 中文说明 |
+| 5+ | 数据；key 前缀按模块（`common_*`、`aot_*` …） |
 
 - `is_code=True` → 导出到 `L10nKey` 常量类；`False` → 仅进数据供表间引用
 - AOT 前置表（启动期文案）：`L-LocalizationAOT-aot-热更前.xlsx`，`is_code` 恒为 `True`
@@ -159,7 +160,7 @@ def style_key(c):
 
 1. 先用 openpyxl 读出表头与几行数据确认列布局，再动手
 2. 加字段 = 表头 4 行各补一列（`##var`/`##type`/`##group`/`##` 对齐）+ 历史数据行补默认值；新单元格样式从同行相邻格复制
-3. 加数据行 = 从第 5 行（本地化表第 4 行）起追加，首列留空
+3. 加数据行 = 从第 5 行起追加（普通表与本地化表一致），首列留空
 
 ### 本地化表填词 / 翻译
 

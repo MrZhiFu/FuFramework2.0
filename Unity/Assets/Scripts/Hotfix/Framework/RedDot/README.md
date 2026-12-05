@@ -21,7 +21,7 @@ FuFramework RedDot 模块是游戏框架的红点提示系统，用于管理 UI 
 ### 3.1 数据流
 
 ```
-[业务模块] Register(key, () => GetCount(), typeof(MailChangedEventArgs))
+[业务模块] Register(key, () => GetCount(), typeof(BagChangedEventArgs))
     ↓
 [EventModule] 事件触发 → OnTriggerEvent → node.IsDirty = true
     ↓
@@ -104,7 +104,7 @@ void TryAutoClean(RedDotKey key)
 
 ### 4.2 RedDotNode
 
-红点节点类，实现 `IReference` 接口（使用对象池管理）。通过 `Key` 属性和 `IsStatic` 字段区分节点来源。
+红点节点类，实现 `IReference` 接口（使用对象池管理）。通过 `Key` 属性和 `IsStatic` 属性区分节点来源。
 
 命名空间：`Hotfix.Framework.RedDot`
 
@@ -132,10 +132,10 @@ void TryAutoClean(RedDotKey key)
 ```csharp
 public struct RedDotState
 {
-    public int Count;                    // 红点数量
-    public bool IsActive;                // 节点是否激活
-    public ERedDotDisplayMode DisplayMode; // 显示模式
-    public static readonly RedDotState Empty; // 默认空状态
+    public int m_Count;                    // 红点数量
+    public bool m_IsActive;                // 节点是否激活
+    public ERedDotDisplayMode m_DisplayMode; // 显示模式
+    public static readonly RedDotState sr_Empty; // 默认空状态
 }
 ```
 
@@ -169,15 +169,17 @@ FGUI 自定义组件，放置到界面后自动解析 `customData` 中的 `red_d
 using Hotfix.Framework.Core;
 using Hotfix.Framework.RedDot;
 using Hotfix.Framework.Event;
+using Hotfix.Game.Config;
+using Hotfix.Game.Events;
 
-// 为邮件红点注册计算函数，当邮件数据变更事件触发时自动重算（触发事件传事件参数类型）
-ModuleManager.GetModule<RedDotModule>().Register(ERedDotKey.Mail, () =>
+// 为背包红点注册计算函数，当背包数据变更事件触发时自动重算（触发事件传事件参数类型）
+ModuleManager.GetModule<RedDotModule>().Register(ERedDotKey.Bag, () =>
 {
-    return MailManager.Instance.GetUnreadCount();
-}, typeof(MailChangedEventArgs));
+    return GetBagRedDotCount();
+}, typeof(BagChangedEventArgs));
 
 // 注销 Calculator（恢复为不活跃状态）
-ModuleManager.GetModule<RedDotModule>().Unregister(ERedDotKey.Mail);
+ModuleManager.GetModule<RedDotModule>().Unregister(ERedDotKey.Bag);
 ```
 
 ### 5.2 业务层触发重算
@@ -185,9 +187,10 @@ ModuleManager.GetModule<RedDotModule>().Unregister(ERedDotKey.Mail);
 ```csharp
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
+using Hotfix.Game.Events;
 
-// 邮件数据变更时广播事件，触发所有监听该事件的 Calculator 重算
-ModuleManager.GetModule<EventModule>().Broadcast(MailChangedEventArgs.Create());
+// 背包数据变更时广播事件，触发所有监听该事件的 Calculator 重算
+ModuleManager.GetModule<EventModule>().Broadcast(BagChangedEventArgs.Create());
 ```
 
 ### 5.3 监听红点变化（UI 端）
@@ -198,7 +201,7 @@ using Hotfix.Framework.RedDot;
 using Hotfix.Framework.Event;
 
 // 方式一：使用 CompRedDot 组件（推荐）
-// 在 FGUI 编辑器中放置 CompRedDot，设置 customData = "red_dot:Mail"
+// 在 FGUI 编辑器中放置 CompRedDot，设置 customData = "red_dot:Bag"
 // 组件自动解析并订阅，无需任何代码
 
 // 方式二：手动订阅 EventModule（类型键；订阅放 OnInit，窗口类由挂起机制托管，无需配对退订）
@@ -213,10 +216,10 @@ private void OnRedDotChanged(GameEventArgs e)
 
     foreach (var key in args.m_ChangedKeys)
     {
-        if (key == ERedDotKey.Mail)
+        if (key == ERedDotKey.Bag)
         {
             var state = ModuleManager.GetModule<RedDotModule>().GetState(key);
-            // 根据 state.Count / state.DisplayMode 更新 UI
+            // 根据 state.m_Count / state.m_DisplayMode 更新 UI
         }
     }
 }
@@ -226,26 +229,26 @@ private void OnRedDotChanged(GameEventArgs e)
 
 ```csharp
 // 批量同步（列表变化时调用，框架自动增删动态节点）
-ModuleManager.GetModule<RedDotModule>().SyncDynamicNode(ERedDotKey.Mail, mailIds, id => GetMailCount(id));
+ModuleManager.GetModule<RedDotModule>().SyncDynamicNode(ERedDotKey.Bag, bagIds, id => GetBagCount(id));
 
 // 查询动态节点状态
-var state = ModuleManager.GetModule<RedDotModule>().GetState("__dynamic__Mail_1001");
+var state = ModuleManager.GetModule<RedDotModule>().GetState("__dynamic__Bag_1001");
 ```
 
 ### 5.5 已读持久化
 
 ```csharp
-// 标记邮件红点为已读（计数归零 + 持久化，重启后保持）
-ModuleManager.GetModule<RedDotModule>().MarkRead(ERedDotKey.Mail);
+// 标记背包红点为已读（计数归零 + 持久化，重启后保持）
+ModuleManager.GetModule<RedDotModule>().MarkRead(ERedDotKey.Bag);
 
 // 检查是否已读
-if (ModuleManager.GetModule<RedDotModule>().IsRead(ERedDotKey.Mail))
+if (ModuleManager.GetModule<RedDotModule>().IsRead(ERedDotKey.Bag))
 {
     // ...
 }
 ```
 
-> **动态键不持久化**：`MarkRead` 仅对静态枚举键进行持久化。动态键（如 `__dynamic__Mail_1001`）的已读状态不会写入 StorageModule，原因：
+> **动态键不持久化**：`MarkRead` 仅对静态枚举键进行持久化。动态键（如 `__dynamic__Bag_1001`）的已读状态不会写入 StorageModule，原因：
 > - 动态节点由 `SyncDynamicNode` 批量管理，生命周期随数据列表增删
 > - 下次登录数据从服务器重新拉取，本地缓存的已读状态无意义
 > - 每条数据的已读/未读状态应由服务端维护，客户端无需冗余存储
@@ -255,7 +258,7 @@ if (ModuleManager.GetModule<RedDotModule>().IsRead(ERedDotKey.Mail))
 ```csharp
 // 配置表中将某节点 CleanStrategy 设为 ViewAutoClean
 // 在界面关闭时调用：
-ModuleManager.GetModule<RedDotModule>().TryAutoClean(ERedDotKey.Mail);
+ModuleManager.GetModule<RedDotModule>().TryAutoClean(ERedDotKey.Bag);
 // 只有 CleanStrategy == ERedDotCleanStrategy.ViewAutoClean 的节点才会被递归清除
 ```
 
@@ -275,9 +278,8 @@ RedDot/
 
 ## 7. 依赖
 
-- **Hotfix.Framework.Core**：提供 `ModuleBase` 基类、`ModuleManager`
+- **Hotfix.Framework.Core**：提供 `ModuleBase` 基类、`ModuleManager`（含 `ReferencePool`/`IReference`）
 - **Hotfix.Framework.Config**：配置表系统（`ConfigModule`、Luban `TbRedDot`）
-- **Hotfix.Framework.ReferencePool**：引用池（`ReferencePool`）
 - **Hotfix.Framework.Event**：事件系统（`EventModule`、`GameEventArgs`）
 - **Hotfix.Framework.Storage**：本地存储（`StorageModule`，用于已读持久化）
 - **Hotfix.Game.Config**：配置表枚举（`ERedDotKey`、`ERedDotLogicType`、`ERedDotCleanStrategy`、`ERedDotDisplayMode`）

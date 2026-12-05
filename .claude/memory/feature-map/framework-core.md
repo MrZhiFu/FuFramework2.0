@@ -31,7 +31,6 @@
 | 引导 | `Guide/GuideModule*.cs`、`Guide/Steps/` |
 | 红点 | `RedDot/RedDotModule*.cs`、`RedDot/RedDotNode.cs`、`RedDot/RedDotKey.cs` |
 | 数据模型基类 | `Model/ModelModule.cs`、`Model/BaseModel.cs` |
-| Mono 挂载 | `Mono/MonoModule.cs` |
 | AOT 工具（日志/扩展/工具类） | `Unity/Assets/Scripts/AOT/Framework/{Log,Extension,Utility}/` |
 | 游戏层模型 | `Unity/Assets/Scripts/Hotfix/Game/Model/` |
 | 游戏层事件 | `Unity/Assets/Scripts/Hotfix/Game/Events/` |

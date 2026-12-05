@@ -18,7 +18,11 @@ AOT/
 │   ├── LaunchView.cs         # AOT 加载界面（实现 ILaunchView）—— 自包含 FairyGUI 包
 │   ├── LaunchAssetHelper.cs  # 资源初始化助手（封装 YooAsset 初始化/版本/清单/下载）
 │   ├── LaunchProcess.cs      # 启动流程编排（线性 async）—— 完成后反射进入热更
+│   ├── LaunchProcess.Retry.cs # 失败重试与启动错误弹窗（partial）
 │   ├── ILaunchView.cs        # 加载界面接口（供 Hotfix 消费）
+│   ├── Localization/            # AOT 本地化（门面 + AutoGen 生成代码）
+│   │   ├── LaunchLocalization.cs
+│   │   └── AutoGen/             # LaunchL10nKey / ELanguage / LaunchLanguageRegistry
 │   ├── UI/                      # 加载界面 FairyGUI 自动生成代码
 │   └── UpdateConfig/            # 远端更新配置
 │       └── RemoteUpdateConfig.cs
@@ -72,7 +76,7 @@ AOT/
 
 ## 4. Launcher（AOT 入口）
 
-`Launcher` 是实现 `ILaunchView` 的 MonoBehaviour，在 `Start()` 中调用 `LaunchProcess.RunAsync(this)` 启动流程。同时负责 `DontDestroyOnLoad` 保证 `GameSetting` 跨场景存活。
+`Launcher` 是挂载在首个场景的 MonoBehaviour，在 `Start()` 中调用 `LaunchProcess.RunAsync(m_launchCts.Token)` 启动流程（`ILaunchView` 由 `LaunchView` 实现），`Awake` 中 `DontDestroyOnLoad` 保证 `GameSetting` 跨场景存活。
 
 ## 5. 启动流程
 

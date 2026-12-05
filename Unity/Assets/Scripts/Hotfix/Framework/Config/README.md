@@ -225,17 +225,17 @@ Config/
 
 ## 7. 调试面板
 
-编辑器菜单 `FuFramework/调试/配置调试面板` 提供只读配置查询面板（仅 Play 模式）：
+编辑器菜单 `FuFramework/调试/配置调试面板` 提供配置查询与编辑面板（仅 Play 模式）：
 - 展示所有配置表及加载信息（类型、行数、long/string key 数量）。
 - 展开配置表查看行数据，再展开行查看字段键值对。
 - 支持表名搜索过滤、表内字段值模糊搜索、自动刷新。
+- 支持实时编辑配置行简单值字段（`Id`/Key 锁定、字段级撤销、编辑高亮）；编辑仅改运行时内存值，不写回配置表文件。
 
 ## 8. 依赖
 
 - **Hotfix.Framework.Core**：提供 ModuleBase 基类
 - **Cysharp.Threading.Tasks（UniTask）**：异步加载支持
 - **Luban**（外部）：配置表生成工具
-- **Hotfix.Framework.Localization**：本地化表按语种拆分后，`TbLocalization` 的加载与语言切换由 `TableManager` 联动（详见 Localization 模块文档）
 
 ## 9. 最佳实践
 

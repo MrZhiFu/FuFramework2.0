@@ -37,7 +37,7 @@ paths:
 | 参数 | camelCase | `itemId` |
 
 - **异步方法必须加 `Async` 后缀**（`UniTask` 与 `UniTaskVoid` 都要）。
-- 事件处理 `On` + 事件名；渲染回调 `OnRenderList` + 控件名；生命周期 `OnInit/OnOpen/OnClose/OnDispose`；分部初始化 `InitUIComp → InitUIEvent → InitEvent → InitRedDot`。
+- 事件处理 `On` + 事件名；渲染回调 `OnRenderList` + 控件名；生命周期 `OnInit/OnOpen/OnClose/OnDispose`；分部初始化 `InitUIComp → InitUIEvent → InitEvent`（红点由 `CompRedDot` 自动解析订阅，无 `InitRedDot`）。
 - 存量代码为旧风格（`m_` + PascalCase），**修改存量文件时局部跟随现状**避免无关 diff；新文件/新字段按上表。
 
 ## 注释

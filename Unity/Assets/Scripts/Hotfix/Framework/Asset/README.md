@@ -280,7 +280,7 @@ Asset/
 4. **取消与重启**：异步加载方法 **`CancellationToken` 参数必传**（调用方生命周期令牌），内部与模块自身 Token **linked 竞速**——调用方取消（如界面关闭）或模块销毁（`OnDispose`）任一触发即中止（释放句柄 + 卸载资源，抛 `OperationCanceledException`）；`OnInit` 重建 `CancellationBarrier`（新 Token），重启后可正常使用。取消的底层语义边界（在途下载是否中止、bundle 何时卸载）详见 §3「取消语义边界」。
 5. **`AutoUnloadBundleWhenUnused` 为 false**（项目默认）：句柄释放不会自动卸载 bundle，需配合 `UnloadAsset` 显式卸载。
 6. **YooAssets 未初始化防御**：`YooAssets.Destroy()` 后调用卸载方法（`UnloadAsset`）及查询方法（`GetAssetInfo`/`HasAssetPath`）时**不抛异常**（返回默认值/直接返回）。
-7. **`AssetLoadRegister` 废弃/卸载防护**：`Dispose()`/`UnloadAll()` 后在途加载任务完成时检测到 `m_disposed`/`m_unloaded`，会释放句柄并抛 `ObjectDisposedException`，不再写回缓存（防止句柄无人释放，或 ref→0 后资源被重新缓存）。
+7. **`AssetLoadRegister` 废弃/卸载防护**：`Dispose()`/`UnloadAll()` 后在途加载任务完成时检测到 `m_disposed`，或发起时捕获的 `unloadGeneration` 与当前 `m_unloadGeneration` 不一致，会释放句柄并抛 `ObjectDisposedException`，不再写回缓存（防止句柄无人释放，或 ref→0 后资源被重新缓存）。
 8. **不要假设裸 `await handle` 是安全/免异常的**：`await handle`（不写 `ToUniTask`）会绑定到 YooAsset 的**实例方法** `HandleBase.GetAwaiter()`，而它在句柄无效时会先经 `CheckValidWithWarning()` 判定失败并 **抛 `InvalidOperationException`**，并非"安全完成"。
    `HandleBaseExtensions` 上游版本里的 `GetAwaiter` 扩展曾试图在 `!handle.IsValid` 时返回 `CompletedTask`，但它被实例方法遮蔽（C# 中实例方法优先于扩展方法），**从来没有生效过**，故已移除。
    需要取消能力、或需要"句柄无效时安全完成"时，一律显式调用 `handle.ToUniTask(cancellationToken: token, cancelImmediately: true)`。

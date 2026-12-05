@@ -10,7 +10,7 @@
 | UI 事件 | `UI/Event/` |
 | UI 工具 | `UI/Utility/` |
 | 界面基类 | `Hotfix/Framework/UI/View/WinBase*.cs`（`WinBase.cs` / `.Life.cs` / `.EventRegister.cs` 等分部） |
-| 业务界面 | `Hotfix/Game/UI/{Bag,Common,Guide,Loading,Login,Main}/` |
+| 业务界面 | `Hotfix/Game/UI/{Bag,Common,Guide,Loading,Login,Main,Tips}/` |
 | 生成的界面代码 | `Hotfix/Game/AutoGen/UI/`（`*.Gen.cs`，勿手改） |
 | FairyGUI 工程 | `FairyGUIProject/` |
 | FGUI 编辑器插件 | `FairyGUIProject/plugins/`（含 `CSharpCodeGen`、`L10nKeyBind`） |

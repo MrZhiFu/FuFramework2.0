@@ -68,7 +68,7 @@ internal void OnNotifyBagInfoChanged(NotifyBagInfoChanged msg) { }
 
 1. 服务端协议层错误返回 **`HTTP 200 + application/json`** 信封 `{"code":...,"message":...,"data":null}`——HTTP 状态码不可靠。
 2. **成功响应的 Content-Type 头也误标为含 json**，但正文是 protobuf。只看头会把正常 protobuf 误杀。
-3. 判别**只凭正文**：首非空白字节为 `{` + `JObject.Parse` 解析出 `code`/`message` 字段才算信封。不用 `HttpJsonResult` DTO 反序列化（Data 是 string，结构化 data 解析失败；且任意 `{}` 都能解析成对象，必须校验字段存在）。
+3. 判别**只凭正文**：首非空白字节为 `{` + `JObject.Parse` 解析出 `code`/`message` 字段才算信封。不要用强类型 DTO 整体反序列化（错误信封的 `data` 是 string/null，结构化解析会失败；且任意 `{}` 都能解析成对象，必须校验 `code`/`message` 字段存在）。
 
 ## 已知坑
 

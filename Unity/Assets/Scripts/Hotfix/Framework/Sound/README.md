@@ -9,7 +9,7 @@ FuFramework Sound 模块是游戏框架的声音管理系统，基于 Unity Audi
 - **分组管理**：声音按 `SoundGroup` 分组，每组独立管理多个 `SoundAgent`
 - **2D/3D 模式**：`SoundParams`（2D）和 `SoundParams3D`（3D，可绑定实体位置）
 - **完整音频控制**：音量、循环、优先级、淡入淡出、音调、立体声声相、空间混合
-- **对象池复用**：`SoundAgent` 通过对象池管理，减少 AudioSource 的创建销毁开销
+- **代理复用**：每个声音组在 `SoundGroup.Init` 中按 `AgentCount` 逐个 `new GameObject` + `GetOrAddComponent<SoundAgent>()` 创建代理，组内循环复用，避免播放时创建 AudioSource
 - **异步加载**：音频资源通过 YooAsset 异步加载
 - **事件通知**：播放成功/失败事件
 
@@ -157,11 +157,11 @@ bool AddSoundGroup(SoundGroupCfg row)
 ### 4.5 错误码
 
 `EPlaySoundErrorCode` 枚举定义了播放失败的原因：
+- `Unknown`：未知错误
 - `SoundGroupNotExist`：声音组不存在
-- `SoundGroupMute`：声音组已静音
-- `NoFreeAgent`：无可用播放代理
-- `AssetLoadFailed`：音频资源加载失败
-- ...
+- `SoundGroupHasNoAgent`：声音组没有声音代理
+- `IgnoredBecauseLowPriority`：因优先级低被忽略
+- `SetSoundAssetFailure`：设置声音资源到 AudioSource 失败
 
 ## 5. 使用示例
 
@@ -278,29 +278,29 @@ eventModule.Subscribe<PlaySoundFailureEventArgs>(e =>
 
 ```text
 Sound/
-├── Runtime/
-│   ├── SoundModule.cs                    # 声音管理模块
-│   ├── SoundModule.Const.cs              # 声音管理模块常量分部（资源路径/声音参数，单一事实源）
-│   ├── SoundModule.SoundAgent.cs         # 声音播放代理 (AudioSource 封装)
-│   ├── SoundModule.SoundGroup.cs         # 声音组
-│   ├── SoundModule.PlaySoundInfo.cs      # 播放声音信息 (引用池)
-│   ├── Misc/
-│   │   ├── EPlaySoundErrorCode.cs        # 播放错误码枚举
-│   │   ├── SoundParams.cs                # 2D 播放参数
-│   │   └── SoundParams3D.cs              # 3D 播放参数
-│   ├── Event/
-│   │   ├── PlaySoundSuccessEventArgs.cs
-│   │   └── PlaySoundFailureEventArgs.cs
+├── SoundModule.cs                        # 声音管理模块
+├── SoundModule.Lifecycle.cs              # 生命周期分部（初始化/释放/取消排水/混音器加载）
+├── SoundModule.Play.cs                   # 播放分部（播放编排/加载回调/加载状态）
+├── SoundModule.Const.cs                  # 声音管理模块常量分部（资源路径/声音参数，单一事实源）
+├── SoundModule.SoundAgent.cs             # 声音播放代理 (AudioSource 封装)
+├── SoundModule.SoundAgent.Fade.cs        # 声音播放代理渐入渐出分部
+├── SoundModule.SoundGroup.cs             # 声音组
+├── SoundModule.PlaySoundInfo.cs          # 播放声音信息 (引用池)
+├── Misc/
+│   ├── EPlaySoundErrorCode.cs            # 播放错误码枚举
+│   ├── SoundParams.cs                    # 2D 播放参数
+│   └── SoundParams3D.cs                  # 3D 播放参数
+├── Event/
+│   ├── PlaySoundSuccessEventArgs.cs
+│   └── PlaySoundFailureEventArgs.cs
 └── README.md                             # 本文档
 ```
 
 ## 7. 依赖
 
-- **Hotfix.Framework.Core**：提供 ModuleBase 基类
+- **Hotfix.Framework.Core**：提供 ModuleBase 基类（含 `ReferencePool`/`IReference`）
 - **Hotfix.Framework.Event**：事件系统
 - **Hotfix.Framework.Asset**：音频资源加载
-- **Hotfix.Framework.ObjectPool**：SoundAgent 对象池
-- **Hotfix.Framework.ReferencePool**：引用池
 
 ## 8. 最佳实践
 

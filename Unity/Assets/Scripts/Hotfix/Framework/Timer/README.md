@@ -84,7 +84,12 @@ TimerRegister (计时器注册器)
 | 属性 | 类型 | 说明 |
 |------|------|------|
 | Count | int | 当前计时器数量 |
-| OnTimerFinished | Action<int> | 计时器完成/停止时触发的事件 |
+
+**核心事件：**
+
+| 事件 | 类型 | 说明 |
+|------|------|------|
+| OnTimerFinished | public event Action<int> | 计时器完成/停止时触发的事件（参数为计时器 Id）；`OnDispose` 回收时不派发 |
 
 **核心方法：**
 
@@ -119,7 +124,7 @@ public void ResetAllTimers()
 public bool IsTimerExist(int timerId)
 public bool IsTimerPaused(int timerId)
 
-// 观察者快照（调试面板/运维工具用，不暴露计时器实例）
+// 观察者快照（仅 Editor，见 Debug/TimerModule.Debug.cs；不暴露计时器实例）
 public TimerInfo[] GetAllTimerInfos()
 public TimerModuleStatistics GetStatistics()
 ```
@@ -280,6 +285,7 @@ public static FrameTimer Create(int timerId, int frameInterval, Action intervalC
 |------|------|------|
 | m_timerModule | TimerModule | 计时器管理模块（实例字段） |
 | m_timerList | HashSet<int> | 记录所有计时器ID的集合（O(1) 增删查） |
+| m_tempTimerList | List<int> | 批量操作复用快照缓冲 |
 
 **核心方法：**
 
@@ -306,6 +312,10 @@ public void PauseAllTimers()
 public void ResumeAllTimers()
 public void StopAllTimers()
 public void ResetAllTimers()
+
+// 查询状态
+public bool IsTimerExist(int timerId)
+public bool IsTimerPaused(int timerId)
 
 // 清理和释放
 public void Clear()
@@ -446,18 +456,17 @@ private void UpdateProgressUI(float progress)
 
 ```
 Timer/
-├── 
-│   ├── TimerModule.cs              # 计时器管理模块主类（帧驱动与操作）
-│   ├── TimerRegister.cs            # 计时器注册器
-│   ├── Base/
-│   │   └── TimerBase.cs            # 计时器基类
-│   ├── Sub/
-│   │   ├── CountdownTimer.cs       # 倒计时计时器
-│   │   ├── IntervalTimer.cs        # 时间间隔计时器
-│   │   └── FrameTimer.cs           # 帧间隔计时器
-│   ├── Debug/                      # Editor 专属（整文件 #if UNITY_EDITOR，发布构建不存在）
-│   │   ├── TimerModule.Debug.cs    # 调试分部类（信息快照/生命周期统计/启动堆栈）
-│   │   └── TimerInfo.cs            # 信息与统计快照结构体、类型枚举
+├── TimerModule.cs                  # 计时器管理模块主类（帧驱动与操作）
+├── TimerRegister.cs                # 计时器注册器
+├── Base/
+│   └── TimerBase.cs                # 计时器基类
+├── Sub/
+│   ├── CountdownTimer.cs           # 倒计时计时器
+│   ├── IntervalTimer.cs            # 时间间隔计时器
+│   └── FrameTimer.cs               # 帧间隔计时器
+├── Debug/                          # Editor 专属（整文件 #if UNITY_EDITOR，发布构建不存在）
+│   ├── TimerModule.Debug.cs        # 调试分部类（信息快照/生命周期统计/启动堆栈）
+│   └── TimerInfo.cs                # 信息与统计快照结构体、类型枚举
 └── README.md                       # 本文档
 ```
 
@@ -465,7 +474,6 @@ Timer/
 
 - **Core**: 提供 ModuleBase 基类、日志工具
 - **ReferencePool**: 提供对象池管理，用于计时器对象的复用
-- **UniTask**: 提供异步任务支持
 
 ## 7. 设计特点
 
@@ -506,6 +514,6 @@ TimerRegister 提供模块级别的计时器分组管理，便于批量控制和
 1. **线程安全**：TimerModule 设计为单线程使用，所有操作应在主线程执行
 2. **回调耗时**：避免在计时器回调中执行耗时操作，可能影响其他计时器
 3. **对象释放**：使用 TimerRegister 时，调用 Release() 方法而非直接归还引用池
-4. **时间缩放**：忽略时间缩放的计时器使用 `Time.unscaledTime` 和 `Time.unscaledDeltaTime`
-5. **停止即回收**：StopTimer/StopAllTimers/OnDispose 直接从字典移除并回收计时器实例（无在途异步链需要取消），并同步派发 OnTimerFinished
+4. **时间缩放**：忽略时间缩放的计时器使用传入的 `unscaledDeltaTime`（源自 `Time.unscaledDeltaTime`）
+5. **停止即回收**：StopTimer/StopAllTimers 从字典移除并回收计时器实例（无在途异步链需要取消）并同步派发 OnTimerFinished；OnDispose 仅回收、不派发 OnTimerFinished
 6. **调试面板**：Editor 菜单 FuFramework/调试/计时器调试面板（仅 Play 模式可用），支持查看全部计时器状态与进度、暂停/恢复/重置/停止（单个与批量）、生命周期统计与启动来源堆栈（启动时自动记录，用于定位计时器来源；Editor 专用，运行时代码零负担）

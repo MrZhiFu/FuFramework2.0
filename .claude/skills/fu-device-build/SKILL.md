@@ -56,8 +56,8 @@ bash .claude/fu-unity-compile.sh
 只需复制、不想重编译时也可手调（`public static` 可直接 eval）：
 
 ```csharp
-FuFramework.Core.Editor.BuildHotfix.BuildHotfixHelper.CopyHotfixCode();
-FuFramework.Core.Editor.BuildHotfix.BuildHotfixHelper.CopyAOTCode();
+FuFramework.Core.Editor.BuildHotfixHelper.CopyHotfixCode();
+FuFramework.Core.Editor.BuildHotfixHelper.CopyAOTCode();
 ```
 
 **取源**：热更 DLL 来自 `Unity/HybridCLRData/HotUpdateDlls/{当前平台}/Hotfix.dll`（Player 规则编译，`UNITY_EDITOR` 未定义）；

@@ -56,7 +56,7 @@ Idle → Executing → Completed / Cancelled / Failed
 
 ### 4.1 GuideModule
 
-引导管理模块，继承自 `ModuleBase`。
+引导管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（框架重启排水）。
 
 **模块获取：**
 
@@ -199,7 +199,7 @@ public interface IGuideAction
 
 ### 4.5 GuideActionImpl
 
-`IGuideAction` 的默认实现类，通过 FairyGUI 窗口实现遮罩、对话框和 UI 高亮效果。内部使用 `ModuleManager.GetModule<UIModule>().OpenAsync<T>` 异步打开引导相关 UI 窗口（`WinClickGuide`、`WinDialogGuide`、`WinGlobalMask`）。
+`IGuideAction` 的默认实现类，通过 FairyGUI 窗口实现遮罩、对话框和 UI 高亮效果。内部用 `ModuleManager.GetModule<UIModule>().OpenAsync<T>` 异步打开 `WinClickGuide`、`WinDialogGuide`，用 `Open<T>` 同步打开 `WinGlobalMask`。
 
 ## 5. 使用示例
 
@@ -359,7 +359,7 @@ Guide/
 
 - **Hotfix.Framework.Core**：提供 ModuleBase 基类
 - **Hotfix.Framework.Config**：配置表系统（TbGuide、TbGuideStep）
-- **Hotfix.Framework.ReferencePool**：引用池
+- **Hotfix.Framework.Core（ReferencePool）**：引用池
 - **Hotfix.Framework.UI**：FairyGUI UI 管理
 - **FairyGUI**：引导 UI 渲染
 - **UniTask**：异步操作支持
@@ -376,7 +376,7 @@ Guide/
 ## 9. 注意事项
 
 1. 引导过程中通过 `m_currentStep.Update(deltaTime)` 驱动步骤帧更新，不会阻塞主循环
-2. `ClickUIStep` 需要目标 UI 已加载到场景中（通过 `UIModule.GetUI` 查找）
+2. `ClickUIStep` 需要目标 UI 已加载到场景中（通过 `UIModule.Get(StepInfo.TargetWindow)` 取目标窗口，再 `WinUI.GetChild(StepInfo.TargetUI)` 取控件）
 3. 引导完成状态通过 `PlayerPrefs` 持久化（key 格式：`Guide_Completed_{guideId}`）
 4. `GoToPreviousStep` 依赖 `m_stepHistoryStack`（存 stepId），在构建新引导时会清空历史栈
 5. 调用 `InterruptGuide()` 会取消当前步骤并清空引导数据

@@ -30,9 +30,9 @@ paths:
 
 ## TableManager 接线（定案）
 
-`TableManager.Localization.cs` 提供实例级 `SubscribeLanguageChange()` / `UnsubscribeLanguageChange()` / `OnLanguageChanged` / `RefreshTranslateText()`。`HotfixLauncher.m_TableManager` 只做生命周期簿记：加载前退订旧实例 → 加载 → 订阅新实例并登记。
+`TableManager.Localization.cs` 提供实例级 `SubscribeLanguageChange()` / `UnsubscribeLanguageChange()` / `OnLanguageChanged` / `RefreshTranslateText()`。`HotfixLauncher.s_tableManager` 只做生命周期簿记：加载前退订旧实例 → 加载 → 订阅新实例并登记。
 
-**关键契约**：退订旧实例与覆盖 `m_TableManager` 必须在**固定次序**中完成，否则热重启泄漏订阅。
+**关键契约**：退订旧实例与覆盖 `s_tableManager` 必须在**固定次序**中完成，否则热重启泄漏订阅。
 
 **已否决方案（勿再提）**：TableManager 静态单例、HotfixLauncher 静态 handler、放进 ConfigModule。
 
@@ -46,7 +46,7 @@ paths:
 
 - AOT 侧：`PlayerPrefs` 键 `AOT_Localization_Language`（字符串，常量 `LaunchLocalization.LANGUAGE_PREF_KEY`）。
 - 热更侧：`StorageModule` 键 `"Language"`。
-- **热更侧切语言时必须同步写 PlayerPrefs**（`LocalizationModule.Language` setter 内），`OnInit` 启动时收敛回写——否则下次启动 AOT 界面语言与本侧不一致。
+- **热更侧切语言时必须同步写 PlayerPrefs**（`SetLanguageAsync` 成功路径 `ApplyLanguageChange` 内），`OnInit` 启动时收敛回写——否则下次启动 AOT 界面语言与本侧不一致。
 
 ## FGUI 声明式多语言
 
@@ -56,4 +56,4 @@ paths:
 - **动态文本禁绑**（两套来源互覆）：代码每次打开会 `SetText` 的组件（数字/时间/进度）不要绑 L10n。
 - **控制器模式**（逐页 key）与普通绑定互斥，后提交者覆盖。
 - 切语言刷新：`WinBase._OnLanguageChanged`（业务绑定）+ `GObject.RefreshAllL10n(WinUI)`。
-- 叶子类（GTextField/GButton/GLabel）的 `Setup_AfterAdd` 会在基类应用 L10n 后又从包数据回填默认文本——**三个叶子必须在末尾重应用 `ApplyL10nGearData()`**；新增叶子类型同理。
+- 叶子类（GTextField/GButton/GLabel）的 `Setup_AfterAdd` 会在基类解析 L10n 后又从包数据回填默认文本。因此 **L10n 文本应用不在 `Setup_AfterAdd` 做**：基类只解析 key 并订阅控制器页，文本统一由 `UIPackage.CreateObject` 完成后的 `GObject.FlushL10n` 应用。新增叶子类型只需覆写 `ShouldHandleL10nGear()` / `OnApplyL10nText()`。

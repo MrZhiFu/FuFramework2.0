@@ -52,7 +52,7 @@ Unknown → WillInit → Inited → WillShow → Showed → WillHide → Hidden 
 
 ### 4.1 EntityModule
 
-实体管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异步对象）。通过 `ModuleManager.GetModule<EntityModule>()` 获取。采用 **partial class 拆分**：`EntityModule.cs`（字段/生命周期/私有处理与加载回调）、`EntityModule.API.cs`（公共 API，本小节列出的公开接口均出自该文件）。
+实体管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异步对象）。通过 `ModuleManager.GetModule<EntityModule>()` 获取。采用 **partial class 拆分**：`EntityModule.cs`（字段与内部查询）、`EntityModule.Lifecycle.cs`（初始化/帧更新/释放）、`EntityModule.Show.cs`（显示与异步加载）、`EntityModule.Hide.cs`（隐藏）、`EntityModule.Attach.cs`（依附/解除）、`EntityModule.API.cs`（实体组、实体与父子查询 API）。
 
 > **可取消异步**：`EntityModule` 实现 `ICancelAsync`（`Token` + `CancelAsync`）。
 > 模块销毁（`OnDispose`）时触发 `Token` 取消，在途 `ShowEntityAsync` 的资源加载随之中止：完成回调识别
@@ -153,10 +153,12 @@ void AttachEntity(Entity childEntity, Entity parentEntity, object userData,
     Transform parentTransform = null)
 void AttachEntity(Entity childEntity, Entity parentEntity, object userData,
     string parentTransformPath = "")
+void AttachEntity(Entity childEntity, Entity parentEntity, object userData)
 void AttachEntity(int childEntityId, int parentEntityId, object userData,
     string parentTransformPath = "")
 void AttachEntity(int childEntityId, int parentEntityId, object userData,
     Transform parentTransform = null)
+void AttachEntity(int childEntityId, int parentEntityId, object userData)
 
 // 解除子实体
 void DetachEntity(int childEntityId)
@@ -205,7 +207,7 @@ void GetChildEntities(Entity parentEntity, List<Entity> results)
 **生命周期方法（由 EntityModule 调用）：**
 
 ```csharp
-void OnInit(int entityId, string entityAssetName, EntityGroup entityGroup,
+bool OnInit(int entityId, string entityAssetName, EntityGroup entityGroup,
     bool isNewEntity, ShowEntityInfoEx showEntityInfoEx)
 void OnUpdate(float deltaTime, float unscaledDeltaTime)
 void OnShow(ShowEntityInfoEx entityInfoEx)
@@ -297,11 +299,13 @@ void AddEntity(Entity entity)
 void RemoveEntity(Entity entity)
 
 // 对象池
-void RegisterEntityObject(EntityObject obj, bool spawned)
+void RegisterEntityObject(EntityObject obj, bool inUse)
 EntityObject SpawnEntityObject(string name)
 void RecycleEntity(Entity entity)
+void RecycleEntityObject(EntityObject entityObject)
 void SetEntityObjectLocked(object entityGo, bool locked)
 void SetEntityObjectPriority(object entityGo, int priority)
+void DisposeEntityPool(ObjectPoolModule objectPoolModule)
 ```
 
 ### 4.5 EEntityStatus
@@ -498,8 +502,12 @@ if (m_entityModule.HasEntityGroup("BulletGroup"))
 
 ```text
 Entity/
-├── EntityModule.cs                       # 实体管理模块（字段/生命周期/私有实现）
-├── EntityModule.API.cs                   # 实体管理模块公共 API
+├── EntityModule.cs                       # 实体管理模块（字段与内部查询）
+├── EntityModule.Lifecycle.cs             # 初始化/帧更新/释放
+├── EntityModule.Show.cs                  # 显示与异步加载流程
+├── EntityModule.Hide.cs                  # 隐藏流程
+├── EntityModule.Attach.cs                # 依附/解除流程
+├── EntityModule.API.cs                   # 实体管理模块公共 API（实体组/实体/父子查询）
 ├── Info/
 │   ├── Entity.cs                         # 实体显示类 (MonoBehaviour)
 │   ├── EntityGroup.cs                    # 实体组
@@ -521,10 +529,10 @@ Entity/
 
 ## 7. 依赖
 
-- **Hotfix.Framework.Core**：提供 ModuleBase 基类、FuLogger
+- **Hotfix.Framework.Core**：提供 ModuleBase 基类、IReference 与 ReferencePool（Core/ReferencePool/）
+- **AOT.Framework.Core.Log**：提供 FuLogger
 - **Hotfix.Framework.Event**：事件系统
 - **Hotfix.Framework.ObjectPool**：对象池管理
-- **Hotfix.Framework.ReferencePool**：引用池
 - **Hotfix.Framework.Asset**：资源加载
 - **Hotfix.Framework.Config**：配置表（EntityGroup 配置）
 - **UniTask**：异步加载支持

@@ -16,11 +16,11 @@ paths:
 
 构建产物：AOT 补充元数据按 `AOTGenericReferences.PatchedAOTAssemblyList` 清单从 `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` 复制到 `Assets/Bundles/AOTCode/`；热更 DLL 从 `Unity/HybridCLRData/HotUpdateDlls/{平台}/` 复制到 `Assets/Bundles/Code/`，均为 `.bytes` 供 YooAsset 分发。菜单 `FuFramework/Build/Copy AOT Code(...)`、`Copy Hotfix Code(...)`、`Compile And Copy Hotfix(...)`（完整名见 `BuildHotfixHelper.cs` / `BuildProductHelper.cs`；用 `execute_menu_item` 需完整名）。
 
-## 热更框架模块（21 个）
+## 热更框架模块（19 个）
 
 `Unity/Assets/Scripts/Hotfix/Framework/` 下，每个模块一个目录：
 
-Asset · Config · Core · Download · Entity · Event · FSM · Guide · Localization · Model · Mono · Network · ObjectPool · Procedure · RedDot · Scene · Sound · Storage · Timer · UI · Web
+Asset · Config · Download · Entity · Event · FSM · Guide · Localization · Model · Network · ObjectPool · Procedure · RedDot · Scene · Sound · Storage · Timer · UI · Web
 
 `Core/` 存放模块基座（ModuleBase/ModuleManager/GameDriven），不是业务模块。
 
@@ -30,13 +30,13 @@ Asset · Config · Core · Download · Entity · Event · FSM · Guide · Locali
 
 ## 程序集
 
-- 用 `.asmdef` 定义。实际仅有四个：`AOT.asmdef`、`HotFix.asmdef`、`ProtoBuffer.Runtime.asmdef`、`Unity.Editor.asmdef`。
+- 用 `.asmdef` 定义。项目自有：`AOT.asmdef`、`HotFix.asmdef`、`Unity.Editor.asmdef`；第三方另带 asmdef（`ProtoBuffer.Runtime.asmdef`、`FairyGUI.asmdef`、`UnityWebSocket.Runtime.asmdef`、SRDebugger/NiceVibrations 等）。
 - **框架模块本体全部在 `Hotfix` 程序集，不拆 Runtime/Editor 子程序集**（磁盘上残留的 `FuFramework.*.Runtime.csproj` 为历史产物，非现行结构）。
 - Editor 工具集中在 `Assets/Editor/`，归 `Unity.Editor` 程序集。
 
 ## 三方与工具
 
-- 第三方：`Unity/Assets/3rdPlugins/`（FairyGUI、SRDebugger、NiceVibrations）。
+- 第三方：`Unity/Assets/3rdPlugins/`（FairyGUI、SRDebugger、NiceVibrations、GoogleProtocolBuffers、WebSocket）。
 - 配置表源：`Config/Excels/`；生成代码到 `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`。
 - 协议源：`Protobuf/Proto/`；导出 `Proto2CsExport-All.bat`（必须带 `ci` 参数）。
 - Unity 版本 2022.3.33f1c1；关键依赖 YooAsset 3.0.5、HybridCLR、UniTask、FairyGUI、protobuf-net、PrimeTween、Newtonsoft.Json。

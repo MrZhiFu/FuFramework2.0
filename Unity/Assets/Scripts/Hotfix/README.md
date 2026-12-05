@@ -13,7 +13,7 @@ Game Hotfix 模块是游戏的可热更新代码部分，通过 HybridCLR 技术
 **启动流程**（`HotfixLauncher.cs`）：
 1. `InitFGUI()` — 注册 FairyGUI 自定义加载器（`CustomLoader`）与自定义组件绑定（`CustomCompBind`）
 2. `HookGameDriven()` — 将 `ModuleManager` 生命周期挂接到 `GameDriven` 帧驱动委托
-3. `RegisterBaseModules()` — 注册基础模块（不依赖配置数据：Config/Fsm/Procedure/Event/ObjectPool/Mono/Timer/Asset/UI/Storage/Localization）
+3. `RegisterBaseModules()` — 注册基础模块（不依赖配置数据：Config/Fsm/Procedure/Event/ObjectPool/Timer/Asset/UI/Storage/Localization）
 4. `InitDependenciesAsync()` — 加载配置表与公共 UI 包、注入多语言取词依赖（英语兜底表加载器 / FGUI 声明式解析委托 / 表重填回调）
 5. `RegisterFeatureModules()` — 注册功能模块（配置已加载：RedDot/Guide/Model/Scene/Sound/Entity/Download/Web/Network）
 6. 编辑器与 Development 构建下启动真机探针服务（`DeviceProbeServer`，正式包整段剔除）
@@ -26,7 +26,7 @@ public static async UniTask MainAsync(ILaunchView launchView)
 
 ### 2.2 协议消息注册（原 HotfixProtoHandler 已移除）
 
-`ProtoMessageIdHandler.Init()` 现在**无需程序集参数**：消息 ID ↔ 类型的映射由生成物
+`MessageRegistry.RegisterAll()`（由 `NetworkModule.OnInit` 调用）**无需程序集参数**：消息 ID ↔ 类型的映射由生成物
 `Framework/Network/Register/AutoGen/MessageRegistry.gen.cs` 在**编译期**固化，不再扫描程序集、
 不再读取特性（故原先用于「标记协议程序集」的 `HotfixProtoHandler` 已删除）。
 proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部`**（或一键脚本 `Protobuf/Proto2CsExport-All.bat`，Windows；先导出 C#、再生成注册表），macOS/Linux 用 `Protobuf/Proto2CsExport_Client.sh + Proto2CsExport_Server.sh + gen-proto-registry.sh`。

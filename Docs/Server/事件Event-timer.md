@@ -1,26 +1,12 @@
 # 事件
-GeekServer根据热更新设计方案，事件采用接口方式进行监听和回调。监听或者回调事件方法，自定义类型继承EventListener，实现InitListener初始化监听，实现HandleEvent进行回调处理。需要注意的是，EventListener的泛型参数需要是添加事件的Entity对应的Agent，否则会出现类型转换失败。
+事件采用派生监听器方式：自定义类型继承 `EventListener<T>`，重写 `HandleEvent` 处理回调；监听器类型必须以 `EventListener` 结尾，并用 `[Event(EventId.Xxx)]` 标注监听的事件，运行时由 `HotfixManager.FindListeners` 按事件 ID 查找。需要注意，`EventListener` 的泛型参数必须是事件所属 Entity 对应的 Agent，否则会出现类型转换失败。
 ```csharp
-class RoleEH : EventListener<RoleCompAgent>
+[Event(EventId.SessionRemove)]
+internal sealed class SessionRemoveEventListener : EventListener<PlayerComponentAgent>
 {
-    protected override async Task HandleEvent(RoleCompAgent agent, Event evt)
+    protected override Task HandleEvent(PlayerComponentAgent agent, GameEventArgs gameEventArgs)
     {
-        switch (evt.EventId)
-        {
-            case (int)EventID.OnDisconnected:
-                await agent.OnDisconnected();
-                break;
-            case (int)EventID.OnMsgReceived:
-                await agent.OnMsgReceived();
-                break;
-        }
-    }
-
-    public override Task InitListener(long entityId)
-    {
-        GED.AddListener<RoleEH>(entityId, EventID.OnDisconnected);
-        GED.AddListener<RoleEH>(entityId, EventID.OnMsgReceived);
-        return Task.CompletedTask;
+        return agent.OnLogout();
     }
 }
 ```
@@ -30,12 +16,12 @@ class RoleEH : EventListener<RoleCompAgent>
 public override async Task Active()
 {
     await base.Active();
-    this.Schedule<CorssDayTimerHandler>(ServerComp.CrossDayHour, 0);
+    WithCronExpression<CrossDayTimeHandler>("0 0 0 * * ? *");
 }
 
-class CorssDayTimerHandler : TimerHandler<ServerCompAgent>
+class CrossDayTimeHandler : TimerHandler<ServerComponentAgent>
 {
-    protected override async Task HandleTimer(ServerCompAgent agent, Param param)
+    protected override async Task HandleTimer(ServerComponentAgent agent, GameEventArgs gameEventArgs)
     {
         //排除时间精度问题,Quartz可能产生1,2毫秒误差
         await Task.Delay(100);

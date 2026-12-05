@@ -179,6 +179,7 @@ protected void ChangeState(Type state)
 ### 5.1 定义状态类
 
 ```csharp
+using AOT.Framework.Core.Log;
 using Hotfix.Framework.FSM;
 using Hotfix.Framework.Core;
 using UnityEngine;
@@ -369,7 +370,9 @@ public class PlayerController : MonoBehaviour
 ### 5.3 使用状态机数据
 
 ```csharp
+using AOT.Framework.Core.Log;
 using Hotfix.Framework.Core;
+using UnityEngine;
 
 // 定义状态数据
 public class EnemyAIState : FsmStateBase
@@ -640,6 +643,8 @@ public class ComplexEnemyController : MonoBehaviour
 FSM/
 ├── FsmModule.cs                 # 有限状态机管理模块
 ├── Fsm.cs                       # 有限状态机核心类
+├── Fsm.Data.cs                  # 数据变量分部（设置/获取/移除数据）
+├── Fsm.State.cs                 # 状态切换分部
 ├── FsmStateBase.cs              # 状态基类
 └── README.md                    # 本文档
 ```
@@ -649,8 +654,8 @@ FSM/
 ## 8. 依赖
 
 - **Unity**: 2021.3 LTS 或更高版本
-- **Hotfix.Framework.Core**: 框架核心模块
-- **Hotfix.Framework.ReferencePool**: 引用池模块
+- **Hotfix.Framework.Core**: 框架核心模块（ModuleBase；ReferencePool、IReference、TypeNamePair 亦位于该命名空间）
+- **AOT.Framework.Core.Log**: FuLogger 日志（AOT 层）
 
 ---
 
@@ -779,4 +784,4 @@ public class CharacterController : MonoBehaviour
 3. **数据清理**：状态机销毁时会自动清理数据，但建议在 `OnDestroy` 中手动清理复杂数据
 4. **空状态检查**：在切换状态前确保目标状态已添加到状态机
 5. **性能考虑**：避免在 `OnUpdate` 中进行昂贵的计算，可以将结果缓存到状态机数据中
-6. **异常处理**：状态方法中的异常会被捕获，但建议自行处理以避免状态异常
+6. **异常处理**：仅帧驱动路径（OnUpdate）由 `ModuleManager.Update` 兜底记录；`OnInit` 异常在 `Fsm.Create` 清理后会重新抛出（`Fsm.cs:112-118`），请自行处理

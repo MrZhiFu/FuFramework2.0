@@ -199,7 +199,7 @@ public static object MyCommand(string code, int timeout_ms = 0) { ... }
 
 1. **快照**：`cp 文件 /tmp/x` 并记 `md5sum`。
 2. **插桩**：改动点用 `// ==== 临时探针（用完删） ====` 包裹；日志用 `public static bool ProbeEnabled` 门控。
-3. **触发**：在 Hotfix 程序集加 `#if UNITY_EDITOR` 的 `[MenuItem]`，用 `execute_menu_item` 执行（**菜单名用 ASCII**，中文不稳）。探针放 Hotfix 可免改 asmdef（`Unity.Editor.asmdef` 未引用 UniTask）。
+3. **触发**：在 Hotfix 程序集加 `#if UNITY_EDITOR` 的 `[MenuItem]`，用 `execute_menu_item` 执行（**菜单名用 ASCII**，中文不稳）。探针放 Hotfix 可免改 asmdef（可直接访问热更类型；`Unity.Editor.asmdef` 已引用 `UniTask`）。
 4. **还原**：从快照逐字节还原并用 `md5sum` 比对。
 5. **清理**：删探针目录后，一并删孤儿 `.meta`；`git status --porcelain -uall | grep -i "temp\|probe"` 复查。
 

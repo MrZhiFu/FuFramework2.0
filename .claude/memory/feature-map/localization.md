@@ -10,7 +10,7 @@
 | AOT 本地化运行时 | `AOT/Launch/Localization/LaunchLocalization.cs` |
 | AOT 本地化数据 | `Unity/Assets/Resources/LaunchLocalizationText/` |
 | AOT 本地化表源 | `Config/Excels/Local/L-LocalizationAOT-aot-热更前.xlsx` |
-| 语言定义表 | `Config/Excels/Tables/L-LanguageDef-语言定义.xlsx` |
+| 语言定义表 | `Config/Excels/Tables/L-LanguageDef-c-语言定义.xlsx` |
 | 语言枚举（生成） | `Hotfix/Game/AutoGen/Tables/Generate/ELanguage.cs` 与 `AOT/Launch/Localization/AutoGen/` 各一份 |
 | 系统语言映射（AOT） | `AOT/Launch/Localization/AutoGen/LaunchLanguageRegistry.cs`（`FromSystemLanguage`） |
 | 系统语言映射（热更） | `LocalizationModule`（`FromSystemLanguage`） |
