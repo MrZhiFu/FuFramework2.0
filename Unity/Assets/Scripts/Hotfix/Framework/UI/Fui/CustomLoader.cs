@@ -72,6 +72,16 @@ namespace Hotfix.Framework.UI
 		}
 
 		/// <summary>
+		/// 清空静态纹理缓存与加载任务登记（UIModule 销毁时调用）：
+		/// 缓存条目经 LRU 驱逐回调释放 NTexture 与 YooAsset 句柄，避免跨重启持有纹理/句柄。
+		/// </summary>
+		public static void ClearCache()
+		{
+			Cache.Clear();
+			sr_loadingTasks.Clear();
+		}
+
+		/// <summary>
 		/// 纹理缓存条目，同时持有 NTexture 和 YooAsset 资源句柄
 		/// </summary>
 		private sealed class TextureCacheEntry

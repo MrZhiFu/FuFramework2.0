@@ -9,7 +9,7 @@ FuFramework Scene 模块是游戏框架的场景管理系统，基于 YooAsset �
 - **异步加载**：基于 YooAsset + UniTask 的异步场景加载，避免卡顿
 - **进度回调**：加载过程中提供实时进度反馈
 - **场景卸载**：支持异步场景卸载
-- **事件通知**：覆盖加载/卸载成功、失败、进度更新（激活场景切换事件类已定义，但当前未接线：SetActiveScene 零调用方）
+- **事件通知**：覆盖加载/卸载成功、失败、进度更新与激活场景切换（`SetActiveScene` 公开；模块订阅 `SceneManager.activeSceneChanged` 并广播）
 - **YooAsset 集成**：场景作为资源通过 YooAsset 管理，支持 AssetBundle 模式
 
 ## 3. 核心概念
@@ -30,7 +30,7 @@ FuFramework Scene 模块是游戏框架的场景管理系统，基于 YooAsset �
 │  │  - LoadSceneFailureEventArgs  (加载失败)            │   │
 │  │  - UnloadSceneSuccessEventArgs(卸载成功)            │   │
 │  │  - UnloadSceneFailureEventArgs(卸载失败)            │   │
-│  │  - ActiveSceneChangedEventArgs (未接线)             │   │
+│  │  - ActiveSceneChangedEventArgs (激活场景切换)       │   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
                               │
@@ -90,7 +90,7 @@ void GetAllUnloadingSceneAssetPaths(List<string> results)
 | `LoadSceneFailureEventArgs` | 场景加载失败（含错误信息） |
 | `UnloadSceneSuccessEventArgs` | 场景卸载成功 |
 | `UnloadSceneFailureEventArgs` | 场景卸载失败 |
-| `ActiveSceneChangedEventArgs` | Unity 激活场景切换通知（当前未接线：SetActiveScene 零调用方） |
+| `ActiveSceneChangedEventArgs` | Unity 激活场景切换通知（`SetActiveScene` 或 Single 加载时广播） |
 
 ## 5. 使用示例
 
@@ -160,7 +160,7 @@ eventModule.Subscribe<LoadSceneSuccessEventArgs>(e =>
     Debug.Log("场景加载成功");
 });
 
-// 监听激活场景切换（注意：当前未接线——SetActiveScene 为私有且零调用方，事件不会广播）
+// 监听激活场景切换（SetActiveScene 或 Single 加载时广播）
 eventModule.Subscribe<ActiveSceneChangedEventArgs>(e =>
 {
     var args = e as ActiveSceneChangedEventArgs;
@@ -205,5 +205,5 @@ Scene/
 1. 场景资源路径必须与 YooAsset 中配置的资源路径一致
 2. 使用 `Additive` 模式加载的场景需要手动卸载
 3. 场景加载是异步操作，不要在加载完成前访问场景内容
-4. 激活场景切换事件 `ActiveSceneChangedEventArgs` 当前未接线（`SetActiveScene` 为私有且零调用方，不会触发）
+4. `SetActiveScene` 已公开；模块订阅 Unity `SceneManager.activeSceneChanged` 并广播 `ActiveSceneChangedEventArgs`（Single 加载或业务调用 `SetActiveScene` 均触发）
 5. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途加载、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节

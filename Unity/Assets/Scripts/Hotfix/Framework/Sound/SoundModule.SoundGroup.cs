@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Storage;
 using System.Collections.Generic;
@@ -22,6 +23,11 @@ namespace Hotfix.Framework.Sound
 			/// 声音播放代理列表
 			/// </summary>
 			private readonly List<SoundAgent> m_soundAgents = new();
+
+			/// <summary>
+			/// 当前应用的混音器分组（null = AudioSource 默认输出）。
+			/// </summary>
+			private AudioMixerGroup m_audioMixerGroup;
 
 			/// <summary>
 			/// 是否静音
@@ -109,6 +115,36 @@ namespace Hotfix.Framework.Sound
 			}
 
 			/// <summary>
+			/// 应用 AudioMixer：按声音组名匹配混音器分组，找不到时回落到 Master 分组；随后应用到已有代理。
+			/// </summary>
+			/// <param name="mixer">混音器；null 表示清空分组（回到 AudioSource 默认输出）。</param>
+			public void ApplyAudioMixer(AudioMixer mixer)
+			{
+				m_audioMixerGroup = ResolveAudioMixerGroup(mixer, Name);
+				foreach (var soundAgent in m_soundAgents)
+				{
+					soundAgent.ApplyAudioMixerGroup(m_audioMixerGroup);
+				}
+			}
+
+			/// <summary>
+			/// 按组名解析混音器分组；无同名分组时回落到 Master，再回落到 mixer 默认输出。
+			/// </summary>
+			/// <param name="mixer">混音器。</param>
+			/// <param name="groupName">声音组名。</param>
+			/// <returns>混音器分组；解析不到返回 null。</returns>
+			private static AudioMixerGroup ResolveAudioMixerGroup(AudioMixer mixer, string groupName)
+			{
+				if (mixer == null) return null;
+
+				var groups = mixer.FindMatchingGroups(groupName);
+				if (groups is { Length: > 0 }) return groups[0];
+
+				groups = mixer.FindMatchingGroups("Master");
+				return groups is { Length: > 0 } ? groups[0] : mixer.outputAudioMixerGroup;
+			}
+
+			/// <summary>
 			/// 读取玩家存储的音量设置，未存储过时返回默认值。
 			/// </summary>
 			/// <param name="defaultValue">配置表默认音量。</param>
@@ -173,6 +209,7 @@ namespace Hotfix.Framework.Sound
 				soundAgentGo.transform.localScale = Vector3.one;
 				var soundAgent = soundAgentGo.GetOrAddComponent<SoundAgent>();
 				soundAgent.Init(this);
+				soundAgent.ApplyAudioMixerGroup(m_audioMixerGroup);
 				m_soundAgents.Add(soundAgent);
 			}
 

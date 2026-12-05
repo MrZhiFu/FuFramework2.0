@@ -250,6 +250,9 @@ namespace Hotfix.Framework.UI
 
 			PkgManager.RemoveAllPkg();
 			ReleaseBlur();
+
+			// 清空 Loader 静态纹理缓存：模块重启会重建全部界面，旧缓存条目（含 YooAsset 句柄）不得跨生命周期存活
+			CustomLoader.ClearCache();
 		}
 
 		/// <summary>

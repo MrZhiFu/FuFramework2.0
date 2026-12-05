@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using UnityEngine;
+using UnityEngine.Audio;
 using Cysharp.Threading.Tasks;
 using YooAsset;
 using Hotfix.Framework.Asset;
@@ -244,6 +245,16 @@ namespace Hotfix.Framework.Sound
 				m_soundAsset       = null;
 				m_soundAssetHandle = null;
 				Reset();
+			}
+
+			/// <summary>
+			/// 应用混音器输出分组（null = AudioSource 默认输出）。
+			/// </summary>
+			/// <param name="mixerGroup">混音器分组。</param>
+			public void ApplyAudioMixerGroup(AudioMixerGroup mixerGroup)
+			{
+				if (m_audioSource == null) return;
+				m_audioSource.outputAudioMixerGroup = mixerGroup;
 			}
 
 			private void Awake()

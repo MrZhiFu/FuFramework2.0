@@ -169,6 +169,7 @@ namespace Hotfix.Framework.Sound
 
 			var soundGroup = soundGroupGo.GetOrAddComponent<SoundGroup>();
 			soundGroup.Init(row);
+			if (m_audioMixer != null) soundGroup.ApplyAudioMixer(m_audioMixer);
 			m_soundGroupDict.Add(groupName, soundGroup);
 			return true;
 		}

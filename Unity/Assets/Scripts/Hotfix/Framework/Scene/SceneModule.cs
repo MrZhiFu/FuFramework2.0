@@ -97,6 +97,9 @@ namespace Hotfix.Framework.Scene
 			m_barrier       = new CancellationBarrier(); // 新生命周期 = 新 Token
 			EventRegister = EventRegister.Create();
 			m_assetModule = ModuleManager.GetModule<AssetModule>();
+
+			// 转播 Unity 的活动场景变化（Single 加载 / 业务调用 SetActiveScene 都会触发）
+			SceneManager.activeSceneChanged += OnActiveSceneChanged;
 		}
 
 		/// <summary>
@@ -104,6 +107,9 @@ namespace Hotfix.Framework.Scene
 		/// </summary>
 		protected internal override void OnDispose()
 		{
+			// 先退订：下方卸载场景会触发 activeSceneChanged，teardown 期间不得再广播业务事件
+			SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+
 			m_barrier.Cancel(); // 随模块销毁取消在途场景加载
 
 			// 反向遍历已加载的场景，卸载所有已加载的场景
@@ -296,16 +302,19 @@ namespace Hotfix.Framework.Scene
 		#region Set
 
 		/// <summary>
-		/// 设置活动场景。
+		/// 设置活动场景。Unity 触发 activeSceneChanged 后由 <see cref="OnActiveSceneChanged"/> 转播业务事件。
 		/// </summary>
-		/// <param name="activeScene">激活的场景。</param>
-		private void SetActiveScene(UnityEngine.SceneManagement.Scene activeScene)
+		/// <param name="activeScene">要激活的场景。</param>
+		public void SetActiveScene(UnityEngine.SceneManagement.Scene activeScene) => SceneManager.SetActiveScene(activeScene);
+
+		/// <summary>
+		/// 活动场景变化回调：转播 <see cref="ActiveSceneChangedEventArgs"/>。
+		/// </summary>
+		/// <param name="lastActiveScene">上一个活动场景。</param>
+		/// <param name="activeScene">新的活动场景。</param>
+		private void OnActiveSceneChanged(UnityEngine.SceneManagement.Scene lastActiveScene, UnityEngine.SceneManagement.Scene activeScene)
 		{
-			var lastActiveScene = SceneManager.GetActiveScene();
-			if (lastActiveScene == activeScene) return;
-			SceneManager.SetActiveScene(activeScene);
-			var activeSceneChangedEventArgs = ActiveSceneChangedEventArgs.Create(lastActiveScene, activeScene);
-			EventRegister.Broadcast(activeSceneChangedEventArgs);
+			EventRegister.Broadcast(ActiveSceneChangedEventArgs.Create(lastActiveScene, activeScene));
 		}
 
 		#endregion

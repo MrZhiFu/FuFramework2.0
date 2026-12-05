@@ -132,6 +132,7 @@ namespace Hotfix.Framework.Sound
 			m_soundGroupDict.Clear();
 			m_loadingSoundList.Clear();
 			m_loadingToReleaseSet.Clear();
+			m_audioMixer = null;
 			// 此处**不得**清空 m_ownedSoundParams / m_ownedSoundParams3D：
 			// 在途 PlaySound 被取消后，其 catch 依赖这两个集合判定「参数是否由模块创建」才会回收，
 			// 若在排水（CancelAllAsync → CancelAsync）之前置空，这些播放参数将永不回池，
@@ -192,7 +193,15 @@ namespace Hotfix.Framework.Sound
 						return;
 					}
 					if (handle.Status == EOperationStatus.Succeeded)
+					{
 						m_audioMixer = handle.GetAssetObject<AudioMixer>();
+
+						// 混音器晚于声音组加载完成：补应用到已创建的组（组内代理已在 Init 中建好）
+						foreach (var (_, soundGroup) in m_soundGroupDict)
+						{
+							if (soundGroup != null) soundGroup.ApplyAudioMixer(m_audioMixer);
+						}
+					}
 					else
 						FuLogger.LogFatal($"AudioMixer 加载失败: {AUDIO_MIXER_ASSET_PATH} - {handle.Error}");
 

@@ -241,6 +241,8 @@ namespace FuFramework.Event.Editor
 		{
 			DrawHandlerSection();
 			EditorGUILayout.Separator();
+			DrawQueueSection();
+			EditorGUILayout.Separator();
 			DrawBroadcastSection();
 			EditorGUILayout.Separator();
 		}
