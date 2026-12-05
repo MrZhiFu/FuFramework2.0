@@ -10,15 +10,20 @@ namespace Hotfix.Framework.Guide
 	/// </summary>
 	public class DialogStep : BaseStep
 	{
+		/// <summary>
+		/// 执行步骤。
+		/// 失败路径与 ClickUIStep 同款走 ForceNextStep()（而不是静默 return）：本步状态已由基类 Execute()
+		/// 置为 Executing，静默返回会让步骤永久停在 Executing——既不再有人推进（引导静默死锁），也不会被回收。
+		/// </summary>
 		protected override void OnExecute()
 		{
 			base.OnExecute();
 
-			// 空判与 ClickUIStep 保持一致：GuideAction 为 null 时告警并返回，
-			// 否则 NRE 会被 GuideModule 的 catch 吞成静默跳步。
+			// 判空引导动作执行器：缺少执行器时跳过该步骤，交由引导模块推进下一步
 			if (GuideAction == null)
 			{
-				FuLogger.LogWarning("无法执行引导，引导动作执行器为null");
+				FuLogger.LogWarning($"步骤 {StepInfo.Id} 无法执行：引导动作执行器为null，跳过该步骤");
+				ModuleManager.GetModule<GuideModule>()?.ForceNextStep();
 				return;
 			}
 

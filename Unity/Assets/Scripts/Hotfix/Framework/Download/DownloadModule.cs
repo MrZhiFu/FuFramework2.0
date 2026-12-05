@@ -127,7 +127,16 @@ namespace Hotfix.Framework.Download
 		/// <param name="unscaledDeltaTime">无缩放的帧间隔时间。</param>
 		protected internal override void OnUpdate(float deltaTime, float unscaledDeltaTime)
 		{
-			m_taskPool.Update(deltaTime, unscaledDeltaTime);
+			// 局部异常隔离：单次任务池更新异常不得冒泡到 ModuleManager.Update，否则本帧后续模块全部被跳过。
+			try
+			{
+				m_taskPool.Update(deltaTime, unscaledDeltaTime);
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"帧更新下载任务池时发生异常: {e.Message}");
+			}
+
 			m_downloadCounter.Update(deltaTime, unscaledDeltaTime);
 		}
 

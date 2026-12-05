@@ -163,6 +163,10 @@ namespace Hotfix.Framework.Guide
 
 			var guideId = CurrentGuideId;
 
+			// 广播前记录当前引导引用快照：订阅者可能在 OnGuideInterrupted 回调里同步 StartGuide（链式引导）。
+			// 若回调后无条件清理，会把回调内新建的引导一并清掉，故仅在当前引导仍是本次中断的那条时才清理。
+			var interruptedGuide = m_currentGuide;
+
 			m_currentStep.Cancel();
 
 			if (markAsCompleted && guideId.HasValue)
@@ -173,7 +177,12 @@ namespace Hotfix.Framework.Guide
 			OnGuideInterrupted?.Invoke(guideId ?? 0, markAsCompleted);
 			FuLogger.LogInfo($"引导中断: {guideId}, 标记完成: {markAsCompleted}");
 
-			ClearGuideData();
+			// 回调里若已切换到新引导（m_currentGuide 变了），保留新引导；否则原样清理。
+			// 与 CompleteCurrentStep 的 ReferenceEquals 防护同构，避免误清回调内新建的引导。
+			if (ReferenceEquals(m_currentGuide, interruptedGuide))
+			{
+				ClearGuideData();
+			}
 		}
 
 		#endregion

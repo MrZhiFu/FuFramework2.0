@@ -106,7 +106,10 @@ namespace Hotfix.Game.Network
 		{
 			if (e is not NetworkClosedEventArgs ne) return;
 			if (ne.CloseReason                       != ENetworkCloseReason.Lost) return; // 主动关闭（登出/销毁）不重连
-			if (PlayerManager.Instance.PlayerInfo.Id <= 0) return;                        // 未进游戏（登录期）不自动重连，由按钮兜底（PlayerInfo 由构造初始化为空对象，判空无效，用 Id 判定"已登录"）
+
+			// 登出流程会把 PlayerInfo 置 null，而断线事件可能在其后一帧才派发；此时判空直接返回，避免解引用 NRE
+			var playerInfo = PlayerManager.Instance?.PlayerInfo;
+			if (playerInfo == null || playerInfo.Id <= 0) return; // 空 / Id<=0 视为未进游戏（登录期或已登出），不自动重连，由按钮兜底
 
 			if (m_isKickedByTopLogin)
 			{

@@ -14,7 +14,11 @@ namespace Hotfix.Framework.Download
 	{
 
 		/// <summary>
-		/// 获取或设置下载是否被暂停。
+		/// 获取或设置是否暂停任务池调度。
+		/// 暂停后仅停止每帧调用下载代理的 Update（任务起停调度、完成判定与超时计时一并冻结），
+		/// 不暂停引擎驱动的网络收发：DownloadHandler.ReceiveData 仍持续接收数据、写盘并广播进度事件，
+		/// 因此暂停期间带宽占用与磁盘写入照常发生。
+		/// 如需真正中断网络传输，应移除任务以中止 UnityWebRequest，再按断点续传重新发起（主动中止接口当前未实现）。
 		/// </summary>
 		public bool Paused
 		{

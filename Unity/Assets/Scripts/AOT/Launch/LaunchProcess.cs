@@ -216,7 +216,16 @@ namespace AOT.Launch
 					return false;
 				}
 
-				RuntimeApi.LoadMetadataForAOTAssembly(bytes, HomologousImageMode.SuperSet);
+				// 校验补元数据结果：非 OK 即本次启动步骤失败，写入 LastError 交给上层重试/退出弹窗，禁止丢弃返回值
+				var errorCode = RuntimeApi.LoadMetadataForAOTAssembly(bytes, HomologousImageMode.SuperSet);
+				if (errorCode != LoadImageErrorCode.OK)
+				{
+					LaunchAssetHelper.SetLastError($"补充 AOT 元数据失败（{aotDll}）：{errorCode}");
+					FuLogger.LogError(LaunchAssetHelper.LastError);
+					s_launchView.SetTip(LaunchLocalization.GetL10nText(LaunchL10nKey.aot_res_load_fail));
+					return false;
+				}
+
 				FuLogger.LogInfo($"补充 AOT 元数据：{aotDll}");
 			}
 

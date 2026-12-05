@@ -170,12 +170,12 @@ namespace Hotfix.Framework.Sound
 					if (!soundGroup)
 					{
 						errorCode    = EPlaySoundErrorCode.SoundGroupNotExist;
-						errorMessage = $"[SoundModule] 播放声音 '{soundAssetPath}' 失败, 声音组 '{groupName}' 不存在!";
+						errorMessage = $"播放声音 '{soundAssetPath}' 失败, 声音组 '{groupName}' 不存在!";
 					}
 					else if (soundGroup.SoundAgentCount <= 0)
 					{
 						errorCode    = EPlaySoundErrorCode.SoundGroupHasNoAgent;
-						errorMessage = $"[SoundModule]  播放声音 '{soundAssetPath}' 失败, 声音组 '{groupName}' 没有声音播放代理!";
+						errorMessage = $"播放声音 '{soundAssetPath}' 失败, 声音组 '{groupName}' 没有声音播放代理!";
 					}
 
 					if (errorCode.HasValue)
@@ -322,7 +322,7 @@ namespace Hotfix.Framework.Sound
 			if (errorCode != null)
 				errorCodeValue = errorCode.Value;
 
-			var errorMessage = $"[SoundModule]播放声音 '{playSoundInfo.SoundAssetPath}' 失败, 声音组 '{playSoundInfo.SoundGroup.Name}', 错误类型 '{errorCodeValue}'.";
+			var errorMessage = $"播放声音 '{playSoundInfo.SoundAssetPath}' 失败, 声音组 '{playSoundInfo.SoundGroup.Name}', 错误类型 '{errorCodeValue}'.";
 			if (errorCodeValue == EPlaySoundErrorCode.IgnoredBecauseLowPriority)
 			{
 				FuLogger.LogInfo(errorMessage);

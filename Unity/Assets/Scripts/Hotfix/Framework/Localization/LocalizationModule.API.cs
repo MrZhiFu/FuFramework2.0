@@ -151,7 +151,8 @@ namespace Hotfix.Framework.Localization
 					}
 					catch (OperationCanceledException)
 					{
-						m_language = oldLanguage; // 取消链路回滚内存语言（数据未换，必须还原）
+						// 仅当自己仍是最新链路时回滚：被防抖取消的旧链路不得覆盖新链已设置的目标语言
+						if (m_switchCts == switchCts) m_language = oldLanguage;
 						throw;
 					}
 					catch (Exception e)

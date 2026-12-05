@@ -388,7 +388,7 @@ namespace Hotfix.Framework.Asset
 
 					if (!TryGetReadyPackage(out var package))
 					{
-						FuLogger.LogError($"[AssetModule]按标签下载失败：默认资源包未就绪，tag={tag}");
+						FuLogger.LogError($"按标签下载失败：默认资源包未就绪，tag={tag}");
 						return false;
 					}
 
@@ -424,7 +424,7 @@ namespace Hotfix.Framework.Asset
 					// 业务失败不抛异常（以 Status 判定）
 					if (failed && downloader.Status != EOperationStatus.Succeeded)
 					{
-						FuLogger.LogError($"[AssetModule]按标签下载失败：tag={tag}，已完成 {downloader.CurrentDownloadCount}/{downloader.TotalDownloadCount} 个文件，错误：{downloader.Error}");
+						FuLogger.LogError($"按标签下载失败：tag={tag}，已完成 {downloader.CurrentDownloadCount}/{downloader.TotalDownloadCount} 个文件，错误：{downloader.Error}");
 						return false;
 					}
 

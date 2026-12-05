@@ -55,7 +55,7 @@ Todo → Doing → Done
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| `Paused` | `bool` | 是否暂停所有下载 |
+| `Paused` | `bool` | 是否暂停任务池调度（详见 5.4；仅冻结调度与检测，不中断网络收发） |
 | `TotalAgentCount` | `int` | 总下载代理数量 |
 | `FreeAgentCount` | `int` | 空闲代理数量 |
 | `WorkingAgentCount` | `int` | 工作中下载代理数量 |
@@ -206,12 +206,18 @@ eventModule.Subscribe<DownloadSuccessEventArgs>(e =>
 ### 5.4 暂停和恢复
 
 ```csharp
-// 暂停所有下载
+// 暂停任务池调度
 m_downloadModule.Paused = true;
 
-// 恢复所有下载
+// 恢复任务池调度
 m_downloadModule.Paused = false;
 ```
+
+**`Paused` 的语义边界**（暂停 ≠ 停网）：
+
+- **只暂停任务池调度**：`TaskPool.Update` 暂停后不再每帧调用 `DownloadAgent.Update`，即不再调度新任务、不再轮询下载辅助器的完成/错误、超时计时（`WaitTime`）也一并冻结。
+- **不暂停引擎驱动的网络收发**：`UnityWebRequest` 底层的 `DownloadHandler.ReceiveData` 仍会被 Unity 持续调用，数据继续接收、写盘，进度事件继续广播。因此**暂停期间带宽占用与磁盘写入照常发生**，只是完成判定与超时检测被冻结。
+- **真正停网需中止**：若需要彻底停止网络传输，应移除任务（内部中止 `UnityWebRequest`）后，再依赖 HTTP Range 断点续传重新发起。注意：主动「中止但保留任务以便原地恢复」的接口当前未实现。
 
 ## 6. 目录结构
 

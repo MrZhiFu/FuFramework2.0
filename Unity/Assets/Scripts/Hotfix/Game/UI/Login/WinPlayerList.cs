@@ -22,6 +22,12 @@ namespace Hotfix.Game.UI
 		 private List<PlayerInfo> playerList = new();
 		 private PlayerInfo       m_selectedPlayerInfo;
 
+		/// <summary>
+		/// 是否已由用户点击登录、正在等待网络连上后发起角色登录。
+		/// 仅该标记为真时，网络连上事件才触发角色登录；断线重连触发的 Connected 不会自动登录。
+		/// </summary>
+		private bool m_pendingLogin;
+
 		 public static string serverIp   = "127.0.0.1"; // 服务器IP
 		 public static int    serverPort = 29100;       // 服务器端口
 
@@ -86,6 +92,13 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private async UniTaskVoid PlayerLoginAsync()
 		{
+			// 未选中角色（或数据不完整）不得发起登录，避免空引用与非法 Id 请求
+			if (m_selectedPlayerInfo == null || m_selectedPlayerInfo.Id <= 0)
+			{
+				FuLogger.LogWarning("[角色登录] 未选中角色，已取消登录");
+				return;
+			}
+
 			//进入游戏事务
 			await GameSessionFlow.LoginFlowAsync(m_selectedPlayerInfo.Id, Token);
 
@@ -109,8 +122,15 @@ namespace Hotfix.Game.UI
 		/// <param name="e"></param>
 		private void OnNetworkConnected(GameEventArgs e)
 		{
-	        PlayerLoginAsync().Forget();
-	        FuLogger.LogInfo(nameof(OnNetworkConnected));
+			FuLogger.LogInfo(nameof(OnNetworkConnected));
+
+			// 只有用户主动点击登录后置位的待登录标记，才在连上后发起角色登录；
+			// 断线重连同样会触发 Connected，此时标记为假，不得自动登录。
+			if (!m_pendingLogin) return;
+
+			// 消费掉待登录标记，保证一次点击只登录一次
+			m_pendingLogin = false;
+			PlayerLoginAsync().Forget();
 		}
 
 		/// <summary>
@@ -119,7 +139,9 @@ namespace Hotfix.Game.UI
 		/// <param name="e"></param>
 		private void OnNetworkClosed(GameEventArgs e)
 		{
-	        FuLogger.LogInfo(nameof(OnNetworkClosed));
+			// 连接已断开，未完成的待登录作废，避免后续重连成功时误触发角色登录
+			m_pendingLogin = false;
+			FuLogger.LogInfo(nameof(OnNetworkClosed));
 		}
 
 		#region 交互事件与ListItem渲染回调处理
@@ -147,6 +169,13 @@ namespace Hotfix.Game.UI
 
 		private void OnBtnLoginClick(EventContext ctx)
 		{
+			// 未选中角色不得建连，先提示玩家选择角色
+			if (m_selectedPlayerInfo == null || m_selectedPlayerInfo.Id <= 0)
+			{
+				ShowSelectPlayerTip();
+				return;
+			}
+
 			var channel = ModuleManager.GetModule<NetworkModule>().Channel;
 			if (channel is { Connected: true })
 			{
@@ -162,10 +191,23 @@ namespace Hotfix.Game.UI
 
 			channel = ModuleManager.GetModule<NetworkModule>().CreateChannel();
 
+			// 标记"待登录"：仅本次用户主动点击造成的 Connected 才触发角色登录，断线重连的 Connected 不触发
+			m_pendingLogin = true;
+
 			// 心跳处理器由框架在创建频道时自动装配（NetworkChannelHelper.Initialize →
 			// 生成式静态注册表会注册游戏侧 HeartBeatReqCreatorImpl），此处无需再手动注册。
 			// （原先的手动补注册是框架反射扫描顺序问题的兜底，已随生成式静态注册消除。）
 			channel.Connect(new Uri($"tcp://{serverIp}:{serverPort}"));
+		}
+
+		/// <summary>
+		/// 提示玩家先选择角色再登录
+		/// </summary>
+		private void ShowSelectPlayerTip()
+		{
+			var dialogData = new WinDialogMessageBox.DialogMessageBoxData(
+				"请先选择角色", null, null, WinDialogMessageBox.EBtnType.ShowOk);
+			ModuleManager.GetModule<UIModule>().Open<WinDialogMessageBox>(dialogData);
 		}
 
 		#endregion
