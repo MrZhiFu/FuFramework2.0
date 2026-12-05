@@ -216,7 +216,7 @@ namespace FuFramework.Network.Editor
 		private void SetDebugEnabled(bool enabled)
 		{
 			if (m_setEnabledMethod == null && !EnsureReflection()) return;
-			m_setEnabledMethod?.Invoke(null, new object[] { enabled });
+			InvokeOrLog(m_setEnabledMethod, null, new object[] { enabled }, "设置网络调试录制开关失败");
 		}
 
 		#endregion
@@ -278,12 +278,12 @@ namespace FuFramework.Network.Editor
 			if (!m_enabledApplied && Application.isPlaying && EnsureReflection())
 			{
 				m_enabledApplied = true;
-				m_setEnabledMethod?.Invoke(null, new object[] { true });
+				InvokeOrLog(m_setEnabledMethod, null, new object[] { true }, "补开网络调试录制失败");
 			}
 
 			if (m_getSnapshotMethod == null) return;
 
-			m_cachedRecords = m_getSnapshotMethod.Invoke(null, null) as object[] ?? Array.Empty<object>();
+			m_cachedRecords = InvokeOrLog(m_getSnapshotMethod, null, null, "拉取网络调试快照失败") as object[] ?? Array.Empty<object>();
 			CountTabRecords();
 			RebuildDisplayRecords();
 		}

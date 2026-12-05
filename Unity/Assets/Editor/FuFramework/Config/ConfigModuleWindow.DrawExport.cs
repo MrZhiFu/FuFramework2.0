@@ -41,7 +41,7 @@ namespace FuFramework.Config.Editor
 
 			foreach (var cfgName in cfgNames)
 			{
-				var table = m_getConfigMethod?.Invoke(m_moduleInstance, new object[] { cfgName });
+				var table = InvokeOrLog(m_getConfigMethod, m_moduleInstance, new object[] { cfgName }, "读取配置表失败");
 				if (table == null) continue;
 
 				var rows = GetRows(table, cfgName);

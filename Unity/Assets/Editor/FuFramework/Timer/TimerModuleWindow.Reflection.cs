@@ -98,7 +98,7 @@ namespace FuFramework.Timer.Editor
 			m_typeCounts[1] = 0;
 			m_typeCounts[2] = 0;
 			m_pausedCount   = 0;
-			var infosResult = m_getAllTimerInfosMethod?.Invoke(m_moduleInstance, null) as IEnumerable;
+			var infosResult = InvokeOrLog(m_getAllTimerInfosMethod, m_moduleInstance, null, "拉取计时器列表失败") as IEnumerable;
 			if (infosResult != null)
 			{
 				foreach (var item in infosResult)
@@ -114,7 +114,7 @@ namespace FuFramework.Timer.Editor
 			}
 
 			// 生命周期统计
-			var stats = m_getStatisticsMethod?.Invoke(m_moduleInstance, null);
+			var stats = InvokeOrLog(m_getStatisticsMethod, m_moduleInstance, null, "拉取计时器统计失败");
 			if (stats != null)
 			{
 				m_statStarted  = (int)(m_statStartedProperty?.GetValue(stats)  ?? 0);
@@ -130,7 +130,8 @@ namespace FuFramework.Timer.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_timerInfoType != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免类型标记已设、成员缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			var moduleType = HotfixReflection.TimerModule;
 			if (moduleType == null) return false;
@@ -170,7 +171,42 @@ namespace FuFramework.Timer.Editor
 			m_statStoppedProperty  = statisticsType?.GetProperty("StoppedCount", PublicInstance);
 			m_statErrorProperty    = statisticsType?.GetProperty("ErrorCount", PublicInstance);
 
-			return true;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：概览、列表与行内操作所需的类型/方法/属性全部找到。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_timerInfoType != null
+				&& m_getStatisticsMethod != null
+				&& m_getAllTimerInfosMethod != null
+				&& m_pauseTimerMethod != null
+				&& m_resumeTimerMethod != null
+				&& m_resetTimerMethod != null
+				&& m_stopTimerMethod != null
+				&& m_pauseAllMethod != null
+				&& m_resumeAllMethod != null
+				&& m_resetAllMethod != null
+				&& m_stopAllMethod != null
+				&& m_statStartedProperty != null
+				&& m_statFinishedProperty != null
+				&& m_statStoppedProperty != null
+				&& m_statErrorProperty != null
+				&& m_infoIdProperty != null
+				&& m_infoTypeProperty != null
+				&& m_infoIsPausedProperty != null
+				&& m_infoIgnoreTimeScaleProperty != null
+				&& m_infoImmediatePendingProperty != null
+				&& m_infoExecutedCountProperty != null
+				&& m_infoMaxCountProperty != null
+				&& m_infoRemainingTimeProperty != null
+				&& m_infoDurationTimeProperty != null
+				&& m_infoIntervalProperty != null
+				&& m_infoAccumulatedProperty != null
+				&& m_infoStartStackTraceProperty != null;
 		}
 
 		/// <summary>

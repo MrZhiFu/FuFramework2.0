@@ -164,7 +164,8 @@ namespace FuFramework.ObjectPool.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_moduleInstance != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免实例已取到、成员缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			m_objectPoolModuleType = HotfixReflection.ObjectPoolModule;
 			if (m_objectPoolModuleType == null) return false;
@@ -209,7 +210,43 @@ namespace FuFramework.ObjectPool.Editor
 			m_infoSpawnCountProperty           = m_objectInfoType.GetProperty("SpawnCount",           BindingFlags.Public | BindingFlags.Instance);
 			m_infoIsInUseProperty              = m_objectInfoType.GetProperty("IsInUse",              BindingFlags.Public | BindingFlags.Instance);
 
-			return true;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：模块概览、对象池列表、对象信息与释放操作所需的类型/方法/属性全部找到。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_objectPoolModuleType != null
+				&& m_objectPoolBaseType != null
+				&& m_objectInfoType != null
+				&& m_moduleInstance != null
+				&& m_moduleCountProperty != null
+				&& m_getAllObjectPoolsMethod != null
+				&& m_moduleDisposeAllUnusedMethod != null
+				&& m_moduleDisposeOverCapacityMethod != null
+				&& m_poolNameProperty != null
+				&& m_poolObjectTypeProperty != null
+				&& m_poolCountProperty != null
+				&& m_poolCanDisposeCountProperty != null
+				&& m_poolAllowSpawnInUseProperty != null
+				&& m_poolAutoDisposeCheckIntervalProperty != null
+				&& m_poolCapacityProperty != null
+				&& m_poolExpireTimeAfterIdleProperty != null
+				&& m_poolPriorityProperty != null
+				&& m_poolDisposeAllUnusedMethod != null
+				&& m_poolDisposeOverCapacityMethod != null
+				&& m_poolGetAllObjectInfosMethod != null
+				&& m_infoNameProperty != null
+				&& m_infoTargetProperty != null
+				&& m_infoLockedProperty != null
+				&& m_infoCustomCanDisposeFlagProperty != null
+				&& m_infoPriorityProperty != null
+				&& m_infoLastUseTimeProperty != null
+				&& m_infoSpawnCountProperty != null
+				&& m_infoIsInUseProperty != null;
 		}
 
 		/// <summary>
@@ -253,7 +290,7 @@ namespace FuFramework.ObjectPool.Editor
 		/// <returns>对象池数组，获取失败时返回 null</returns>
 		private object[] GetAllPools()
 		{
-			var result = m_getAllObjectPoolsMethod?.Invoke(m_moduleInstance, new object[] { true });
+			var result = InvokeOrLog(m_getAllObjectPoolsMethod, m_moduleInstance, new object[] { true }, "读取对象池列表失败");
 			return result as object[];
 		}
 
@@ -265,7 +302,7 @@ namespace FuFramework.ObjectPool.Editor
 		/// <returns>对象信息枚举，无对象或获取失败时返回 null</returns>
 		private IEnumerable GetPoolInfos(object pool)
 		{
-			var result = m_poolGetAllObjectInfosMethod?.Invoke(pool, null);
+			var result = InvokeOrLog(m_poolGetAllObjectInfosMethod, pool, null, "读取对象池对象信息失败");
 			return result as IEnumerable;
 		}
 

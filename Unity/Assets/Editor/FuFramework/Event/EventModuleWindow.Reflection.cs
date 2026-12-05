@@ -91,7 +91,8 @@ namespace FuFramework.Event.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_moduleInstance != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免实例已取到、绑定缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			m_moduleType        = HotfixReflection.EventModule;
 			m_gameEventArgsType = HotfixReflection.GameEventArgs;
@@ -135,8 +136,30 @@ namespace FuFramework.Event.Editor
 			if (m_forEachHandlerCallback == null || m_forEachEventCallback == null) return false;
 
 			// 绑定后立即重建一次快照，避免首帧展示空数据
+			if (!IsReflectionReady()) return false;
 			OnRefresh();
 			return true;
+		}
+
+		/// <summary>
+		/// 反射是否就绪：概览、订阅明细、队列与广播统计所需的类型/成员与回调委托全部就绪。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_moduleType != null
+				&& m_gameEventArgsType != null
+				&& m_moduleInstance != null
+				&& m_eventCountProperty != null
+				&& m_eventHandlerCountProperty != null
+				&& m_eventIdProperty != null
+				&& m_forEachHandlerMethod != null
+				&& m_forEachEventMethod != null
+				&& m_poolClearMethod != null
+				&& m_forEachBroadcastStatMethod != null
+				&& m_clearBroadcastStatsMethod != null
+				&& m_forEachHandlerCallback != null
+				&& m_forEachEventCallback != null;
 		}
 
 		/// <summary>

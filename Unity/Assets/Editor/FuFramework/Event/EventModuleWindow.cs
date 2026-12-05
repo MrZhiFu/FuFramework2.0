@@ -191,7 +191,7 @@ namespace FuFramework.Event.Editor
 			// 实例判空：退出 Play 的域重载窗口期 m_moduleInstance 已失效而 ResetReflection 尚未跑，
 			// 直接 Invoke 会 NRE——与既有 ForEachHandler 路径的静默失效不同，统计快照允许跳过本轮。
 			m_broadcastRows = m_moduleInstance != null
-				? m_forEachBroadcastStatMethod?.Invoke(m_moduleInstance, null) as System.Collections.IList ?? m_broadcastRows
+				? InvokeOrLog(m_forEachBroadcastStatMethod, m_moduleInstance, null, "拉取广播统计失败") as System.Collections.IList ?? m_broadcastRows
 				: null;
 
 			try

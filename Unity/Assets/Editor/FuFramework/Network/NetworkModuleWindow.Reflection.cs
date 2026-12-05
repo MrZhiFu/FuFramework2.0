@@ -64,7 +64,9 @@ namespace FuFramework.Network.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_debugType != null) return true;
+			// 短路条件与最终判定共用 IsReflectionReady：只设了类型标记但关键成员缺失时，
+			// 下一帧不能把「部分成功」误判为成功，必须重新查找。
+			if (IsReflectionReady()) return true;
 
 			m_debugType = HotfixReflection.NetworkDebug;
 			if (m_debugType == null) return false;
@@ -104,7 +106,34 @@ namespace FuFramework.Network.Editor
 			m_recBodyTruncatedProperty = m_recordType.GetProperty("BodyTruncated", InstanceFlags);
 			m_recJsonSnapshotProperty  = m_recordType.GetProperty("JsonSnapshot", InstanceFlags);
 
-			return m_getSnapshotMethod != null && m_recSeqProperty != null;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：主视图（消息列表/录制开关/清空）所需的类型与成员全部找到。
+		/// 重发、触发断线、连接状态属可选操作，缺失时由调用点自行兜底，不计入就绪判定。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_debugType != null
+				&& m_moduleType != null
+				&& m_setEnabledMethod != null
+				&& m_isPausedProperty != null
+				&& m_getSnapshotMethod != null
+				&& m_clearMethod != null
+				&& m_recSeqProperty != null
+				&& m_recKindProperty != null
+				&& m_recTimeUtcProperty != null
+				&& m_recUniqueIdProperty != null
+				&& m_recMessageIdProperty != null
+				&& m_recMessageNameProperty != null
+				&& m_recStatusProperty != null
+				&& m_recElapsedMsProperty != null
+				&& m_recBodySizeProperty != null
+				&& m_recBodyBytesProperty != null
+				&& m_recBodyTruncatedProperty != null
+				&& m_recJsonSnapshotProperty != null;
 		}
 
 		/// <summary>

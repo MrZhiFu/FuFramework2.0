@@ -62,6 +62,9 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private static void OnLeftToolbarGUI()
 		{
+			// Init 尚未完成时 s_sceneAssetList 为空，直接跳过避免空引用
+			if (s_sceneAssetList == null) return;
+
 			GUILayout.FlexibleSpace();
 			if (EditorGUILayout.DropdownButton(s_switchSceneBtContent, FocusType.Passive, EditorStyles.toolbarPopup, GUILayout.MaxWidth(150)))
 			{

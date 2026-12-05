@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using AOT.Framework.Core.Log;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -43,6 +44,13 @@ namespace FuFramework.Core.Editor
 
 		private static void OnUpdate()
 		{
+			// 工具栏类型取不到时无需继续，避免每帧用空类型查对象而抛异常
+			if (sr_toolbarType == null)
+			{
+				EditorApplication.update -= OnUpdate;
+				return;
+			}
+
 			// 依赖于工具栏是 ScriptableObject 并在布局更改时被删除的事实
 			if (s_currentToolbar != null) return;
 
@@ -56,6 +64,8 @@ namespace FuFramework.Core.Editor
 			if (root == null) return;
 			var rawRoot = root.GetValue(s_currentToolbar);
 			var mRoot   = rawRoot as VisualElement;
+			// 根节点取不到时直接返回，避免后续空引用
+			if (mRoot == null) return;
 
 			// 注册绘制回调
 			RegisterCallback("ToolbarZoneLeftAlign",  s_OnToolbarGUILeft);
@@ -67,6 +77,8 @@ namespace FuFramework.Core.Editor
 			{
 				// 获取工具栏区域节点
 				var toolbarZone = mRoot.Q(rootTemp);
+				// 区域节点不存在时不创建，避免往空节点上加子节点
+				if (toolbarZone == null) return;
 
 				// 创建父节点并设置样式
 				var parent = new VisualElement
@@ -114,12 +126,25 @@ namespace FuFramework.Core.Editor
 		private static void GUILeft()
 		{
 			GUILayout.BeginHorizontal();
-			foreach (var callback in sr_LeftToolbarCallBackList)
+			try
 			{
-				callback();
+				foreach (var callback in sr_LeftToolbarCallBackList)
+				{
+					// 单个回调异常不影响其余回调，并保证水平布局正常闭合
+					try
+					{
+						callback();
+					}
+					catch (Exception e)
+					{
+						FuLogger.LogError($"[工具栏] 左侧回调异常：{e.Message}");
+					}
+				}
 			}
-
-			GUILayout.EndHorizontal();
+			finally
+			{
+				GUILayout.EndHorizontal();
+			}
 		}
 
 		/// <summary>
@@ -128,12 +153,25 @@ namespace FuFramework.Core.Editor
 		private static void GUIRight()
 		{
 			GUILayout.BeginHorizontal();
-			foreach (var callback in sr_RightToolbarCallBackList)
+			try
 			{
-				callback();
+				foreach (var callback in sr_RightToolbarCallBackList)
+				{
+					// 单个回调异常不影响其余回调，并保证水平布局正常闭合
+					try
+					{
+						callback();
+					}
+					catch (Exception e)
+					{
+						FuLogger.LogError($"[工具栏] 右侧回调异常：{e.Message}");
+					}
+				}
 			}
-
-			GUILayout.EndHorizontal();
+			finally
+			{
+				GUILayout.EndHorizontal();
+			}
 		}
 	}
 }

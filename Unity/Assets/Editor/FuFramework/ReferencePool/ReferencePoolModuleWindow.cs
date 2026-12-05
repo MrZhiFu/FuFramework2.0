@@ -323,7 +323,8 @@ namespace FuFramework.ReferencePool.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_referencePoolType != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免类型标记已设、成员缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			m_referencePoolType = HotfixReflection.ReferencePool;
 			if (m_referencePoolType == null) return false;
@@ -348,7 +349,28 @@ namespace FuFramework.ReferencePool.Editor
 			m_infoAddReferenceCountProperty     = m_referencePoolInfoType.GetProperty("AddReferenceCount", BindingFlags.Public | BindingFlags.Instance);
 			m_infoRemoveReferenceCountProperty  = m_referencePoolInfoType.GetProperty("RemoveReferenceCount", BindingFlags.Public | BindingFlags.Instance);
 
-			return true;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：概览、列表与一键移除所需的类型/成员全部找到。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_referencePoolType != null
+				&& m_referencePoolInfoType != null
+				&& m_moduleCountProperty != null
+				&& m_getAllReferencePoolInfosMethod != null
+				&& m_moduleRemoveAllPoolsMethod != null
+				&& m_removeAllUnusedGenericMethod != null
+				&& m_infoTypeProperty != null
+				&& m_infoUnusedReferenceCountProperty != null
+				&& m_infoUsingReferenceCountProperty != null
+				&& m_infoAcquireReferenceCountProperty != null
+				&& m_infoReleaseReferenceCountProperty != null
+				&& m_infoAddReferenceCountProperty != null
+				&& m_infoRemoveReferenceCountProperty != null;
 		}
 
 		/// <summary>
@@ -378,7 +400,7 @@ namespace FuFramework.ReferencePool.Editor
 		private List<object> GetAllReferencePoolInfos()
 		{
 			var list = new List<object>();
-			var result = m_getAllReferencePoolInfosMethod?.Invoke(null, null) as IEnumerable;
+			var result = InvokeOrLog(m_getAllReferencePoolInfosMethod, null, null, "读取引用池列表失败") as IEnumerable;
 			if (result == null) return list;
 
 			foreach (var item in result)

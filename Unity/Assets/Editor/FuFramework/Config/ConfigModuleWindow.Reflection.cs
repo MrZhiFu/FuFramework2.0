@@ -50,7 +50,8 @@ namespace FuFramework.Config.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_moduleInstance != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免实例已取到、成员缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			m_configModuleType = HotfixReflection.ConfigModule;
 			if (m_configModuleType == null) return false;
@@ -62,7 +63,19 @@ namespace FuFramework.Config.Editor
 			m_cfgNamesProperty    = m_configModuleType.GetProperty("CfgNames", BindingFlags.Public | BindingFlags.Instance);
 			m_getConfigMethod     = m_configModuleType.GetMethod("GetConfig", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(string) }, null);
 
-			return true;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：概览与配置表列表所需的实例/成员全部找到。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_moduleInstance != null
+				&& m_moduleCountProperty != null
+				&& m_cfgNamesProperty != null
+				&& m_getConfigMethod != null;
 		}
 
 		/// <summary>

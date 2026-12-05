@@ -1,5 +1,8 @@
 #if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
 using System.Reflection;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -159,7 +162,13 @@ namespace FuFramework.Core.Editor
 		#region 模块实例获取
 
 		/// <summary>
-		/// 经 ModuleManager.GetModule&lt;T&gt; 泛型方法获取热更模块实例（统一入口，所有模块均适用）
+		/// 已记录过获取失败的模块类型（避免面板每个 GUI 事件重复刷屏）
+		/// </summary>
+		private static readonly HashSet<System.Type> sr_failedModuleTypes = new();
+
+		/// <summary>
+		/// 经 ModuleManager.GetModule&lt;T&gt; 泛型方法获取热更模块实例（统一入口，所有模块均适用）。
+		/// 面板每帧可能调用：内部捕获异常并返回 null（首次失败每个类型记一条警告），避免中断 OnGUI。
 		/// </summary>
 		/// <param name="moduleType">模块类型。</param>
 		/// <returns>模块实例，获取失败为 null。</returns>
@@ -167,9 +176,23 @@ namespace FuFramework.Core.Editor
 		{
 			if (moduleType == null) return null;
 
-			var moduleManagerType = ModuleManager;
-			var getModuleMethod   = moduleManagerType?.GetMethod("GetModule", BindingFlags.Public | BindingFlags.Static);
-			return getModuleMethod?.MakeGenericMethod(moduleType).Invoke(null, null);
+			try
+			{
+				var moduleManagerType = ModuleManager;
+				var getModuleMethod   = moduleManagerType?.GetMethod("GetModule", BindingFlags.Public | BindingFlags.Static);
+				var instance          = getModuleMethod?.MakeGenericMethod(moduleType).Invoke(null, null);
+				if (instance != null) sr_failedModuleTypes.Remove(moduleType);
+				return instance;
+			}
+			catch (Exception e)
+			{
+				if (sr_failedModuleTypes.Add(moduleType))
+				{
+					FuLogger.LogWarning($"获取热更模块实例失败（{moduleType.Name}）：{e.InnerException?.Message ?? e.Message}");
+				}
+
+				return null;
+			}
 		}
 
 		/// <summary>

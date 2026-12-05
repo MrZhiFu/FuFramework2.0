@@ -290,7 +290,7 @@ namespace FuFramework.RedDot.Editor
 			{
 				var key = m_keyProperty?.GetValue(node);
 				if (key != null)
-					m_markReadMethod?.Invoke(m_moduleInstance, new[] { key });
+					InvokeOrLog(m_markReadMethod, m_moduleInstance, new[] { key }, "标记红点为已读失败");
 			}
 
 			// 操作按钮：刷新状态
@@ -298,7 +298,7 @@ namespace FuFramework.RedDot.Editor
 			{
 				var key = m_keyProperty?.GetValue(node);
 				if (key != null)
-					m_getStateMethod?.Invoke(m_moduleInstance, new[] { key });
+					InvokeOrLog(m_getStateMethod, m_moduleInstance, new[] { key }, "刷新红点状态失败");
 			}
 
 			EditorGUILayout.EndHorizontal();
@@ -343,7 +343,8 @@ namespace FuFramework.RedDot.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_moduleType != null && m_moduleInstance != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免类型/实例已取到、成员缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			m_moduleType = HotfixReflection.RedDotModule;
 			if (m_moduleType == null) return false;
@@ -377,7 +378,34 @@ namespace FuFramework.RedDot.Editor
 			m_triggerEventsProperty = nodeType.GetProperty("TriggerEvents", BindingFlags.Public | BindingFlags.Instance);
 			m_isStaticProperty      = nodeType.GetProperty("IsStatic",      BindingFlags.Public | BindingFlags.Instance);
 
-			return true;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：节点树、状态读取与行内操作所需的类型/方法/属性全部找到。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_moduleType != null
+				&& m_moduleInstance != null
+				&& m_getAllNodesMethod != null
+				&& m_getStateMethod != null
+				&& m_markReadMethod != null
+				&& m_getChildrenMethod != null
+				&& m_keyProperty != null
+				&& m_parentProperty != null
+				&& m_rawCountProperty != null
+				&& m_totalCountProperty != null
+				&& m_isStaticProperty != null
+				&& m_isActiveProperty != null
+				&& m_isReadProperty != null
+				&& m_isDirtyProperty != null
+				&& m_logicTypeProperty != null
+				&& m_cleanStrategyProperty != null
+				&& m_displayModeProperty != null
+				&& m_calculatorProperty != null
+				&& m_triggerEventsProperty != null;
 		}
 
 		/// <summary>
@@ -415,7 +443,7 @@ namespace FuFramework.RedDot.Editor
 		private List<object> GetAllNodes()
 		{
 			var nodes = new List<object>();
-			var result = m_getAllNodesMethod?.Invoke(m_moduleInstance, null);
+			var result = InvokeOrLog(m_getAllNodesMethod, m_moduleInstance, null, "读取红点节点失败");
 			if (result is IEnumerable<object> enumerable)
 			{
 				foreach (var node in enumerable)
@@ -449,7 +477,7 @@ namespace FuFramework.RedDot.Editor
 		private List<object> GetChildren(object node)
 		{
 			var children = new List<object>();
-			var value    = m_getChildrenMethod?.Invoke(node, null);
+			var value    = InvokeOrLog(m_getChildrenMethod, node, null, "读取红点子节点失败");
 			if (value is IEnumerable<object> enumerable)
 			{
 				foreach (var child in enumerable)

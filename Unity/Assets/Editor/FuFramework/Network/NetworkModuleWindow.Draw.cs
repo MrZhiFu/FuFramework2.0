@@ -368,7 +368,7 @@ namespace FuFramework.Network.Editor
 
 			if (GUILayout.Button("清空记录", EditorStyles.toolbarButton, GUILayout.Width(80)))
 			{
-				m_clearMethod?.Invoke(null, null);
+				InvokeOrLog(m_clearMethod, null, null, "清空网络调试记录失败");
 				m_cachedRecords    = Array.Empty<object>();
 				m_displayRecords.Clear();
 				m_selectedSeq      = -1;
@@ -402,7 +402,7 @@ namespace FuFramework.Network.Editor
 				return;
 			}
 
-			var state = m_getConnectionStateMethod.Invoke(moduleInstance, null) as string ?? "未知";
+			var state = InvokeOrLog(m_getConnectionStateMethod, moduleInstance, null, "读取网络连接状态失败") as string ?? "未知";
 			m_connectionStyle.normal.textColor = state.StartsWith("已连接") ? sr_connectionOkColor
 				: state.StartsWith("已断开")   ? sr_errorStatusColor
 				: new Color(0.6f, 0.6f, 0.6f);
@@ -425,7 +425,7 @@ namespace FuFramework.Network.Editor
 				return;
 			}
 
-			m_triggerDisconnectMethod.Invoke(instance, null);
+			InvokeOrLog(m_triggerDisconnectMethod, instance, null, "触发断线失败");
 		}
 
 		#endregion

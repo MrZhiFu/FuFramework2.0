@@ -92,7 +92,7 @@ namespace FuFramework.Config.Editor
 				return;
 			}
 
-			var table = m_getConfigMethod?.Invoke(m_moduleInstance, new object[] { cfgName });
+			var table = InvokeOrLog(m_getConfigMethod, m_moduleInstance, new object[] { cfgName }, "读取配置表失败");
 			if (table == null) return;
 
 			if (!m_tableFoldoutStates.TryGetValue(cfgName, out var isOpen))

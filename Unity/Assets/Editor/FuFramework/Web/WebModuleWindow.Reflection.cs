@@ -307,7 +307,8 @@ namespace FuFramework.Web.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_moduleInstance != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免实例已取到、关键成员缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			m_moduleType = HotfixReflection.WebModule;
 			if (m_moduleType == null) return false;
@@ -353,7 +354,37 @@ namespace FuFramework.Web.Editor
 			m_jsonFormProperty   = m_jsonDataBaseType?.GetProperty("Form",   BindingFlags.Public | BindingFlags.Instance);
 			m_pbSendDataField    = m_pbDataType?.GetField("m_SendData", BindingFlags.Public | BindingFlags.Instance);
 
-			return true;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：概览、实时请求、最近记录与手动请求所需的类型/成员全部找到。
+		/// 报文扩展（WebJsonDataBase/WebPbData 及其成员）缺失只影响报文展开，保持可选。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_moduleType != null
+				&& m_debugInfoType != null
+				&& m_liveInfoType != null
+				&& m_logEntryType != null
+				&& m_moduleInstance != null
+				&& m_timeoutProperty != null
+				&& m_maxConnProperty != null
+				&& m_getSnapshotMethod != null
+				&& m_getCurrentRequestsMethod != null
+				&& m_getRecentLogsMethod != null
+				&& m_clearDebugHistoryMethod != null
+				&& m_cancelAllPendingMethod != null
+				&& m_sendDebugRequestMethod != null
+				&& m_clearManualResultMethod != null
+				&& m_setDebugRecordingMethod != null
+				&& m_manualRunningProperty != null
+				&& m_manualStatusProperty != null
+				&& m_manualMessageProperty != null
+				&& m_debugInfoProps != null
+				&& m_liveInfoProps != null
+				&& m_logEntryProps != null;
 		}
 
 		/// <summary>
@@ -417,7 +448,7 @@ namespace FuFramework.Web.Editor
 		/// <returns>调试快照对象，失败返回 null</returns>
 		private object GetDebugSnapshot()
 		{
-			return m_getSnapshotMethod?.Invoke(m_moduleInstance, null);
+			return InvokeOrLog(m_getSnapshotMethod, m_moduleInstance, null, "拉取 Web 调试快照失败");
 		}
 
 		/// <summary>
@@ -428,7 +459,7 @@ namespace FuFramework.Web.Editor
 		private List<object> FetchAllLiveInfos()
 		{
 			var list   = new List<object>();
-			var result = m_getCurrentRequestsMethod?.Invoke(m_moduleInstance, null) as IEnumerable;
+			var result = InvokeOrLog(m_getCurrentRequestsMethod, m_moduleInstance, null, "拉取 Web 实时请求失败") as IEnumerable;
 			if (result == null) return list;
 
 			foreach (var item in result)
@@ -446,7 +477,7 @@ namespace FuFramework.Web.Editor
 		private List<object> FetchAllLogInfos()
 		{
 			var list   = new List<object>();
-			var result = m_getRecentLogsMethod?.Invoke(m_moduleInstance, null) as IEnumerable;
+			var result = InvokeOrLog(m_getRecentLogsMethod, m_moduleInstance, null, "拉取 Web 最近请求记录失败") as IEnumerable;
 			if (result == null) return list;
 
 			foreach (var item in result)

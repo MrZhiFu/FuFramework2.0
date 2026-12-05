@@ -1,5 +1,9 @@
 #if UNITY_EDITOR
+using System;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using AOT.Framework.Core.Log;
 using UnityEditor;
 using UnityEngine;
 
@@ -42,6 +46,11 @@ namespace FuFramework.Core.Editor
 		/// 上一帧的 Play 状态（用于 Play→非 Play 跳变时仅执行一次 ResetReflection）
 		/// </summary>
 		private bool m_wasPlaying;
+
+		/// <summary>
+		/// 反射初始化失败是否已记录日志（避免每个 GUI 事件重复刷屏；成功后复位）
+		/// </summary>
+		private bool m_reflectionFailureLogged;
 
 		#endregion
 
@@ -178,6 +187,7 @@ namespace FuFramework.Core.Editor
 					ResetReflection();
 				}
 
+				m_reflectionFailureLogged = false;
 				EditorGUILayout.HelpBox("需要在 Play 模式下使用", MessageType.Info);
 				return;
 			}
@@ -186,9 +196,19 @@ namespace FuFramework.Core.Editor
 
 			if (!EnsureReflection())
 			{
+				// 只在首次失败时记一条日志：EnsureReflection 每个 GUI 事件都会被调用，
+				// 成员真的改名/删除时逐帧记录会刷屏控制台。
+				if (!m_reflectionFailureLogged)
+				{
+					m_reflectionFailureLogged = true;
+					FuLogger.LogWarning($"[{ModuleDisplayName}] 反射初始化失败：热更类型或关键成员缺失（请确认 Hotfix 已加载；Play 重建后会自动重试）。");
+				}
+
 				EditorGUILayout.HelpBox($"未能通过反射访问 {ModuleDisplayName}，请确认 Hotfix 已加载", MessageType.Warning);
 				return;
 			}
+
+			m_reflectionFailureLogged = false;
 
 			// 自动刷新到点：重建钩子在可见的 OnGUI 内按节拍执行
 			if (m_autoRefresh && EditorApplication.timeSinceStartup - m_lastRefreshTime >= RefreshInterval)
@@ -262,6 +282,30 @@ namespace FuFramework.Core.Editor
 		#endregion
 
 		#region 共用设施
+
+		/// <summary>
+		/// 反射调用方法并捕获异常：失败记录错误日志并返回 null，不中断 OnGUI。
+		/// </summary>
+		/// <param name="method">目标方法（null 直接返回 null）</param>
+		/// <param name="target">调用目标（静态方法传 null）</param>
+		/// <param name="args">实参（无参传 null）</param>
+		/// <param name="failMessage">失败日志前缀（固定文案，避免每次调用分配字符串）</param>
+		/// <param name="callerFile">调用方源文件路径（由 [CallerFilePath] 注入，保证日志前缀指向真实窗口文件）</param>
+		/// <returns>调用结果；方法为空或调用失败返回 null</returns>
+		protected static object InvokeOrLog(MethodInfo method, object target, object[] args, string failMessage, [CallerFilePath] string callerFile = "")
+		{
+			if (method == null) return null;
+
+			try
+			{
+				return method.Invoke(target, args);
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"{failMessage}，异常为“{e.InnerException?.Message ?? e.Message}”.", callerFile);
+				return null;
+			}
+		}
 
 		/// <summary>
 		/// 绘制列与列之间的分隔竖线

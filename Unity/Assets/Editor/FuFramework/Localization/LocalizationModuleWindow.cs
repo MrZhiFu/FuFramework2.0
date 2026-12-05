@@ -318,7 +318,8 @@ namespace FuFramework.Localization.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (m_moduleInstance != null) return true;
+			// 短路与最终判定共用 IsReflectionReady：避免实例已取到、成员缺失时被误判为初始化成功。
+			if (IsReflectionReady()) return true;
 
 			m_moduleType = HotfixReflection.LocalizationModule;
 			if (m_moduleType == null) return false;
@@ -335,7 +336,21 @@ namespace FuFramework.Localization.Editor
 			m_languageValues   = Enum.GetValues(m_languageEnumType);
 			m_languageNames    = Enum.GetNames(m_languageEnumType);
 
-			return m_setLanguageAsyncMethod != null && m_languageValues.Length > 0;
+			return IsReflectionReady();
+		}
+
+		/// <summary>
+		/// 反射是否就绪：当前语言读取、语种按钮与切换调用所需的实例/成员全部找到。
+		/// </summary>
+		/// <returns>全部就绪返回 true</returns>
+		private bool IsReflectionReady()
+		{
+			return m_moduleInstance != null
+				&& m_languageProperty != null
+				&& m_setLanguageAsyncMethod != null
+				&& m_languageEnumType != null
+				&& m_languageValues is { Length: > 0 }
+				&& m_languageNames is { Length: > 0 };
 		}
 
 		/// <summary>
