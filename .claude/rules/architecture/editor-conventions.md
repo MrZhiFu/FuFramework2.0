@@ -31,3 +31,5 @@ using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;
 
 1. 继承 `DebugWindowBase`（`Common/Debug/`）。
 2. 使用的 Hotfix 类型全名一律登记到 `Common/Debug/HotfixReflection.cs` 的属性清单，**禁止在窗口内写字面量 `"XXX, Hotfix"`**——改热更类型名/命名空间时只需同步 `HotfixReflection` 一处。
+3. `EnsureReflection` 必须配一个 `private bool IsReflectionReady()`（纯字段判空），**短路与最终判定共用它**：`if (IsReflectionReady()) return true;` … `return IsReflectionReady();`。关键成员（主视图必需）缺一即返回 false；**禁止只校验实例/类型**——否则「部分成功」会被下次调用的短路误判为成功，成员缺失被静默吞没。
+4. OnGUI 路径（`OnRefresh` / 绘制 / 按钮回调）里的反射 `Invoke` 一律走基类 `InvokeOrLog`（自动捕获并转发 `[CallerFilePath]`，日志标签仍指向真实窗口文件）。可选操作与可选成员单独兜底，不计入就绪判定。

@@ -73,6 +73,7 @@ internal void OnNotifyBagInfoChanged(NotifyBagInfoChanged msg) { }
 ## 已知坑
 
 - `Tools/ProtoExport/MessageHelper.cs` 的 `MessagePattern` 曾用 `([^}]+)` 导致空消息体 `{}` 被**静默跳过**（不导出、不报错）。已修为 `([^}]*)`。若"消息没进注册表"重现，先查这条正则。
+- `NotifyRegistryGuard`（Editor 编译期守卫）与 `gen-proto-registry.py` **各自维护同款「声明正则 + 去注释状态机」**——改一处必须同步另一处，两边口径必须一致（守卫去注释保留字符串内容，只剥 `//` 与 `/* */`，与生成器相同）。2026-12-05 守卫移植时漏了属性调用的右括号 `\)`，导致全部声明匹配失败、误报「多余绑定」；新增/修改正则后必须用真实 `[NotifyMessageHandler]` 声明跑一次菜单「网络/校验推送注册表一致性」确认「一致」。
 
 ## 心跳
 
