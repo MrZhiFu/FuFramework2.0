@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Diagnostics;
 using UnityEngine;
@@ -28,10 +29,16 @@ namespace FuFramework.Config.Editor
 				: "gen-client-bin.sh";
 			var scriptPath = Path.Combine(configDir, scriptName);
 
+			// 记录本轮开始时间，供产物校验判断文件是否由本轮导出刷新
+			var runStartedUtc = DateTime.UtcNow;
+
 			// 执行批处理命令
 			var success = BatchRunner.RunBatch(scriptPath, configDir);
 
-			if (success)
+			// 脚本缺少 errorlevel 检查，Luban 失败仍可能返回 0，必须同时核验本轮 C# 产物再判定成功
+			var outputFresh = success && HasFreshOutput(GetTableCodeDir(), runStartedUtc);
+
+			if (outputFresh)
 			{
 				// 刷新并保存Unity资源
 				AssetDatabase.Refresh();
@@ -40,8 +47,36 @@ namespace FuFramework.Config.Editor
 			}
 			else
 			{
-				EditorUtility.DisplayDialog("失败", "配置表导入失败，请查看控制台日志", "确定");
+				EditorUtility.DisplayDialog("失败", "配置表导入失败（脚本执行失败或产物未刷新），请查看控制台日志", "确定");
 			}
+		}
+
+		/// <summary>
+		/// 校验本轮产物的目录：目录存在，且目录内至少有一个文件的修改时间不早于本轮开始时间。
+		/// </summary>
+		/// <param name="dir">产物目录</param>
+		/// <param name="runStartedUtc">本轮导出开始时间（UTC）</param>
+		/// <returns>目录内的文件是否已由本轮导出刷新</returns>
+		private static bool HasFreshOutput(string dir, DateTime runStartedUtc)
+		{
+			if (!Directory.Exists(dir)) return false;
+
+			var files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories);
+			foreach (var file in files)
+			{
+				if (File.GetLastWriteTimeUtc(file) >= runStartedUtc) return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>
+		/// 获取表代码产物目录（cs-bin 生成物）：Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/Generate
+		/// </summary>
+		/// <returns>表代码产物目录</returns>
+		private static string GetTableCodeDir()
+		{
+			return Path.Combine(Application.dataPath, "Scripts", "Hotfix", "Game", "AutoGen", "Tables", "Generate");
 		}
 
 		/// <summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AOT.Framework.Core.Log;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
 using ProtoBuf;
@@ -190,12 +191,21 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		/// <param name="source">包体原始字节</param>
 		/// <param name="messageId">消息 ID</param>
-		/// <param name="msgObj">输出：反序列化得到的消息对象</param>
-		/// <returns>是否解析成功</returns>
+		/// <param name="msgObj">输出：反序列化得到的消息对象（解析失败时为 null）</param>
+		/// <returns>是否解析成功（消息 ID 未注册时返回 false，调用方应丢弃本包并继续接收）</returns>
 		public static bool DeserializePacketBody(byte[] source, int messageId, out MessageObject msgObj)
 		{
 			source.NotNull(nameof(source));
+
 			var messageType = MessageIdRegistry.GetTypeById(messageId);
+			if (messageType == null)
+			{
+				// 未注册的消息 ID（版本协议不一致等）：只丢弃本包，不能抛异常让频道转 Error 后断线重连。
+				FuLogger.LogWarning($"收到未注册的消息 ID，已丢弃本包。messageId:{messageId}");
+				msgObj = null;
+				return false;
+			}
+
 			msgObj = (MessageObject)SerializerHelper.Deserialize(source, messageType);
 			return true;
 		}

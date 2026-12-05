@@ -45,10 +45,31 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
+		/// 关闭连接：先取消尚在进行的域名解析（解析阶段没有 Socket，基类 Close 会早退拦不住），再走原有关闭流程。
+		/// </summary>
+		/// <param name="reason">关闭原因</param>
+		public override void Close(ENetworkCloseReason reason)
+		{
+			CancelResolveHost();
+			base.Close(reason);
+		}
+
+		/// <summary>
 		/// 目标地址解析完成（或确认解析失败）后创建 Socket 并发起连接。
 		/// </summary>
 		protected override void OnConnectEndPointReady()
 		{
+			// 频道已销毁：不再建连。
+			if (IsDisposed) return;
+
+			// 正常流程进入这里时 m_Socket 必为空（Connect 开头已 Close 并置空）；
+			// 若已有 Socket，说明是过期或并发路径，放弃本次建连，避免出现双 Socket。
+			if (m_Socket != null)
+			{
+				m_IsConnecting = false;
+				return;
+			}
+
 			if (m_IsVerifyAddress)
 			{
 				m_systemNetSocket = new SystemNetSocket(m_ConnectEndPoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
@@ -257,16 +278,21 @@ namespace Hotfix.Framework.Network
 			}
 
 			var processSuccess = NetworkChannelHelper.DeserializePacketBody(buffer, m_currentPacketHeader.MessageId, out var msgObj);
-			if (processSuccess)
+			if (!processSuccess)
 			{
-				msgObj.SetUniqueId(m_currentPacketHeader.UniqueId);
+				// 未注册 messageId：Warn 已由 NetworkChannelHelper 输出。这里只丢弃本包并复位状态机继续下一包，
+				// 绝不能把 null 入队（主线程派发会对 null 取类型）。
+				m_ReceiveState.PrepareForPacketHeader();
+				return false;
+			}
+
+			msgObj.SetUniqueId(m_currentPacketHeader.UniqueId);
 
 #if UNITY_EDITOR
-				// 网络调试面板接收埋点：解码点成条——消息号取自本包解析结果（显式传递，非共享字段），
-				// 此处 msgObj/消息号/未压缩包体一把抓全，Seq 反映到达序
-				NetworkDebug.RecordReceived(msgObj, m_currentPacketHeader.MessageId, buffer);
+			// 网络调试面板接收埋点：解码点成条——消息号取自本包解析结果（显式传递，非共享字段），
+			// 此处 msgObj/消息号/未压缩包体一把抓全，Seq 反映到达序
+			NetworkDebug.RecordReceived(msgObj, m_currentPacketHeader.MessageId, buffer);
 #endif
-			}
 
 #if ENABLE_NETWORK_RSP_LOG
 			DebugReceiveLog(msgObj, m_currentPacketHeader.MessageId);
@@ -279,7 +305,7 @@ namespace Hotfix.Framework.Network
 			}
 
 			m_ReceiveState.PrepareForPacketHeader();
-			return processSuccess;
+			return true;
 		}
 
 		#endregion

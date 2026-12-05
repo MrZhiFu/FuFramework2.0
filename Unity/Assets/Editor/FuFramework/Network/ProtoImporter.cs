@@ -107,14 +107,19 @@ namespace FuFramework.Editor.Network
 
 			if (target == EExportTarget.All)
 			{
-				// 全部导出：依次执行客户端和服务端脚本
+				// 全部导出：先执行客户端脚本，失败立即中止，不再执行服务端
 				var clientScript = Path.Combine(protoDir, isWin ? "Proto2CsExport_Client.bat" : "Proto2CsExport_Client.sh");
 				var serverScript = Path.Combine(protoDir, isWin ? "Proto2CsExport_Server.bat" : "Proto2CsExport_Server.sh");
 
 				var clientSuccess = BatchRunner.RunBatch(clientScript, protoDir);
-				var serverSuccess = BatchRunner.RunBatch(serverScript, protoDir);
+				if (!clientSuccess)
+				{
+					EditorUtility.DisplayDialog("失败", "Proto 导出失败（客户端），请查看控制台日志", "确定");
+					return;
+				}
 
-				if (clientSuccess && serverSuccess)
+				var serverSuccess = BatchRunner.RunBatch(serverScript, protoDir);
+				if (serverSuccess)
 				{
 					AssetDatabase.Refresh();
 					AssetDatabase.SaveAssets();
@@ -122,10 +127,7 @@ namespace FuFramework.Editor.Network
 				}
 				else
 				{
-					var failedTarget = !clientSuccess && !serverSuccess ? "客户端、服务端"
-						: !clientSuccess                      ? "客户端"
-						:                                       "服务端";
-					EditorUtility.DisplayDialog("失败", $"Proto 导出失败（{failedTarget}），请查看控制台日志", "确定");
+					EditorUtility.DisplayDialog("失败", "Proto 导出失败（服务端），请查看控制台日志", "确定");
 				}
 
 				return;

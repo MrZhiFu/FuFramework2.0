@@ -45,11 +45,6 @@ namespace FuFramework.Core.Editor
 		[MenuItem("FuFramework/Build/Copy Hotfix Code(复制热更新代码DLL到Assets>Bundles>Code)", false, FuMenuPriority.BUILD_HOTFIX_COPY_HOTFIX_CODE)]
 		public static bool CopyHotfixCode()
 		{
-			if (!Directory.Exists(CODE_DIR))
-			{
-				Directory.CreateDirectory(CODE_DIR);
-			}
-
 			// 源目录：Unity/HybridCLRData/HotUpdateDlls/{当前平台}。Unity编辑器运行时，当前工作目录自动设置为项目根目录。
 			var srcDir = Path.Combine(HOT_FIX_ASSEMBLIES_DIR, EditorUserBuildSettings.activeBuildTarget.ToString());
 			if (!Directory.Exists(srcDir))
@@ -58,6 +53,7 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
+			// 先校验全部源DLL，任一缺失直接失败，避免清掉旧产物后复制到一半中止、留下半套资源。
 			foreach (var hotfix in sr_hotfixDlls)
 			{
 				var srcRelativePath = Path.Combine(srcDir, hotfix);
@@ -66,7 +62,38 @@ namespace FuFramework.Core.Editor
 					Debug.LogError($"[BuildHotfixHelper] 热更DLL不存在：{srcRelativePath}。请先执行 HybridCLR/Compile/* 或 Generate/All 生成热更DLL。");
 					return false;
 				}
+			}
 
+			if (!Directory.Exists(CODE_DIR))
+			{
+				Directory.CreateDirectory(CODE_DIR);
+			}
+
+			// 复制前清理旧产物：按 sr_hotfixDlls 期望清单做差集，只删本工具写出的 .bytes 与对应 .meta，
+			// 避免热更DLL列表缩减后旧的 .bytes 仍残留被 YooAsset 打进包；目录下其它文件不碰。
+			foreach (var staleFile in new DirectoryInfo(CODE_DIR).GetFiles("*.bytes*"))
+			{
+				var isExpected = false;
+				foreach (var hotfix in sr_hotfixDlls)
+				{
+					// 数据文件及其对应的 .meta 都属期望产物，保留
+					if (staleFile.Name == $"{hotfix}.bytes" || staleFile.Name == $"{hotfix}.bytes.meta")
+					{
+						isExpected = true;
+						break;
+					}
+				}
+
+				if (!isExpected)
+				{
+					staleFile.Delete();
+					Debug.Log($"清理热更代码旧产物--{staleFile.FullName}");
+				}
+			}
+
+			foreach (var hotfix in sr_hotfixDlls)
+			{
+				var srcRelativePath = Path.Combine(srcDir, hotfix);
 				File.Copy(srcRelativePath, Path.Combine(CODE_DIR, $"{hotfix}.bytes"), true);
 				Debug.Log($"复制热更代码DLL--{srcRelativePath}到{CODE_DIR}完成");
 			}
@@ -83,11 +110,6 @@ namespace FuFramework.Core.Editor
 		[MenuItem("FuFramework/Build/Copy AOT Code(复制AOT代码DLL到Assets>Bundles>AOTCode)", false, FuMenuPriority.BUILD_HOTFIX_COPY_AOT_CODE)]
 		public static bool CopyAOTCode()
 		{
-			if (!Directory.Exists(AOT_CODE_DIR))
-			{
-				Directory.CreateDirectory(AOT_CODE_DIR);
-			}
-
 			var directoryInfo = new DirectoryInfo(Application.dataPath);
 			if (directoryInfo.Parent == null)
 			{
@@ -102,26 +124,36 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			// 清空目录后按清单重建：残留的旧程序集（源头已消失的）不再累积。
+			var aotCodeDir = new DirectoryInfo(path);
+
+			// 先完整校验清单内源文件都在裁剪池里，任一缺失直接失败，此时尚未创建/清空目标目录，目标保持原样。
+			// 清单与裁剪池脱节（典型：新主包未随热更代码重跑 Generate/All）。宁可中止，不打包缺文件的资源。
+			foreach (var aotDll in AOTGenericReferences.PatchedAOTAssemblyList)
+			{
+				var srcFile = new FileInfo(Path.Combine(aotCodeDir.FullName, aotDll));
+				if (!srcFile.Exists)
+				{
+					Debug.LogError($"[BuildHotfixHelper] 补充元数据清单内的程序集在裁剪池中缺失：{aotDll}。请重跑 HybridCLR/Generate/All 后重试。");
+					return false;
+				}
+			}
+
+			if (!Directory.Exists(AOT_CODE_DIR))
+			{
+				Directory.CreateDirectory(AOT_CODE_DIR);
+			}
+
+			// 校验通过后才清空目录：残留的旧程序集（源头已消失的）不再累积。
 			// 必须连 .bytes.meta 一起删——只删 .bytes 会留下孤儿 meta，YooAsset 收集时报 "not a valid Asset"。
 			foreach (var staleFile in new DirectoryInfo(AOT_CODE_DIR).GetFiles("*.bytes*"))
 			{
 				staleFile.Delete();
 			}
 
-			var aotCodeDir = new DirectoryInfo(path);
 			var stringBuilder = new StringBuilder();
 			foreach (var aotDll in AOTGenericReferences.PatchedAOTAssemblyList)
 			{
-				var srcFile = new FileInfo(Path.Combine(aotCodeDir.FullName, aotDll));
-				if (!srcFile.Exists)
-				{
-					// 清单与裁剪池脱节（典型：新主包未随热更代码重跑 Generate/All）。宁可中止，不打包缺文件的资源。
-					Debug.LogError($"[BuildHotfixHelper] 补充元数据清单内的程序集在裁剪池中缺失：{aotDll}。请重跑 HybridCLR/Generate/All 后重试。");
-					return false;
-				}
-
-				File.Copy(srcFile.FullName, Path.Combine(AOT_CODE_DIR, $"{aotDll}.bytes"), true);
+				File.Copy(Path.Combine(aotCodeDir.FullName, aotDll), Path.Combine(AOT_CODE_DIR, $"{aotDll}.bytes"), true);
 				stringBuilder.AppendLine(aotDll);
 			}
 

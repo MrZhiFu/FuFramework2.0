@@ -95,7 +95,10 @@ namespace Hotfix.Game.UI
 			// 加载主场景。注意不用窗口 Token：Close(this) 已取消它，此后的链路（场景加载/开主界面）
 			// 寿命比选角窗口长，归"进游戏事务"所有（GameSessionFlow.TransactionToken）。
 			await ModuleManager.GetModule<SceneModule>().LoadSceneByName("Main", GameSessionFlow.TransactionToken);
-			
+
+			// 场景加载完成到开窗之间可能已被登出取消，开窗前再确认一次，避免登出后又弹出主界面
+			GameSessionFlow.TransactionToken.ThrowIfCancellationRequested();
+
 			// 打开主界面
 			await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
 		}

@@ -176,12 +176,20 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 平台×模式构建入口：守卫 → 运行时配置校验 → 若需改脚本宏则记录待续跑请求（改宏触发域重载会中断调用）→ 否则直接执行管线。
+		/// 平台×模式构建入口：守卫 → 运行时配置校验 → 若需改脚本宏则记录待续跑请求并应用模式设置（改宏触发域重载会中断调用）→ 否则应用模式设置并直接执行管线。
 		/// </summary>
 		/// <param name="platform">目标平台</param>
 		/// <param name="mode">构建模式</param>
 		private static void BuildPlatform(EBuildPlatform platform, EBuildMode mode)
 		{
+			// 已有待续跑构建（等待域重载续跑或正在执行）时拒绝重复触发，避免 CLI 超时重发 / 连点产生双份产物。
+			// 注：域重载后的续跑走 ExecutePendingBuild，不经过本入口，不会在此被误拦。
+			if (SessionState.GetBool(PENDING_BUILD_KEY, false))
+			{
+				Debug.LogWarning("[BuildProductHelper] 已存在进行中的构建请求，本次触发已忽略，避免重复打包。");
+				return;
+			}
+
 			var target = GetBuildTarget(platform);
 			if (!EnsureActiveBuildTarget(target)) return;
 
@@ -217,6 +225,9 @@ namespace FuFramework.Core.Editor
 
 			try
 			{
+				// 宏串未变化，不会触发域重载：此处直接应用模式设置，否则宏相等时 IL2CPP/裁剪/Development 从不生效。
+				// 传入的 desiredSymbols 与原宏相同，写回不改变宏、不触发重编译；finally 负责构建后恢复。
+				ApplyModeSettings(group, desiredSymbols, settings);
 				ExecuteBuildPipeline(platform, mode, profile);
 			}
 			finally

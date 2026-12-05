@@ -8,7 +8,8 @@ namespace FuFramework.Core.Editor
 	/// <summary>
 	/// 构建产品帮助类——跨域重载续跑部分。
 	/// 修改脚本宏会触发脚本重编译与域重载，并中断正在执行的菜单调用；
-	/// 因此构建入口在改宏前把请求写入 SessionState，重载完成后由 ResumePendingBuild 续跑构建。
+	/// 因此构建入口在改宏前把请求同时写入 SessionState（跨域重载）与 EditorPrefs（跨编辑器重启），
+	/// 重载完成后由 ResumePendingBuild 续跑构建；若编辑器在待构建期间被关闭，下次启动时按 EditorPrefs 恢复原设置。
 	/// </summary>
 	public static partial class BuildProductHelper
 	{
@@ -53,6 +54,41 @@ namespace FuFramework.Core.Editor
 		private const string PENDING_ALLOW_DEBUGGING_KEY = "FuFramework.Build.Pending.OriginalAllowDebugging";
 
 		/// <summary>
+		/// EditorPrefs 键后缀：是否存在待续跑构建请求标记（跨编辑器重启保留，用于判断上次是否在待构建期间关闭）。
+		/// </summary>
+		private const string PENDING_PREFS_FLAG_SUFFIX = "Flag";
+
+		/// <summary>
+		/// EditorPrefs 键后缀：目标平台。
+		/// </summary>
+		private const string PENDING_PREFS_PLATFORM_SUFFIX = "Platform";
+
+		/// <summary>
+		/// EditorPrefs 键后缀：原脚本宏。
+		/// </summary>
+		private const string PENDING_PREFS_SYMBOLS_SUFFIX = "OriginalSymbols";
+
+		/// <summary>
+		/// EditorPrefs 键后缀：原 IL2CPP 编译配置。
+		/// </summary>
+		private const string PENDING_PREFS_COMPILER_SUFFIX = "OriginalCompiler";
+
+		/// <summary>
+		/// EditorPrefs 键后缀：原裁剪级别。
+		/// </summary>
+		private const string PENDING_PREFS_STRIPPING_SUFFIX = "OriginalStripping";
+
+		/// <summary>
+		/// EditorPrefs 键后缀：原 Development 开关。
+		/// </summary>
+		private const string PENDING_PREFS_DEVELOPMENT_SUFFIX = "OriginalDevelopment";
+
+		/// <summary>
+		/// EditorPrefs 键后缀：原 AllowDebugging 开关。
+		/// </summary>
+		private const string PENDING_PREFS_ALLOW_DEBUGGING_SUFFIX = "OriginalAllowDebugging";
+
+		/// <summary>
 		/// 记录待续跑构建请求（改宏触发域重载后由 ResumePendingBuild 读取）。
 		/// </summary>
 		/// <param name="platform">目标平台</param>
@@ -72,10 +108,20 @@ namespace FuFramework.Core.Editor
 			SessionState.SetInt(PENDING_STRIPPING_KEY, (int)stripping);
 			SessionState.SetBool(PENDING_DEVELOPMENT_KEY, development);
 			SessionState.SetBool(PENDING_ALLOW_DEBUGGING_KEY, allowDebugging);
+
+			// 同时写 EditorPrefs：SessionState 只活到编辑器关闭，中途退出编辑器会丢失原设置，
+			// 导致宏 / IL2CPP / Development 被永久遗留；EditorPrefs 跨重启保留，供下次启动恢复。
+			EditorPrefs.SetBool(PendingPrefsKey(PENDING_PREFS_FLAG_SUFFIX), true);
+			EditorPrefs.SetInt(PendingPrefsKey(PENDING_PREFS_PLATFORM_SUFFIX), (int)platform);
+			EditorPrefs.SetString(PendingPrefsKey(PENDING_PREFS_SYMBOLS_SUFFIX), symbols);
+			EditorPrefs.SetInt(PendingPrefsKey(PENDING_PREFS_COMPILER_SUFFIX), (int)compiler);
+			EditorPrefs.SetInt(PendingPrefsKey(PENDING_PREFS_STRIPPING_SUFFIX), (int)stripping);
+			EditorPrefs.SetBool(PendingPrefsKey(PENDING_PREFS_DEVELOPMENT_SUFFIX), development);
+			EditorPrefs.SetBool(PendingPrefsKey(PENDING_PREFS_ALLOW_DEBUGGING_SUFFIX), allowDebugging);
 		}
 
 		/// <summary>
-		/// 清除待续跑构建请求。
+		/// 清除待续跑构建请求（SessionState 与 EditorPrefs 一并清除）。
 		/// </summary>
 		private static void ClearPendingBuild()
 		{
@@ -87,18 +133,78 @@ namespace FuFramework.Core.Editor
 			SessionState.EraseInt(PENDING_STRIPPING_KEY);
 			SessionState.EraseBool(PENDING_DEVELOPMENT_KEY);
 			SessionState.EraseBool(PENDING_ALLOW_DEBUGGING_KEY);
+
+			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_FLAG_SUFFIX));
+			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_PLATFORM_SUFFIX));
+			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_SYMBOLS_SUFFIX));
+			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_COMPILER_SUFFIX));
+			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_STRIPPING_SUFFIX));
+			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_DEVELOPMENT_SUFFIX));
+			EditorPrefs.DeleteKey(PendingPrefsKey(PENDING_PREFS_ALLOW_DEBUGGING_SUFFIX));
 		}
 
 		/// <summary>
-		/// 域重载后恢复在线时，若存在待续跑构建请求则调度执行。
+		/// 域重载后恢复在线时，按标记来源决定续跑或恢复：
+		///     SessionState 有标记 → 域重载（编辑器未关闭），按原逻辑调度续跑构建；
+		///     仅 EditorPrefs 有标记 → 编辑器曾在待构建期间关闭后重启，恢复原设置并清理，不自动续跑。
 		/// </summary>
 		[InitializeOnLoadMethod]
 		private static void ResumePendingBuild()
 		{
-			if (!SessionState.GetBool(PENDING_BUILD_KEY, false)) return;
+			var hasSessionPending = SessionState.GetBool(PENDING_BUILD_KEY, false);
+			if (hasSessionPending)
+			{
+				EditorApplication.delayCall -= ExecutePendingBuild;
+				EditorApplication.delayCall += ExecutePendingBuild;
+				return;
+			}
 
-			EditorApplication.delayCall -= ExecutePendingBuild;
-			EditorApplication.delayCall += ExecutePendingBuild;
+			if (!EditorPrefs.GetBool(PendingPrefsKey(PENDING_PREFS_FLAG_SUFFIX), false)) return;
+
+			// 编辑器重启后 SessionState 已清空，项目仍停留在构建时写入的模式设置，需还原原设置。
+			Debug.LogWarning("[BuildProductHelper] 检测到上次在待构建期间关闭了编辑器，已恢复构建前的脚本宏 / IL2CPP / Development 设置；本次不会自动续跑构建。");
+			RestorePersistedPendingSettings();
+			ClearPendingBuild();
+		}
+
+		/// <summary>
+		/// 生成带工程区分的 EditorPrefs 键：同机多工程共用一份 EditorPrefs，需避免键互相覆盖。
+		/// </summary>
+		/// <param name="suffix">键后缀</param>
+		/// <returns>带工程哈希前缀的 EditorPrefs 键</returns>
+		private static string PendingPrefsKey(string suffix)
+		{
+			// FNV-1a 稳定哈希工程路径：不用 string.GetHashCode（可能按进程随机化，跨重启不稳定）。
+			var projectPath = Application.dataPath;
+			var hash        = 2166136261u;
+			unchecked
+			{
+				for (var i = 0; i < projectPath.Length; i++)
+				{
+					hash ^= (uint)projectPath[i];
+					hash *= 16777619u;
+				}
+			}
+
+			return $"FuFramework.Build.Pending.{hash:X8}.{suffix}";
+		}
+
+		/// <summary>
+		/// 按 EditorPrefs 中保存的原设置恢复工程配置（编辑器重启后调用），不续跑构建。
+		/// </summary>
+		private static void RestorePersistedPendingSettings()
+		{
+			var platform       = (EBuildPlatform)EditorPrefs.GetInt(PendingPrefsKey(PENDING_PREFS_PLATFORM_SUFFIX), (int)EBuildPlatform.Android);
+			var symbols        = EditorPrefs.GetString(PendingPrefsKey(PENDING_PREFS_SYMBOLS_SUFFIX), string.Empty);
+			var compiler       = (Il2CppCompilerConfiguration)EditorPrefs.GetInt(PendingPrefsKey(PENDING_PREFS_COMPILER_SUFFIX), (int)Il2CppCompilerConfiguration.Release);
+			var stripping      = (ManagedStrippingLevel)EditorPrefs.GetInt(PendingPrefsKey(PENDING_PREFS_STRIPPING_SUFFIX), (int)ManagedStrippingLevel.Medium);
+			var development    = EditorPrefs.GetBool(PendingPrefsKey(PENDING_PREFS_DEVELOPMENT_SUFFIX), false);
+			var allowDebugging = EditorPrefs.GetBool(PendingPrefsKey(PENDING_PREFS_ALLOW_DEBUGGING_SUFFIX), false);
+
+			var target = GetBuildTarget(platform);
+			var group  = BuildPipeline.GetBuildTargetGroup(target);
+
+			RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
 		}
 
 		/// <summary>

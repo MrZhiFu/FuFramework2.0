@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 
 // ReSharper disable once CheckNamespace
@@ -95,21 +96,32 @@ namespace Hotfix.Framework.Network
 
 		/// <summary>
 		/// 调用RPC并等待返回结果。
-		/// 此方法会发送一个请求消息并返回一个任务，任务将在收到响应时完成。
-		/// 可能会引发超时异常。
+		/// 此方法会按 UniqueId 登记在途请求并返回一个任务，任务在收到响应、超时或取消时结束。
 		/// </summary>
 		/// <param name="msgObj">要发送的消息对象，必须实现IRequestMessage接口。</param>
+		/// <param name="cancellationToken">取消令牌；取消时从在途表移除本请求并以 <see cref="OperationCanceledException"/> 结束等待。</param>
 		/// <returns>返回一个任务，该任务在收到响应时完成，并返回IResponseMessage。</returns>
-		public UniTask<IResponseMessage> Call(MessageObject msgObj)
+		public async UniTask<IResponseMessage> Call(MessageObject msgObj, CancellationToken cancellationToken)
 		{
-			if (m_waitingReplyDict.TryGetValue(msgObj.UniqueId, out var existing))
+			// 入口即已取消：不入表、不等待，直接以取消结束
+			cancellationToken.ThrowIfCancellationRequested();
+
+			if (!m_waitingReplyDict.TryGetValue(msgObj.UniqueId, out var rpcMessageData))
 			{
-				return existing.Task;
+				rpcMessageData = RpcMessageData.Create(msgObj as IRequestMessage);
+				m_waitingReplyDict.TryAdd(msgObj.UniqueId, rpcMessageData);
 			}
 
-			var rpcMessageData = RpcMessageData.Create(msgObj as IRequestMessage);
-			m_waitingReplyDict.TryAdd(msgObj.UniqueId, rpcMessageData);
-			return rpcMessageData.Task;
+			// 令牌取消：从在途表移除并按取消终结等待（与超时终点的清理口径一致）；await 结束即注销回调。
+			using var registration = cancellationToken.Register(() =>
+			{
+				if (m_waitingReplyDict.TryRemove(msgObj.UniqueId, out var canceledData))
+				{
+					canceledData.Cancel();
+				}
+			});
+
+			return await rpcMessageData.Task;
 		}
 
 		/// <summary>

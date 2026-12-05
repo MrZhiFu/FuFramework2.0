@@ -34,12 +34,22 @@ namespace FuFramework.Core.Editor
 		[MenuItem("FuFramework/MiniGame/WeChat/Open", false, FuMenuPriority.MINI_GAME_WECHAT_OPEN)]
 		public static void OpenWeChatMiniGame()
 		{
+			// 微信与抖音互斥，同时存在时提示冲突
+			if (ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL)
+			    && ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL))
+			{
+				Debug.LogWarning($"微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 与抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 同时存在，将移除抖音宏定义");
+			}
+
+			// 两者互斥，开启微信前先移除抖音宏定义，避免同时开启
+			ScriptingDefineSymbols.RemoveScriptingDefineSymbol(ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL);
+
 			if (!ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL))
 			{
 				ScriptingDefineSymbols.AddScriptingDefineSymbol(ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL);
 			}
 
-			Debug.Log($"微信小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 已经打开");
+			Debug.Log($"微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 已经打开");
 		}
 
 
@@ -58,6 +68,16 @@ namespace FuFramework.Core.Editor
 		[MenuItem("FuFramework/MiniGame/DouYin/Open", false, FuMenuPriority.MINI_GAME_DOUYIN_OPEN)]
 		public static void OpenDouYinMiniGame()
 		{
+			// 微信与抖音互斥，同时存在时提示冲突
+			if (ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL)
+			    && ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL))
+			{
+				Debug.LogWarning($"抖音小游戏宏定义 [{ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 与微信小游戏宏定义 [{ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL}] 同时存在，将移除微信宏定义");
+			}
+
+			// 两者互斥，开启抖音前先移除微信宏定义，避免同时开启
+			ScriptingDefineSymbols.RemoveScriptingDefineSymbol(ENABLE_WE_CHAT_MINI_GAME_SCRIPTING_DEFINE_SYMBOL);
+
 			if (!ScriptingDefineSymbols.HasScriptingDefineSymbol(BuildTargetGroup.WebGL, ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL))
 			{
 				ScriptingDefineSymbols.AddScriptingDefineSymbol(ENABLE_DOU_YIN_MINI_GAME_SCRIPTING_DEFINE_SYMBOL);

@@ -17,6 +17,11 @@ namespace FuFramework.Core.Editor
 	public sealed class CroppingWindow : EditorWindow
 	{
 		/// <summary>
+		/// 生成的防裁剪类名称（默认名，保存前会检测同名冲突）。
+		/// </summary>
+		private const string CROPPING_CLASS_NAME = "CroppingClassDefine";
+
+		/// <summary>
 		/// 类型下拉框选项数组。
 		/// </summary>
 		private string[] m_dropdownOptions = { "Empty" };
@@ -421,7 +426,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private string GetDefaultFileName()
 		{
-			return "CroppingClassDefine.cs";
+			return CROPPING_CLASS_NAME + ".cs";
 		}
 
 		/// <summary>
@@ -528,35 +533,52 @@ namespace FuFramework.Core.Editor
 					return;
 				}
 
-				// 获取所有类型，并过滤掉忽略的类型
-				var types  = UtilityAOT.Assembly.GetTypes();
-				var result = new List<string>();
+				// 逐个程序集收集类型，单个程序集加载失败不影响其它程序集
+				var failedAssemblies = new List<string>();
+				var result           = new List<string>();
+				var searchLower      = m_searchText.ToLower();
 
-				foreach (var type in types)
+				var assemblies = UtilityAOT.Assembly.GetAssemblies();
+				foreach (var assembly in assemblies)
 				{
-					if (type.FullName == null) continue;
-					var fullName = type.FullName.ToLower();
+					var types = GetAssemblyTypes(assembly, out var partialLoad);
+					if (partialLoad) failedAssemblies.Add(assembly.GetName().Name);
 
-					// 过滤掉忽略的类型
-					var isIgnored = false;
-					foreach (var ignoredType in m_ignoredTypes)
+					foreach (var type in types)
 					{
-						if (!fullName.Contains(ignoredType.ToLower())) continue;
-						isIgnored = true;
-						break;
+						if (type.FullName == null) continue;
+						var fullName = type.FullName.ToLower();
+
+						// 过滤掉忽略的类型（m_ignoredTypes 字段初始化时已转为小写）
+						var isIgnored = false;
+						foreach (var ignoredType in m_ignoredTypes)
+						{
+							if (!fullName.Contains(ignoredType)) continue;
+							isIgnored = true;
+							break;
+						}
+
+						if (isIgnored) continue;
+
+						if (fullName.Contains(searchLower))
+							result.Add(type.FullName);
 					}
-
-					if (isIgnored) continue;
-
-					if (fullName.Contains(m_searchText.ToLower()))
-						result.Add(type.FullName);
 				}
 
 				result.Sort();
-				m_dropdownOptions       = result.ToArray();
-				m_searchCache[cacheKey] = m_dropdownOptions;
+				m_dropdownOptions = result.ToArray();
 
-				ShowNotification(new GUIContent { text = $"找到 {m_dropdownOptions.Length} 个匹配类型" });
+				// 有程序集部分加载失败时不写缓存，避免把不完整的结果当成定论
+				if (failedAssemblies.Count == 0)
+				{
+					m_searchCache[cacheKey] = m_dropdownOptions;
+					ShowNotification(new GUIContent { text = $"找到 {m_dropdownOptions.Length} 个匹配类型" });
+				}
+				else
+				{
+					Debug.LogWarning($"以下程序集部分类型加载失败，结果可能不完整: {string.Join(", ", failedAssemblies)}");
+					ShowNotification(new GUIContent { text = $"找到 {m_dropdownOptions.Length} 个匹配类型（{failedAssemblies.Count} 个程序集加载失败，结果可能不完整）" });
+				}
 
 				// 更新类型信息
 				if (m_dropdownOptions.Length > 0)
@@ -655,6 +677,24 @@ namespace FuFramework.Core.Editor
 				var saveDirectory = GetSaveDirectory();
 				var fullPath      = Path.Combine(saveDirectory, fileName).Replace("\\", "/");
 
+				// 保存前检查类名冲突：同一命名空间已存在同名类会产生 CS0101
+				var conflictingPath = FindConflictingScript(fullPath, m_targetNamespace);
+				if (!string.IsNullOrEmpty(conflictingPath))
+				{
+					var namespaceLabel = string.IsNullOrEmpty(m_targetNamespace) ? "全局命名空间" : $"命名空间 {m_targetNamespace}";
+					var overwrite = EditorUtility.DisplayDialog(
+						"类名冲突",
+						$"{namespaceLabel} 中已存在类 {CROPPING_CLASS_NAME}（{conflictingPath}）。\n继续保存会产生重复定义（CS0101）。\n是否覆盖该文件？",
+						"覆盖", "取消");
+					if (!overwrite) return;
+					fullPath = conflictingPath;
+				}
+				else if (File.Exists(fullPath))
+				{
+					if (!EditorUtility.DisplayDialog("覆盖确认", $"文件已存在：\n{fullPath}\n是否覆盖？", "覆盖", "取消"))
+						return;
+				}
+
 				// 确保目录存在
 				if (m_autoCreateFolder)
 				{
@@ -706,8 +746,8 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private string GenerateCroppingCode(System.Type targetType)
 		{
-			// 获取类型所在的程序集的所有类型，并根据全名排序
-			var types = targetType.Assembly.GetTypes();
+			// 获取类型所在的程序集的所有类型（部分加载失败时用可用类型），并根据全名排序
+			var types = GetAssemblyTypes(targetType.Assembly, out var partialLoad);
 			Array.Sort(types, (a, b) => string.CompareOrdinal(a?.FullName, b?.FullName));
 
 			var sb            = new StringBuilder();
@@ -717,6 +757,8 @@ namespace FuFramework.Core.Editor
 			sb.AppendLine("// ===================================================");
 			sb.AppendLine("// 防裁剪代码 - 自动生成");
 			sb.AppendLine("// 程序集: "  + assemblyName);
+			if (partialLoad)
+				sb.AppendLine("// 注意: 该程序集有部分类型加载失败，生成结果可能不完整");
 			sb.AppendLine("// 生成时间: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
 			sb.AppendLine("// 保存位置: " + GetSaveDirectory());
 			sb.AppendLine("// ===================================================");
@@ -737,7 +779,7 @@ namespace FuFramework.Core.Editor
 			sb.AppendLine("    /// 防止 IL2CPP 代码裁剪时移除重要类型");
 			sb.AppendLine("    /// 自动生成于目标类型所在文件夹");
 			sb.AppendLine("    /// </summary>");
-			sb.AppendLine("    public static class CroppingClassDefine");
+			sb.AppendLine("    public static class " + CROPPING_CLASS_NAME);
 			sb.AppendLine("    {");
 			sb.AppendLine("        /// <summary>");
 			sb.AppendLine("        /// 防止代码裁剪的方法");
@@ -804,18 +846,136 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 格式化类型名称
+		/// 格式化类型名称，生成用于 typeof 的全局限定名称。
 		/// </summary>
+		/// <param name="type">目标类型</param>
+		/// <returns>可用于 typeof 的全局限定类型名；无法生成时返回空字符串</returns>
 		private string FormatTypeName(System.Type type)
 		{
-			var typeName = type.Name
-			                   .Replace("+",  ".")  // 嵌套类分隔符
-			                   .Replace("`1", "<>") // 泛型类型
-			                   .Replace("`2", "<,>")
-			                   .Replace("`3", "<,,>")
-			                   .Replace("`4", "<,,,>");
+			var fullName = type.FullName;
+			if (string.IsNullOrEmpty(fullName)) return string.Empty;
 
-			return typeName;
+			// 嵌套类型在 FullName 里用 + 分隔，C# 源码里用 . 访问
+			fullName = fullName.Replace('+', '.');
+
+			// 编译器生成类型（如 <>c__DisplayClass）无法在源码里写出，直接跳过
+			if (fullName.Contains("<>")) return string.Empty;
+
+			// 泛型参数占位：按反引号后的 arity 展开成 <> / <,> / <,,> ...
+			var builder = new StringBuilder(fullName.Length + 8);
+			for (var i = 0; i < fullName.Length; i++)
+			{
+				var ch = fullName[i];
+				if (ch != '`')
+				{
+					builder.Append(ch);
+					continue;
+				}
+
+				var digitStart = i + 1;
+				var digitEnd   = digitStart;
+				while (digitEnd < fullName.Length && fullName[digitEnd] >= '0' && fullName[digitEnd] <= '9')
+					digitEnd++;
+
+				if (digitEnd == digitStart)
+				{
+					builder.Append(ch);
+					continue;
+				}
+
+				if (!int.TryParse(fullName.Substring(digitStart, digitEnd - digitStart), out var arity) || arity <= 0)
+				{
+					builder.Append(ch);
+					continue;
+				}
+
+				builder.Append('<');
+				for (var k = 1; k < arity; k++) builder.Append(',');
+				builder.Append('>');
+				i = digitEnd - 1;
+			}
+
+			// 加 global:: 前缀，避免在目标命名空间内被同名子命名空间抢先解析
+			return "global::" + builder;
+		}
+
+		/// <summary>
+		/// 获取指定程序集的类型，遇到 ReflectionTypeLoadException 时用已成功加载的类型继续。
+		/// </summary>
+		/// <param name="assembly">目标程序集</param>
+		/// <param name="partialLoad">是否发生部分类型加载失败</param>
+		/// <returns>可用的类型数组</returns>
+		private static Type[] GetAssemblyTypes(System.Reflection.Assembly assembly, out bool partialLoad)
+		{
+			partialLoad = false;
+			try
+			{
+				return assembly.GetTypes();
+			}
+			catch (System.Reflection.ReflectionTypeLoadException ex)
+			{
+				// 部分类型加载失败：用成功的类型继续，并标记为部分加载
+				partialLoad = true;
+				var loaded = ex.Types;
+				if (loaded == null) return Array.Empty<Type>();
+
+				var result = new List<Type>(loaded.Length);
+				foreach (var type in loaded)
+				{
+					if (type != null) result.Add(type);
+				}
+
+				return result.ToArray();
+			}
+			catch (Exception)
+			{
+				// 其它无法加载的程序集：标记后跳过，避免整个查询失败
+				partialLoad = true;
+				return Array.Empty<Type>();
+			}
+		}
+
+		/// <summary>
+		/// 查找项目中与目标文件冲突的同名类（同一命名空间）。
+		/// </summary>
+		/// <param name="fullPath">即将保存的文件路径</param>
+		/// <param name="namespaceName">目标命名空间，空表示全局</param>
+		/// <returns>冲突脚本路径；没有冲突返回空字符串</returns>
+		private string FindConflictingScript(string fullPath, string namespaceName)
+		{
+			var guids = AssetDatabase.FindAssets(CROPPING_CLASS_NAME + " t:Script");
+			foreach (var guid in guids)
+			{
+				var path = AssetDatabase.GUIDToAssetPath(guid);
+				if (string.IsNullOrEmpty(path) || !path.EndsWith(".cs")) continue;
+				if (path.Replace("\\", "/") == fullPath) continue;
+
+				string content;
+				try
+				{
+					content = File.ReadAllText(path);
+				}
+				catch (Exception)
+				{
+					continue;
+				}
+
+				if (!content.Contains("class " + CROPPING_CLASS_NAME)) continue;
+
+				// 命名空间必须一致才算冲突
+				if (string.IsNullOrEmpty(namespaceName))
+				{
+					if (content.Contains("namespace ")) continue;
+				}
+				else
+				{
+					if (!content.Contains("namespace " + namespaceName)) continue;
+				}
+
+				return path.Replace("\\", "/");
+			}
+
+			return string.Empty;
 		}
 
 		/// <summary>

@@ -12,12 +12,12 @@ namespace FuFramework.Core.Editor
 	{
 		/// <summary>
 		/// 重建 YooAsset 资源包（DefaultPackage，ScriptableBuildPipeline）。
-		/// 参数复用 Bundle Builder 窗口的持久化设置（BundleBuilderSetting）；版本号自动取时间戳。
+		/// 参数复用 Bundle Builder 窗口的持久化设置（BundleBuilderSetting）；版本号自动取时间戳（精确到毫秒，避免同一分钟内重复构建撞同一版本目录）。
 		/// </summary>
 		/// <returns>构建是否成功</returns>
 		public static bool BuildResourceBundle()
 		{
-			return BuildResourceBundleInternal(DateTime.Now.ToString("yyyy-MM-dd-HHmm"));
+			return BuildResourceBundleInternal(DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff"));
 		}
 
 		/// <summary>

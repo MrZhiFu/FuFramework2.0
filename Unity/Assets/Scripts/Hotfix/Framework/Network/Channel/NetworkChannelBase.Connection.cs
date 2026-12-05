@@ -1,6 +1,7 @@
 using System;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
@@ -34,6 +35,17 @@ namespace Hotfix.Framework.Network
 		protected bool m_IsConnecting = false;
 
 		/// <summary>
+		/// 是否已释放（供子类在建 Socket 前判断）。
+		/// </summary>
+		protected bool IsDisposed => m_disposed;
+
+		/// <summary>
+		/// 当前域名解析的取消令牌源，同时充当「连接代次」身份：
+		/// 每次解析重建，关闭时取消释放，旧代次的解析结果据此作废。
+		/// </summary>
+		private CancellationTokenSource m_resolveHostCts;
+
+		/// <summary>
 		/// 连接到远程主机。
 		/// </summary>
 		/// <param name="address">远程主机的地址。</param>
@@ -64,23 +76,54 @@ namespace Hotfix.Framework.Network
 
 			// 域名解析（Dns.GetHostEntry）是同步阻塞调用，放在主线程会卡帧，
 			// 因此丢到线程池执行，解析完成后再回到主线程继续连接流程。
-			ResolveHostAsync(address).Forget();
+			// 解析期间没有 Socket，Close 会因 m_Socket == null 早退拦不住，
+			// 所以此处先置 m_IsConnecting（挡住并发重复建连），并挂上可取消的令牌源（Close/Destroy 时取消）。
+			m_IsConnecting = true;
+			var resolveHostCts = PrepareResolveHostToken();
+			ResolveHostAsync(address, resolveHostCts, resolveHostCts.Token).Forget();
 		}
 
 		/// <summary>
 		/// 在线程池解析域名，随后在主线程完成连接流程。
+		/// 解析期间没有 Socket，只能靠取消令牌拦住「已关闭/已被新一轮连接取代」的旧解析。
 		/// </summary>
 		/// <param name="uri">远程主机地址</param>
-		private async UniTaskVoid ResolveHostAsync(Uri uri)
+		/// <param name="source">本次解析专属的取消令牌源（同时作为连接代次身份）</param>
+		/// <param name="token">取消令牌，来自 source；关闭频道或发起新一轮连接时取消</param>
+		private async UniTaskVoid ResolveHostAsync(Uri uri, CancellationTokenSource source, CancellationToken token)
 		{
-			var host = uri.Host;
-			var port = uri.Port;
+			var host      = uri.Host;
+			var port      = uri.Port;
+			var succeeded = false;
 			try
 			{
-				var ipHost = await UniTask.RunOnThreadPool(() => Utility.Net.GetHostIPv4(host));
+				// await 前检查：已释放或已取消，则不再发起解析
+				if (m_disposed || token.IsCancellationRequested)
+				{
+					if (!HasNewerResolveAttempt(source)) m_IsConnecting = false;
+					return;
+				}
+
+				var ipHost = await UniTask.RunOnThreadPool(() => Utility.Net.GetHostIPv4(host), cancellationToken: token);
+
+				// await 后检查：解析期间可能已关闭、销毁，或被新一轮连接取代
+				if (m_disposed)
+				{
+					m_IsConnecting = false;
+					return;
+				}
+				if (token.IsCancellationRequested)
+				{
+					// 被新一轮连接取代时，m_IsConnecting 归新一轮所有，不能复位
+					if (!HasNewerResolveAttempt(source)) m_IsConnecting = false;
+					return;
+				}
+				if (HasNewerResolveAttempt(source)) return;
+
 				if (IPAddress.TryParse(ipHost, out var ipAddress))
 				{
 					m_ConnectEndPoint = new IPEndPoint(ipAddress, port);
+					succeeded        = true;
 				}
 				else
 				{
@@ -91,15 +134,67 @@ namespace Hotfix.Framework.Network
 					m_Socket = null;
 				}
 			}
+			catch (OperationCanceledException)
+			{
+				// 解析被取消属预期路径（关闭/销毁/新一轮连接）；被新一轮取代时不自作主张复位
+				if (!m_disposed && !HasNewerResolveAttempt(source)) m_IsConnecting = false;
+				return;
+			}
 			catch (Exception e)
 			{
+				if (HasNewerResolveAttempt(source)) return;
 				FuLogger.LogError($"IP 地址无效。{host} {e.Message}");
 				m_IsVerifyAddress = false;
 				Close(ENetworkCloseReason.Lost);
 				m_Socket = null;
 			}
 
+			// 解析失败：先复位连接标记，再沿用原有失败上报路径（无 Socket 时会上报错误事件）
+			if (!succeeded) m_IsConnecting = false;
+
 			CompleteConnectAddress();
+		}
+
+		/// <summary>
+		/// 为本次域名解析准备取消令牌源：取消并释放上一轮解析的令牌源，再新建一个。
+		/// </summary>
+		/// <returns>本次解析专用的令牌源</returns>
+		private CancellationTokenSource PrepareResolveHostToken()
+		{
+			var old     = m_resolveHostCts;
+			var current = new CancellationTokenSource();
+			m_resolveHostCts = current;
+			if (old != null)
+			{
+				old.Cancel();
+				old.Dispose();
+			}
+
+			return current;
+		}
+
+		/// <summary>
+		/// 取消并释放进行中的域名解析（关闭/销毁时调用）。
+		/// 先置空字段再取消，使解析回填结果时通过身份校验判定为过期。
+		/// </summary>
+		protected void CancelResolveHost()
+		{
+			var current = m_resolveHostCts;
+			if (current == null) return;
+			m_resolveHostCts = null;
+			current.Cancel();
+			current.Dispose();
+		}
+
+		/// <summary>
+		/// 判断本次解析是否已被新一轮连接取代（旧结果应作废）。
+		/// </summary>
+		/// <param name="source">发起解析时持有的令牌源</param>
+		/// <returns>已被新一轮连接取代返回 true</returns>
+		private bool HasNewerResolveAttempt(CancellationTokenSource source)
+		{
+			var current = m_resolveHostCts;
+			return current != null && !ReferenceEquals(current, source);
 		}
 
 		/// <summary>
@@ -107,6 +202,9 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		private void CompleteConnectAddress()
 		{
+			// 频道已销毁则不再建连（解析/关闭竞态下的兜底）。
+			if (m_disposed) return;
+
 			if (m_IsVerifyAddress && m_ConnectEndPoint != null)
 			{
 				switch (m_ConnectEndPoint.AddressFamily)
@@ -123,6 +221,8 @@ namespace Hotfix.Framework.Network
 						                      errorCode: ENetworkErrorCode.AddressFamilyError,
 						                      socketError: SocketError.Success,
 						                      errorMessage: errorMessage);
+						// 不会发起连接，复位标记，避免解析阶段置位的 m_IsConnecting 卡住后续重连
+						m_IsConnecting = false;
 						return;
 				}
 			}

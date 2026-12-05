@@ -305,24 +305,18 @@ namespace Hotfix.Framework.Network
 
 				// 反序列化数据
 				var deserializeSuccess = NetworkChannelHelper.DeserializePacketBody(body, header.MessageId, out var msgObj);
-				if (deserializeSuccess)
+				if (!deserializeSuccess)
 				{
-					msgObj.SetUniqueId(header.UniqueId);
+					// 未注册 messageId：Warn 已由 NetworkChannelHelper 输出。这里只丢弃本包并返回，
+					// 不报 Error（否则触发断线重连）、不入队 null。
+					return;
 				}
+
+				msgObj.SetUniqueId(header.UniqueId);
 
 #if ENABLE_NETWORK_RSP_LOG
 					DebugReceiveLog(msgObj, header.MessageId);
 #endif
-				if (!deserializeSuccess)
-				{
-					if (m_NetworkChannelError != null)
-					{
-						EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
-						                      errorCode: ENetworkErrorCode.DeserializePacketError,
-						                      errorMessage: "包体无效。");
-						return;
-					}
-				}
 
 				// 将收到的消息加入到链表最后（与主线程消费互斥）
 				lock (m_handleMsgLock)

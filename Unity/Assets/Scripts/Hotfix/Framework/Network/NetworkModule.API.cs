@@ -96,6 +96,8 @@ namespace Hotfix.Framework.Network
 		/// 创建频道并发起连接，等待拨号结果（替代"Connect 发完即忘 + 业务手写事件桥"）。
 		/// 拨通返回已连接频道；超时抛 <see cref="TimeoutException"/>；拨号失败经网络错误事件抛 <see cref="InvalidOperationException"/>。
 		/// 已有频道时与 <see cref="CreateChannel"/> 一致抛出「频道已存在」异常（重连场景由 ReconnectAsync 先销毁）。
+		/// 契约：失败/超时/取消后不保留频道——内部销毁本次创建的频道并解绑事件订阅，
+		/// 调用方无需（也不应）再 DestroyChannel，下次 ConnectAsync 可重新创建。
 		/// 铁律 5：cancellationToken 必传；取消时抛 <see cref="OperationCanceledException"/> 并清理事件订阅。
 		/// </summary>
 		/// <param name="address">服务器地址</param>
@@ -152,7 +154,14 @@ namespace Hotfix.Framework.Network
 			ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkConnectedEventArgs>(OnConnected);
 			ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkErrorEventArgs>(OnError);
 			ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkClosedEventArgs>(OnClosed);
-			if (capturedException != null) throw capturedException;
+			if (capturedException != null)
+			{
+				// 失败路径不保留频道：先退订本次事件桥，再销毁本次创建的频道（销毁内部会解绑频道级事件并 Dispose），
+				// 避免迟到连接成为无主连接、避免下次 ConnectAsync 因「频道已存在」失败。
+				DestroyChannel();
+				throw capturedException;
+			}
+
 			return channel;
 		}
 
@@ -163,12 +172,14 @@ namespace Hotfix.Framework.Network
 		/// <summary>
 		/// 向服务器发起 RPC 调用：发送请求并挂起等待响应（转发当前频道 Call；
 		/// Req→Resp 编译期配对与响应类型推断同频道接口，业务侧无需感知频道）。
+		/// 铁律 5：cancellationToken 必传；取消时从在途表清理本请求并以 <see cref="OperationCanceledException"/> 结束等待。
 		/// </summary>
 		/// <typeparam name="TResponse">响应消息类型，从请求实现的 IRequestMessage&lt;TResponse&gt; 自动推断。</typeparam>
 		/// <param name="msgObj">请求消息对象。</param>
+		/// <param name="cancellationToken">取消令牌（调用方生命周期持有者传入）。</param>
 		/// <returns>服务器响应消息；响应类型与 TResponse 不符时抛出异常。</returns>
-		public UniTask<TResponse> Call<TResponse>(IRequestMessage<TResponse> msgObj) where TResponse : MessageObject, IResponseMessage
-			=> GetChannel().Call(msgObj);
+		public UniTask<TResponse> Call<TResponse>(IRequestMessage<TResponse> msgObj, CancellationToken cancellationToken) where TResponse : MessageObject, IResponseMessage
+			=> GetChannel().Call(msgObj, cancellationToken);
 
 		/// <summary>
 		/// 向服务器单向发送消息（发完即忘，转发当前频道 Send）。
