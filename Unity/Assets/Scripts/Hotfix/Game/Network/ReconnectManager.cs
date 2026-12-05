@@ -4,6 +4,7 @@ using AOT.Framework.Core.Log;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
 using Hotfix.Framework.Network;
+using Hotfix.Framework.UI;
 using Hotfix.Game.UI;
 using Hotfix.Game.Proto;
 using Hotfix.Game.Manager_ToDelete;
@@ -46,13 +47,26 @@ namespace Hotfix.Game.Network
 
 		/// <summary>
 		/// 初始化：订阅网络关闭事件（登出/销毁之外的异常断线由此进入重连分流）。
-		/// 由 HotfixLauncher 在进入游戏时调用；幂等——重复初始化不重复订阅（防双重回调）。
+		/// 由 HotfixLauncher 在进入游戏时调用；幂等——重复初始化先退订旧订阅再重新订阅（任何时刻仅一份监听，防双重回调）。
+		/// 热重启后 EventModule 已清空订阅但本单例 m_initialized 仍为 true，故不能永久短路；同时复位上一生命周期的残留状态，
+		/// 保证重启后断线仍能重新进入重连流程。
 		/// </summary>
 		public void Initialize()
 		{
-			if (m_initialized) return;
+			if (m_initialized)
+			{
+				// 解除旧订阅（未订阅项为安全空操作），随后重新订阅，避免重启后断线事件失效或重复触发
+				ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkClosedEventArgs>(OnNetworkClosed);
+			}
+
+			ModuleManager.GetModule<EventModule>().Subscribe<NetworkClosedEventArgs>(OnNetworkClosed);
 			m_initialized = true;
-			GlobalModule.EventModule.Subscribe<NetworkClosedEventArgs>(OnNetworkClosed);
+
+			// 复位重启前的分流状态：避免上一轮重连/被顶标记让新生命周期首断线被误判为「重连中」或「被顶」
+			m_isReconnecting     = false;
+			m_isKickedByTopLogin = false;
+			m_kickContent        = string.Empty;
+
 			FuLogger.LogInfo(nameof(ReconnectManager) + " 已初始化。");
 		}
 
@@ -130,16 +144,16 @@ namespace Hotfix.Game.Network
 			{
 				var playerId = PlayerManager.Instance.PlayerInfo.Id; // 断线未登出，PlayerInfo 仍在
 
-				await GlobalModule.UIModule.OpenAsync<WinReconnecting>(); // 转圈框在所有出口经 CloseAll 关闭，无需持有引用
+				await ModuleManager.GetModule<UIModule>().OpenAsync<WinReconnecting>(); // 转圈框在所有出口经 CloseAll 关闭，无需持有引用
 
 				try
 				{
-					await NetworkModule.Instance.ReconnectAsync(new ReconnectOptions { Address = address }, m_reconnectIssuer.Token);
+					await ModuleManager.GetModule<NetworkModule>().ReconnectAsync(new ReconnectOptions { Address = address }, m_reconnectIssuer.Token);
 					await GameSessionFlow.LoginFlowAsync(playerId, m_reconnectIssuer.Token);
 
 					// 原地复活：关全部窗口（含转圈框）重建主界面——不弹回选角界面
-					GlobalModule.UIModule.CloseAll();
-					await GlobalModule.UIModule.OpenAsync<WinMain>();
+					ModuleManager.GetModule<UIModule>().CloseAll();
+					await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
 				}
 				catch (OperationCanceledException)
 				{
@@ -149,11 +163,11 @@ namespace Hotfix.Game.Network
 				catch (Exception)
 				{
 					// 重连失败（退避耗尽或重登失败）：交玩家手选
-					GlobalModule.UIModule.CloseAll();
+					ModuleManager.GetModule<UIModule>().CloseAll();
 					var dialogData = new WinDialogMessageBox.DialogMessageBoxData("重连失败，请重试或返回登录。",
 					                                                              () => StartReconnectFlow(address).Forget(),        // 再试一次：重头再来，计数天然重置
 					                                                              () => GameSessionFlow.LogoutFlowAsync().Forget()); // 返回登录
-					await GlobalModule.UIModule.OpenAsync<WinDialogMessageBox>(dialogData);
+					await ModuleManager.GetModule<UIModule>().OpenAsync<WinDialogMessageBox>(dialogData);
 				}
 			}
 			finally
@@ -169,7 +183,7 @@ namespace Hotfix.Game.Network
 		{
 			// 被顶是强制离开：仅显示「确定」单按钮，"回登录"是唯一出口（取消只关窗会留玩家在断线死局）
 			var dialogData = new WinDialogMessageBox.DialogMessageBoxData(content, () => GameSessionFlow.LogoutFlowAsync().Forget(), null, WinDialogMessageBox.EBtnType.ShowOk);
-			GlobalModule.UIModule.Open<WinDialogMessageBox>(dialogData);
+			ModuleManager.GetModule<UIModule>().Open<WinDialogMessageBox>(dialogData);
 		}
 	}
 }

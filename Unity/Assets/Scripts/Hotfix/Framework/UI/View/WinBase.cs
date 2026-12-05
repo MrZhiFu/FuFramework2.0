@@ -161,7 +161,7 @@ namespace Hotfix.Framework.UI
 			m_isInit   = true;
 
 			// 加载 UI 配置表（通过 Get(string) 方法查表；StrKeyDataDict 为 protected，外部不可直接访问）
-			UIConfig = ConfigModule.Instance?.GetConfig<TbUIConfig>()?.Get(WinName);
+			UIConfig = ModuleManager.GetModule<ConfigModule>()?.GetConfig<TbUIConfig>()?.Get(WinName);
 
 			if (!isNewWin) return;
 

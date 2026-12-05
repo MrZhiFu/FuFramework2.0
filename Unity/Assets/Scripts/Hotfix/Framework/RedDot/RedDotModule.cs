@@ -19,10 +19,6 @@ namespace Hotfix.Framework.RedDot
 	/// </summary>
 	public partial class RedDotModule : ModuleBase
 	{
-		/// <summary>
-		/// 模块静态单例
-		/// </summary>
-		public static RedDotModule Instance { get; private set; }
 
 		/// <summary>
 		/// 所有红点字典(Key: RedDotKey，Value: 红点节点)
@@ -75,9 +71,7 @@ namespace Hotfix.Framework.RedDot
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
-
-			var tbRedDot = ConfigModule.Instance?.GetConfig<TbRedDot>();
+			var tbRedDot = ModuleManager.GetModule<ConfigModule>()?.GetConfig<TbRedDot>();
 			if (tbRedDot == null || tbRedDot.Count == 0)
 			{
 				FuLogger.LogWarning("红点配置表不存在或为空，跳过树构建.");
@@ -137,7 +131,7 @@ namespace Hotfix.Framework.RedDot
 			// 清理事件订阅（订阅时以 Type 形态登记，此处按 Type 反查 FullName 与 m_eventToNodes 键一致）
 			foreach (var eventId in m_eventToNodes.Keys)
 			{
-				GlobalModule.EventModule.Unsubscribe(eventId, OnTriggerEvent);
+				ModuleManager.GetModule<EventModule>().Unsubscribe(eventId, OnTriggerEvent);
 			}
 
 			m_eventToNodes.Clear();
@@ -154,7 +148,6 @@ namespace Hotfix.Framework.RedDot
 			m_changedKeySet.Clear();
 			m_dynamicIdDict.Clear();
 			m_readSet.Clear();
-			Instance = null;
 		}
 
 		/// <summary>
@@ -249,7 +242,7 @@ namespace Hotfix.Framework.RedDot
 				if (nodeSet.Count == 0)
 				{
 					// 首次订阅此事件 ID
-					GlobalModule.EventModule.Subscribe(eventType, OnTriggerEvent);
+					ModuleManager.GetModule<EventModule>().Subscribe(eventType, OnTriggerEvent);
 				}
 
 				nodeSet.Add(node);
@@ -275,7 +268,7 @@ namespace Hotfix.Framework.RedDot
 					nodeSet.Remove(node);
 
 					if (nodeSet.Count != 0) continue;
-					GlobalModule.EventModule.Unsubscribe(eventType, OnTriggerEvent);
+					ModuleManager.GetModule<EventModule>().Unsubscribe(eventType, OnTriggerEvent);
 					m_eventToNodes.Remove(eventId);
 				}
 			}
@@ -346,9 +339,9 @@ namespace Hotfix.Framework.RedDot
 		/// </summary>
 		private void LoadReadState()
 		{
-			if (StorageModule.Instance == null) return;
+			if (ModuleManager.GetModule<StorageModule>() == null) return;
 
-			var list = StorageModule.Instance.GetObject<List<int>>(READ_STORAGE_KEY, READ_STORAGE_FILE);
+			var list = ModuleManager.GetModule<StorageModule>().GetObject<List<int>>(READ_STORAGE_KEY, READ_STORAGE_FILE);
 			if (list == null) return;
 
 			foreach (var id in list)
@@ -376,7 +369,7 @@ namespace Hotfix.Framework.RedDot
 		private void SaveReadState()
 		{
 			var list = new List<int>(m_readSet);
-			StorageModule.Instance.SetObject(READ_STORAGE_KEY, list, READ_STORAGE_FILE);
+			ModuleManager.GetModule<StorageModule>().SetObject(READ_STORAGE_KEY, list, READ_STORAGE_FILE);
 		}
 
 		#endregion
@@ -418,7 +411,7 @@ namespace Hotfix.Framework.RedDot
 				args.m_ChangedKeys.Add(key);
 			}
 
-			GlobalModule.EventModule.Broadcast(args);
+			ModuleManager.GetModule<EventModule>().Broadcast(args);
 
 			m_changedKeySet.Clear();
 		}

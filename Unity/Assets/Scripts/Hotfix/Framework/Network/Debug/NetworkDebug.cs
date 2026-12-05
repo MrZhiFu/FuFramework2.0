@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using AOT.Framework.Core.Log;
+using Hotfix.Framework.Core;
 using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 
 // ReSharper disable once CheckNamespace
@@ -332,7 +333,7 @@ namespace Hotfix.Framework.Network
 			// 置一次性重发标记后交网络模块发起：紧随其后的发送埋点将标注 IsResend；
 			// 响应/超时/取消经既有 RPC 终点自然落入记录列表
 			MarkNextResend();
-			NetworkModule.Instance.ResendForDebug(msgObj);
+			ModuleManager.GetModule<NetworkModule>().ResendForDebug(msgObj);
 			return true;
 		}
 

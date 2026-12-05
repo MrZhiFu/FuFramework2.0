@@ -1235,8 +1235,8 @@ namespace FuFramework.Web.Editor
 			m_jsonDataBaseType = HotfixReflection.WebJsonDataBase;
 			m_pbDataType       = HotfixReflection.WebPbData;
 
-			// WebModule 单例通过静态 Instance 属性获取（OnInit 时登记）
-			m_moduleInstance = HotfixReflection.GetStaticInstance(m_moduleType);
+			// WebModule 实例经 ModuleManager.GetModule<WebModule>() 获取
+			m_moduleInstance = HotfixReflection.GetModuleInstance(m_moduleType);
 			if (m_moduleInstance == null) return false;
 
 			// WebModule 成员

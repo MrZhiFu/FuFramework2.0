@@ -55,7 +55,7 @@ namespace Hotfix.Game.UI
 		{
 			if (selectBagItem.IsNull()) return;
 			m_selectBagItem = selectBagItem;
-			var itemConfig = ConfigModule.Instance.GetConfig<TbItem>().Get(selectBagItem.ItemId);
+			var itemConfig = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>().Get(selectBagItem.ItemId);
 			txtName.text = itemConfig.Name;
 			txtDesc.text = itemConfig.Desc;
 			var eIsCanUse = itemConfig.CanUse == EItemUseType.CanNot ? EIsCanUse.No : EIsCanUse.Yes;

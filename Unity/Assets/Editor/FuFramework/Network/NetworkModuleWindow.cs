@@ -212,10 +212,9 @@ namespace FuFramework.Network.Editor
 		private MethodInfo   m_getConnectionStateMethod;
 
 		/// <summary>
-		/// NetworkModule 类型与 Instance 属性（触发断线入口的宿主）
+		/// NetworkModule 类型（触发断线入口的宿主；实例经 GetModule 获取）
 		/// </summary>
 		private System.Type m_moduleType;
-		private PropertyInfo m_moduleInstanceProperty;
 
 		// NetworkMessageRecord 实例成员（面板读取显示）
 		private PropertyInfo m_recSeqProperty;
@@ -278,7 +277,8 @@ namespace FuFramework.Network.Editor
 			m_debugType = HotfixReflection.NetworkDebug;
 			if (m_debugType == null) return false;
 
-			m_recordType = m_debugType.Assembly.GetType("Hotfix.Framework.Network.NetworkMessageRecord");
+			// NetworkMessageRecord 全名统一登记在 HotfixReflection，窗口内不写死类型全名
+			m_recordType = HotfixReflection.NetworkMessageRecord;
 			if (m_recordType == null) return false;
 
 			const BindingFlags StaticFlags = BindingFlags.Public | BindingFlags.Static;
@@ -292,11 +292,10 @@ namespace FuFramework.Network.Editor
 			m_clearMethod            = m_debugType.GetMethod("Clear", StaticFlags);
 			m_resendMethod           = m_debugType.GetMethod("Resend", StaticFlags);
 
-			// GetConnectionStateForDebug 与触发断线都在 NetworkModule（调试分部）上：Instance 属性取实例后调 internal 方法
+			// GetConnectionStateForDebug 与触发断线都在 NetworkModule（调试分部）上：经 GetModule 取实例后调 internal 方法
 			// （注意宿主是 m_moduleType 而非 m_debugType——此前写在 NetworkDebug 上导致 GetMethod 恒 null）
-			m_moduleType              = HotfixReflection.NetworkModule;
-			m_moduleInstanceProperty  = m_moduleType?.GetProperty("Instance", StaticFlags);
-			m_triggerDisconnectMethod = m_moduleType?.GetMethod("TriggerDisconnectForDebug", BindingFlags.NonPublic | BindingFlags.Instance);
+			m_moduleType               = HotfixReflection.NetworkModule;
+			m_triggerDisconnectMethod  = m_moduleType?.GetMethod("TriggerDisconnectForDebug", BindingFlags.NonPublic | BindingFlags.Instance);
 			m_getConnectionStateMethod = m_moduleType?.GetMethod("GetConnectionStateForDebug", BindingFlags.NonPublic | BindingFlags.Instance);
 
 			// NetworkMessageRecord 实例成员
@@ -332,7 +331,6 @@ namespace FuFramework.Network.Editor
 			m_triggerDisconnectMethod   = null;
 			m_getConnectionStateMethod  = null;
 			m_moduleType                = null;
-			m_moduleInstanceProperty    = null;
 			m_recSeqProperty            = null;
 			m_recKindProperty           = null;
 			m_recTimeUtcProperty        = null;
@@ -868,10 +866,10 @@ namespace FuFramework.Network.Editor
 				};
 			}
 
-			var moduleInstance = m_moduleInstanceProperty?.GetValue(null);
+			var moduleInstance = HotfixReflection.GetModuleInstance(m_moduleType);
 			if (moduleInstance == null || m_getConnectionStateMethod == null)
 			{
-				// 非 Play 模式/模块未存活：单例属性返回 null，实例方法空目标 Invoke 会抛 TargetException
+				// 非 Play 模式/模块未存活：GetModule 返回 null，实例方法空目标 Invoke 会抛 TargetException
 				// 且炸在 BeginHorizontal 中途连带损坏 GUILayout 状态（工具栏先于 OnGUI 各守卫绘制，此处必须自防）
 				m_connectionStyle.normal.textColor = new Color(0.6f, 0.6f, 0.6f);
 				GUILayout.Label("● 未连接", m_connectionStyle, GUILayout.Width(180));
@@ -894,7 +892,7 @@ namespace FuFramework.Network.Editor
 		/// </summary>
 		private void TriggerDisconnect()
 		{
-			var instance = m_moduleInstanceProperty?.GetValue(null);
+			var instance = HotfixReflection.GetModuleInstance(m_moduleType);
 			if (instance == null || m_triggerDisconnectMethod == null)
 			{
 				EditorUtility.DisplayDialog("触发失败", "未能反射到 NetworkModule 实例（Hotfix 未加载或未连接），详见控制台。", "知道了");

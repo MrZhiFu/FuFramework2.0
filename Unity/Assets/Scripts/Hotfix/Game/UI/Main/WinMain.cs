@@ -76,7 +76,7 @@ namespace Hotfix.Game.UI
 		{
 			// 请求背包信息
 			await BagManager.Instance.RequestGetBagInfoAsync();
-			await GlobalModule.UIModule.OpenAsync<WinBag>();
+			await ModuleManager.GetModule<UIModule>().OpenAsync<WinBag>();
 		}
 
 		#endregion

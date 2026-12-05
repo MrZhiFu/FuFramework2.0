@@ -23,10 +23,6 @@ namespace Hotfix.Framework.Sound
 	/// </summary>
 	public sealed partial class SoundModule : ModuleBase, ICancelAsync
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static SoundModule Instance { get; private set; }
 
 		/// <summary>
 		/// 取消栅栏：内部 CTS + 在途计数 + 全部完成信号。每次 OnInit 重建（新生命周期 = 新 Token）。
@@ -142,7 +138,6 @@ namespace Hotfix.Framework.Sound
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
 			m_barrier = new CancellationBarrier(); // 新生命周期 = 新 Token
 
 			// 新生命周期必须从空的所有权登记起步：正常路径下 CancelAsync 排水后已回收并清空，
@@ -175,7 +170,7 @@ namespace Hotfix.Framework.Sound
 			m_audioListener = audioListener.GetOrAddComponent<AudioListener>();
 
 			// 获取声音组配置表
-			var tbSoundGroup = ConfigModule.Instance.GetConfig<TbSoundGroup>();
+			var tbSoundGroup = ModuleManager.GetModule<ConfigModule>().GetConfig<TbSoundGroup>();
 			if (tbSoundGroup == null || tbSoundGroup.Count == 0)
 			{
 				FuLogger.LogFatal("声音组配置表未加载，SoundModule 初始化失败!");
@@ -231,8 +226,6 @@ namespace Hotfix.Framework.Sound
 				UnityEngine.Object.Destroy(m_audioListener.gameObject);
 				m_audioListener = null;
 			}
-
-			Instance = null;
 		}
 
 		#region 声音组

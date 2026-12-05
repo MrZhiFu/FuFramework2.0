@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using FairyGUI;
 using Hotfix.Framework.Core;
+using Hotfix.Framework.UI;
 using AOT.Framework.Core.Log;
 using Hotfix.Game.UI;
 using UnityEngine;
@@ -58,7 +59,7 @@ namespace Hotfix.Framework.Guide
 		{
 			// 先取消在途的打开链（否则步骤取消后窗口仍会被迟开、无人回收），再关闭已打开的引导窗
 			m_clickGuideIssuer.Cancel();
-			GlobalModule.UIModule.Close<WinClickGuide>();
+			ModuleManager.GetModule<UIModule>().Close<WinClickGuide>();
 		}
 
 		/// <summary>
@@ -80,7 +81,7 @@ namespace Hotfix.Framework.Guide
 			// 再关闭已打开的对话框（与 EndClickUIGuide 同款）。
 			// DialogStep 的 OnComplete/OnCancel/Clear 均经此方法收尾，故三条结束路径都会触发本取消。
 			m_dialogGuideIssuer.Cancel();
-			GlobalModule.UIModule.Close<WinDialogGuide>();
+			ModuleManager.GetModule<UIModule>().Close<WinDialogGuide>();
 		}
 
 		/// <summary>
@@ -111,12 +112,12 @@ namespace Hotfix.Framework.Guide
 		/// <summary>
 		/// 显示全局遮罩窗口
 		/// </summary>
-		public void ShowGlobalMask() => GlobalModule.UIModule.Open<WinGlobalMask>();
+		public void ShowGlobalMask() => ModuleManager.GetModule<UIModule>().Open<WinGlobalMask>();
 
 		/// <summary>
 		/// 隐藏全局遮罩窗口
 		/// </summary>
-		public void HideGlobalMask() => GlobalModule.UIModule.Close<WinGlobalMask>();
+		public void HideGlobalMask() => ModuleManager.GetModule<UIModule>().Close<WinGlobalMask>();
 
 		/// <summary>
 		/// 执行点击UI引导
@@ -138,10 +139,10 @@ namespace Hotfix.Framework.Guide
 				// UIModule.OpenAsync 暂不支持取消令牌，而引导窗在 UIModule 内部创建、取消无法回溯到在途加载，
 				// 故在 await 结束后统一按令牌兜底：引导已结束（步骤被 Cancel / 回收）则立即回收刚打开的窗口，
 				// 不再设置点击区域——否则取消后的延续会把引导窗留在屏幕上（窗口永久驻留）。
-				var winClickGuide = await GlobalModule.UIModule.OpenAsync<WinClickGuide>();
+				var winClickGuide = await ModuleManager.GetModule<UIModule>().OpenAsync<WinClickGuide>();
 				if (winClickGuide == null || token.IsCancellationRequested)
 				{
-					GlobalModule.UIModule.Close<WinClickGuide>();
+					ModuleManager.GetModule<UIModule>().Close<WinClickGuide>();
 					return;
 				}
 
@@ -153,7 +154,7 @@ namespace Hotfix.Framework.Guide
 			catch (Exception e)
 			{
 				FuLogger.LogError($"执行点击UI引导失败: {e.Message}\n{e.StackTrace}");
-				GlobalModule.UIModule.Close<WinClickGuide>();
+				ModuleManager.GetModule<UIModule>().Close<WinClickGuide>();
 			}
 		}
 
@@ -179,10 +180,10 @@ namespace Hotfix.Framework.Guide
 				// 故在 await 结束后统一按令牌兜底（与 ExecuteClickUIGuideAsync 同款）：对话引导已结束
 				// （步骤被 Cancel / 回池 / 引导结束）则立即关闭刚打开的对话框，不写入 onConfirm——
 				// 否则取消后的延续会把「已回收步骤」的 Complete 写进窗口 m_onConfirm（悬挂委托 / ABA 跳错步）。
-				var winDialogGuide = await GlobalModule.UIModule.OpenAsync<WinDialogGuide>();
+				var winDialogGuide = await ModuleManager.GetModule<UIModule>().OpenAsync<WinDialogGuide>();
 				if (winDialogGuide == null || token.IsCancellationRequested)
 				{
-					GlobalModule.UIModule.Close<WinDialogGuide>();
+					ModuleManager.GetModule<UIModule>().Close<WinDialogGuide>();
 					return;
 				}
 
@@ -191,7 +192,7 @@ namespace Hotfix.Framework.Guide
 			catch (Exception e)
 			{
 				FuLogger.LogError($"执行对话引导失败: {e.Message}\n{e.StackTrace}");
-				GlobalModule.UIModule.Close<WinDialogGuide>();
+				ModuleManager.GetModule<UIModule>().Close<WinDialogGuide>();
 			}
 		}
 	}

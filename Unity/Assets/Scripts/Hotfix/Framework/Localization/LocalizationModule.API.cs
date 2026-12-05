@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.Core;
+using Hotfix.Framework.Asset;
 using Hotfix.Framework.Config;
 using AOT.Framework.Core.Log;
 using Hotfix.Game.Config;
@@ -14,11 +15,6 @@ namespace Hotfix.Framework.Localization
 	/// </summary>
 	public sealed partial class LocalizationModule : ModuleBase, ICancelAsync
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static LocalizationModule Instance { get; private set; }
-
 		/// <summary>
 		/// 取消令牌：模块销毁（OnDispose）后触发，语言切换等在途异步操作观察它并中止。
 		/// </summary>
@@ -65,7 +61,7 @@ namespace Hotfix.Framework.Localization
 			if (string.IsNullOrEmpty(key)) return string.Empty;
 
 			// 获取多语言配置表并缓存
-			m_tbLocalization ??= ConfigModule.Instance.GetConfig<TbLocalization>();
+			m_tbLocalization ??= ModuleManager.GetModule<ConfigModule>().GetConfig<TbLocalization>();
 
 			var localization = m_tbLocalization?.Get(key);
 			if (localization == null)
@@ -129,7 +125,7 @@ namespace Hotfix.Framework.Localization
 					try
 					{
 						// 1. 下载目标语种 bundle（本地已有则直过；失败回滚返回）
-						if (!await GlobalModule.AssetModule.EnsureDownloadByTagAsync(language.ToString(), linkedCts.Token))
+						if (!await ModuleManager.GetModule<AssetModule>().EnsureDownloadByTagAsync(language.ToString(), linkedCts.Token))
 						{
 							m_language = oldLanguage;
 							return false;

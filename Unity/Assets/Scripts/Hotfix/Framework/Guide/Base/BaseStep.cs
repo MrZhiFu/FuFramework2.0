@@ -76,7 +76,7 @@ namespace Hotfix.Framework.Guide
 		/// <summary>
 		/// 步骤执行动作对象
 		/// </summary>
-		public IGuideAction GuideAction => GuideModule.Instance.GuideAction;
+		public IGuideAction GuideAction => ModuleManager.GetModule<GuideModule>().GuideAction;
 
 		#endregion
 
@@ -117,7 +117,7 @@ namespace Hotfix.Framework.Guide
 
 			// 执行下一个步骤
 			if (StepInfo.NextStepId.HasValue)
-				GuideModule.Instance.JumpToStep(StepInfo.NextStepId.Value);
+				ModuleManager.GetModule<GuideModule>().JumpToStep(StepInfo.NextStepId.Value);
 		}
 
 		/// <summary>

@@ -20,10 +20,6 @@ namespace Hotfix.Framework.Scene
 	/// </summary>
 	public sealed class SceneModule : ModuleBase, ICancelAsync
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static SceneModule Instance { get; private set; }
 
 		/// <summary>
 		/// 封装场景加载中的数据
@@ -98,7 +94,6 @@ namespace Hotfix.Framework.Scene
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance      = this;
 			m_barrier       = new CancellationBarrier(); // 新生命周期 = 新 Token
 			EventRegister = EventRegister.Create();
 			m_assetModule = ModuleManager.GetModule<AssetModule>();
@@ -128,7 +123,6 @@ namespace Hotfix.Framework.Scene
 
 			EventRegister.Release();
 			EventRegister = null;
-			Instance      = null;
 		}
 
 		#region Get

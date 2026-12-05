@@ -84,13 +84,16 @@ namespace Hotfix.Framework.Localization
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
-
 			// 新生命周期 = 新 Token：旧 Token 已被 OnDispose 取消，在途旧任务据此识别中止
 			m_barrier = new CancellationBarrier();
 
+			// 重启复用实例：TableManager 会 new 新表，旧表缓存必须复位，否则取词永远命中旧实例
+			m_tbLocalization    = null;
+			m_tbEnglishFallback = null;
+			m_englishLoadTcs    = null;
+
 			m_eventModule   = ModuleManager.GetModule<EventModule>();
-			m_storageModule = StorageModule.Instance;
+			m_storageModule = ModuleManager.GetModule<StorageModule>();
 
 			// 数据保存模块缺失（模块注册顺序调整/初始化失败）时退化为系统语言，不能直接解引用（否则 NRE 中断本模块初始化）
 			if (m_storageModule == null)
@@ -122,7 +125,10 @@ namespace Hotfix.Framework.Localization
 			m_switchCts?.Dispose();
 			m_switchCts = null;
 
-			Instance = null;
+			// 表缓存随生命周期终结（指向旧表实例，重启后不可复用）
+			m_tbLocalization    = null;
+			m_tbEnglishFallback = null;
+			m_englishLoadTcs    = null;
 		}
 
 		/// <summary>

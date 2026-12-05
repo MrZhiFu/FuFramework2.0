@@ -7,6 +7,11 @@ namespace Hotfix.Framework.Core
 	/// 功能：
 	///     1. 定义了模块的相关生命周期。
 	///     2. 纯 C# 类，不依赖 MonoBehaviour，由 ModuleManager 统一驱动。
+	/// 生命周期契约：
+	///     1. OnInit 必须可重复调用：每次进入新生命周期都要清空本模块的静态缓存、注册表、订阅与在途状态，不得假定是首次调用。
+	///     2. OnDispose 必须释放本模块资源，并把静态状态置为可重建态，供下一次 OnInit 从头重建。
+	///     3. 生命周期只认 IsAlive，不得用静态 Instance 是否为 null 判定存活；模块统一经 ModuleManager.GetModule&lt;T&gt;() 访问。
+	///     4. 模块内发起的异步链必须在 OnDispose 中取消（见 uni-task-async.md）。
 	/// </summary>
 	public abstract class ModuleBase
 	{
@@ -18,7 +23,7 @@ namespace Hotfix.Framework.Core
 		public bool IsAlive { get; internal set; }
 
 		/// <summary>
-		/// 初始化
+		/// 初始化。每次进入生命周期都会调用，实现须可重复执行：先清理本模块的静态状态，再重新建立。
 		/// </summary>
 		protected internal virtual void OnInit() { }
 
@@ -47,7 +52,7 @@ namespace Hotfix.Framework.Core
 		protected internal virtual void OnSecondUpdate() { }
 
 		/// <summary>
-		/// 释放
+		/// 释放。释放本模块资源，并把静态状态置为可重建态，供下一次 OnInit 重新初始化。
 		/// </summary>
 		protected internal virtual void OnDispose() { }
 	}

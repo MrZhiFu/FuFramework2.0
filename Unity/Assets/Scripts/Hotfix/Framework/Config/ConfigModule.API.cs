@@ -9,10 +9,6 @@ namespace Hotfix.Framework.Config
 	/// </summary>
 	public sealed partial class ConfigModule : ModuleBase
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static ConfigModule Instance { get; private set; }
 
 		/// <summary>
 		/// 获取配置表数量。

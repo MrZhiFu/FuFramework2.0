@@ -59,7 +59,7 @@ namespace FuFramework.Localization.Editor
 		private object m_moduleInstance;
 
 		/// <summary>
-		/// 语言属性（Instance.Language，反射读当前语言）
+		/// 语言属性（模块 Language 属性，反射读当前语言）
 		/// </summary>
 		private PropertyInfo m_languageProperty;
 
@@ -323,7 +323,7 @@ namespace FuFramework.Localization.Editor
 			m_moduleType = HotfixReflection.LocalizationModule;
 			if (m_moduleType == null) return false;
 
-			m_moduleInstance = HotfixReflection.GetStaticInstance(m_moduleType);
+			m_moduleInstance = HotfixReflection.GetModuleInstance(m_moduleType);
 			if (m_moduleInstance == null) return false;
 
 			m_languageProperty      = m_moduleType.GetProperty("Language", BindingFlags.Public | BindingFlags.Instance);

@@ -8,7 +8,7 @@ namespace FuFramework.Core.Editor
 	/// Hotfix 程序集反射工具（仅 Editor 调试面板使用）。
 	/// 功能：
 	///     1. 集中登记全部 Hotfix 类型全名——改热更类型名 / 命名空间只需修改本文件内对应属性的字面量，勿在各调试窗口写字面量；
-	///     2. 提供模块实例获取的两种标准模式：经 ModuleManager.GetModule&lt;T&gt;（无静态单例的模块）与经静态 Instance 属性；
+	///     2. 统一经 ModuleManager.GetModule&lt;T&gt; 获取模块实例（静态 Instance 已废弃，仅保留转发兼容生成物）；
 	///     3. 统一 "类型全名, Hotfix" 的程序集限定解析。
 	/// 注意：
 	///     1. 本命名空间下存在同名工具类 <c>FuFramework.Core.Editor.Type</c>（Common/Misc/Type.cs），
@@ -145,6 +145,11 @@ namespace FuFramework.Core.Editor
 		public static System.Type NetworkModule => Resolve("Hotfix.Framework.Network.NetworkModule");
 
 		/// <summary>
+		/// Hotfix.Framework.Network.NetworkMessageRecord（网络调试记录条目）
+		/// </summary>
+		public static System.Type NetworkMessageRecord => Resolve("Hotfix.Framework.Network.NetworkMessageRecord");
+
+		/// <summary>
 		/// Hotfix.Framework.Localization.LocalizationModule（本地化管理模块，调试面板含语言切换验证入口）
 		/// </summary>
 		public static System.Type LocalizationModule => Resolve("Hotfix.Framework.Localization.LocalizationModule");
@@ -154,7 +159,7 @@ namespace FuFramework.Core.Editor
 		#region 模块实例获取
 
 		/// <summary>
-		/// 经 ModuleManager.GetModule&lt;T&gt; 泛型方法获取热更模块实例（无静态单例的模块，如 EventModule / ObjectPoolModule）
+		/// 经 ModuleManager.GetModule&lt;T&gt; 泛型方法获取热更模块实例（统一入口，所有模块均适用）
 		/// </summary>
 		/// <param name="moduleType">模块类型。</param>
 		/// <returns>模块实例，获取失败为 null。</returns>
@@ -168,10 +173,11 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 经静态 Instance 属性获取热更模块实例（有静态单例的模块，如 ConfigModule / RedDotModule / WebModule）
+		/// 经静态 Instance 属性获取热更模块实例（已废弃：静态 Instance 正在删除，请改用 <see cref="GetModuleInstance"/>）
 		/// </summary>
 		/// <param name="moduleType">模块类型。</param>
 		/// <returns>模块实例，获取失败为 null。</returns>
+		[System.Obsolete("静态 Instance 正在删除，请改用 HotfixReflection.GetModuleInstance(moduleType)")]
 		public static object GetStaticInstance(System.Type moduleType)
 		{
 			if (moduleType == null) return null;

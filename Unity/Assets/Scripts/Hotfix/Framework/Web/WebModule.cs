@@ -164,7 +164,6 @@ namespace Hotfix.Framework.Web
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
 			m_barrier  = new CancellationBarrier();
 		}
 
@@ -193,8 +192,6 @@ namespace Hotfix.Framework.Web
 			// 清空 JSON / Pb 请求队列与列表，取消未完成任务
 			ClearReq(m_waitingJsonQueue, m_sendingJsonList);
 			ClearReq(m_waitingPbQueue,   m_sendingPbList);
-
-			Instance = null;
 		}
 
 		/// <summary>

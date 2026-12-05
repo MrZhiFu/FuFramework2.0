@@ -12,10 +12,6 @@ namespace Hotfix.Framework.Network
 	/// </summary>
 	public sealed partial class NetworkModule : ModuleBase
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static NetworkModule Instance { get; private set; }
 
 		/// <summary>
 		/// 当前网络频道
@@ -32,7 +28,6 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance      = this;
 			m_eventModule = ModuleManager.GetModule<EventModule>();
 			if (m_eventModule == null)
 			{
@@ -41,6 +36,7 @@ namespace Hotfix.Framework.Network
 
 			// 初始化协议注册表(先 Reset 保证「注册失败后重试」不残留半成品，再由生成物写入全部静态注册数据。)
 			MessageIdRegistry.Reset();
+			NotifyMessageHandlerRegistry.Reset();
 			MessageRegistry.RegisterAll();
 		}
 
@@ -60,7 +56,6 @@ namespace Hotfix.Framework.Network
 		protected internal override void OnDispose()
 		{
 			DestroyChannel();
-			Instance = null;
 		}
 
 		/// <summary>

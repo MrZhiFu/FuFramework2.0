@@ -30,6 +30,11 @@ namespace AOT.Launch
 		private Action m_onConfirm;
 
 		/// <summary>
+		/// 界面是否仍然存活：初始化完成后置 true，Close 后置 false，供启动流程判断是否需要重建。
+		/// </summary>
+		private bool m_isAlive;
+
+		/// <summary>
 		/// 创建并显示加载界面。
 		/// </summary>
 		public static UniTask<LaunchView> CreateAsync()
@@ -48,15 +53,20 @@ namespace AOT.Launch
 			InitWinLauncher();
 			SetNeedUpgrade(false);
 			SetDownloading(false);
+			m_isAlive = true;
 		}
 
 		/// <summary>
-		/// 从 Resources 加载 Launcher FUI 包并创建 UI 组件（启动阶段不依赖 YooAsset）。
+		/// 界面是否仍然存活。
+		/// </summary>
+		public bool IsAlive => m_isAlive;
+
+		/// <summary>
+		/// 用已加载的 Launcher FUI 包创建 UI 组件（启动阶段不依赖 YooAsset）。
+		/// 包由调用方（LaunchProcess）在创建前加载：关闭界面会移除包，重建时必须重新加载。
 		/// </summary>
 		private void LoadUIPackage()
 		{
-			UIPackage.AddPackage("UI/Launcher");
-
 			m_winLauncher = new WinLauncher
 			{
 				m_view = UIPackage.CreateObject("Launcher", "WinLauncher").asCom
@@ -163,6 +173,7 @@ namespace AOT.Launch
 		/// </summary>
 		public void Close()
 		{
+			m_isAlive = false;
 			if (m_winLauncher?.m_view == null) return;
 			GRoot.inst.RemoveChild(m_winLauncher.m_view, true);
 			m_winLauncher = null;

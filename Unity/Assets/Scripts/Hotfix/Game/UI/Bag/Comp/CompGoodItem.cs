@@ -47,7 +47,7 @@ namespace Hotfix.Game.UI
 		/// <returns></returns>
 		public void SetIcon(int itemId)
 		{
-			var itemConfig = ConfigModule.Instance.GetConfig<TbItem>().Get(itemId);
+			var itemConfig = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>().Get(itemId);
 			if (!itemConfig.IsNotNull()) return;
 			loaderGift.icon = UtilityAOT.AssetPath.GetImagePath(itemConfig.Icon);
 			loaderBg.icon   = UtilityAOT.AssetPath.GetImagePath(itemConfig.Bg);

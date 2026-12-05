@@ -7,6 +7,7 @@ using Hotfix.Game.UI;
 using Hotfix.Game.Config;
 using Hotfix.Game.Proto;
 using Hotfix.Framework.Config;
+using Hotfix.Framework.Event;
 using Hotfix.Game.Events;
 
 namespace Hotfix.Game.Manager_ToDelete
@@ -52,7 +53,7 @@ namespace Hotfix.Game.Manager_ToDelete
 				}
 			}
 
-			GlobalModule.EventModule.Broadcast(BagChangedEventArgs.Create());
+			ModuleManager.GetModule<EventModule>().Broadcast(BagChangedEventArgs.Create());
 		}
 
 		/// <summary>
@@ -60,7 +61,7 @@ namespace Hotfix.Game.Manager_ToDelete
 		/// </summary>
 		public async UniTask RequestGetBagInfoAsync()
 		{
-			var rspBagInfo = await NetworkModule.Instance.Call(new ReqBagInfo());
+			var rspBagInfo = await ModuleManager.GetModule<NetworkModule>().Call(new ReqBagInfo());
 			if (rspBagInfo.ErrorCode != default)
 			{
 				return;
@@ -79,7 +80,7 @@ namespace Hotfix.Game.Manager_ToDelete
 		/// <param name="count">道具数量</param>
 		public async UniTask RequestUseItemAsync(int itemId, long count = 1)
 		{
-			var rspUseItem = await NetworkModule.Instance.Call(new ReqUseItem() { ItemId = itemId, Count = count });
+			var rspUseItem = await ModuleManager.GetModule<NetworkModule>().Call(new ReqUseItem() { ItemId = itemId, Count = count });
 			if (rspUseItem.ErrorCode != default)
 			{
 				return;
@@ -94,7 +95,7 @@ namespace Hotfix.Game.Manager_ToDelete
 				}
 			}
 
-			GlobalModule.EventModule.Broadcast(BagChangedEventArgs.Create());
+			ModuleManager.GetModule<EventModule>().Broadcast(BagChangedEventArgs.Create());
 		}
 
 		/// <summary>
@@ -105,7 +106,7 @@ namespace Hotfix.Game.Manager_ToDelete
 		public List<BagItem> GetBagItemsByType(EItemType bagType)
 		{
 			var result = new List<BagItem>(m_itemDic.Count);
-			var tbItemConfig = ConfigModule.Instance.GetConfig<TbItem>();
+			var tbItemConfig = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>();
 			var itemType = bagType;
 			foreach (var bagItem in m_itemDic)
 			{

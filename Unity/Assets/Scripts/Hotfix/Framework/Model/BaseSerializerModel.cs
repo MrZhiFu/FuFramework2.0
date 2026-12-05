@@ -1,5 +1,6 @@
 using Newtonsoft.Json;
 using AOT.Framework.Core.Log;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Storage;
 
 namespace Hotfix.Framework.Model
@@ -62,7 +63,7 @@ namespace Hotfix.Framework.Model
 		{
 			base.OnInitData();
 			m_fileName     = GetFileName();
-			m_storageModule = StorageModule.Instance;
+			m_storageModule = ModuleManager.GetModule<StorageModule>();
 
 			if (m_storageModule == null)
 			{

@@ -130,9 +130,9 @@ namespace Hotfix.Framework.Network
 				tcs.TrySetException(new InvalidOperationException("连接已关闭。"));
 			}
 
-			GlobalModule.EventModule.Subscribe<NetworkConnectedEventArgs>(OnConnected);
-			GlobalModule.EventModule.Subscribe<NetworkErrorEventArgs>(OnError);
-			GlobalModule.EventModule.Subscribe<NetworkClosedEventArgs>(OnClosed);
+			ModuleManager.GetModule<EventModule>().Subscribe<NetworkConnectedEventArgs>(OnConnected);
+			ModuleManager.GetModule<EventModule>().Subscribe<NetworkErrorEventArgs>(OnError);
+			ModuleManager.GetModule<EventModule>().Subscribe<NetworkClosedEventArgs>(OnClosed);
 			Exception capturedException = null;
 			try
 			{
@@ -149,9 +149,9 @@ namespace Hotfix.Framework.Network
 			// 超时/取消的 await 恢复可能在线程池线程（CancelAfter 的 Timer 回调驱动）——切回主线程再退订（EventModule 仅主线程可访问）
 			await UniTask.SwitchToMainThread();
 			timeoutSource.Dispose();
-			GlobalModule.EventModule.Unsubscribe<NetworkConnectedEventArgs>(OnConnected);
-			GlobalModule.EventModule.Unsubscribe<NetworkErrorEventArgs>(OnError);
-			GlobalModule.EventModule.Unsubscribe<NetworkClosedEventArgs>(OnClosed);
+			ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkConnectedEventArgs>(OnConnected);
+			ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkErrorEventArgs>(OnError);
+			ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkClosedEventArgs>(OnClosed);
 			if (capturedException != null) throw capturedException;
 			return channel;
 		}

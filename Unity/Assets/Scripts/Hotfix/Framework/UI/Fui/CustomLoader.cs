@@ -305,7 +305,7 @@ namespace Hotfix.Framework.UI
 			if (!Directory.Exists(sr_cachePath))
 				Directory.CreateDirectory(sr_cachePath);
 
-			var webBufferResult = await WebModule.Instance.GetToBytes(textureURL, m_issuer.Token);
+			var webBufferResult = await ModuleManager.GetModule<WebModule>().GetToBytes(textureURL, m_issuer.Token);
 			if (webBufferResult.IsNull() || webBufferResult.Result.IsNull() || webBufferResult.Result.Length == 0)
 			{
 				FuLogger.LogError($"网络图片下载失败: {textureURL}");

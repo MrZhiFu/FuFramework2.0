@@ -68,11 +68,21 @@ namespace Hotfix
 			// 注册基础模块(不依赖配置数据)
 			RegisterBaseModules();
 
-			// 配置表必须在依赖它的模块（Sound、Entity 等）初始化前加载
-			await InitDependenciesAsync(launchView);
+			try
+			{
+				// 配置表必须在依赖它的模块（Sound、Entity 等）初始化前加载
+				await InitDependenciesAsync(launchView);
 
-			// 功能模块：首次启动注册 / 重启重新初始化（配置已加载）
-			RegisterFeatureModules();
+				// 功能模块：首次启动注册 / 重启重新初始化（配置已加载）
+				RegisterFeatureModules();
+			}
+			catch (Exception e)
+			{
+				// 启动失败：释放已初始化模块并复位启动期静态，重抛交由 AOT 重试走干净的首次注册生命周期
+				FuLogger.LogError($"热更启动失败，回滚模块与启动期静态: {e.Message}");
+				RollbackStartup();
+				throw;
+			}
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 			// 真机探针服务：监听 127.0.0.1:6500，接收 PC 侧投递的探针程序集。
@@ -156,13 +166,38 @@ namespace Hotfix
 			await LoadCommonUIAsync();
 
 			// 注入英语兜底表加载器：目标语种取词缺失时二段查英语表（懒加载，表加载完成后才能注入）
-			LocalizationModule.Instance.EnglishTableLoader = LoadEnglishTableAsync;
+			ModuleManager.GetModule<LocalizationModule>().EnglishTableLoader = LoadEnglishTableAsync;
 
 			// 注入 FGUI 声明式多语言的文本解析委托（覆盖 AOT 阶段的 AOT 表版本）
-			GObject.GetL10nText = key => LocalizationModule.Instance.GetL10nText(key);
+			GObject.GetL10nText = key => ModuleManager.GetModule<LocalizationModule>().GetL10nText(key);
 
 			// 多语言取词链路就绪后翻译配置表
 			tableManager.RefreshTranslateText();
+		}
+
+		/// <summary>
+		/// 启动失败回滚：释放本次已注册的模块并复位启动期静态，使 AOT 重试回到干净的首次注册生命周期
+		/// （避免模块已初始化却未 Dispose，重试时 RegisterModule 走「未 Dispose 再 OnInit」分支）。
+		/// </summary>
+		private static void RollbackStartup()
+		{
+			// 先退订旧表实例：EventModule 随后的 Dispose 会清空订阅表，退订必须在其之前完成
+			s_tableManager?.UnsubscribeLanguageChange();
+			s_tableManager = null;
+
+			// 复位注入到本地化模块的委托：避免指向即将释放的旧表实例（LocalizationModule.OnDispose 不清理这两个属性）
+			var localization = ModuleManager.GetModule<LocalizationModule>();
+			if (localization != null)
+			{
+				localization.LocalizationReloader = null;
+				localization.EnglishTableLoader   = null;
+			}
+
+			// FGUI 取词委托复位为空：ResolveL10nText 对空 getter 回退原样 key（不 NRE），重试时 InitDependenciesAsync 重新注入
+			GObject.GetL10nText = null;
+
+			// 释放已注册模块（逆序、幂等）：重试时 RegisterModule 走首次创建分支，不再复用未释放的旧实例
+			ModuleManager.Dispose();
 		}
 
 		/// <summary>
@@ -170,7 +205,7 @@ namespace Hotfix
 		/// </summary>
 		private static void EnterGame(ILaunchView launchView)
 		{
-			GlobalModule.UIModule.Open<WinLogin>();
+			ModuleManager.GetModule<UIModule>().Open<WinLogin>();
 
 			// 网络重连编排：订阅断线事件（仅在进游戏后生效；登录期失联由按钮兜底）
 			ReconnectManager.Instance.Initialize();
@@ -182,8 +217,8 @@ namespace Hotfix
 			// 引导
 			if (GameSetting.Instance.OpenGuide)
 			{
-				GuideModule.Instance.GuideAction = new GuideActionImpl();
-				GuideModule.Instance.StartFirstGuide();
+				ModuleManager.GetModule<GuideModule>().GuideAction = new GuideActionImpl();
+				ModuleManager.GetModule<GuideModule>().StartFirstGuide();
 			}
 		}
 
@@ -197,12 +232,12 @@ namespace Hotfix
 			s_tableManager?.UnsubscribeLanguageChange();
 
 			var tableManager = new TableManager();
-			tableManager.Init(ConfigModule.Instance);
+			tableManager.Init(ModuleManager.GetModule<ConfigModule>());
 
 			// 启动期保证当前语种 bundle 在本地：AOT 首启按 PlayerPrefs 语言下载，存档语言可能漂移（跨设备迁移存档），
 			// 漂移时目标 bundle 未下载会导致 loader 加载失败——统一在此幂等补齐（本地已有则零开销直过；EditorSimulate/Offline 由 AssetModule 内部短路）
-			var langTag = LocalizationModule.Instance.Language.ToString();
-			if (!await GlobalModule.AssetModule.EnsureDownloadByTagAsync(langTag, GlobalModule.AssetModule.Token))
+			var langTag = ModuleManager.GetModule<LocalizationModule>().Language.ToString();
+			if (!await ModuleManager.GetModule<AssetModule>().EnsureDownloadByTagAsync(langTag, ModuleManager.GetModule<AssetModule>().Token))
 				FuLogger.LogError($"[HotfixLauncher] 启动期下载语言资源失败：{langTag}，配置表加载可能失败");
 
 			// 加载 bin 配置表（唯一数据变体：.bytes + ByteBuf）
@@ -212,7 +247,7 @@ namespace Hotfix
 			tableManager.SubscribeLanguageChange();
 
 			// 注入语言切换重填回调：SetLanguageAsync 先重填表后广播事件的时序依赖此钩子
-			LocalizationModule.Instance.LocalizationReloader = tableManager.ReloadLocalizationAsync;
+			ModuleManager.GetModule<LocalizationModule>().LocalizationReloader = tableManager.ReloadLocalizationAsync;
 
 			s_tableManager = tableManager;
 			return tableManager;
@@ -229,13 +264,13 @@ namespace Hotfix
 		{
 			// 英语 bundle 幂等补齐（本地已有零开销直过；EditorSimulate/Offline 由 AssetModule 内部短路）。
 			// 兜底语种是业务不变量（英语兜底），tag 名取注册表 FallbackName（与文件后缀/资源标签同一事实源）
-			if (!await GlobalModule.AssetModule.EnsureDownloadByTagAsync(LaunchLanguageRegistry.FallbackName, token))
+			if (!await ModuleManager.GetModule<AssetModule>().EnsureDownloadByTagAsync(LaunchLanguageRegistry.FallbackName, token))
 			{
 				throw new InvalidOperationException("[HotfixLauncher] 英语兜底表 bundle 下载失败");
 			}
 
 			var englishPath = UtilityAOT.AssetPath.GetLocalizationPath($"{LOCALIZATION_TABLE_NAME}_{LaunchLanguageRegistry.FallbackName}", ".bytes");
-			var assetHandle = await GlobalModule.AssetModule.LoadAssetAsync<TextAsset>(englishPath, token);
+			var assetHandle = await ModuleManager.GetModule<AssetModule>().LoadAssetAsync<TextAsset>(englishPath, token);
 			try
 			{
 				var textAsset = assetHandle.GetAssetObject<TextAsset>();
@@ -252,7 +287,7 @@ namespace Hotfix
 			{
 				// 一次性加载，解析后释放句柄并卸载，避免 provider 引用残留
 				assetHandle.Release();
-				GlobalModule.AssetModule.UnloadAsset(englishPath);
+				ModuleManager.GetModule<AssetModule>().UnloadAsset(englishPath);
 			}
 		}
 
@@ -270,7 +305,7 @@ namespace Hotfix
 		/// </summary>
 		private static UniTask LoadCommonUIAsync()
 		{
-			return GlobalModule.UIModule.PkgManager.LoadPkgAsync("Common");
+			return ModuleManager.GetModule<UIModule>().PkgManager.LoadPkgAsync("Common");
 		}
 
 		/// <summary>
@@ -284,9 +319,9 @@ namespace Hotfix
 			// 语言来源: LocalizationModule.OnInit 先于本加载执行（RegisterBaseModules 先于 LoadConfigAsync），恒已确定
 			if (file == LOCALIZATION_TABLE_NAME)
 			{
-				var lang = LocalizationModule.Instance.Language.ToString();
+				var lang = ModuleManager.GetModule<LocalizationModule>().Language.ToString();
 				var localPath = UtilityAOT.AssetPath.GetLocalizationPath($"{LOCALIZATION_TABLE_NAME}_{lang}", ".bytes");
-				var assetHandle = await GlobalModule.AssetModule.LoadAssetAsync<TextAsset>(localPath, GlobalModule.AssetModule.Token);
+				var assetHandle = await ModuleManager.GetModule<AssetModule>().LoadAssetAsync<TextAsset>(localPath, ModuleManager.GetModule<AssetModule>().Token);
 				try
 				{
 					var textAsset = assetHandle.GetAssetObject<TextAsset>();
@@ -297,12 +332,12 @@ namespace Hotfix
 				finally
 				{
 					assetHandle.Release();
-					GlobalModule.AssetModule.UnloadAsset(localPath);
+					ModuleManager.GetModule<AssetModule>().UnloadAsset(localPath);
 				}
 			}
 
 			var configPath = UtilityAOT.AssetPath.GetConfigPath(file);
-			var handle = await GlobalModule.AssetModule.LoadAssetAsync<TextAsset>(configPath, GlobalModule.AssetModule.Token);
+			var handle = await ModuleManager.GetModule<AssetModule>().LoadAssetAsync<TextAsset>(configPath, ModuleManager.GetModule<AssetModule>().Token);
 			try
 			{
 				var textAsset = handle.GetAssetObject<TextAsset>();
@@ -315,7 +350,7 @@ namespace Hotfix
 				// 启动一次性加载，解析后释放句柄，避免 provider 引用残留
 				// AutoUnload=false 下显式卸载，否则配置 bundle 常驻内存
 				handle.Release();
-				GlobalModule.AssetModule.UnloadAsset(configPath);
+				ModuleManager.GetModule<AssetModule>().UnloadAsset(configPath);
 			}
 		}
 

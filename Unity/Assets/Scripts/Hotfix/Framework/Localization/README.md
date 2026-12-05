@@ -127,7 +127,7 @@ public class LocalizationExample
 {
     public string GetUIText()
     {
-        var localizationModule = LocalizationModule.Instance;
+        var localizationModule = ModuleManager.GetModule<LocalizationModule>();
 
         // 获取当前语言下的本地化文本（无参数；key 建议使用 L10nKey 常量类字段，避免硬编码）
         return localizationModule.GetL10nText(L10nKey.common_continue_game);
@@ -144,13 +144,14 @@ public class LocalizationExample
 ### 5.2 切换语言
 
 ```csharp
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Localization;
 
 // 切换到英语
-LocalizationModule.Instance.Language = ELanguage.English;
+ModuleManager.GetModule<LocalizationModule>().Language = ELanguage.English;
 
 // 切换到简体中文
-LocalizationModule.Instance.Language = ELanguage.ChineseSimplified;
+ModuleManager.GetModule<LocalizationModule>().Language = ELanguage.ChineseSimplified;
 
 // 语言设置会自动持久化，下次启动时恢复
 // 设置时会自动广播 LanguageChangeEventArgs 事件

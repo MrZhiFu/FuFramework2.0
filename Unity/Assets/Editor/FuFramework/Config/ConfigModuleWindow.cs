@@ -959,7 +959,7 @@ namespace FuFramework.Config.Editor
 			m_configModuleType = HotfixReflection.ConfigModule;
 			if (m_configModuleType == null) return false;
 
-			m_moduleInstance = HotfixReflection.GetStaticInstance(m_configModuleType);
+			m_moduleInstance = HotfixReflection.GetModuleInstance(m_configModuleType);
 			if (m_moduleInstance == null) return false;
 
 			m_moduleCountProperty = m_configModuleType.GetProperty("Count", BindingFlags.Public | BindingFlags.Instance);

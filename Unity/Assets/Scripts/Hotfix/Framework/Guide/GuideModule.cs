@@ -80,12 +80,10 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
-
 			m_guideCompletionCacheDict.Clear();
 
-			var tbGuide = ConfigModule.Instance?.GetConfig<TbGuide>();
-			var tbGuideStep = ConfigModule.Instance?.GetConfig<TbGuideStep>();
+			var tbGuide = ModuleManager.GetModule<ConfigModule>()?.GetConfig<TbGuide>();
+			var tbGuideStep = ModuleManager.GetModule<ConfigModule>()?.GetConfig<TbGuideStep>();
 			if (tbGuide == null || tbGuideStep == null)
 			{
 				FuLogger.LogError("引导配置表不存在，跳过初始化.");
@@ -188,8 +186,6 @@ namespace Hotfix.Framework.Guide
 			// m_guideActionCancellable，而框架重启（DisposeModules → CancelAllAsync）必须在 OnDispose 之后
 			// 仍能经它排水等待两条引导异步链清理完毕。该引用由下一次 GuideAction 赋值覆盖。
 			m_guideAction = null;
-
-			Instance = null;
 		}
 
 		#endregion

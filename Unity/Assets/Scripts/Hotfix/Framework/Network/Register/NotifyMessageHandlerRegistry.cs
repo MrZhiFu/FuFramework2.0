@@ -104,6 +104,17 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
+		/// 复位全部注册状态（供初始化重试使用）：清空处理委托表、丢弃挂起期间缓冲的推送、解除派发挂起。
+		/// 幂等：重复调用无副作用。复位后需重新执行 RegisterAll 才能恢复推送派发。
+		/// </summary>
+		public static void Reset()
+		{
+			sr_notifyHandlerDict.Clear();
+			sr_bufferedNotifyQueue.Clear();
+			s_dispatchSuspended = false;
+		}
+
+		/// <summary>
 		/// 绑定一条推送处理委托。由生成物 RegisterNotifyHandlers 调用（每条 [NotifyMessageHandler] 方法一条）。
 		/// </summary>
 		/// <param name="messageType">推送消息类型</param>

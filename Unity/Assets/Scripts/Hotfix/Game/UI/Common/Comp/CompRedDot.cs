@@ -44,7 +44,7 @@ namespace Hotfix.Game.UI
 			}
 
 			m_hasKey = true;
-			GlobalModule.EventModule.Subscribe<RedDotChangedEventArgs>(OnRedDotChanged);
+			ModuleManager.GetModule<EventModule>().Subscribe<RedDotChangedEventArgs>(OnRedDotChanged);
 			RefreshCurrentState();
 		}
 
@@ -59,7 +59,7 @@ namespace Hotfix.Game.UI
 		private void OnDispose()
 		{
 			if (m_hasKey)
-				GlobalModule.EventModule.Unsubscribe<RedDotChangedEventArgs>(OnRedDotChanged);
+				ModuleManager.GetModule<EventModule>().Unsubscribe<RedDotChangedEventArgs>(OnRedDotChanged);
 		}
 
 		#region 内部实现
@@ -124,7 +124,7 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void RefreshCurrentState()
 		{
-			var state = RedDotModule.Instance.GetState(m_key);
+			var state = ModuleManager.GetModule<RedDotModule>().GetState(m_key);
 			RefreshUI(state.m_Count, state.m_DisplayMode);
 		}
 

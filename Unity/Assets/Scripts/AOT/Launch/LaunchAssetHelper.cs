@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using YooAsset;
 using UnityEngine;
 using Cysharp.Threading.Tasks;
@@ -58,12 +59,15 @@ namespace AOT.Launch
 
 		/// <summary>
 		/// 初始化 YooAsset 与默认资源包。
-		/// <param name="url"> 远端资源服务器地址。</param>
-		/// <param name="backupUrl"> 备用资源服务器地址。</param>
+		/// <param name="url"> 远端资源服务器地址（编辑器/离线模式传 null）。</param>
+		/// <param name="backupUrl"> 备用资源服务器地址（编辑器/离线模式传 null）。</param>
+		/// <param name="cancellationToken">调用方生命周期取消令牌。</param>
 		/// <returns>是否初始化成功；失败原因见 <see cref="LastError"/>。</returns>
 		/// </summary>
-		public static async UniTask<bool> InitPackageAsync(string url = null, string backupUrl = null)
+		public static async UniTask<bool> InitPackageAsync(string url, string backupUrl, CancellationToken cancellationToken)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
+
 			LastError           = null;
 			PlayMode            = GameSetting.Instance.PlayMode;
 			DefaultPackageName  = GameSetting.Instance.DefaultPackageName;
@@ -98,7 +102,9 @@ namespace AOT.Launch
 			}
 
 			// 等待初始化结果；失败时记录原因并让调用方中止启动。
+			// YooAsset 初始化操作无 Token 参数：await 前后各查一次，取消时让调用方中止。
 			await initOperation;
+			cancellationToken.ThrowIfCancellationRequested();
 			if (initOperation.Status != EOperationStatus.Succeeded)
 			{
 				LastError = string.IsNullOrEmpty(initOperation.Error) ? "资源包初始化失败" : initOperation.Error;
@@ -181,12 +187,17 @@ namespace AOT.Launch
 		/// 请求资源版本号，失败返回 null。
 		/// </summary>
 		/// <param name="timeoutSeconds">单次请求超时（秒）。</param>
+		/// <param name="cancellationToken">调用方生命周期取消令牌。</param>
 		/// <returns>资源版本号；失败时返回 null，原因见 <see cref="LastError"/>。</returns>
-		public static async UniTask<string> RequestVersionAsync(int timeoutSeconds)
+		public static async UniTask<string> RequestVersionAsync(int timeoutSeconds, CancellationToken cancellationToken)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
+
 			LastError = null;
 			var reqOperation = DefaultPackage.RequestPackageVersionAsync(new RequestPackageVersionOptions(true, timeoutSeconds));
+			// YooAsset 版本请求无 Token 参数：await 前后各查一次，取消时让调用方中止。
 			await reqOperation;
+			cancellationToken.ThrowIfCancellationRequested();
 			if (reqOperation.Status == EOperationStatus.Succeeded)
 				return reqOperation.PackageVersion;
 
@@ -199,12 +210,17 @@ namespace AOT.Launch
 		/// </summary>
 		/// <param name="version">资源版本号。</param>
 		/// <param name="timeoutSeconds">单次请求超时（秒）。</param>
+		/// <param name="cancellationToken">调用方生命周期取消令牌。</param>
 		/// <returns>是否成功；失败原因见 <see cref="LastError"/>。</returns>
-		public static async UniTask<bool> UpdateManifestAsync(string version, int timeoutSeconds)
+		public static async UniTask<bool> UpdateManifestAsync(string version, int timeoutSeconds, CancellationToken cancellationToken)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
+
 			LastError = null;
 			var updateOperation = DefaultPackage.LoadPackageManifestAsync(new LoadPackageManifestOptions(version, timeoutSeconds));
+			// YooAsset 清单加载无 Token 参数：await 前后各查一次，取消时让调用方中止。
 			await updateOperation;
+			cancellationToken.ThrowIfCancellationRequested();
 			if (updateOperation.Status == EOperationStatus.Succeeded)
 				return true;
 
@@ -232,14 +248,24 @@ namespace AOT.Launch
 		/// 本项目将 DLL/AOT 以 .bytes(TextAsset) 形式打包，故通过 LoadAssetAsync&lt;Object&gt; 加载后取 TextAsset.bytes。
 		/// </summary>
 		/// <param name="location"> 资源路径。</param>
-		/// <returns>加载字节操作；失败时返回 null。</returns>
-		public static UniTask<byte[]> LoadDllBytesAsync(string location)
+		/// <param name="cancellationToken">调用方生命周期取消令牌。</param>
+		/// <returns>加载字节操作；失败时返回 null，取消时以取消结束。</returns>
+		public static UniTask<byte[]> LoadDllBytesAsync(string location, CancellationToken cancellationToken)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
+
 			LastError  = null;
 			var tcs    = new UniTaskCompletionSource<byte[]>();
 			var handle = DefaultPackage.LoadAssetAsync<Object>(location);
+
+			// YooAsset 资源加载无 Token 参数：令牌取消时让等待方立即以取消结束；
+			// 句柄与 bundle 仍由完成回调统一释放，避免取消后资源常驻。
+			var registration = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+
 			handle.Completed += h =>
 			{
+				registration.Dispose();
+
 				// 加载失败：记录错误并以 null 结果完成，避免回调抛异常导致 await 永久挂起。
 				if (h.Status != EOperationStatus.Succeeded)
 				{

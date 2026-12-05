@@ -32,7 +32,7 @@ namespace Hotfix.Framework.Guide
 			if (GuideAction == null)
 			{
 				FuLogger.LogWarning($"步骤 {StepInfo.Id} 无法执行：引导动作执行器为null，跳过该步骤");
-				GuideModule.Instance?.ForceNextStep();
+				ModuleManager.GetModule<GuideModule>()?.ForceNextStep();
 				return;
 			}
 
@@ -40,7 +40,7 @@ namespace Hotfix.Framework.Guide
 			if (uiModule == null)
 			{
 				FuLogger.LogWarning($"步骤 {StepInfo.Id} 无法执行：UIModule 不存在，跳过该步骤");
-				GuideModule.Instance?.ForceNextStep();
+				ModuleManager.GetModule<GuideModule>()?.ForceNextStep();
 				return;
 			}
 
@@ -49,7 +49,7 @@ namespace Hotfix.Framework.Guide
 			if (targetWin == null)
 			{
 				FuLogger.LogWarning($"步骤 {StepInfo.Id} 找不到目标界面: {StepInfo.TargetWindow}，跳过该步骤");
-				GuideModule.Instance?.ForceNextStep();
+				ModuleManager.GetModule<GuideModule>()?.ForceNextStep();
 				return;
 			}
 
@@ -57,7 +57,7 @@ namespace Hotfix.Framework.Guide
 			if (targetWin.WinUI.GetChild(StepInfo.TargetUI) is not GComponent targetClickUI)
 			{
 				FuLogger.LogWarning($"步骤 {StepInfo.Id} 找不到目标点击UI: {StepInfo.TargetUI}，跳过该步骤");
-				GuideModule.Instance?.ForceNextStep();
+				ModuleManager.GetModule<GuideModule>()?.ForceNextStep();
 				return;
 			}
 

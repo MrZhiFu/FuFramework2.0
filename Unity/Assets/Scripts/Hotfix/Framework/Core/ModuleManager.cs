@@ -25,6 +25,17 @@ namespace Hotfix.Framework.Core
 		private static readonly List<ModuleBase> ModuleList = new(MODULE_COUNT);
 
 		/// <summary>
+		/// 每个模块上次打印帧驱动异常日志的真实时刻(秒)。
+		/// 只记录抛过异常的模块，模块数量有限不会无限增长；仅在异常路径查询，热路径不访问。
+		/// </summary>
+		private static readonly Dictionary<Type, float> ModuleErrorLogTimes = new();
+
+		/// <summary>
+		/// 帧驱动异常日志的限频间隔(秒)：同一模块在此间隔内最多打印一条，避免每帧抛异常时刷屏
+		/// </summary>
+		private const float ERROR_LOG_INTERVAL_SEC = 1f;
+
+		/// <summary>
 		/// 获取游戏框架模块（泛型版本）。
 		/// 注意：重启的排水窗口内（Dispose 之后、重新初始化之前）返回的是已释放但保留复用单例的实例，
 		/// 其 IsAlive 为 false；调用方若在此窗口内使用，需自行判断 IsAlive。
@@ -98,7 +109,16 @@ namespace Hotfix.Framework.Core
 			foreach (var module in ModuleList)
 			{
 				if (!module.IsAlive) continue; // 排水窗口内模块已释放但仍在列（见 GetModule），跳过
-				module.OnUpdate(deltaTime, unscaledDeltaTime);
+				try
+				{
+					module.OnUpdate(deltaTime, unscaledDeltaTime);
+				}
+				catch (Exception e)
+				{
+					// 单个模块异常不得让整帧驱动停摆，否则其余模块会一起失效
+					if (ShouldLogModuleError(module))
+						FuLogger.LogError($"模块 {module.GetType().Name} 在 Update 中抛出异常: {e}");
+				}
 			}
 		}
 
@@ -110,7 +130,15 @@ namespace Hotfix.Framework.Core
 			foreach (var module in ModuleList)
 			{
 				if (!module.IsAlive) continue;
-				module.OnLateUpdate(deltaTime, unscaledDeltaTime);
+				try
+				{
+					module.OnLateUpdate(deltaTime, unscaledDeltaTime);
+				}
+				catch (Exception e)
+				{
+					if (ShouldLogModuleError(module))
+						FuLogger.LogError($"模块 {module.GetType().Name} 在 LateUpdate 中抛出异常: {e}");
+				}
 			}
 		}
 
@@ -122,7 +150,15 @@ namespace Hotfix.Framework.Core
 			foreach (var module in ModuleList)
 			{
 				if (!module.IsAlive) continue;
-				module.OnSecondUpdate();
+				try
+				{
+					module.OnSecondUpdate();
+				}
+				catch (Exception e)
+				{
+					if (ShouldLogModuleError(module))
+						FuLogger.LogError($"模块 {module.GetType().Name} 在 PerSecondUpdate 中抛出异常: {e}");
+				}
 			}
 		}
 
@@ -134,7 +170,15 @@ namespace Hotfix.Framework.Core
 			foreach (var module in ModuleList)
 			{
 				if (!module.IsAlive) continue;
-				module.OnFixedUpdate();
+				try
+				{
+					module.OnFixedUpdate();
+				}
+				catch (Exception e)
+				{
+					if (ShouldLogModuleError(module))
+						FuLogger.LogError($"模块 {module.GetType().Name} 在 FixedUpdate 中抛出异常: {e}");
+				}
 			}
 		}
 
@@ -168,15 +212,43 @@ namespace Hotfix.Framework.Core
 		}
 
 		/// <summary>
+		/// 判断某模块的帧驱动异常日志是否允许打印（同一模块 1 秒最多一条）。
+		/// 只在异常路径调用，用模块类型作键查询，不产生额外分配。
+		/// </summary>
+		/// <param name="module">抛出异常的模块</param>
+		/// <returns>true 允许打印；false 本次应跳过</returns>
+		private static bool ShouldLogModuleError(ModuleBase module)
+		{
+			var now  = UnityEngine.Time.realtimeSinceStartup;
+			var type = module.GetType();
+
+			if (ModuleErrorLogTimes.TryGetValue(type, out var lastTime) && now - lastTime < ERROR_LOG_INTERVAL_SEC)
+				return false;
+
+			ModuleErrorLogTimes[type] = now;
+			return true;
+		}
+
+		/// <summary>
 		/// 取消所有实现了ICancelAsync接口的模块的异步任务，并等待其在途任务清理完毕，保证旧生命周期无在途异步任务残留。
+		/// 单个模块取消失败只记日志，不阻断其余模块的取消与等待。
 		/// </summary>
 		public static async UniTask CancelAllAsync()
 		{
-			foreach (var module in ModuleList)
+			// 快照遍历：CancelAsync 是用户代码，可能重入注册/注销模块；只重启路径分配一次，可接受
+			var modules = new List<ModuleBase>(ModuleList);
+			foreach (var module in modules)
 			{
 				if (module is ICancelAsync cancellable)
 				{
-					await cancellable.CancelAsync();
+					try
+					{
+						await cancellable.CancelAsync();
+					}
+					catch (Exception e)
+					{
+						FuLogger.LogError($"模块 {module.GetType().Name} 取消异步任务时抛出异常: {e}");
+					}
 				}
 			}
 		}

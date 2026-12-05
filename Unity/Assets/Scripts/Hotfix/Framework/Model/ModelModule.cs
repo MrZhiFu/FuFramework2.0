@@ -10,10 +10,6 @@ namespace Hotfix.Framework.Model
 	/// </summary>
 	public class ModelModule : ModuleBase
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static ModelModule Instance { get; private set; }
 
 		/// <summary>
 		/// 存储所有的Model字典。Key：Model类型， value：Model实例
@@ -23,10 +19,7 @@ namespace Hotfix.Framework.Model
 		/// <summary>
 		/// 初始化。
 		/// </summary>
-		protected internal override void OnInit()
-		{
-			Instance = this;
-		}
+		protected internal override void OnInit() { }
 
 		/// <summary>
 		/// 释放。
@@ -34,7 +27,6 @@ namespace Hotfix.Framework.Model
 		protected internal override void OnDispose()
 		{
 			Clear();
-			Instance = null;
 		}
 
 		/// <summary>

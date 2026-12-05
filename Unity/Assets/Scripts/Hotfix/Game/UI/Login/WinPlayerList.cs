@@ -90,14 +90,14 @@ namespace Hotfix.Game.UI
 			await GameSessionFlow.LoginFlowAsync(m_selectedPlayerInfo.Id, Token);
 
 			// 关闭当前界面
-			GlobalModule.UIModule.Close(this);
+			ModuleManager.GetModule<UIModule>().Close(this);
 
 			// 加载主场景。注意不用窗口 Token：Close(this) 已取消它，此后的链路（场景加载/开主界面）
 			// 寿命比选角窗口长，归"进游戏事务"所有（GameSessionFlow.TransactionToken）。
-			await SceneModule.Instance.LoadSceneByName("Main", GameSessionFlow.TransactionToken);
+			await ModuleManager.GetModule<SceneModule>().LoadSceneByName("Main", GameSessionFlow.TransactionToken);
 			
 			// 打开主界面
-			await GlobalModule.UIModule.OpenAsync<WinMain>();
+			await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
 		}
 
 		/// <summary>
@@ -144,7 +144,7 @@ namespace Hotfix.Game.UI
 
 		private void OnBtnLoginClick(EventContext ctx)
 		{
-			var channel = NetworkModule.Instance.Channel;
+			var channel = ModuleManager.GetModule<NetworkModule>().Channel;
 			if (channel is { Connected: true })
 			{
 				PlayerLoginAsync().Forget();
@@ -154,10 +154,10 @@ namespace Hotfix.Game.UI
 			if (channel != null)
 			{
 				// 未连接的旧频道直接销毁重建，保证装配状态干净
-				NetworkModule.Instance.DestroyChannel();
+				ModuleManager.GetModule<NetworkModule>().DestroyChannel();
 			}
 
-			channel = NetworkModule.Instance.CreateChannel();
+			channel = ModuleManager.GetModule<NetworkModule>().CreateChannel();
 
 			// 心跳处理器由框架在创建频道时自动装配（NetworkChannelHelper.Initialize →
 			// 生成式静态注册表会注册游戏侧 HeartBeatReqCreatorImpl），此处无需再手动注册。

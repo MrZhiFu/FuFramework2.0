@@ -91,7 +91,6 @@ namespace Hotfix.Framework.Entity
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance     = this;
 			m_barrier      = new CancellationBarrier(); // 新生命周期 = 新 Token
 			m_isShutdown = false;                   // 重启时重置关闭标记（OnDispose 曾置位）
 
@@ -128,7 +127,7 @@ namespace Hotfix.Framework.Entity
 			m_entityHelper = entityHelper;
 
 			// 获取实体组配置表，并创建添加实体组
-			var tbEntityGroup = ConfigModule.Instance.GetConfig<TbEntityGroup>();
+			var tbEntityGroup = ModuleManager.GetModule<ConfigModule>().GetConfig<TbEntityGroup>();
 			if (tbEntityGroup == null || tbEntityGroup.Count == 0)
 			{
 				FuLogger.LogFatal("实体组配置表未加载，EntityModule 初始化失败!");
@@ -193,8 +192,6 @@ namespace Hotfix.Framework.Entity
 		/// </summary>
 		protected internal override void OnDispose()
 		{
-			Instance = null;
-
 			m_isShutdown = true;
 			m_barrier.Cancel(); // 随模块销毁取消在途实体加载
 			HideAllLoadedEntities();

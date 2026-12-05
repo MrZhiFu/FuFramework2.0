@@ -20,10 +20,6 @@ namespace Hotfix.Framework.Web
 	/// </summary>
 	public partial class WebModule
 	{
-		/// <summary>
-		/// 模块单例。
-		/// </summary>
-		public static WebModule Instance { get; private set; }
 
 		/// <summary>
 		/// 取消令牌：模块销毁（OnDispose）后触发，在途操作观察它并中止。

@@ -59,6 +59,7 @@ namespace Hotfix.Framework.Core
 
 		/// <summary>
 		/// 是否已释放（幂等哨兵）：QuitGame 与 OnDispose 都可能触发模块释放，保证只释放一次。
+		/// 重启流程完整跑通后复位，使下一轮生命周期（重启后的再次重启、退出清理）能正常释放新挂接的模块。
 		/// </summary>
 		private bool m_isDisposed;
 
@@ -187,6 +188,7 @@ namespace Hotfix.Framework.Core
 		private async UniTask RestartGameAsync()
 		{
 			var cancellationToken = m_restartIssuer.Token;
+			var isRestartSucceeded = false;
 
 			m_isRestarting = true;
 			try
@@ -200,7 +202,8 @@ namespace Hotfix.Framework.Core
 				// 排水完成后释放引用池闲置对象（保留类型条目与计数，故不依赖排水“彻底完成”这一强假设）
 				ReferencePool.ClearAll();
 
-				await LaunchProcess.RunAsync();
+				await LaunchProcess.RunAsync(cancellationToken);
+				isRestartSucceeded = true;
 			}
 			catch (OperationCanceledException)
 			{
@@ -209,6 +212,11 @@ namespace Hotfix.Framework.Core
 			}
 			finally
 			{
+				// 仅在完整重启成功后复位幂等哨兵：异常/取消路径保持“已释放”，避免重复释放旧模块
+				if (isRestartSucceeded)
+				{
+					m_isDisposed = false;
+				}
 				m_isRestarting = false;
 			}
 		}

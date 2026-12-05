@@ -348,7 +348,7 @@ namespace FuFramework.RedDot.Editor
 			m_moduleType = HotfixReflection.RedDotModule;
 			if (m_moduleType == null) return false;
 
-			m_moduleInstance = HotfixReflection.GetStaticInstance(m_moduleType);
+			m_moduleInstance = HotfixReflection.GetModuleInstance(m_moduleType);
 			if (m_moduleInstance == null) return false;
 
 			var nodeType = HotfixReflection.RedDotNode;

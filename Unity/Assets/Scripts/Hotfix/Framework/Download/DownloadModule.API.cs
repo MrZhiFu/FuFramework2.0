@@ -12,10 +12,6 @@ namespace Hotfix.Framework.Download
 	/// </summary>
 	public sealed partial class DownloadModule : ModuleBase
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static DownloadModule Instance { get; private set; }
 
 		/// <summary>
 		/// 获取或设置下载是否被暂停。

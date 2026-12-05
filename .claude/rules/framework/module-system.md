@@ -22,6 +22,13 @@ protected internal virtual void OnDispose() { }
 
 帧驱动由 Hotfix 侧 `GameDriven`（MonoSingleton）持有委托完成，模块不自己起 MonoBehaviour。
 
+### 生命周期契约
+
+- **`OnInit` 必须可重复调用**：每次进入新生命周期都要清空本模块的静态缓存、注册表、订阅与在途状态，不得假定是首次调用。重启、重连等场景会复用同一个模块实例再次初始化。
+- **`OnDispose` 必须释放资源并把静态状态置为可重建态**：下一次 `OnInit` 能从零重建，不残留上次运行的单例、委托或集合条目。
+- **存活判定只认 `IsAlive`**：不得用 `static Instance` 是否为 null 判断生命周期——排水窗口内 `ModuleManager.GetModule<T>()` 仍可能返回已释放实例（此时 `IsAlive` 为 false）。模块统一经 `ModuleManager.GetModule<T>()` 访问，`GlobalModule.Xxx` 是其转发。
+- **异步链在 `OnDispose` 取消**：见 `uni-task-async.md` 的取消契约。
+
 ## 分部命名
 
 `XxxModule.cs`（主）/ `.Const.cs`（常量收敛）/ `.API.cs`（运行时 API）/ `.Debug.cs`（Editor 调试，整文件 `#if UNITY_EDITOR`）/ 功能分部（如 `.Reconnect.cs`、`.State.cs`）。

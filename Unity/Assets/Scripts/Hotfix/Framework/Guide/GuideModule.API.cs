@@ -17,11 +17,6 @@ namespace Hotfix.Framework.Guide
 		#region 单例与状态属性
 
 		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static GuideModule Instance { get; private set; }
-
-		/// <summary>
 		/// 是否正在引导中
 		/// </summary>
 		public bool IsGuiding => m_currentStep != null;

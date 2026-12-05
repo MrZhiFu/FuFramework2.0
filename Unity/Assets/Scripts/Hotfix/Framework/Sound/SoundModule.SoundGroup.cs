@@ -115,7 +115,7 @@ namespace Hotfix.Framework.Sound
 			/// <returns>玩家存储的音量，无存储时为配置表默认值。</returns>
 			private float LoadVolumeSetting(float defaultValue)
 			{
-				var storage = StorageModule.Instance;
+				var storage = ModuleManager.GetModule<StorageModule>();
 				return storage != null ? storage.GetFloat(GetVolumeKey(), defaultValue: defaultValue) : defaultValue;
 			}
 
@@ -126,7 +126,7 @@ namespace Hotfix.Framework.Sound
 			/// <returns>玩家存储的静音，无存储时为配置表默认值。</returns>
 			private bool LoadMuteSetting(bool defaultValue)
 			{
-				var storage = StorageModule.Instance;
+				var storage = ModuleManager.GetModule<StorageModule>();
 				return storage != null ? storage.GetBool(GetMuteKey(), defaultValue: defaultValue) : defaultValue;
 			}
 
@@ -135,7 +135,7 @@ namespace Hotfix.Framework.Sound
 			/// </summary>
 			private void SaveVolumeSetting()
 			{
-				var storage = StorageModule.Instance;
+				var storage = ModuleManager.GetModule<StorageModule>();
 				if (storage == null) return; // 存储模块缺失：降级为不持久化（同 LocalizationModule 策略）
 				storage.SetFloat(GetVolumeKey(), m_volume);
 			}
@@ -145,7 +145,7 @@ namespace Hotfix.Framework.Sound
 			/// </summary>
 			private void SaveMuteSetting()
 			{
-				var storage = StorageModule.Instance;
+				var storage = ModuleManager.GetModule<StorageModule>();
 				if (storage == null) return; // 存储模块缺失：降级为不持久化（同 LocalizationModule 策略）
 				storage.SetBool(GetMuteKey(), m_mute);
 			}

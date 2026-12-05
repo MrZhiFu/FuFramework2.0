@@ -20,7 +20,6 @@ namespace Hotfix.Framework.Config
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
 			m_cfgDataDict.Clear();
 		}
 
@@ -30,7 +29,6 @@ namespace Hotfix.Framework.Config
 		protected internal override void OnDispose()
 		{
 			RemoveAllConfigs();
-			Instance = null;
 		}
 	}
 }

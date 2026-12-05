@@ -5,6 +5,7 @@ using AOT.Framework.Core.Utility;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Network;
 using Hotfix.Framework.Scene;
+using Hotfix.Framework.UI;
 using Hotfix.Game.Proto;
 using Hotfix.Game.UI;
 using Hotfix.Game.Manager_ToDelete;
@@ -48,23 +49,23 @@ namespace Hotfix.Game.Network
 			sr_transactionIssuer.Recreate(); // 新事务开启新生命周期：旧事务未完成的后续链路随之取消
 
 			// 挂起推送派发：全量基线建立前的增量推送进缓冲
-			NetworkModule.Instance.SuspendNotifyDispatch();
+			ModuleManager.GetModule<NetworkModule>().SuspendNotifyDispatch();
 
 			try
 			{
 				var reqPlayerLogin  = new ReqPlayerLogin { Id = playerId };
-				var rspPlayerLogin = await NetworkModule.Instance.Call(reqPlayerLogin).AttachExternalCancellation(cancellationToken);
+				var rspPlayerLogin = await ModuleManager.GetModule<NetworkModule>().Call(reqPlayerLogin).AttachExternalCancellation(cancellationToken);
 				PlayerManager.Instance.PlayerInfo = rspPlayerLogin.PlayerInfo;
 
 				// 基线就绪：恢复派发，缓冲推送按到达顺序回放
-				NetworkModule.Instance.ResumeNotifyDispatch();
+				ModuleManager.GetModule<NetworkModule>().ResumeNotifyDispatch();
 				return rspPlayerLogin;
 			}
 			catch
 			{
 				// 失败：基线未建立，缓冲中的增量全是脏数据——丢弃且解除挂起，保证下一个会话派发状态干净
-				NetworkModule.Instance.ClearNotifyBuffer();
-				NetworkModule.Instance.ResumeNotifyDispatch();
+				ModuleManager.GetModule<NetworkModule>().ClearNotifyBuffer();
+				ModuleManager.GetModule<NetworkModule>().ResumeNotifyDispatch();
 				throw;
 			}
 			finally
@@ -86,22 +87,22 @@ namespace Hotfix.Game.Network
 			PlayerManager.Instance.PlayerInfo = null;
 
 			// 清推送缓冲：旧会话脏数据不带到下一会话
-			NetworkModule.Instance.ClearNotifyBuffer();
+			ModuleManager.GetModule<NetworkModule>().ClearNotifyBuffer();
 
 			// 关闭频道（Dispose → Close(Active)，不会触发自动重连）
-			NetworkModule.Instance.DestroyChannel();
+			ModuleManager.GetModule<NetworkModule>().DestroyChannel();
 
 			// 卸载主场景：登出回到"未进游戏"状态。不卸载则再登录时 LoadScene 因"已加载"直接抛异常；
 			// 幂等防御：场景未加载（异常时序）时跳过，UnloadScene 对未加载场景同样抛异常。
 			var mainScenePath = UtilityAOT.AssetPath.GetScenePath("Main");
-			if (SceneModule.Instance.IsLoaded(mainScenePath))
-				SceneModule.Instance.UnloadScene(mainScenePath);
+			if (ModuleManager.GetModule<SceneModule>().IsLoaded(mainScenePath))
+				ModuleManager.GetModule<SceneModule>().UnloadScene(mainScenePath);
 
 			// 关闭全部窗口（含主界面），回账号登录界面
-			GlobalModule.UIModule.CloseAll();
+			ModuleManager.GetModule<UIModule>().CloseAll();
 
 			// 打开账号登录界面
-			await GlobalModule.UIModule.OpenAsync<WinLogin>();
+			await ModuleManager.GetModule<UIModule>().OpenAsync<WinLogin>();
 		}
 	}
 }

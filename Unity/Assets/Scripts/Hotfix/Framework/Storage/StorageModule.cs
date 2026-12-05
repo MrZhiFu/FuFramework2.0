@@ -14,10 +14,6 @@ namespace Hotfix.Framework.Storage
 	/// </summary>
 	public sealed partial class StorageModule : ModuleBase
 	{
-		/// <summary>
-		/// 模块单例
-		/// </summary>
-		public static StorageModule Instance { get; private set; }
 
 		/// <summary>
 		/// 数据存储辅助器字典，key为数据文件名，value为数据辅助器实例
@@ -55,8 +51,6 @@ namespace Hotfix.Framework.Storage
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
-
 			// 读取系统配置
 			m_enableAutoSave   = GameSetting.Instance.EnableAutoSave;
 			m_autoSaveInterval = GameSetting.Instance.AutoSaveInterval;
@@ -97,7 +91,6 @@ namespace Hotfix.Framework.Storage
 		protected internal override void OnDispose()
 		{
 			SaveAll();
-			Instance = null;
 		}
 
 

@@ -104,7 +104,6 @@ namespace Hotfix.Framework.Download
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			Instance = this;
 			m_barrier  = new CancellationBarrier(); // 新生命周期 = 新 Token
 
 			m_eventModule = ModuleManager.GetModule<EventModule>();
@@ -155,7 +154,6 @@ namespace Hotfix.Framework.Download
 			}
 
 			m_downloadCounter.Shutdown();
-			Instance = null;
 		}
 
 		/// <summary>

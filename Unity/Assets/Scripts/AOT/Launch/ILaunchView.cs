@@ -51,6 +51,11 @@ namespace AOT.Launch
 		void ShowStartupError(string message, Action onRetry, Action onQuit);
 
 		/// <summary>
+		/// 界面是否仍然存活：关闭（Close）后为 false，调用方须重建新界面后再使用。
+		/// </summary>
+		bool IsAlive { get; }
+
+		/// <summary>
 		/// 关闭热更资源加载界面。
 		/// </summary>
 		void Close();
