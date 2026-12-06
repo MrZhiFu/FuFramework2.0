@@ -58,7 +58,6 @@
 | PkgOnly 构建后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失 | 预期：PkgOnly 出包后删除 CDN 版本目录、保留 `OutputCache`；要保留资源目录请用 PkgAndRes |
 | PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | 订单路径应显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）；YooAsset `TaskPrepare` 默认会删除整个 package 根目录。若仍消失，查 `BuildProductHelper.Resource.cs` 的条件与 `Bundles/.../OutputCache/buildInfo.log` 的 `Delete package root directory` |
 | 订单 `buildNumber>0` 但构建在 player 前失败后，工程 versionCode 变成订单值 | 已修复：预写入时打 `buildNumberApplied` 标记；失败路径在 finally 还原原值。若复现，检查该分支 |
-| `BuildProductHelper.cs` 顶部仍有 `ANDROID_KEYSTORE_PATH` 等四个常量 | 渠道签名改造后已无引用，属于死代码；因每任务 ≤3 文件限制本轮未删，后续单独清理 |
 | `eval_csharp` 里给 `EditorApplication.update` 挂回调报 CS0029 | 委托类型必须写 `UnityEditor.EditorApplication.CallbackFunction`，不能写 `System.Action` |
 | 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |
 | 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |

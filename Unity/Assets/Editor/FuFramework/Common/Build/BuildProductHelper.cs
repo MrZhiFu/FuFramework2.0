@@ -22,27 +22,6 @@ namespace FuFramework.Core.Editor
 	public static partial class BuildProductHelper
 	{
 		/// <summary>
-		/// Android 签名密钥文件路径（相对 Unity 工程根；Unity 会以 {inproject} 形式持久化，不绑定本机绝对路径。
-		/// Tools 位于 Unity 工程根上一级，故需 ../。测试签名随仓库分发；正式发布前须换钥）
-		/// </summary>
-		private const string ANDROID_KEYSTORE_PATH = "../Tools/Keystore/user.keystore";
-
-		/// <summary>
-		/// Android 签名密钥别名
-		/// </summary>
-		private const string ANDROID_KEY_ALIAS = "fukey";
-
-		/// <summary>
-		/// Android 签名密钥库密码
-		/// </summary>
-		private const string ANDROID_KEYSTORE_PASS = "123456";
-
-		/// <summary>
-		/// Android 签名密钥别名密码
-		/// </summary>
-		private const string ANDROID_KEY_ALIAS_PASS = "123456";
-
-		/// <summary>
 		/// Release 模式运行时配置资产路径（正式服）。
 		/// </summary>
 		private const string GAME_SETTING_RELEASE_PATH = "Assets/Resources/GameSetting/GameSettingConfig_Release.asset";
