@@ -73,6 +73,13 @@ namespace FuFramework.Core.Editor
 		public int BuildNumber { get; set; }
 
 		/// <summary>
+		/// 产物形态（Android：Apk / Aab；Windows：Exe；其他：Directory）。
+		/// 为空时 Android 跟随 BuildProfile 的 AAB 开关，其余平台用平台默认。
+		/// </summary>
+		[JsonProperty("outputKind")]
+		public string OutputKind { get; set; } = string.Empty;
+
+		/// <summary>
 		/// 产物根目录；相对路径按 Unity 工程根目录解析。
 		/// </summary>
 		[JsonProperty("outputRoot")]

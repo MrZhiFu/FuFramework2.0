@@ -183,6 +183,7 @@ namespace FuFramework.Core.Editor
 			var isPkgOnly    = IsScope(state.Request.Scope, BuildRequest.SCOPE_PKG_ONLY);
 			var isEmptyPkg   = IsScope(state.Request.Scope, BuildRequest.SCOPE_EMPTY_PKG);
 			var buildsPlayer = !isResOnly;
+			var outputKind   = ResolveOutputKind(state.Request, platform);
 			var lockedNumber = state.Request.BuildNumber;
 			try
 			{
@@ -245,8 +246,8 @@ namespace FuFramework.Core.Editor
 					    state.Artifacts["defines"]          = JoinDefines(channel.Defines);
 					    BuildStateStore.Save(state);
 
-					    var buildPath = BuildPlayerPath(state.Request, platform, applicationId);
-					    var succeeded = BuildProductHelper.BuildPlayerForRequest(target, platform.OutputKind.ToString(),
+					    var buildPath = BuildPlayerPath(state.Request, platform, applicationId, outputKind);
+					    var succeeded = BuildProductHelper.BuildPlayerForRequest(target, outputKind,
 						    buildPath, out var error);
 					    if (succeeded) state.Artifacts["playerPath"] = buildPath;
 					    return succeeded ? null : error;
@@ -403,6 +404,12 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
+			if (!TryValidateOutputKind(platform.BuildTarget, request.OutputKind, out var outputKindError))
+			{
+				error = outputKindError;
+				return false;
+			}
+
 			channel = catalog.FindChannel(request.ChannelId);
 			if (channel == null)
 			{
@@ -431,6 +438,58 @@ namespace FuFramework.Core.Editor
 			}
 
 			return true;
+		}
+
+		/// <summary>
+		/// 解析本次构建的产物形态：订单显式值优先；为空时 Android 跟随 BuildProfile 的 AAB 开关，其余平台用平台默认。
+		/// </summary>
+		/// <param name="request">构建订单。</param>
+		/// <param name="platform">平台定义。</param>
+		/// <returns>产物形态名称（Apk / Aab / Exe / Directory）。</returns>
+		private static string ResolveOutputKind(BuildRequest request, BuildPlatformDefinition platform)
+		{
+			var explicitKind = request.OutputKind?.Trim();
+			if (!string.IsNullOrEmpty(explicitKind)) return explicitKind;
+
+			if (platform.BuildTarget == BuildTarget.Android && BuildProfile.EnsureProfile().AndroidBuildAab)
+				return EBuildOutputKind.Aab.ToString();
+
+			return platform.OutputKind.ToString();
+		}
+
+		/// <summary>
+		/// 校验订单显式产物形态与平台匹配；为空表示跟随默认。
+		/// </summary>
+		/// <param name="target">Unity 构建目标。</param>
+		/// <param name="outputKind">订单中的产物形态。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否通过。</returns>
+		private static bool TryValidateOutputKind(BuildTarget target, string outputKind, out string error)
+		{
+			error = null;
+			var value = outputKind?.Trim();
+			if (string.IsNullOrEmpty(value)) return true;
+
+			if (target == BuildTarget.Android)
+			{
+				if (string.Equals(value, nameof(EBuildOutputKind.Apk), StringComparison.OrdinalIgnoreCase) ||
+				    string.Equals(value, nameof(EBuildOutputKind.Aab), StringComparison.OrdinalIgnoreCase))
+					return true;
+
+				error = $"Android 产物形态只支持 Apk / Aab，当前：{outputKind}";
+				return false;
+			}
+
+			if (target == BuildTarget.StandaloneWindows64)
+			{
+				if (string.Equals(value, nameof(EBuildOutputKind.Exe), StringComparison.OrdinalIgnoreCase)) return true;
+				error = $"Windows 产物形态只支持 Exe，当前：{outputKind}";
+				return false;
+			}
+
+			if (string.Equals(value, nameof(EBuildOutputKind.Directory), StringComparison.OrdinalIgnoreCase)) return true;
+			error = $"{target} 的产物形态只支持 Directory，当前：{outputKind}";
+			return false;
 		}
 
 		/// <summary>

@@ -122,8 +122,9 @@ namespace FuFramework.Core.Editor
 		/// <param name="request">构建订单。</param>
 		/// <param name="platform">平台定义。</param>
 		/// <param name="applicationId">本次渠道生效的包名。</param>
+		/// <param name="outputKind">本次生效的产物形态（Apk / Aab / Exe / Directory）。</param>
 		/// <returns>产物路径。</returns>
-		private static string BuildPlayerPath(BuildRequest request, BuildPlatformDefinition platform, string applicationId)
+		private static string BuildPlayerPath(BuildRequest request, BuildPlatformDefinition platform, string applicationId, string outputKind)
 		{
 			var root = string.IsNullOrEmpty(request.OutputRoot) ? "Builds" : request.OutputRoot;
 			var rootFull = Path.IsPathRooted(root) ? root : Path.Combine(BuildStateStore.ProjectRoot, root);
@@ -133,14 +134,13 @@ namespace FuFramework.Core.Editor
 				SanitizePathSegment(request.Scope), SanitizePathSegment(request.Variant),
 				SanitizePathSegment(applicationId), SanitizePathSegment(version), stamp);
 
-			switch (platform.OutputKind)
-			{
-				case EBuildOutputKind.Apk: return $"{directory}.apk";
-				case EBuildOutputKind.Aab: return $"{directory}.aab";
-				case EBuildOutputKind.Exe: return Path.Combine(directory, $"{PlayerSettings.productName}.exe");
-				case EBuildOutputKind.Directory:
-				default: return directory;
-			}
+			if (string.Equals(outputKind, nameof(EBuildOutputKind.Apk), StringComparison.OrdinalIgnoreCase))
+				return $"{directory}.apk";
+			if (string.Equals(outputKind, nameof(EBuildOutputKind.Aab), StringComparison.OrdinalIgnoreCase))
+				return $"{directory}.aab";
+			if (string.Equals(outputKind, nameof(EBuildOutputKind.Exe), StringComparison.OrdinalIgnoreCase))
+				return Path.Combine(directory, $"{PlayerSettings.productName}.exe");
+			return directory;
 		}
 	}
 }
