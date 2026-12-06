@@ -32,7 +32,32 @@ namespace FuFramework.Core.Editor
 			UpdateBuildTime();
 			var outputPath = BuildOutputPath(target, mode);
 			var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
-			BuildPlayerAtPath(target, outputKind, buildPath, out _);
+
+			// 菜单路径没有构建订单：按模式选择环境（Debug→test，Release→production）烘焙启动配置，
+			// 与订单路径保持一致；否则真机会缺少 EnvironmentConfig（CDN/分类）。
+			var catalog       = BuildCatalog.EnsureCatalog();
+			var environmentId = mode == EBuildMode.Debug ? "test" : "production";
+			var environment   = catalog.FindEnvironment(environmentId);
+			if (environment == null)
+			{
+				FuLogger.LogError($"菜单构建的环境不存在：{environmentId}");
+				return;
+			}
+
+			if (!BuildEnvironmentConfigWriter.TryWrite(environment, out var environmentError))
+			{
+				FuLogger.LogError($"菜单构建启动环境配置失败：{environmentError}");
+				return;
+			}
+
+			try
+			{
+				BuildPlayerAtPath(target, outputKind, buildPath, out _);
+			}
+			finally
+			{
+				BuildEnvironmentConfigWriter.Delete();
+			}
 		}
 
 		/// <summary>

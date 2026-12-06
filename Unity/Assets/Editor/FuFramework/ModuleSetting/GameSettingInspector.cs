@@ -11,6 +11,16 @@ namespace AOT.Framework.ModuleSetting.Editor
 	[CustomEditor(typeof(Runtime.GameSetting))]
 	internal sealed class GameSettingInspector : UnityEditor.Editor
 	{
+		/// <summary>
+		/// 服务器分类编号（与 TbServer.Category、构建环境 ID 对齐）。
+		/// </summary>
+		private static readonly string[] sr_categoryIds = { "local", "test", "pre", "production" };
+
+		/// <summary>
+		/// 服务器分类显示名。
+		/// </summary>
+		private static readonly string[] sr_categoryLabels = { "本地服", "测试服", "预发布服", "正式服" };
+
 		private SerializedProperty m_frameRate;       // 帧率
 		private SerializedProperty m_gameSpeed;       // 游戏速度
 		private SerializedProperty m_runInBackground; // 是否后台运行
@@ -87,14 +97,50 @@ namespace AOT.Framework.ModuleSetting.Editor
 			EditorGUILayout.PropertyField(m_enableEncrypt,    new GUIContent("是否加密"));
 			EditorGUILayout.PropertyField(m_encryptKey,       new GUIContent("加密密钥"));
 
-			// 服务器配置：环境/服务器/CDN 已移到运行时配置资产，这里只读提示
+			// 服务器配置：分类选择只影响编辑器 Play；真机分类由构建订单烘焙
 			EditorGUILayout.Space(20);
 			EditorGUILayout.LabelField("服务器配置", EditorStyles.boldLabel);
-			EditorGUILayout.HelpBox("环境、服务器地址、资源 CDN 已移到 Resources/GameSetting/GameSettingConfig_{Local|Test|Release}.asset，由构建宏 BUILD_ENV_TEST / BUILD_ENV_RELEASE 选择（编辑器默认 Local）。", MessageType.Info);
 
-			// 生效地址提示：地址为空时编辑器与 Development 构建会回落到 Local 配置，这里直接显示最终会连哪个
+			var currentCategory = EditorPrefs.GetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, sr_categoryIds[0]);
+			var currentIndex = -1;
+			for (var i = 0; i < sr_categoryIds.Length; i++)
+			{
+				if (sr_categoryIds[i] != currentCategory) continue;
+				currentIndex = i;
+				break;
+			}
+
+			// 非法 EditorPrefs（如手改/旧值）回落到本地服，并回写，避免下拉显示与实际值长期不一致。
+			if (currentIndex < 0)
+			{
+				currentIndex = 0;
+				EditorPrefs.SetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, sr_categoryIds[0]);
+			}
+
+			var selectedIndex = EditorGUILayout.Popup("服务器分类", currentIndex, sr_categoryLabels);
+			if (selectedIndex != currentIndex)
+			{
+				EditorPrefs.SetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, sr_categoryIds[selectedIndex]);
+			}
+
+			EditorGUILayout.HelpBox("服务器列表来自 Luban 的 TbServer 表，按分类过滤。编辑器选择只影响 Play；真机分类由构建订单的 environmentId 烘焙。", MessageType.Info);
+			if (EditorApplication.isPlaying)
+			{
+				EditorGUILayout.HelpBox("Play 中切换分类需重新进入 Play 才会重建服务器列表。", MessageType.Warning);
+			}
+
+			if (gameSetting.EnvironmentConfig != null)
+			{
+				EditorGUILayout.HelpBox("检测到构建期生成的 EnvironmentConfig，当前分类/策略以烘焙值为准；删除 Assets/Resources/EnvironmentConfig 后恢复面板选择。", MessageType.Warning);
+			}
+
+			// 当前生效信息：有烘焙配置时以烘焙值为准；编辑器无烘焙时显示面板分类
+			var activeCategoryText = gameSetting.EnvironmentConfig != null ? gameSetting.ActiveServerCategory : currentCategory;
+			var policyText = gameSetting.EnvironmentConfig != null
+				? gameSetting.BakedSelectionPolicy.ToString()
+				: "编辑器默认（RuntimeSelectable）";
 			EditorGUILayout.Space(4);
-			EditorGUILayout.HelpBox($"当前生效地址：{gameSetting.ServerUrl}\nTCP：{gameSetting.ServerTcpUrl}", MessageType.None);
+			EditorGUILayout.HelpBox($"当前分类：{activeCategoryText}\nCDN：{(string.IsNullOrEmpty(gameSetting.ResCdnRootRootURL) ? "<未配置>" : gameSetting.ResCdnRootRootURL)}\n策略：{policyText}", MessageType.None);
 
 			serializedObject.ApplyModifiedProperties();
 		}

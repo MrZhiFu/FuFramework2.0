@@ -12,7 +12,7 @@ AOT（Ahead-of-Time）是游戏随包体预编译的代码，负责**极简启�
 AOT/
 ├── Launcher.cs              # AOT 入口 MonoBehaviour（挂载到首个场景 GameObject，启动流程）
 ├── GameSetting.cs           # 游戏全局配置（帧率、速度、资源模式、存储加密等），挂载到 Launcher 同一 GameObject
-├── GameSettingConfig.cs     # 随环境变化的配置资产（环境、服务器地址、CDN），运行时经 Resources 加载
+├── EnvironmentConfig.cs     # 启动期环境配置（CDN、当前分类、策略），构建期生成，运行时经 Resources 加载
 ├── AOT.asmdef               # AOT 程序集定义
 ├── Launch/                  # 启动流程
 │   ├── LaunchView.cs         # AOT 加载界面（实现 ILaunchView）—— 自包含 FairyGUI 包
@@ -34,7 +34,7 @@ AOT/
 
 ## 3. GameSetting（游戏全局配置）
 
-`GameSetting` 是挂载在 Launcher 同一 GameObject 上的 MonoBehaviour 单例，在 Inspector 中统一编辑。**随环境变化**的配置（运行环境、服务器地址、资源 CDN）不放在这里，而是拆分到独立的 `GameSettingConfig` 资产中。
+`GameSetting` 是挂载在 Launcher 同一 GameObject 上的 MonoBehaviour 单例，在 Inspector 中统一编辑。**随环境变化**的配置（资源 CDN、当前服务器分类、选服策略）不放在这里，而是拆分到构建期生成的 `EnvironmentConfig` 资产中；服务器列表由 Luban 的 `TbServer` 表维护。
 
 | 配置分组 | 主要字段 |
 |----------|----------|
@@ -42,25 +42,21 @@ AOT/
 | 资源系统配置 | 资源运行模式覆盖（`m_playModeOverride`，`None` 时按平台自动）、默认包名、下载并发数、失败重试 |
 | 本地数据存储配置 | 自动保存开关/间隔、加密开关/密钥 |
 
-### 3.1 环境配置（GameSettingConfig）
+### 3.1 环境配置（EnvironmentConfig）
 
-`GameSettingConfig` 是 `ScriptableObject`，一份资产对应一个环境，放在 `Assets/Resources/GameSetting/` 下：
+`EnvironmentConfig` 是启动期环境配置（`ScriptableObject`），由构建期按 `BuildCatalog` 的环境定义生成到 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`，BuildPlayer 完成后删除；AOT 在 `Awake` 中经 `Resources.Load` 读取，此时 YooAsset 尚未初始化。
 
-- `GameSettingConfig_Local.asset` —— 本地/编辑器调试环境
-- `GameSettingConfig_Test.asset` —— 测试环境
-- `GameSettingConfig_Release.asset` —— 正式环境
+字段：
 
-每份资产含运行环境（`Environment`）、服务器根地址（`ServerUrl`）、TCP 服务器地址（`ServerTcpUrl`，形如 `tcp://host:port`）、资源 CDN 根地址（`ResCdnRootUrl`）。因 `GameSetting` 在 YooAsset 初始化之前读取，配置一律经 `Resources.Load` 加载。
+- `CdnRoot`：资源 CDN 根地址
+- `ActiveCategory`：当前服务器分类（local / test / pre / production）
+- `SelectionPolicy`：选服策略（Fixed / RuntimeSelectable）
 
-`GameSetting` 在 `Awake` 中按构建宏选择变体加载：
+服务器列表不在该资产中，由 Luban 配置表 `TbServer`（`Config/Excels/Tables/S-Server-c-服务器表.xlsx`）维护；`Category` 列为 `EServerCategory` 枚举（Local/Test/Pre/Production）。Hotfix 的 `ServerSelection` 在配置表加载后按当前分类过滤，并解析 `IsDefault` 默认服与上次选择。
 
-| 构建条件 | 加载的配置 |
-|----------|------------|
-| 定义 `BUILD_ENV_RELEASE`（Release 包） | `GameSettingConfig_Release` |
-| 定义 `BUILD_ENV_TEST`（Debug 包） | `GameSettingConfig_Test` |
-| 未定义上述宏（编辑器） | `GameSettingConfig_Local` |
+编辑器 Play 不生成 EnvironmentConfig：`GameSetting` 面板的“服务器分类”下拉写入 EditorPrefs（仅编辑器生效），`ServerSelection` 按该分类过滤；真机分类由构建订单的 `environmentId` 烘焙。切换分类后需重新进入 Play 才会重建列表。
 
-配置缺失时记录错误并回落到 `GameSettingConfig_Local`。`ServerUrl` / `ServerTcpUrl` 在配置地址为空时，编辑器与 Development 构建回落本地配置；正式包不回落并报错。登录与断线重连都经 `GameSetting.TryGetServerTcpUri` 取 TCP 地址（不再硬编码在 UI / 网络代码里）。
+`ServerSelection` 提供 `Servers`、`SelectedServerId`、`HttpApiUrl`、`TcpSocketUrl`、`TryGetTcpUri`、`TrySelectServer`；HTTP 请求经 `GameApiUrl`、TCP 登录/重连经 `ServerSelection.TryGetTcpUri`，不再硬编码地址。
 
 ### 3.2 资源运行模式（PlayMode）
 

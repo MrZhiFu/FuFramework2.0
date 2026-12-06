@@ -10,6 +10,9 @@
     <component id="n32_jfft" name="_btnLogin" src="xsvis9l" fileName="Comp/BtnLogin.xml" xy="720,844">
       <relation target="" sidePair="center-center,middle-middle%"/>
     </component>
+    <list id="n51_srv" name="_listServer" xy="1400,380" size="480,280" overflow="scroll" lineGap="8" defaultItem="ui://f011l0h9xsvis9l" autoClearItems="true">
+      <relation target="" sidePair="right-right,middle-middle"/>
+    </list>
     <text id="n20_nmd0" name="_txtUsername" xy="430,405" size="130,56" customData="L10n:common_user_name" font="ui://f59y7iy8ghno32" fontSize="42" color="#d1c7ba" align="right" text="账户名">
       <relation target="" sidePair="center-center,middle-middle"/>
     </text>

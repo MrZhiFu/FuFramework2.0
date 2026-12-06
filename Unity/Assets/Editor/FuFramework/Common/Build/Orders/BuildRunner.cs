@@ -79,10 +79,10 @@ namespace FuFramework.Core.Editor
 			state.Artifacts["platform"]    = platform.PlatformId;
 			BuildStateStore.Save(state);
 
-			// EmptyPkg 的资源全部来自 CDN：先确认变体对应的运行期配置填了 CDN 根地址，
+			// EmptyPkg 的资源全部来自 CDN：先确认构建环境填了 CDN 根地址，
 			// 否则产出的包必然在启动阶段因「CDN 根地址为空」失败。失败在 prepare 前落 state，不产半成品。
 			if (IsScope(request.Scope, BuildRequest.SCOPE_EMPTY_PKG) &&
-			    !BuildProductHelper.TryValidateEmptyPkgRuntimeConfig(request.Variant, out var cdnError))
+			    !BuildProductHelper.TryValidateEmptyPkgRuntimeConfig(environment, out var cdnError))
 			{
 				state.MarkFailed(BuildStepNames.Prepare, cdnError);
 				BuildStateStore.Save(state);
@@ -246,9 +246,23 @@ namespace FuFramework.Core.Editor
 					    state.Artifacts["defines"]          = JoinDefines(channel.Defines);
 					    BuildStateStore.Save(state);
 
+					    // 生成启动期环境配置（CDN + 当前分类 + 策略）；player 构建完成后删除，避免污染后续编辑器 Play。
+					    var environment = catalog.FindEnvironment(state.Request.EnvironmentId);
+					    if (environment == null) return $"构建数据中不存在环境：{state.Request.EnvironmentId}";
+					    if (!BuildEnvironmentConfigWriter.TryWrite(environment, out var environmentError)) return environmentError;
+
 					    var buildPath = BuildPlayerPath(state.Request, platform, applicationId, outputKind);
-					    var succeeded = BuildProductHelper.BuildPlayerForRequest(target, outputKind,
-						    buildPath, out var error);
+					    var succeeded = false;
+					    string error = null;
+					    try
+					    {
+						    succeeded = BuildProductHelper.BuildPlayerForRequest(target, outputKind, buildPath, out error);
+					    }
+					    finally
+					    {
+						    BuildEnvironmentConfigWriter.Delete();
+					    }
+
 					    if (succeeded) state.Artifacts["playerPath"] = buildPath;
 					    return succeeded ? null : error;
 				    }))
@@ -430,10 +444,9 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			if (!string.IsNullOrEmpty(environment.GameSettingConfigPath) &&
-			    AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(environment.GameSettingConfigPath) == null)
+			if (string.IsNullOrEmpty(environment.CdnRoot))
 			{
-				error = $"环境 {environment.EnvironmentId} 的 GameSettingConfig 不存在：{environment.GameSettingConfigPath}";
+				error = $"环境 {environment.EnvironmentId} 缺少资源 CDN 根地址。";
 				return false;
 			}
 

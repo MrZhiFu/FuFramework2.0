@@ -1,11 +1,10 @@
-using AOT.Framework.ModuleSetting.Runtime;
 using Hotfix.Framework.Core;
 
 namespace Hotfix.Game.Network
 {
 	/// <summary>
 	/// 游戏 HTTP 接口地址拼接。
-	/// 根地址统一来自 <see cref="GameSetting.ServerUrl"/>（按 <see cref="EEnvironment"/> 选择），
+	/// 根地址统一来自 <see cref="ServerSelection.HttpApiUrl"/>（按当前服务器分类与选中服），
 	/// 禁止在业务代码里硬编码 IP/端口——否则换环境、上真机时会出现"编辑器能连、设备连不上"。
 	/// </summary>
 	internal static class GameApiUrl
@@ -21,6 +20,6 @@ namespace Hotfix.Game.Network
 		/// <param name="requestTypeName">请求消息类型名，如 <c>nameof(ReqUserLogin)</c></param>
 		/// <returns>完整 URL，如 http://127.0.0.1:28080/game/api/req_user_login</returns>
 		public static string Combine(string requestTypeName)
-			=> GameSetting.Instance.ServerUrl + API_PREFIX + requestTypeName.ConvertToSnakeCase();
+			=> ServerSelection.HttpApiUrl + API_PREFIX + requestTypeName.ConvertToSnakeCase();
 	}
 }

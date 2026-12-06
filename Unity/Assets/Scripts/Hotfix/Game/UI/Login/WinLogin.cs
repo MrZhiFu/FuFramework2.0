@@ -15,6 +15,7 @@ using Hotfix.Framework.UI;
 using Hotfix.Framework.Sound;
 using Hotfix.Framework.Web;
 using Hotfix.Game.Manager_ToDelete;
+using AOT.Framework.ModuleSetting.Runtime;
 using UnityEngine;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
@@ -42,6 +43,8 @@ namespace Hotfix.Game.UI
 			AddUIListener(inputUserName.onFocusOut, OnInputUserNameFocusOut);
 			AddUIListener(inputPassword.onChanged, OnInputPasswordChanged);
 			AddUIListener(inputPassword.onFocusOut, OnInputPasswordFocusOut);
+			AddUIListener(listServer.onClickItem, OnClickServerItem);
+			listServer.itemRenderer = OnRenderServerItem;
 		}
 
 		/// <summary>
@@ -58,6 +61,7 @@ namespace Hotfix.Game.UI
 		protected override void OnOpen()
 		{
 			Refresh();
+			RefreshServerList();
 		}
 
 		/// <summary>
@@ -131,6 +135,66 @@ namespace Hotfix.Game.UI
 
 			// 关闭当前界面
 			CloseSelf();
+		}
+
+		/// <summary>
+		/// 刷新服务器选择列表：仅在运行期可选且服务器多于 1 台时显示。
+		/// </summary>
+		private void RefreshServerList()
+		{
+			var selectable = ServerSelection.SelectionPolicy == EBuildSelectionPolicy.RuntimeSelectable
+				&& ServerSelection.Servers.Count > 1;
+			listServer.visible = selectable;
+			if (!selectable) return;
+
+			listServer.numItems = ServerSelection.Servers.Count;
+			UpdateServerItemTitles();
+		}
+
+		/// <summary>
+		/// 更新列表项标题：非虚拟列表按子项顺序直接刷新（选中项加前缀标记）。
+		/// </summary>
+		private void UpdateServerItemTitles()
+		{
+			var servers = ServerSelection.Servers;
+			var selectedId = ServerSelection.SelectedServerId;
+			var count = listServer.numChildren;
+			for (var i = 0; i < count && i < servers.Count; i++)
+			{
+				if (listServer.GetChildAt(i) is not GButton button) continue;
+				var entry = servers[i];
+				button.title = entry.Id == selectedId ? $"● {entry.Name}" : entry.Name;
+			}
+		}
+
+		/// <summary>
+		/// 渲染服务器列表项：选中项加前缀标记。
+		/// </summary>
+		/// <param name="index">列表项下标。</param>
+		/// <param name="item">列表项对象。</param>
+		private void OnRenderServerItem(int index, GObject item)
+		{
+			var servers = ServerSelection.Servers;
+			if (index < 0 || index >= servers.Count) return;
+			if (item is not GButton button) return;
+
+			var entry = servers[index];
+			button.title = entry.Id == ServerSelection.SelectedServerId ? $"● {entry.Name}" : entry.Name;
+		}
+
+		/// <summary>
+		/// 点击服务器项：切换选中并刷新列表标记。
+		/// </summary>
+		/// <param name="ctx">点击事件上下文。</param>
+		private void OnClickServerItem(EventContext ctx)
+		{
+			var index = listServer.GetChildIndex((GObject)ctx.data);
+			if (listServer.isVirtual) index = listServer.ChildIndexToItemIndex(index);
+			var servers = ServerSelection.Servers;
+			if (index < 0 || index >= servers.Count) return;
+
+			ServerSelection.TrySelectServer(servers[index].Id);
+			RefreshServerList();
 		}
 
 		private void OnInputUserNameChanged(EventContext ctx)

@@ -9,7 +9,7 @@ paths:
 
 | 层 | 目录 | 内容 | 可热更 |
 |---|---|---|---|
-| AOT | `Unity/Assets/Scripts/AOT/` | 极简引导：`Launcher.cs`、`Launch/`（LaunchProcess/LaunchView/ILaunchView/LaunchAssetHelper/UpdateConfig/UI/Localization）、`Framework/`（Extension/Log/Utility）、`GameSetting.cs`、`GameSettingConfig.cs`（环境配置资产，`Resources/GameSetting/`） | 否，随包 |
+| AOT | `Unity/Assets/Scripts/AOT/` | 极简引导：`Launcher.cs`、`Launch/`（LaunchProcess/LaunchView/ILaunchView/LaunchAssetHelper/UpdateConfig/UI/Localization）、`Framework/`（Extension/Log/Utility）、`GameSetting.cs`、`EnvironmentConfig.cs`（启动期 CDN/当前分类/策略，构建期生成到 `Resources/EnvironmentConfig/`） | 否，随包 |
 | 热更 | `Unity/Assets/Scripts/Hotfix/` | 全部框架模块 + 全部游戏逻辑 | 是，加载 DLL |
 
 **铁律：AOT 绝不能引用 Hotfix**；热更可引用 AOT。AOT 不含任何框架模块注册代码。

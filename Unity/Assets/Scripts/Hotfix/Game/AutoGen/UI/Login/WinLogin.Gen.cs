@@ -14,6 +14,7 @@ namespace Hotfix.Game.UI
 
 		private GTextField txtError;
 		private GButton btnLogin;
+		private GList listServer;
 		private GTextField txtUsername;
 		private GTextInput inputUserName;
 		private GTextField txtPassword;
@@ -28,6 +29,7 @@ namespace Hotfix.Game.UI
         {
 			txtError = (GTextField)GetChild("_txtError");
 			btnLogin = (GButton)GetChild("_btnLogin");
+			listServer = (GList)GetChild("_listServer");
 			txtUsername = (GTextField)GetChild("_txtUsername");
 			inputUserName = (GTextInput)GetChild("_inputUserName");
 			txtPassword = (GTextField)GetChild("_txtPassword");

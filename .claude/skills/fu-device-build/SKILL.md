@@ -86,7 +86,7 @@ find Unity/Assets/StreamingAssets -name "*.bundle" -newermt "-30 minutes" | wc -
 ### ③ 打 APK
 
 菜单 `FuFramework/Build/Android/Debug`（`BuildProductHelper.BuildPlatform`）：应用 Debug 模式设置 → 编译热更 → 复制 → 资源包 → APK 一步到底；
-Debug 包默认连 **Test 环境**（运行时配置 `GameSettingConfig_Test`）。
+Debug 包默认使用 **test 分类**（构建订单 `environmentId=test`，启动配置 `EnvironmentConfig` 烘焙；服务器列表来自 `TbServer`）。
 **必须是 Debug/Development 构建**，否则设备侧探针等服务（`#if DEVELOPMENT_BUILD`）整段被剔除。
 
 > 两阶段构建（实测）：Debug/Release 会先改脚本宏，触发域重载并**立即返回菜单**，构建在重载后自动续跑。

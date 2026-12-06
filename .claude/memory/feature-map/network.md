@@ -20,7 +20,7 @@
 | 推送注册表守卫 | `Unity/Assets/Editor/FuFramework/Network/NotifyRegistryGuard.cs` |
 | 网络菜单统一入口 | `Unity/Assets/Editor/FuFramework/Network/ProtoImporter.cs` |
 | HTTP 接口地址拼接 | `Unity/Assets/Scripts/Hotfix/Game/Network/GameApiUrl.cs`（`Combine(nameof(ReqXxx))`） |
-| 服务器地址与环境切换 | `Unity/Assets/Scripts/AOT/GameSetting.cs`（`EEnvironment` / `ServerUrl`）+ `AOT/GameSettingConfig.cs` 与 `Assets/Resources/GameSetting/GameSettingConfig_{Local|Test|Release}.asset`（按构建宏选择） |
+| 服务器地址与环境切换 | 启动配置 `AOT/EnvironmentConfig.cs`（构建期生成 `Resources/EnvironmentConfig`，CDN/当前分类/策略）；服务器列表 `Config/Excels/Tables/S-Server-c-服务器表.xlsx` → `TbServer`；运行期 `Hotfix/Game/Network/ServerSelection.cs`（分类过滤/IsDefault/持久化） |
 | 游戏层会话流 / 重连 | `Hotfix/Game/Network/GameSessionFlow.cs`、`ReconnectManager.cs` |
 | 服务端协议与处理器 | `Server/`（含 `FuFramework.Proto`） |
 

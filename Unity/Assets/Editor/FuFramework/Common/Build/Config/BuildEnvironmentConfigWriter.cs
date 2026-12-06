@@ -1,0 +1,102 @@
+using AOT.Framework.Core.Log;
+using AOT.Framework.ModuleSetting.Runtime;
+using UnityEditor;
+using UnityEngine;
+
+// ReSharper disable once CheckNamespace
+namespace FuFramework.Core.Editor
+{
+	/// <summary>
+	/// 构建期生成启动期环境配置：资源 CDN 根地址、当前服务器分类、选服策略。
+	/// 生成到 Resources/EnvironmentConfig/EnvironmentConfig.asset；
+	/// player 构建完成后删除，避免一次构建的环境配置污染后续编辑器 Play。
+	/// </summary>
+	internal static class BuildEnvironmentConfigWriter
+	{
+		/// <summary>
+		/// 生成资产路径（相对 Unity 工程根）。
+		/// </summary>
+		private const string CONFIG_ASSET_PATH = "Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset";
+
+		/// <summary>
+		/// 生成目录。
+		/// </summary>
+		private const string GENERATED_FOLDER = "Assets/Resources/EnvironmentConfig";
+
+		/// <summary>
+		/// 写入启动期环境配置；已存在则覆盖。
+		/// </summary>
+		/// <param name="environment">本次构建的环境定义。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否成功。</returns>
+		public static bool TryWrite(BuildEnvironmentDefinition environment, out string error)
+		{
+			error = null;
+			if (environment == null)
+			{
+				error = "环境定义为空，无法生成启动期环境配置。";
+				return false;
+			}
+
+			if (string.IsNullOrEmpty(environment.CdnRoot))
+			{
+				error = $"环境 {environment.EnvironmentId} 没有资源 CDN 根地址，无法生成启动期环境配置。";
+				return false;
+			}
+
+			EnsureFolder();
+			var config = AssetDatabase.LoadAssetAtPath<EnvironmentConfig>(CONFIG_ASSET_PATH);
+			if (config == null)
+			{
+				config = ScriptableObject.CreateInstance<EnvironmentConfig>();
+				AssetDatabase.CreateAsset(config, CONFIG_ASSET_PATH);
+			}
+
+			config.Configure(environment.CdnRoot, environment.EnvironmentId, environment.SelectionPolicy);
+			EditorUtility.SetDirty(config);
+			AssetDatabase.SaveAssets();
+			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}");
+			return true;
+		}
+
+		/// <summary>
+		/// 删除生成的启动期环境配置（player 构建完成后调用）。
+		/// </summary>
+		public static void Delete()
+		{
+			if (AssetDatabase.LoadAssetAtPath<EnvironmentConfig>(CONFIG_ASSET_PATH) == null) return;
+			AssetDatabase.DeleteAsset(CONFIG_ASSET_PATH);
+			AssetDatabase.SaveAssets();
+		}
+
+		/// <summary>
+		/// 编辑器启动时清理中断构建残留的启动环境配置；构建进行中跳过，避免误删正在使用的烘焙资产。
+		/// </summary>
+		[InitializeOnLoadMethod]
+		private static void CleanupStaleGeneratedConfig()
+		{
+			if (BuildPipeline.isBuildingPlayer) return;
+			if (AssetDatabase.LoadAssetAtPath<EnvironmentConfig>(CONFIG_ASSET_PATH) == null) return;
+			AssetDatabase.DeleteAsset(CONFIG_ASSET_PATH);
+			FuLogger.LogWarning($"检测到残留的启动环境配置，已删除：{CONFIG_ASSET_PATH}");
+		}
+
+		/// <summary>
+		/// 确保生成目录存在。
+		/// </summary>
+		private static void EnsureFolder()
+		{
+			if (AssetDatabase.IsValidFolder(GENERATED_FOLDER)) return;
+
+			if (!AssetDatabase.IsValidFolder("Assets/Resources"))
+			{
+				AssetDatabase.CreateFolder("Assets", "Resources");
+			}
+
+			if (!AssetDatabase.IsValidFolder("Assets/Resources/EnvironmentConfig"))
+			{
+				AssetDatabase.CreateFolder("Assets/Resources", "EnvironmentConfig");
+			}
+		}
+	}
+}

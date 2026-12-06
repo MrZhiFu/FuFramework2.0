@@ -87,14 +87,14 @@ namespace FuFramework.Core.Editor
 
 	/// <summary>
 	/// 构建配置资产：集中保存各平台通用的打包选项与 Debug / Release 两套模式设置。
-	/// 资产路径固定为 Assets/Editor/FuFramework/Common/Build/BuildProfile.asset，由 <see cref="EnsureProfile"/> 查找或创建。
+	/// 资产路径固定为 Assets/Editor/FuFramework/Common/Build/Data/BuildProfile.asset，由 <see cref="EnsureProfile"/> 查找或创建。
 	/// </summary>
 	public sealed class BuildProfile : ScriptableObject
 	{
 		/// <summary>
 		/// 构建配置资产路径（相对 Unity 工程根）。
 		/// </summary>
-		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/BuildProfile.asset";
+		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildProfile.asset";
 
 		/// <summary>
 		/// Android 产物是否使用 AAB（关闭时产出 APK）。

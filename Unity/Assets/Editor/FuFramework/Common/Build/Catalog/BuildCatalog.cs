@@ -1,22 +1,23 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AOT.Framework.Core.Log;
+using AOT.Framework.ModuleSetting.Runtime;
 using UnityEditor;
 using UnityEngine;
-using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建数据总表：平台、渠道、环境、服务器。里程碑 1 只读，后续再提供编辑窗口。
+	/// 构建数据总表：平台、渠道、环境（服务器列表由 Luban 的 TbServer 表维护）。里程碑 1 只读，后续再提供编辑窗口。
 	/// </summary>
 	public sealed class BuildCatalog : ScriptableObject
 	{
 		/// <summary>
 		/// 数据资产路径（相对 Unity 工程根）。
 		/// </summary>
-		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/BuildCatalog.asset";
+		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildCatalog.asset";
 
 		/// <summary>
 		/// 入库测试 SDK（Tools/ChannelSdk/TestSdk/huawei-test.zip）的锁定哈希。
@@ -86,33 +87,20 @@ namespace FuFramework.Core.Editor
 
 			catalog.m_channels.Add(new BuildChannelDefinition(0, "default",
 				"com.fustudio.frameworkDemo", "FuFrameworkDemo",
-				"Assets/Editor/FuFramework/Common/Build/ChannelIcons/default.png", "default",
+				"Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/default.png", "default",
 				string.Empty, null, null, null));
 			catalog.m_channels.Add(new BuildChannelDefinition(1, "huawei",
 				"com.fustudio.frameworkDemo.huawei", "FuFrameworkDemo-Huawei",
-				"Assets/Editor/FuFramework/Common/Build/ChannelIcons/huawei.png", "huawei",
+				"Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/huawei.png", "huawei",
 				string.Empty, new[] { "Tools/ChannelSdk/TestSdk/huawei-test.zip" }, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" },
 				new[] { HUAWEI_TEST_SDK_SHA256 }));
 
-			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "https://cdn.test.fu/",
-				EBuildSelectionPolicy.RuntimeSelectable, 1, 0,
-				"Assets/Resources/GameSetting/GameSettingConfig_Test.asset",
-				new List<BuildServerDefinition>
-				{
-					new(1, "测试1服", "https://game1.test.fu"),
-					new(2, "测试2服", "https://game2.test.fu"),
-				}));
+			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "http://127.0.0.1:8080/CDN/",
+				EBuildSelectionPolicy.RuntimeSelectable));
 			catalog.m_environments.Add(new BuildEnvironmentDefinition("pre", "预发布环境", "https://cdn.pre.fu/",
-				EBuildSelectionPolicy.Fixed, 1, 0, string.Empty,
-				new List<BuildServerDefinition> { new(1, "预发布1服", "https://game1.pre.fu") }));
+				EBuildSelectionPolicy.Fixed));
 			catalog.m_environments.Add(new BuildEnvironmentDefinition("production", "正式环境", "https://cdn.production.fu/",
-				EBuildSelectionPolicy.Fixed, 1, 0,
-				"Assets/Resources/GameSetting/GameSettingConfig_Release.asset",
-				new List<BuildServerDefinition>
-				{
-					new(1, "正式1服", "https://game1.production.fu"),
-					new(2, "正式2服", "https://game2.production.fu"),
-				}));
+				EBuildSelectionPolicy.Fixed));
 
 			var directory = Path.GetDirectoryName(ASSET_PATH);
 			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);

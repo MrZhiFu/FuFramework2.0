@@ -130,8 +130,8 @@ namespace Hotfix.Game.Network
 
 			if (m_isReconnecting) return; // 重入防护：已有重连事务在跑
 
-			// 服务器地址来自运行时配置；缺失/非法时放弃本轮自动重连（原因由 TryGetServerTcpUri 记录）。
-			if (!GameSetting.Instance.TryGetServerTcpUri(out var serverUri)) return;
+			// 服务器地址来自当前选中的服务器；缺失/非法时放弃本轮自动重连（原因由 TryGetTcpUri 记录）。
+			if (!ServerSelection.TryGetTcpUri(out var serverUri)) return;
 			StartReconnectFlowAsync(serverUri).Forget();
 		}
 

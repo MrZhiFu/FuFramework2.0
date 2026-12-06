@@ -57,7 +57,7 @@ namespace AOT.Launch
 			var rootUrl = GameSetting.Instance.ResCdnRootRootURL;
 			if (string.IsNullOrEmpty(rootUrl))
 			{
-				LaunchAssetHelper.SetLastError("CDN 根地址为空（GameSettingConfig 未配置）");
+				LaunchAssetHelper.SetLastError("CDN 根地址为空（EnvironmentConfig 未配置）");
 				return null;
 			}
 

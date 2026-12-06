@@ -110,9 +110,9 @@ UniTask<T> PostAsync<T>(string url, MessageObject msgObj, CancellationToken toke
 GameApiUrl.Combine(nameof(ReqUserLogin))   // → http://127.0.0.1:28080/game/api/req_user_login
 ```
 
-三段拼合：`GameSetting.ServerUrl`（根地址）+ `/game/api/`（前缀）+ 请求类型名转蛇形。
+三段拼合：`ServerSelection.HttpApiUrl`（当前分类选中服的 HTTP 根地址）+ `/game/api/`（前缀）+ 请求类型名转蛇形。
 
-**根地址按环境切换**：`GameSetting` 的 `EEnvironment` 决定取 `Local / Test / Release` 哪个地址；测试与正式地址留空时，**只有编辑器与 Development 构建**会回落到本地地址，正式包直接返回空串并报错。
+**根地址按分类与选服切换**：`ServerSelection` 从 `TbServer` 表按当前分类过滤并解析选中服；编辑器分类由 GameSetting 面板选择，真机分类由构建订单烘焙。地址缺失时 HTTP 拼接为空串并记录错误。
 
 **禁止在业务代码里硬编码 IP/端口**——否则换环境、上真机时会出现"编辑器能连、设备连不上"。设备上的 `127.0.0.1` 指设备自己：本地调试用 `bash .claude/fu-device-probe.sh reverse`，或把本地地址改成 PC 局域网 IP。
 

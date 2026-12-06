@@ -161,6 +161,9 @@ namespace Hotfix
 			launchView.SetTip(LaunchLocalization.GetL10nText(LaunchL10nKey.aot_res_loading_config));
 			var tableManager = await LoadConfigAsync();
 
+			// 配置表就绪后解析当前分类的服务器列表（默认服/上次选择）
+			ServerSelection.Initialize();
+
 			// 加载初始必要的公共UI资源包
 			launchView.SetTip(LaunchLocalization.GetL10nText(LaunchL10nKey.aot_res_loading_init_res));
 			await LoadCommonUIAsync();
@@ -184,6 +187,9 @@ namespace Hotfix
 			// 先退订旧表实例：EventModule 随后的 Dispose 会清空订阅表，退订必须在其之前完成
 			s_tableManager?.UnsubscribeLanguageChange();
 			s_tableManager = null;
+
+			// 复位选服状态：避免重试时残留上一次的服务器列表与选中项
+			ServerSelection.Reset();
 
 			// 复位注入到本地化模块的委托：避免指向即将释放的旧表实例（LocalizationModule.OnDispose 不清理这两个属性）
 			var localization = ModuleManager.GetModule<LocalizationModule>();

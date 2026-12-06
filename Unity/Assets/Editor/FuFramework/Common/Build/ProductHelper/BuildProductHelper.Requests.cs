@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using AOT.Framework.Core.Log;
-using GameSettingConfig = AOT.Framework.ModuleSetting.Runtime.GameSettingConfig;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -177,35 +176,23 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// EmptyPkg 预检：按变体对应的运行期配置（dev→Test，release→Release）读取资源 CDN 根地址，
-		/// 为空则构建前失败。通过 SerializedObject 读私有序列化字段，不修改资产。
+		/// EmptyPkg 预检：读取构建环境的资源 CDN 根地址，为空则构建前失败。
 		/// </summary>
-		/// <param name="variant">构建变体（dev / release）。</param>
+		/// <param name="environment">本次构建的环境定义。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否通过。</returns>
-		internal static bool TryValidateEmptyPkgRuntimeConfig(string variant, out string error)
+		internal static bool TryValidateEmptyPkgRuntimeConfig(BuildEnvironmentDefinition environment, out string error)
 		{
 			error = null;
-			var isDev  = string.Equals(variant, "dev", StringComparison.OrdinalIgnoreCase);
-			var path   = isDev ? GAME_SETTING_TEST_PATH : GAME_SETTING_RELEASE_PATH;
-			var config = AssetDatabase.LoadAssetAtPath<GameSettingConfig>(path);
-			if (config == null)
+			if (environment == null)
 			{
-				error = $"EmptyPkg 构建缺少运行期配置：{path}";
+				error = "EmptyPkg 构建缺少环境定义。";
 				return false;
 			}
 
-			var property = new SerializedObject(config).FindProperty("m_resCdnRootUrl");
-			if (property == null)
+			if (string.IsNullOrEmpty(environment.CdnRoot))
 			{
-				error = $"运行期配置缺少 m_resCdnRootUrl 字段：{path}";
-				return false;
-			}
-
-			if (string.IsNullOrEmpty(property.stringValue))
-			{
-				var configName = System.IO.Path.GetFileNameWithoutExtension(path);
-				error = $"EmptyPkg 构建的 {configName}.m_resCdnRootUrl 为空：包内没有 bundle，资源必须从 CDN 下载。";
+				error = $"EmptyPkg 构建的环境 {environment.EnvironmentId} 缺少资源 CDN 根地址：包内没有 bundle，资源必须从 CDN 下载。";
 				return false;
 			}
 

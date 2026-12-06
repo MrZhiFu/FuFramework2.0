@@ -10,7 +10,15 @@ Editor/
 ├── Unity.Editor.asmdef             # 程序集定义（引用 YooAsset.Editor / HybridCLR.Editor / HybridCLRData / YooAsset / AOT / UniTask，仅 Editor）
 └── FuFramework/                    # 框架编辑器工具
     ├── Common/
-    │   ├── Build/                  # 打包工具统一目录：平台×模式出包管线（BuildProductHelper 按 Core/Player/Resource/Menus/MiniGame/Pending 分部）、构建设置资产与窗口（BuildProfile / BuildSettingsWindow）、热更 DLL 与 AOT 元数据复制（BuildHotfixHelper）
+    │   ├── Build/                  # 打包工具统一目录（详细说明见 Build/README.md）
+    │   │   ├── Catalog/            # 构建数据（平台/渠道/环境/签名）与编辑窗口
+    │   │   ├── Orders/             # 构建订单、Runner、状态、产物清单、CLI/菜单入口
+    │   │   ├── ProductHelper/      # 菜单出包管线（Player/Resource/Menus/MiniGame/Pending/Requests/Symbols）
+    │   │   ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
+    │   │   ├── Config/             # BuildProfile、构建设置窗口、启动环境配置烘焙
+    │   │   ├── Hotfix/             # 热更 DLL 与 AOT 元数据复制
+    │   │   ├── Data/               # BuildCatalog.asset、BuildProfile.asset、ChannelIcons
+    │   │   └── FuMenuPriority.Build.cs
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
     │   ├── Misc/                   # 杂项：打开目录、删除本地数据、启动 HttpCDN、批处理 / 可执行文件执行

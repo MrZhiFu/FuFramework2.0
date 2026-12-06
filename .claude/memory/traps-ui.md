@@ -11,6 +11,7 @@
 | 列表项拖拽/重建后取错子对象 | 是否改用了索引取子对象（层级调整会静默错位） |
 | 内存里包一直不释放 | 确认打包颗粒度，再判断销毁策略是否真的异常 |
 | 切换语言后部分界面文本不变 | 是否漏了整界面刷新调用 |
+| FGUI 报 `FairyGUI: not virtual list` | 对非虚拟 `GList` 调了 `RefreshVirtualList()`；非虚拟列表用 `numItems` 创建项 + 逐子项（`GetChildAt(i)`）刷新标题 |
 
 ## FuiPkgManager 资源生命周期实测结论（2026-12-02 OfflinePlayMode 二轮复测）
 

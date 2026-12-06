@@ -44,6 +44,9 @@ namespace Hotfix.Game.Config
         /// <summary> 红点表 </summary>
         internal TbRedDot TbRedDot { set; get; }
 
+        /// <summary> 服务器表 </summary>
+        internal TbServer TbServer { set; get; }
+
         /// <summary> 声音表 </summary>
         internal TbSound TbSound { set; get; }
 
@@ -120,6 +123,10 @@ namespace Hotfix.Game.Config
             TbRedDot = new TbRedDot(() => loader("tbreddot"));
             loadTasks.Add(TbRedDot.LoadAsync());
             m_configModule.AddConfig(nameof(TbRedDot), TbRedDot);
+
+            TbServer = new TbServer(() => loader("tbserver"));
+            loadTasks.Add(TbServer.LoadAsync());
+            m_configModule.AddConfig(nameof(TbServer), TbServer);
 
             TbSound = new TbSound(() => loader("tbsound"));
             loadTasks.Add(TbSound.LoadAsync());

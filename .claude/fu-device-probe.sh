@@ -234,7 +234,7 @@ cmd_doctor() {
 4b. 游戏内 HTTP 连不上（Curl error 7 / Cannot connect to destination host）
                               → 设备上的 127.0.0.1 是设备自己，不是 PC：
                                 bash .claude/fu-device-probe.sh reverse
-                                （或把 Resources/GameSetting/GameSettingConfig_Local.asset 的 ServerUrl 改成 PC 局域网 IP）
+                                （或把 S-Server-c-服务器表.xlsx 的 Local 行 HttpApiUrl/TcpSocketUrl 改成 PC 局域网 IP）
 5. DEVICE_TIMEOUT             → 探针死循环或超时过短：--timeout 调大
 6. PROBE_ASYNC_UNSUPPORTED    → 设备侧只支持同步入口，把 async Run(ctx) 改成同步 Main()
 7. PROBE_ENTRY_NOT_FOUND      → 探针里没有公开静态无参方法；用 --class/--method 指定

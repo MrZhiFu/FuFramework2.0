@@ -4,7 +4,7 @@
     <folder id="/Res/Single/" name="Single" path="/Res/" atlas="alone_npot"/>
     <component id="nmd0c" name="WinLogin.xml" path="/" exported="true"/>
     <component id="aneks9g" name="WinLoginAnnouncement.xml" path="/" exported="true"/>
-    <component id="xsvis9l" name="BtnLogin.xml" path="/Comp/"/>
+    <component id="xsvis9l" name="BtnLogin.xml" path="/Comp/" exported="true"/>
     <component id="i3dbs9m" name="WinPlayerList.xml" path="/" exported="true"/>
     <component id="i3dbs9n" name="CompPlayerListItem.xml" path="/Comp/" exported="true"/>
     <component id="i3dbs9o" name="BtnLoginPlayerListItem.xml" path="/Comp/"/>

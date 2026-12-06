@@ -8,6 +8,7 @@
 | 生成的语言 key | `Hotfix/Game/AutoGen/Tables/Extension/L10nKey.cs` |
 | 表管理扩展（多语言刷新接线） | `Hotfix/Game/AutoGen/Tables/Extension/TableManager.Localization.cs` |
 | 表源文件（业务表） | `Config/Excels/Tables/*.xlsx` |
+| 服务器列表/分类表 | `Config/Excels/Tables/S-Server-c-服务器表.xlsx`（`TbServer`，`Category` 为 `EServerCategory`）；运行期选服 `Unity/Assets/Scripts/Hotfix/Game/Network/ServerSelection.cs` |
 | 表源文件（本地化） | `Config/Excels/Local/*.xlsx` |
 | 表 / 枚举 / Bean 清单 | `Config/Excels/__tables__.xlsx`、`__enums__.xlsx`、`__beans__.xlsx` |
 | 表定义（schema） | `Config/Defines/` |

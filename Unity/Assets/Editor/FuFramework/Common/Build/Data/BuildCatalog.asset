@@ -34,7 +34,7 @@ MonoBehaviour:
     m_channelName: default
     m_applicationId: com.fustudio.frameworkDemo
     m_productName: FuFrameworkDemo
-    m_iconPath: Assets/Editor/FuFramework/Common/Build/ChannelIcons/default.png
+    m_iconPath: Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/default.png
     m_signingProfileId: default
     m_cdnSubdir: 
     m_sdkPackages: []
@@ -45,7 +45,7 @@ MonoBehaviour:
     m_channelName: huawei
     m_applicationId: com.fustudio.frameworkDemo.huawei
     m_productName: FuFrameworkDemo-Huawei
-    m_iconPath: Assets/Editor/FuFramework/Common/Build/ChannelIcons/huawei.png
+    m_iconPath: Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/huawei.png
     m_signingProfileId: huawei
     m_cdnSubdir: 
     m_sdkPackages:
@@ -70,40 +70,13 @@ MonoBehaviour:
   m_environments:
   - m_environmentId: test
     m_displayName: "\u6D4B\u8BD5\u73AF\u5883"
-    m_cdnRoot: https://cdn.test.fu/
+    m_cdnRoot: http://127.0.0.1:8080/CDN/
     m_selectionPolicy: 1
-    m_defaultServerId: 1
-    m_gatewayId: 0
-    m_gameSettingConfigPath: Assets/Resources/GameSetting/GameSettingConfig_Test.asset
-    m_servers:
-    - m_id: 1
-      m_name: "\u6D4B\u8BD51\u670D"
-      m_serverUrl: https://game1.test.fu
-    - m_id: 2
-      m_name: "\u6D4B\u8BD52\u670D"
-      m_serverUrl: https://game2.test.fu
   - m_environmentId: pre
     m_displayName: "\u9884\u53D1\u5E03\u73AF\u5883"
     m_cdnRoot: https://cdn.pre.fu/
     m_selectionPolicy: 0
-    m_defaultServerId: 1
-    m_gatewayId: 0
-    m_gameSettingConfigPath: 
-    m_servers:
-    - m_id: 1
-      m_name: "\u9884\u53D1\u5E031\u670D"
-      m_serverUrl: https://game1.pre.fu
   - m_environmentId: production
     m_displayName: "\u6B63\u5F0F\u73AF\u5883"
     m_cdnRoot: https://cdn.production.fu/
     m_selectionPolicy: 0
-    m_defaultServerId: 1
-    m_gatewayId: 0
-    m_gameSettingConfigPath: Assets/Resources/GameSetting/GameSettingConfig_Release.asset
-    m_servers:
-    - m_id: 1
-      m_name: "\u6B63\u5F0F1\u670D"
-      m_serverUrl: https://game1.production.fu
-    - m_id: 2
-      m_name: "\u6B63\u5F0F2\u670D"
-      m_serverUrl: https://game2.production.fu

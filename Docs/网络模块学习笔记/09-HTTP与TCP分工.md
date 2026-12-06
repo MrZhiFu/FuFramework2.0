@@ -30,8 +30,8 @@ await NetworkModule.Instance.Call<RspPlayerLogin>(new ReqPlayerLogin { ... }); /
 ```
 
 > **接口地址不再硬编码。** `GameApiUrl.Combine` 拼出「服务器根地址 + `/game/api/` + 请求类型蛇形名」，
-> 根地址来自 `GameSetting.ServerUrl`，按 `EEnvironment`（Local / Test / Release）选择。
-> 注意设备上的 `127.0.0.1` 指设备自己——本地调试要 `adb reverse` 或把地址改成 PC 局域网 IP。
+> 根地址来自 `ServerSelection.HttpApiUrl`（`TbServer` 按当前分类过滤后的选中服）；编辑器分类由 GameSetting 面板选择，真机分类由构建订单烘焙。
+> 注意设备上的 `127.0.0.1` 指设备自己——本地调试要 `adb reverse` 或把 `TbServer` 的 Local 行改成 PC 局域网 IP。
 
 服务器也分成了**两个独立应用**（`Server/FuFramework.Apps/`，故障域与扩缩容分离）：
 

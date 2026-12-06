@@ -54,6 +54,7 @@
 | 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildCatalog.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
 | 菜单直出包后 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1（菜单直出包路径）；订单路径在结束时抵消自增，见下条 |
 | 订单构建后 `ProjectSettings.asset` 的 versionCode 等于订单值或构建前值（未 +1） | 默认锁定策略：`buildNumber > 0` 用锁定值；`buildNumber = 0` 也恢复为构建前值，不再自增，发版/CI 必须显式给号。manifest 的 `buildNumber` 记录实际参与构建的值 |
+| 编辑器 Play 的服务器分类/列表与预期不符 | `Resources/EnvironmentConfig/EnvironmentConfig.asset` 是构建期生成物（gitignore）；上次构建中断未删会覆盖编辑器分类。`BuildEnvironmentConfigWriter` 的 `[InitializeOnLoadMethod]` 会在非构建的域重载时自动清理，也可手动删目录；正常构建在 player 后删除。编辑器分类以 GameSetting 面板（EditorPrefs）为准 |
 | batchmode 构建立即退出 / 只跑了 prepare | batchmode 不能带 `-quit`：方法返回即被 Unity 杀掉，域重载续跑不会发生。入口检测到 `-quit` 会报错并 exit 2；正确做法是不带 `-quit`，由 Pending 续跑完成后写 0/1 |
 | ResOnly 构建后 `StreamingAssets/yoo` 无改动、`channelSdk`/`player` 步骤显示 `skipped` | 预期行为：ResOnly 用 `EBundledCopyOption.None` 不写内置资源，两步标 skipped；manifest 写在 `Bundles/{平台}/DefaultPackage/{版本}` 内，`artifactPath` 指向该目录；manifest 的 `appVersion/buildNumber` 为空属预期（无 player） |
 | PkgOnly 构建后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失 | 预期：PkgOnly 出包后删除 CDN 版本目录、保留 `OutputCache`；要保留资源目录请用 PkgAndRes |
@@ -64,7 +65,7 @@
 | 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |
 | 渠道 SDK 残留被提交进 git | `Unity/.gitignore` 忽略 `Assets/Plugins/Android/ChannelSDK/` 与 `.meta`；根 `.gitignore` 只放行 `Tools/ChannelSdk/README.md` 与 `TestSdk/` |
 | EmptyPkg 构建后 APK 里仍有 bundle / 内置 catalog 的 Entries 非空 | 有人给资源收集组打了哨兵 tag `__EMPTY_PKG__`（`BuildRunner.Scope.cs`）。该 tag 的唯一用途是“命中零 bundle”，任何收集组都不得使用 |
-| EmptyPkg 包启动报「CDN 根地址为空」 | 构建预检按变体查运行期配置：dev→`GameSettingConfig_Test`、release→`GameSettingConfig_Release`；确认对应资产的 `m_resCdnRootUrl` 非空（当前两者都暂指本机 `http://127.0.0.1:8080/CDN/`，正式地址上线前替换） |
+| EmptyPkg 包启动报「CDN 根地址为空」 | 构建环境的 `BuildCatalog.CdnRoot` 为空；`BuildEnvironmentConfigWriter` 与 `BuildProductHelper.TryValidateEmptyPkgRuntimeConfig` 会拦截。当前 test/pre/production 的 CDN 均为占位地址，上线前替换 |
 | EmptyPkg 包启动报无法连接 / 一直转圈 | 设备上的 `127.0.0.1` 指设备自己；先 `adb reverse tcp:8080 tcp:8080`，再确认 PC 的 miniserve 在 8080 提供 `Tools/HttpCDN/CDN` |
 | EmptyPkg 出包后 ProjectSettings 残留 `BUILD_SCOPE_EMPTY_PKG` | 该宏必须在 `BuildProductHelper.sr_managedSymbols`；残留会让后续所有 Player 包强制 HostPlay |
 | EmptyPkg CDN 请求 404 | 资源必须扁平放到 `CDN/{platform}/v{major.minor}/`；`RemoteUpdateConfig.ResDownloadUrl` 以 `/` 结尾，`{0}` 被替换成 `v1.0` |

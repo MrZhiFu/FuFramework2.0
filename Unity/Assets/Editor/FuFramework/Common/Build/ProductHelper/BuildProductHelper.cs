@@ -4,7 +4,6 @@ using HybridCLR.Editor.Commands;
 using UnityEditor;
 using UnityEngine;
 using AOT.Framework.Core.Log;
-using GameSettingConfig = AOT.Framework.ModuleSetting.Runtime.GameSettingConfig;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -12,7 +11,7 @@ namespace FuFramework.Core.Editor
 	/// <summary>
 	/// 构建产品帮助类（统一打包入口）。
 	/// 功能：
-	///     1. 按平台×模式（Debug / Release）执行完整打包管线：平台守卫 → 运行时配置校验 → 应用模式设置 → 热更链 → 资源包 → Player。
+	///     1. 按平台×模式（Debug / Release）执行完整打包管线：平台守卫 → 环境配置校验 → 应用模式设置 → 热更链 → 资源包 → Player。
 	///     2. 构建前后保存并恢复脚本宏、IL2CPP 编译配置、裁剪级别与 Development 开关，避免污染工程设置。
 	///     3. 菜单入口见 BuildProductHelper.Menus.cs；小游戏骨架见 BuildProductHelper.MiniGame.cs；
 	///        Player 产物核心见 BuildProductHelper.Player.cs；资源包构建见 BuildProductHelper.Resource.cs。
@@ -21,16 +20,6 @@ namespace FuFramework.Core.Editor
 	/// </summary>
 	public static partial class BuildProductHelper
 	{
-		/// <summary>
-		/// Release 模式运行时配置资产路径（正式服）。
-		/// </summary>
-		private const string GAME_SETTING_RELEASE_PATH = "Assets/Resources/GameSetting/GameSettingConfig_Release.asset";
-
-		/// <summary>
-		/// Debug 模式运行时配置资产路径（测试服）。
-		/// </summary>
-		private const string GAME_SETTING_TEST_PATH = "Assets/Resources/GameSetting/GameSettingConfig_Test.asset";
-
 		/// <summary>
 		/// 构建导出根目录
 		/// </summary>
@@ -184,8 +173,6 @@ namespace FuFramework.Core.Editor
 				if (!EnsureAndroidSigning()) return;
 			}
 
-			if (!ValidateRuntimeConfig(mode)) return;
-
 			var profile  = BuildProfile.EnsureProfile();
 			var settings = mode == EBuildMode.Debug ? profile.Debug : profile.Release;
 			var group    = BuildPipeline.GetBuildTargetGroup(target);
@@ -288,53 +275,6 @@ namespace FuFramework.Core.Editor
 
 			// PlayerSettings 的修改需要落盘，否则编辑器重启后会读到构建期间的临时值。
 			AssetDatabase.SaveAssets();
-		}
-
-		/// <summary>
-		/// 校验运行时配置：Release 要求正式服配置存在且地址非空（不满足中止）；Debug 仅警告（不阻断）。
-		/// </summary>
-		/// <param name="mode">构建模式</param>
-		/// <returns>是否通过</returns>
-		private static bool ValidateRuntimeConfig(EBuildMode mode)
-		{
-			if (mode == EBuildMode.Release)
-			{
-				var releaseConfig = AssetDatabase.LoadAssetAtPath<GameSettingConfig>(GAME_SETTING_RELEASE_PATH);
-				if (releaseConfig == null)
-				{
-					FuLogger.LogError($"Release 构建缺少正式服运行时配置:{GAME_SETTING_RELEASE_PATH}，已中止。请先创建并填写正式服配置。");
-					return false;
-				}
-
-				if (string.IsNullOrEmpty(releaseConfig.ServerUrl) ||
-				    string.IsNullOrEmpty(releaseConfig.ServerTcpUrl) ||
-				    string.IsNullOrEmpty(releaseConfig.ResCdnRootUrl))
-				{
-					FuLogger.LogError("Release 构建的正式服配置 ServerUrl / ServerTcpUrl / ResCdnRootUrl 不能为空，已中止。");
-					return false;
-				}
-
-				return true;
-			}
-
-			var testConfig = AssetDatabase.LoadAssetAtPath<GameSettingConfig>(GAME_SETTING_TEST_PATH);
-			if (testConfig == null)
-			{
-				FuLogger.LogWarning($"Debug 构建缺少测试服运行时配置:{GAME_SETTING_TEST_PATH}，将继续构建。");
-				return true;
-			}
-
-			if (string.IsNullOrEmpty(testConfig.ServerUrl))
-			{
-				FuLogger.LogWarning("Debug 构建的测试服配置 ServerUrl 为空，将继续构建。");
-			}
-
-			if (string.IsNullOrEmpty(testConfig.ServerTcpUrl))
-			{
-				FuLogger.LogWarning("Debug 构建的测试服配置 ServerTcpUrl 为空，将继续构建。");
-			}
-
-			return true;
 		}
 
 		/// <summary>

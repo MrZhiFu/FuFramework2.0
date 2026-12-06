@@ -67,3 +67,7 @@ FairyGUIProject/plugins/MCPBridge/bridge/cmd_audit.log
 
 # HttpCDN 本地 staging 的版本资源目录（大文件不入库；配置文件仍入库）
 /Tools/HttpCDN/CDN/*/v*/
+
+# B1 构建期生成的启动环境配置（每次构建生成，不入库）
+/Unity/Assets/Resources/EnvironmentConfig/
+/Unity/Assets/Resources/EnvironmentConfig.meta

@@ -1,6 +1,6 @@
 # 渠道 SDK 目录
 
-构建时由 `BuildChannelSdk`（`Unity/Assets/Editor/FuFramework/Common/Build/BuildChannelSdk.cs`）把渠道配置里的 zip 解压到
+构建时由 `BuildChannelSdk`（`Unity/Assets/Editor/FuFramework/Common/Build/Channel/BuildChannelSdk.cs`）把渠道配置里的 zip 解压到
 `Unity/Assets/Plugins/Android/ChannelSDK/`，参与 Android 打包；构建结束 / 编辑器退出 / 编辑器启动时自动回滚删除。
 
 ## 路径语义

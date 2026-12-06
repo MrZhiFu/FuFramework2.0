@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AOT.Framework.ModuleSetting.Runtime;
 using UnityEditor;
 using UnityEngine;
 
@@ -33,78 +34,7 @@ namespace FuFramework.Core.Editor
 	}
 
 	/// <summary>
-	/// 运行期选服策略。
-	/// </summary>
-	public enum EBuildSelectionPolicy
-	{
-		/// <summary>
-		/// 构建期固定一台服务器。
-		/// </summary>
-		Fixed,
-
-		/// <summary>
-		/// 包内带服务器列表，运行期可选。
-		/// </summary>
-		RuntimeSelectable,
-	}
-
-	/// <summary>
-	/// 服务器定义：环境里的一台具体游戏世界。
-	/// </summary>
-	[Serializable]
-	public sealed class BuildServerDefinition
-	{
-		/// <summary>
-		/// 服务器编号。
-		/// </summary>
-		[SerializeField] private int m_id;
-
-		/// <summary>
-		/// 服务器显示名。
-		/// </summary>
-		[SerializeField] private string m_name = string.Empty;
-
-		/// <summary>
-		/// 服务器地址。
-		/// </summary>
-		[SerializeField] private string m_serverUrl = string.Empty;
-
-		/// <summary>
-		/// 创建一个空的服务器定义（供 Unity 序列化使用）。
-		/// </summary>
-		public BuildServerDefinition() { }
-
-		/// <summary>
-		/// 创建服务器定义。
-		/// </summary>
-		/// <param name="id">服务器编号。</param>
-		/// <param name="name">显示名。</param>
-		/// <param name="serverUrl">服务器地址。</param>
-		public BuildServerDefinition(int id, string name, string serverUrl)
-		{
-			m_id        = id;
-			m_name      = name;
-			m_serverUrl = serverUrl;
-		}
-
-		/// <summary>
-		/// 服务器编号。
-		/// </summary>
-		public int Id => m_id;
-
-		/// <summary>
-		/// 服务器显示名。
-		/// </summary>
-		public string Name => m_name;
-
-		/// <summary>
-		/// 服务器地址。
-		/// </summary>
-		public string ServerUrl => m_serverUrl;
-	}
-
-	/// <summary>
-	/// 环境定义：一整套基础设施（服务器列表 + CDN + 配置 + 网关）。
+	/// 环境定义：资源 CDN、选服策略等构建期环境信息。服务器列表由 Luban 的 TbServer 表维护。
 	/// </summary>
 	[Serializable]
 	public sealed class BuildEnvironmentDefinition
@@ -130,26 +60,6 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private EBuildSelectionPolicy m_selectionPolicy;
 
 		/// <summary>
-		/// 默认服务器编号。
-		/// </summary>
-		[SerializeField] private int m_defaultServerId;
-
-		/// <summary>
-		/// 登录网关编号（0 表示未配置）。
-		/// </summary>
-		[SerializeField] private int m_gatewayId;
-
-		/// <summary>
-		/// 该环境对应的 GameSettingConfig 资产路径（可为空）。
-		/// </summary>
-		[SerializeField] private string m_gameSettingConfigPath = string.Empty;
-
-		/// <summary>
-		/// 服务器列表。
-		/// </summary>
-		[SerializeField] private List<BuildServerDefinition> m_servers = new();
-
-		/// <summary>
 		/// 创建一个空的环境定义（供 Unity 序列化使用）。
 		/// </summary>
 		public BuildEnvironmentDefinition() { }
@@ -161,27 +71,13 @@ namespace FuFramework.Core.Editor
 		/// <param name="displayName">显示名。</param>
 		/// <param name="cdnRoot">CDN 根地址。</param>
 		/// <param name="selectionPolicy">选服策略。</param>
-		/// <param name="defaultServerId">默认服务器编号。</param>
-		/// <param name="gatewayId">登录网关编号。</param>
-		/// <param name="gameSettingConfigPath">GameSettingConfig 资产路径。</param>
-		/// <param name="servers">服务器列表。</param>
 		public BuildEnvironmentDefinition(string environmentId, string displayName, string cdnRoot,
-		                                  EBuildSelectionPolicy selectionPolicy, int defaultServerId, int gatewayId,
-		                                  string gameSettingConfigPath, IReadOnlyList<BuildServerDefinition> servers)
+		                                  EBuildSelectionPolicy selectionPolicy)
 		{
-			m_environmentId         = environmentId;
-			m_displayName           = displayName;
-			m_cdnRoot               = cdnRoot;
-			m_selectionPolicy       = selectionPolicy;
-			m_defaultServerId       = defaultServerId;
-			m_gatewayId             = gatewayId;
-			m_gameSettingConfigPath = gameSettingConfigPath;
-			m_servers               = new List<BuildServerDefinition>();
-			if (servers == null) return;
-			for (var i = 0; i < servers.Count; i++)
-			{
-				m_servers.Add(servers[i]);
-			}
+			m_environmentId   = environmentId;
+			m_displayName     = displayName;
+			m_cdnRoot         = cdnRoot;
+			m_selectionPolicy = selectionPolicy;
 		}
 
 		/// <summary>
@@ -203,26 +99,6 @@ namespace FuFramework.Core.Editor
 		/// 选服策略。
 		/// </summary>
 		public EBuildSelectionPolicy SelectionPolicy => m_selectionPolicy;
-
-		/// <summary>
-		/// 默认服务器编号。
-		/// </summary>
-		public int DefaultServerId => m_defaultServerId;
-
-		/// <summary>
-		/// 登录网关编号。
-		/// </summary>
-		public int GatewayId => m_gatewayId;
-
-		/// <summary>
-		/// GameSettingConfig 资产路径。
-		/// </summary>
-		public string GameSettingConfigPath => m_gameSettingConfigPath;
-
-		/// <summary>
-		/// 服务器列表。
-		/// </summary>
-		public IReadOnlyList<BuildServerDefinition> Servers => m_servers;
 	}
 
 	/// <summary>
