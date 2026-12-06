@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 using UnityEngine;
 using AOT.Framework.Core.Log;
@@ -281,17 +282,23 @@ namespace FuFramework.Core.Editor
 			if (!string.IsNullOrEmpty(buildId))
 			{
 				ClearPendingSessionState();
+				var resumed = EBuildRunResult.Failed;
 				try
 				{
 					if (EditorApplication.isPlaying)
 					{
 						FuLogger.LogError("待续跑构建时编辑器处于 Play 模式，已中止。");
-						return;
 					}
-
-					var result = BuildRunner.Resume(buildId);
-					if (result != EBuildRunResult.Succeeded)
-						FuLogger.LogError($"构建订单续跑未成功：{buildId}（{result}）");
+					else
+					{
+						resumed = BuildRunner.Resume(buildId);
+						if (resumed != EBuildRunResult.Succeeded)
+							FuLogger.LogError($"构建订单续跑未成功：{buildId}（{resumed}）");
+					}
+				}
+				catch (Exception e)
+				{
+					FuLogger.LogError($"构建订单续跑异常：{buildId}（{e.Message}）");
 				}
 				finally
 				{
@@ -299,6 +306,9 @@ namespace FuFramework.Core.Editor
 					RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
 				}
 
+				// batchmode：续跑结束即写退出码（CI 依赖）；在线编辑器不退出。
+				if (Application.isBatchMode)
+					EditorApplication.Exit(resumed == EBuildRunResult.Succeeded ? 0 : 1);
 				return;
 			}
 

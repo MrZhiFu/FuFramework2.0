@@ -54,6 +54,7 @@
 | 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildCatalog.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
 | 菜单直出包后 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1（菜单直出包路径）；订单路径在结束时抵消自增，见下条 |
 | 订单构建后 `ProjectSettings.asset` 的 versionCode 等于订单值或构建前值（未 +1） | 默认锁定策略：`buildNumber > 0` 用锁定值；`buildNumber = 0` 也恢复为构建前值，不再自增，发版/CI 必须显式给号。manifest 的 `buildNumber` 记录实际参与构建的值 |
+| batchmode 构建立即退出 / 只跑了 prepare | batchmode 不能带 `-quit`：方法返回即被 Unity 杀掉，域重载续跑不会发生。入口检测到 `-quit` 会报错并 exit 2；正确做法是不带 `-quit`，由 Pending 续跑完成后写 0/1 |
 | ResOnly 构建后 `StreamingAssets/yoo` 无改动、`channelSdk`/`player` 步骤显示 `skipped` | 预期行为：ResOnly 用 `EBundledCopyOption.None` 不写内置资源，两步标 skipped；manifest 写在 `Bundles/{平台}/DefaultPackage/{版本}` 内，`artifactPath` 指向该目录；manifest 的 `appVersion/buildNumber` 为空属预期（无 player） |
 | PkgOnly 构建后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失 | 预期：PkgOnly 出包后删除 CDN 版本目录、保留 `OutputCache`；要保留资源目录请用 PkgAndRes |
 | PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | 订单路径应显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）；YooAsset `TaskPrepare` 默认会删除整个 package 根目录。若仍消失，查 `BuildProductHelper.Resource.cs` 的条件与 `Bundles/.../OutputCache/buildInfo.log` 的 `Delete package root directory` |

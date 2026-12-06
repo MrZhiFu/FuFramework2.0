@@ -8,7 +8,8 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 构建订单命令行入口：读取 -buildRequest 指定的 JSON，交给 BuildRunner。
-	/// 里程碑 1 面向"编辑器在线"使用；batchmode 完整分步续跑留到 CI 里程碑。
+	/// 支持编辑器在线与 batchmode：需要域重载时由 Pending 机制在重载后续跑并写入退出码
+	/// （batchmode 不能带 -quit，否则方法返回即被 Unity 杀掉，续跑不会发生）。
 	/// </summary>
 	public static class BuildEntry
 	{
@@ -34,6 +35,11 @@ namespace FuFramework.Core.Editor
 		private const string BUILD_ID_ARG = "-buildId";
 
 		/// <summary>
+		/// Unity 批处理退出开关；带它会让 Unity 在 executeMethod 返回后直接退出，域重载续跑无法发生。
+		/// </summary>
+		private const string QUIT_ARG = "-quit";
+
+		/// <summary>
 		/// 命令行入口：-executeMethod FuFramework.Core.Editor.BuildEntry.BuildFromCommandLine -buildRequest path。
 		/// </summary>
 		public static void BuildFromCommandLine()
@@ -47,6 +53,23 @@ namespace FuFramework.Core.Editor
 			}
 
 			var result = BuildFromRequestFile(requestPath);
+
+			// batchmode：需要域重载时不能退出——重编译会中断本次调用，
+			// 续跑由 Pending 机制在重载后完成并写退出码。带 -quit 会被 Unity 直接杀掉进程，
+			// 续跑不会发生，因此明确失败并提示去掉 -quit。
+			if (Application.isBatchMode && result == EBuildRunResult.ReloadScheduled)
+			{
+				if (HasArgument(QUIT_ARG))
+				{
+					FuLogger.LogError("batchmode 构建需要域重载，不能带 -quit：Unity 会在方法返回后直接退出，Pending 续跑不会发生。请去掉 -quit 重试。");
+					EditorApplication.Exit(2);
+					return;
+				}
+
+				FuLogger.LogInfo("构建已应用模式设置，等待域重载后续跑（完成后自动退出）。");
+				return;
+			}
+
 			ExitIfBatchmode(result);
 		}
 
@@ -110,6 +133,22 @@ namespace FuFramework.Core.Editor
 			}
 
 			return null;
+		}
+
+		/// <summary>
+		/// 判断命令行是否包含指定开关（大小写不敏感）。
+		/// </summary>
+		/// <param name="name">开关名（如 -quit）。</param>
+		/// <returns>是否存在。</returns>
+		private static bool HasArgument(string name)
+		{
+			var args = Environment.GetCommandLineArgs();
+			for (var i = 0; i < args.Length; i++)
+			{
+				if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase)) return true;
+			}
+
+			return false;
 		}
 	}
 }
