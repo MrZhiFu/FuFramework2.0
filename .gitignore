@@ -64,3 +64,6 @@ FairyGUIProject/plugins/MCPBridge/bridge/cmd_audit.log
 !/Tools/ChannelSdk/README.md
 !/Tools/ChannelSdk/TestSdk/
 !/Tools/ChannelSdk/TestSdk/**
+
+# HttpCDN 本地 staging 的版本资源目录（大文件不入库；配置文件仍入库）
+/Tools/HttpCDN/CDN/*/v*/

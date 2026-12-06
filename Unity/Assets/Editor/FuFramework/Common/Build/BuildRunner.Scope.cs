@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 
@@ -7,6 +8,11 @@ namespace FuFramework.Core.Editor
 {
 	public static partial class BuildRunner
 	{
+		/// <summary>
+		/// EmptyPkg 空包的哨兵 tag：项目内任何收集组都不得使用，否则空包会重新带上资源。
+		/// </summary>
+		private const string EMPTY_PKG_BUNDLE_TAG = "__EMPTY_PKG__";
+
 		/// <summary>
 		/// 判断订单范围是否等于期望值（大小写不敏感）。
 		/// </summary>
@@ -49,19 +55,44 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 资源步骤实现：按范围选拷贝选项，记录产物路径；PkgOnly 删除 CDN 版本目录。
+		/// 把渠道宏与构建范围宏合并成一份列表；重复项由符号合并逻辑统一去重。
+		/// </summary>
+		/// <param name="channelDefines">渠道显式宏。</param>
+		/// <param name="scope">构建范围。</param>
+		/// <returns>合并后的宏列表。</returns>
+		private static IReadOnlyList<string> BuildScopeDefines(IReadOnlyList<string> channelDefines, string scope)
+		{
+			var result = new List<string>();
+			if (channelDefines != null)
+			{
+				for (var i = 0; i < channelDefines.Count; i++) result.Add(channelDefines[i]);
+			}
+
+			if (IsScope(scope, BuildRequest.SCOPE_EMPTY_PKG)) result.Add(BuildProductHelper.EMPTY_PKG_DEFINE);
+			return result;
+		}
+
+		/// <summary>
+		/// 资源步骤实现：按范围选拷贝选项，记录产物路径；PkgOnly 删除 CDN 版本目录，EmptyPkg 保留并记录。
 		/// </summary>
 		/// <param name="state">构建状态。</param>
 		/// <param name="isResOnly">是否只出资源。</param>
 		/// <param name="isPkgOnly">是否只出包。</param>
+		/// <param name="isEmptyPkg">是否 EmptyPkg 空包。</param>
 		/// <returns>成功返回 null，失败返回错误信息。</returns>
-		private static string BuildResourceStep(BuildState state, bool isResOnly, bool isPkgOnly)
+		private static string BuildResourceStep(BuildState state, bool isResOnly, bool isPkgOnly, bool isEmptyPkg)
 		{
+			// ClearAndCopyByTags 会清空首包目录、拷版本/清单/hash，只拷命中 tag 的 bundle。
+			// 哨兵 tag 无任何收集组使用，因此不会拷入 bundle，随后生成的 BuiltinCatalog.Entries 为空。
+			// 严禁把 __EMPTY_PKG__ 用作任何收集组的 tag，否则空包会重新带上资源。
 			var copyOption = isResOnly
 				? YooAsset.Editor.EBundledCopyOption.None
-				: YooAsset.Editor.EBundledCopyOption.ClearAndCopyAll;
+				: isEmptyPkg
+					? YooAsset.Editor.EBundledCopyOption.ClearAndCopyByTags
+					: YooAsset.Editor.EBundledCopyOption.ClearAndCopyAll;
+			var copyParams = isEmptyPkg ? EMPTY_PKG_BUNDLE_TAG : null;
 			var succeeded = BuildProductHelper.BuildResourceBundleWithVersion(out var version,
-				out var outputDirectory, copyOption);
+				out var outputDirectory, copyOption, copyParams);
 			if (!succeeded) return "资源包构建失败";
 
 			state.Artifacts["resourceVersion"] = version;

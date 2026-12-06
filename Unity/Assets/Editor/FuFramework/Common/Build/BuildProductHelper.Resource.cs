@@ -28,7 +28,7 @@ namespace FuFramework.Core.Editor
 		internal static bool BuildResourceBundleWithVersion(out string packageVersion)
 		{
 			packageVersion = DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff");
-			return BuildResourceBundleInternal(packageVersion, null, out _);
+			return BuildResourceBundleInternal(packageVersion, null, null, out _);
 		}
 
 		/// <summary>
@@ -42,7 +42,23 @@ namespace FuFramework.Core.Editor
 		                                                    YooAsset.Editor.EBundledCopyOption copyOption)
 		{
 			packageVersion = DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff");
-			return BuildResourceBundleInternal(packageVersion, copyOption, out outputDirectory);
+			return BuildResourceBundleInternal(packageVersion, copyOption, null, out outputDirectory);
+		}
+
+		/// <summary>
+		/// 重建资源包，返回版本号与产物目录，并显式指定首包拷贝选项与拷贝参数（构建订单路径）。
+		/// </summary>
+		/// <param name="packageVersion">本次资源版本号。</param>
+		/// <param name="outputDirectory">本次资源输出目录（Bundles/{平台}/DefaultPackage/{版本}）；失败时为空串。</param>
+		/// <param name="copyOption">首包资源拷贝选项。</param>
+		/// <param name="bundledCopyParams">首包拷贝参数；ClearAndCopyByTags 时为分号分隔的 tag 列表，null 表示沿用窗口持久化设置。</param>
+		/// <returns>构建是否成功</returns>
+		internal static bool BuildResourceBundleWithVersion(out string packageVersion, out string outputDirectory,
+		                                                    YooAsset.Editor.EBundledCopyOption copyOption,
+		                                                    string bundledCopyParams)
+		{
+			packageVersion = DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff");
+			return BuildResourceBundleInternal(packageVersion, copyOption, bundledCopyParams, out outputDirectory);
 		}
 
 		/// <summary>
@@ -50,10 +66,12 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		/// <param name="packageVersion">资源包版本号</param>
 		/// <param name="copyOption">显式首包拷贝选项；为 null 时沿用窗口持久化设置。</param>
+		/// <param name="bundledCopyParams">显式首包拷贝参数；为 null 时沿用窗口持久化设置。</param>
 		/// <param name="outputDirectory">成功后的输出目录；失败时为空串。</param>
 		/// <returns>构建是否成功</returns>
 		private static bool BuildResourceBundleInternal(string packageVersion,
 		                                                 YooAsset.Editor.EBundledCopyOption? copyOption,
+		                                                 string bundledCopyParams,
 		                                                 out string outputDirectory)
 		{
 			outputDirectory = string.Empty;
@@ -75,7 +93,8 @@ namespace FuFramework.Core.Editor
 				FileNameStyle        = YooAsset.Editor.BundleBuilderSetting.GetPackageFileNameStyle(packageName, pipelineName),
 				BundledCopyOption    = copyOption
 					?? YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyOption(packageName, pipelineName),
-				BundledCopyParams    = YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyParams(packageName, pipelineName),
+				BundledCopyParams    = bundledCopyParams
+					?? YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyParams(packageName, pipelineName),
 				CompressOption       = YooAsset.Editor.BundleBuilderSetting.GetPackageCompressOption(packageName, pipelineName),
 				// 订单路径（显式 copyOption）不清空包根目录，保留历史版本目录与 OutputCache；
 				// 菜单路径（null）沿用窗口持久化设置。

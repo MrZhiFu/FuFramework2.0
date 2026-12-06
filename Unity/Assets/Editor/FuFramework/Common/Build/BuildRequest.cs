@@ -25,13 +25,18 @@ namespace FuFramework.Core.Editor
 		public const string SCOPE_RES_ONLY = "ResOnly";
 
 		/// <summary>
+		/// 出空包：安装包内置资源目录不含 bundle，资源全部从 CDN 下载；构建时强制 HostPlay。
+		/// </summary>
+		public const string SCOPE_EMPTY_PKG = "EmptyPkg";
+
+		/// <summary>
 		/// 目标平台编号（对应 BuildCatalog 中的平台）。
 		/// </summary>
 		[JsonProperty("platform")]
 		public string Platform { get; set; } = "Android";
 
 		/// <summary>
-		/// 构建范围（PkgOnly / PkgAndRes / ResOnly）。
+		/// 构建范围（PkgOnly / PkgAndRes / ResOnly / EmptyPkg）。
 		/// </summary>
 		[JsonProperty("scope")]
 		public string Scope { get; set; } = SCOPE_PKG_ONLY;

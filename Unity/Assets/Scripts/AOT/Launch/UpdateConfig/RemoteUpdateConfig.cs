@@ -5,9 +5,16 @@ namespace AOT.Launch.UpdateConfig
 {
 	/// <summary>
 	/// 远端资源更新配置：映射远程资源更新配置数据。
+	/// 通过 Newtonsoft 反序列化创建；属性 setter 无直接调用点，必须由 Assets/link.xml
+	/// 对该类型 preserve="all" 保住（类级 [Preserve] 实测保不住成员，setter 会被裁剪）。
 	/// </summary>
 	public sealed class RemoteUpdateConfig
 	{
+		/// <summary>
+		/// 无参构造：Newtonsoft 反序列化使用。
+		/// </summary>
+		public RemoteUpdateConfig() { }
+
 		/// <summary>
 		/// 是否强更
 		/// </summary>

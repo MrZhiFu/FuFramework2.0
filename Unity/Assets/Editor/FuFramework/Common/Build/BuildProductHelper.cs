@@ -63,6 +63,12 @@ namespace FuFramework.Core.Editor
 		private static string s_buildTime;
 
 		/// <summary>
+		/// EmptyPkg 空包脚本宏：让 AOT 的 GameSetting 在非编辑器、非 WebGL 构建下强制 HostPlay。
+		/// 属于受管宏，构建结束随变体设置还原，不会残留到后续包。
+		/// </summary>
+		internal const string EMPTY_PKG_DEFINE = "BUILD_SCOPE_EMPTY_PKG";
+
+		/// <summary>
 		/// 受管脚本宏集合：构建时先全部移除，再追加当前模式宏。
 		/// 含全部日志宏、网络请求/响应日志宏、SRDebugger 宏与环境宏；其余宏（如 ENABLE_UI_FAIRYGUI、MOREMOUNTAINS_*）保留不动。
 		/// </summary>
@@ -84,6 +90,7 @@ namespace FuFramework.Core.Editor
 			"ENABLE_SRDEBUGGER",
 			"BUILD_ENV_TEST",
 			"BUILD_ENV_RELEASE",
+			"BUILD_SCOPE_EMPTY_PKG",
 		};
 
 		static BuildProductHelper()

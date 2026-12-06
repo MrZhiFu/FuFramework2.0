@@ -11,10 +11,16 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 构建产品帮助类——Player 产物部分：统一构建核心、平台/输入/签名守卫、路径与产物容器处理、
-	/// IL2CPP 备份目录清理、Steam 配置复制、发布后版本号自增。
+	/// IL2CPP 备份目录清理、Android 中间 APK 清理、Steam 配置复制、发布后版本号自增。
 	/// </summary>
 	public static partial class BuildProductHelper
 	{
+		/// <summary>
+		/// Android Gradle 工程中间产物目录（相对 Unity 工程根）：构建前清理其 build/outputs/apk，
+		/// 避免增量打包复用旧 APK；实际目录形如 Library/Bee/Android/Prj/IL2CPP/Gradle/。
+		/// </summary>
+		private const string ANDROID_GRADLE_PRJ_ROOT = "Library/Bee/Android/Prj";
+
 		/// <summary>
 		/// 菜单路径的 Player 构建入口：按模式生成输出目录，再交给统一构建核心。
 		/// </summary>
@@ -113,6 +119,9 @@ namespace FuFramework.Core.Editor
 				if (EditorUserBuildSettings.allowDebugging) buildOptions |= BuildOptions.AllowDebugging;
 			}
 
+			// Android 增量打包会复用旧的中间 APK：资源集合变化时旧产物留下大量未引用死区，构建前清理强制重打包。
+			if (target == BuildTarget.Android) CleanAndroidPackagingOutputs();
+
 			var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
 			if (buildReport.summary.result != BuildResult.Succeeded)
 			{
@@ -137,6 +146,29 @@ namespace FuFramework.Core.Editor
 			if (!Application.isBatchMode)
 				EditorUtility.RevealInFinder(File.Exists(buildPath) || Directory.Exists(buildPath) ? buildPath : outputPath);
 			return true;
+		}
+
+		/// <summary>
+		/// 删除 Android Gradle 打包的中间 APK，避免增量打包在资源集合变化时复用旧产物、
+		/// 留下大量未被引用的死区（表现为 APK 体积异常膨胀）。
+		/// </summary>
+		private static void CleanAndroidPackagingOutputs()
+		{
+			var gradlePrjRoot = Path.Combine(BuildStateStore.ProjectRoot, ANDROID_GRADLE_PRJ_ROOT);
+			if (!Directory.Exists(gradlePrjRoot)) return;
+
+			// 中间产物：Library/Bee/Android/Prj/<后端>/Gradle/<模块>/build/outputs/apk/**
+			var outputs = Directory.GetDirectories(gradlePrjRoot, "outputs", SearchOption.AllDirectories);
+			for (var i = 0; i < outputs.Length; i++)
+			{
+				if (!string.Equals(Path.GetFileName(Path.GetDirectoryName(outputs[i])), "build", StringComparison.OrdinalIgnoreCase)) continue;
+				var apkDir = Path.Combine(outputs[i], "apk");
+				if (Directory.Exists(apkDir))
+				{
+					try { Directory.Delete(apkDir, true); }
+					catch (Exception e) { FuLogger.LogWarning($"清理中间 APK 失败：{apkDir}（{e.Message}）"); }
+				}
+			}
 		}
 
 		/// <summary>

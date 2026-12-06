@@ -30,7 +30,7 @@ namespace FuFramework.Core.Editor
 
 	/// <summary>
 	/// 构建订单执行器：校验订单 → 按步骤执行 → 记录 state.json 与 manifest。
-	/// 支持 PkgOnly / PkgAndRes / ResOnly 范围、buildNumber 锁定构建号；渠道/平台/环境来自构建目录。
+	/// 支持 PkgOnly / PkgAndRes / ResOnly / EmptyPkg 范围、buildNumber 锁定构建号；渠道/平台/环境来自构建目录。
 	/// </summary>
 	public static partial class BuildRunner
 	{
@@ -79,6 +79,17 @@ namespace FuFramework.Core.Editor
 			state.Artifacts["platform"]    = platform.PlatformId;
 			BuildStateStore.Save(state);
 
+			// EmptyPkg 的资源全部来自 CDN：先确认变体对应的运行期配置填了 CDN 根地址，
+			// 否则产出的包必然在启动阶段因「CDN 根地址为空」失败。失败在 prepare 前落 state，不产半成品。
+			if (IsScope(request.Scope, BuildRequest.SCOPE_EMPTY_PKG) &&
+			    !BuildProductHelper.TryValidateEmptyPkgRuntimeConfig(request.Variant, out var cdnError))
+			{
+				state.MarkFailed(BuildStepNames.Prepare, cdnError);
+				BuildStateStore.Save(state);
+				FuLogger.LogError(cdnError);
+				return EBuildRunResult.Failed;
+			}
+
 			// 预检渠道 SDK 包：缺包 / 不可读在进入 prepare 前失败并落 state，不产半成品。
 			if (!BuildChannelSdk.TryCheckPackages(channel.SdkPackages, out var sdkError))
 			{
@@ -91,7 +102,8 @@ namespace FuFramework.Core.Editor
 			state.SetStep(BuildStepNames.Prepare, BuildStepStatus.Running);
 			BuildStateStore.Save(state);
 
-			if (!BuildProductHelper.ApplyVariantSettings(target, request.Variant, buildId, channel.Defines,
+			var scopeDefines = BuildScopeDefines(channel.Defines, request.Scope);
+			if (!BuildProductHelper.ApplyVariantSettings(target, request.Variant, buildId, scopeDefines,
 				    out var original, out var reloadRequired, out var applyError))
 			{
 				state.MarkFailed(BuildStepNames.Prepare, applyError);
@@ -169,6 +181,7 @@ namespace FuFramework.Core.Editor
 			var buildNumberApplied         = false;
 			var isResOnly    = IsScope(state.Request.Scope, BuildRequest.SCOPE_RES_ONLY);
 			var isPkgOnly    = IsScope(state.Request.Scope, BuildRequest.SCOPE_PKG_ONLY);
+			var isEmptyPkg   = IsScope(state.Request.Scope, BuildRequest.SCOPE_EMPTY_PKG);
 			var buildsPlayer = !isResOnly;
 			var lockedNumber = state.Request.BuildNumber;
 			try
@@ -191,7 +204,7 @@ namespace FuFramework.Core.Editor
 					    BuildProductHelper.CompileAndCopyHotfixInternal() ? null : "热更产物准备失败"))
 					return EBuildRunResult.Failed;
 
-				if (!RunStep(state, BuildStepNames.Resource, () => BuildResourceStep(state, isResOnly, isPkgOnly)))
+				if (!RunStep(state, BuildStepNames.Resource, () => BuildResourceStep(state, isResOnly, isPkgOnly, isEmptyPkg)))
 					return EBuildRunResult.Failed;
 
 				// 订单锁定构建号时先写入 PlayerSettings，让下面的快照记录实际参与构建的值。
@@ -354,9 +367,10 @@ namespace FuFramework.Core.Editor
 
 			if (!IsScope(request.Scope, BuildRequest.SCOPE_PKG_ONLY) &&
 			    !IsScope(request.Scope, BuildRequest.SCOPE_PKG_AND_RES) &&
-			    !IsScope(request.Scope, BuildRequest.SCOPE_RES_ONLY))
+			    !IsScope(request.Scope, BuildRequest.SCOPE_RES_ONLY) &&
+			    !IsScope(request.Scope, BuildRequest.SCOPE_EMPTY_PKG))
 			{
-				error = $"不支持的构建范围：{request.Scope}（支持 PkgOnly / PkgAndRes / ResOnly）";
+				error = $"不支持的构建范围：{request.Scope}（支持 PkgOnly / PkgAndRes / ResOnly / EmptyPkg）";
 				return false;
 			}
 

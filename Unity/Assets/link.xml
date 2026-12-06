@@ -10,6 +10,10 @@
 	internal 构造函数裁掉 → 真机启动崩
 	「MissingMethodException: Default constructor not found for type YooAsset.XXX」。
 
+	同理，AOT 里用 Newtonsoft 反序列化的数据类，属性 setter 只在反射里被调用，
+	类级 [Preserve] 不会保住成员（实测 set_Foo 仍被裁剪）→ 反序列化得到全默认值对象。
+	必须在这里 preserve="all" 保住整个类型。
+
 	不要依赖 Generate/All 自动包含：它只收集热更直接引用面，不递归包内部。
 -->
 <linker>
@@ -22,5 +26,9 @@
 	</assembly>
 	<assembly fullname="UniTask">
 		<type fullname="Cysharp.Threading.Tasks.TaskTracker" preserve="all" />
+	</assembly>
+	<assembly fullname="AOT">
+		<!-- AOT 启动流程用 Newtonsoft 反序列化；setter 无直接调用点，不保留会得到全默认值对象。 -->
+		<type fullname="AOT.Launch.UpdateConfig.RemoteUpdateConfig" preserve="all" />
 	</assembly>
 </linker>

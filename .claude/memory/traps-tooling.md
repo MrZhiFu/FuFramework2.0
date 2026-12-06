@@ -63,6 +63,12 @@
 | 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |
 | 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |
 | 渠道 SDK 残留被提交进 git | `Unity/.gitignore` 忽略 `Assets/Plugins/Android/ChannelSDK/` 与 `.meta`；根 `.gitignore` 只放行 `Tools/ChannelSdk/README.md` 与 `TestSdk/` |
+| EmptyPkg 构建后 APK 里仍有 bundle / 内置 catalog 的 Entries 非空 | 有人给资源收集组打了哨兵 tag `__EMPTY_PKG__`（`BuildRunner.Scope.cs`）。该 tag 的唯一用途是“命中零 bundle”，任何收集组都不得使用 |
+| EmptyPkg 包启动报「CDN 根地址为空」 | 构建预检按变体查运行期配置：dev→`GameSettingConfig_Test`、release→`GameSettingConfig_Release`；确认对应资产的 `m_resCdnRootUrl` 非空（release 当前为空，EmptyPkg 仅验收 dev） |
+| EmptyPkg 包启动报无法连接 / 一直转圈 | 设备上的 `127.0.0.1` 指设备自己；先 `adb reverse tcp:8080 tcp:8080`，再确认 PC 的 miniserve 在 8080 提供 `Tools/HttpCDN/CDN` |
+| EmptyPkg 出包后 ProjectSettings 残留 `BUILD_SCOPE_EMPTY_PKG` | 该宏必须在 `BuildProductHelper.sr_managedSymbols`；残留会让后续所有 Player 包强制 HostPlay |
+| EmptyPkg CDN 请求 404 | 资源必须扁平放到 `CDN/{platform}/v{major.minor}/`；`RemoteUpdateConfig.ResDownloadUrl` 以 `/` 结尾，`{0}` 被替换成 `v1.0` |
+| AOT 里 Newtonsoft 反序列化的 DTO 真机全默认值（如 `ResDownloadUrl == null`，随后 `string.Format` 抛 `Parameter name: format`） | IL2CPP 裁剪把只有反射调用点的属性 setter 删了（类级 `[UnityEngine.Scripting.Preserve]` 实测保不住成员）。必须在 `Unity/Assets/link.xml` 给该类型 `preserve="all"`；验收：解包 APK 在 `global-metadata.dat` 里能搜到 `set_Xxx` |
 
 ## 构建模式设置（无需手改，由 `BuildProfile` 统一应用与还原）
 

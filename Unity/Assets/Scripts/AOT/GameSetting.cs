@@ -201,6 +201,9 @@ namespace AOT.Framework.ModuleSetting.Runtime
 				return EPlayMode.EditorSimulateMode;
 #elif UNITY_WEBGL
 				return EPlayMode.WebPlayMode;
+#elif BUILD_SCOPE_EMPTY_PKG
+				// EmptyPkg 空包：内置目录没有 bundle，必须从 CDN 联机更新，资源全部走 Sandbox。
+				return EPlayMode.HostPlayMode;
 #else
 				// 与项目既有出包方式一致：设备读 StreamingAssets 内置资源（构建资源包时已拷入），不依赖 CDN。
 				// 需要联机热更（HostPlay）时通过 m_playModeOverride 临时切换。
