@@ -273,6 +273,12 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private List<string> m_sdkPackages = new();
 
 		/// <summary>
+		/// 与 m_sdkPackages 同序的期望 SHA-256（小写十六进制）；对应项为空表示该包未锁定。
+		/// 构建预检与注入前按此比对实际文件哈希，不符即失败。
+		/// </summary>
+		[SerializeField] private List<string> m_sdkPackageHashes = new();
+
+		/// <summary>
 		/// 该渠道允许的平台编号。
 		/// </summary>
 		[SerializeField] private List<string> m_validPlatforms = new();
@@ -300,10 +306,11 @@ namespace FuFramework.Core.Editor
 		/// <param name="sdkPackages">SDK 来源清单。</param>
 		/// <param name="validPlatforms">允许的平台编号。</param>
 		/// <param name="defines">渠道显式脚本宏。</param>
+		/// <param name="sdkPackageHashes">与 SDK 来源清单同序的期望 SHA-256；null 表示不锁定。</param>
 		public BuildChannelDefinition(int channelId, string channelName, string applicationId, string productName,
 		                              string iconPath, string signingProfileId, string cdnSubdir,
 		                              IReadOnlyList<string> sdkPackages, IReadOnlyList<string> validPlatforms,
-		                              IReadOnlyList<string> defines)
+		                              IReadOnlyList<string> defines, IReadOnlyList<string> sdkPackageHashes = null)
 		{
 			m_channelId        = channelId;
 			m_channelName      = channelName;
@@ -313,6 +320,7 @@ namespace FuFramework.Core.Editor
 			m_signingProfileId = signingProfileId;
 			m_cdnSubdir        = cdnSubdir;
 			m_sdkPackages      = CopyList(sdkPackages);
+			m_sdkPackageHashes = CopyList(sdkPackageHashes);
 			m_validPlatforms   = CopyList(validPlatforms);
 			m_defines          = CopyList(defines);
 		}
@@ -356,6 +364,11 @@ namespace FuFramework.Core.Editor
 		/// SDK 来源清单。
 		/// </summary>
 		public IReadOnlyList<string> SdkPackages => m_sdkPackages;
+
+		/// <summary>
+		/// 与 SDK 来源清单同序的期望 SHA-256；对应项为空表示未锁定。
+		/// </summary>
+		public IReadOnlyList<string> SdkPackageHashes => m_sdkPackageHashes;
 
 		/// <summary>
 		/// 允许的平台编号。

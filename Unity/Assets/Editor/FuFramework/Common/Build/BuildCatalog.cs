@@ -19,6 +19,12 @@ namespace FuFramework.Core.Editor
 		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/BuildCatalog.asset";
 
 		/// <summary>
+		/// 入库测试 SDK（Tools/ChannelSdk/TestSdk/huawei-test.zip）的锁定哈希。
+		/// 仅用于「资产缺失时重建默认数据」；仓库内的 BuildCatalog.asset 是权威值。
+		/// </summary>
+		private const string HUAWEI_TEST_SDK_SHA256 = "383a5b6e97fc28460775b1c50e854fddb25cc7c859214954143316ff9c935dbe";
+
+		/// <summary>
 		/// 平台列表。
 		/// </summary>
 		[SerializeField] private List<BuildPlatformDefinition> m_platforms = new();
@@ -85,7 +91,8 @@ namespace FuFramework.Core.Editor
 			catalog.m_channels.Add(new BuildChannelDefinition(1, "huawei",
 				"com.fustudio.frameworkDemo.huawei", "FuFrameworkDemo-Huawei",
 				"Assets/Editor/FuFramework/Common/Build/ChannelIcons/huawei.png", "huawei",
-				string.Empty, new[] { "Tools/ChannelSdk/TestSdk/huawei-test.zip" }, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" }));
+				string.Empty, new[] { "Tools/ChannelSdk/TestSdk/huawei-test.zip" }, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" },
+				new[] { HUAWEI_TEST_SDK_SHA256 }));
 
 			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "https://cdn.test.fu/",
 				EBuildSelectionPolicy.RuntimeSelectable, 1, 0,

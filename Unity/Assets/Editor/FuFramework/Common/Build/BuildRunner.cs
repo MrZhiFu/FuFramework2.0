@@ -91,7 +91,7 @@ namespace FuFramework.Core.Editor
 			}
 
 			// 预检渠道 SDK 包：缺包 / 不可读在进入 prepare 前失败并落 state，不产半成品。
-			if (!BuildChannelSdk.TryCheckPackages(channel.SdkPackages, out var sdkError))
+			if (!BuildChannelSdk.TryCheckPackages(channel.SdkPackages, channel.SdkPackageHashes, out var sdkError))
 			{
 				state.MarkFailed(BuildStepNames.Prepare, sdkError);
 				BuildStateStore.Save(state);

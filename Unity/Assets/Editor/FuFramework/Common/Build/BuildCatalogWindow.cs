@@ -194,6 +194,7 @@ namespace FuFramework.Core.Editor
 			element.FindPropertyRelative("m_signingProfileId").stringValue = string.Empty;
 			element.FindPropertyRelative("m_cdnSubdir").stringValue = string.Empty;
 			element.FindPropertyRelative("m_sdkPackages").arraySize = 0;
+			element.FindPropertyRelative("m_sdkPackageHashes").arraySize = 0;
 			element.FindPropertyRelative("m_validPlatforms").arraySize = 0;
 			element.FindPropertyRelative("m_defines").arraySize = 0;
 		}

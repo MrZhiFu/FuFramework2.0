@@ -38,6 +38,7 @@ MonoBehaviour:
     m_signingProfileId: default
     m_cdnSubdir: 
     m_sdkPackages: []
+    m_sdkPackageHashes: []
     m_validPlatforms: []
     m_defines: []
   - m_channelId: 1
@@ -49,6 +50,8 @@ MonoBehaviour:
     m_cdnSubdir: 
     m_sdkPackages:
     - Tools/ChannelSdk/TestSdk/huawei-test.zip
+    m_sdkPackageHashes:
+    - 383a5b6e97fc28460775b1c50e854fddb25cc7c859214954143316ff9c935dbe
     m_validPlatforms:
     - Android
     m_defines:

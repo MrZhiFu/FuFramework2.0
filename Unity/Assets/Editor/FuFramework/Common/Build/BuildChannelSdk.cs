@@ -62,15 +62,25 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 预检：每个包存在且可读（不打开 zip）。
+		/// 预检：每个包存在且可读（不打开 zip）；配置了期望哈希时同时比对 SHA-256。
 		/// </summary>
 		/// <param name="packages">包路径列表。</param>
+		/// <param name="expectedHashes">与包同序的期望 SHA-256；null 或空表示不锁定。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否通过；空列表视为通过。</returns>
-		public static bool TryCheckPackages(IReadOnlyList<string> packages, out string error)
+		public static bool TryCheckPackages(IReadOnlyList<string> packages, IReadOnlyList<string> expectedHashes, out string error)
 		{
 			error = null;
-			if (packages == null) return true;
+			if (packages == null || packages.Count == 0)
+			{
+				if (expectedHashes != null && expectedHashes.Count > 0)
+				{
+					error = "渠道 SDK 锁定哈希有值，但未配置 SDK 包。";
+					return false;
+				}
+
+				return true;
+			}
 
 			for (var i = 0; i < packages.Count; i++)
 			{
@@ -98,18 +108,42 @@ namespace FuFramework.Core.Editor
 				}
 			}
 
-			return true;
+			// 未配置锁定值时不计算哈希，保持旧行为（真实 SDK 不入库的常见路径）。
+			if (expectedHashes == null || expectedHashes.Count == 0) return true;
+
+			var actualHashes = new string[packages.Count];
+			var lockCount    = expectedHashes.Count < packages.Count ? expectedHashes.Count : packages.Count;
+			for (var i = 0; i < lockCount; i++)
+			{
+				if (string.IsNullOrEmpty(expectedHashes[i])) continue;
+
+				var full = ResolvePackagePath(packages[i]);
+				try
+				{
+					using var stream = File.OpenRead(full);
+					using var sha    = SHA256.Create();
+					actualHashes[i] = ToHex(sha.ComputeHash(stream));
+				}
+				catch (Exception e)
+				{
+					error = $"渠道 SDK 包哈希计算失败：{full}（{e.Message}）";
+					return false;
+				}
+			}
+
+			return TryCompareHashes(packages, expectedHashes, actualHashes, out error);
 		}
 
 		/// <summary>
-		/// 校验并计算哈希：存在、可读、zip 可打开、SHA256。
+		/// 校验并计算哈希：存在、可读、zip 可打开、SHA256；配置了期望哈希时同时比对。
 		/// </summary>
 		/// <param name="packages">包路径列表。</param>
+		/// <param name="expectedHashes">与包同序的期望 SHA-256；null 或空表示不锁定。</param>
 		/// <param name="resolvedPaths">解析出的绝对路径（与哈希同序）。</param>
 		/// <param name="hashes">SHA256（与路径同序）。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否通过；空列表返回空数组且成功。</returns>
-		public static bool TryValidate(IReadOnlyList<string> packages, out string[] resolvedPaths, out string[] hashes, out string error)
+		public static bool TryValidate(IReadOnlyList<string> packages, IReadOnlyList<string> expectedHashes, out string[] resolvedPaths, out string[] hashes, out string error)
 		{
 			resolvedPaths = Array.Empty<string>();
 			hashes        = Array.Empty<string>();
@@ -154,8 +188,46 @@ namespace FuFramework.Core.Editor
 				pathList[i] = full;
 			}
 
+			// 注入前再比对一次锁定值：域重载续跑会跳过 Run 的预检，这里兜住。
+			if (!TryCompareHashes(packages, expectedHashes, hashList, out error)) return false;
+
 			resolvedPaths = pathList;
 			hashes        = hashList;
+			return true;
+		}
+
+		/// <summary>
+		/// 比对实际哈希与锁定值；未配置锁定或对应项为空时跳过。
+		/// </summary>
+		/// <param name="packages">包路径列表。</param>
+		/// <param name="expectedHashes">与包同序的期望 SHA-256。</param>
+		/// <param name="actualHashes">与包同序的实际 SHA-256。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否全部匹配或未锁定。</returns>
+		private static bool TryCompareHashes(IReadOnlyList<string> packages, IReadOnlyList<string> expectedHashes,
+		                                     IReadOnlyList<string> actualHashes, out string error)
+		{
+			error = null;
+			if (expectedHashes == null || expectedHashes.Count == 0) return true;
+			if (expectedHashes.Count != packages.Count)
+			{
+				error = $"渠道 SDK 锁定哈希数量（{expectedHashes.Count}）与 SDK 包数量（{packages.Count}）不一致。";
+				return false;
+			}
+
+			for (var i = 0; i < packages.Count; i++)
+			{
+				var expected = expectedHashes[i];
+				if (string.IsNullOrEmpty(expected)) continue;
+
+				var actual = i < actualHashes.Count ? actualHashes[i] : string.Empty;
+				if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+				{
+					error = $"渠道 SDK 包哈希与锁定值不符：{ResolvePackagePath(packages[i])}\r\n期望：{expected}\r\n实际：{actual}\r\n如确需更换 SDK，请同步更新 BuildCatalog 中该渠道的 m_sdkPackageHashes。";
+					return false;
+				}
+			}
+
 			return true;
 		}
 
@@ -184,7 +256,7 @@ namespace FuFramework.Core.Editor
 			var packages = channel.SdkPackages;
 			if (packages == null || packages.Count == 0) return true;
 
-			if (!TryValidate(packages, out var paths, out var hashes, out error)) return false;
+			if (!TryValidate(packages, channel.SdkPackageHashes, out var paths, out var hashes, out error)) return false;
 			result.ConfiguredPackages = CopyPackages(packages);
 			result.Sha256             = hashes;
 

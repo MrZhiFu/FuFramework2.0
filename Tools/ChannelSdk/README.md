@@ -14,7 +14,8 @@
 
 ## 测试 SDK 与真实 SDK
 - `TestSdk/huawei-test.aar` 与 `huawei-test.zip` 入库，唯一权限 `com.fustudio.channel.HUAWEI_SDK_TEST`，用于验证注入机制。
-- 真实渠道 SDK 不入库：按上面路径放置到本机即可（仅记录 SHA256，不锁定）。
+- 真实渠道 SDK 不入库：按上面路径放置到本机即可。
+- **哈希锁定**：`BuildCatalog` 渠道条目的 `m_sdkPackageHashes` 与 `m_sdkPackages` 同序；对应项非空即锁定，构建预检与注入前比对 SHA-256，不符即失败（错误里会给出期望/实际值）。仓库内测试包已锁定；更换真实 SDK 时把新包的 SHA-256 填入该列表（`sha256sum <file>` 或 `Get-FileHash <file> -Algorithm SHA256`）。
 - 仅支持原生插件（AAR/JAR/Manifest）；含托管 DLL 的 SDK 本轮不支持（会触发重编译 / 域重载）。
 
 ## 清理
