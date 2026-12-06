@@ -50,7 +50,7 @@ AOT/
 - `GameSettingConfig_Test.asset` —— 测试环境
 - `GameSettingConfig_Release.asset` —— 正式环境
 
-每份资产含运行环境（`Environment`）、服务器根地址（`ServerUrl`）、资源 CDN 根地址（`ResCdnRootUrl`）。因 `GameSetting` 在 YooAsset 初始化之前读取，配置一律经 `Resources.Load` 加载。
+每份资产含运行环境（`Environment`）、服务器根地址（`ServerUrl`）、TCP 服务器地址（`ServerTcpUrl`，形如 `tcp://host:port`）、资源 CDN 根地址（`ResCdnRootUrl`）。因 `GameSetting` 在 YooAsset 初始化之前读取，配置一律经 `Resources.Load` 加载。
 
 `GameSetting` 在 `Awake` 中按构建宏选择变体加载：
 
@@ -60,7 +60,7 @@ AOT/
 | 定义 `BUILD_ENV_TEST`（Debug 包） | `GameSettingConfig_Test` |
 | 未定义上述宏（编辑器） | `GameSettingConfig_Local` |
 
-配置缺失时记录错误并回落到 `GameSettingConfig_Local`。`ServerUrl` 在配置地址为空时，编辑器与 Development 构建回落本地配置；正式包不回落并报错。
+配置缺失时记录错误并回落到 `GameSettingConfig_Local`。`ServerUrl` / `ServerTcpUrl` 在配置地址为空时，编辑器与 Development 构建回落本地配置；正式包不回落并报错。登录与断线重连都经 `GameSetting.TryGetServerTcpUri` 取 TCP 地址（不再硬编码在 UI / 网络代码里）。
 
 ### 3.2 资源运行模式（PlayMode）
 

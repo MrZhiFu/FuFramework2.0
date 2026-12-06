@@ -1,3 +1,4 @@
+using System;
 using AOT.Framework.Core.Log;
 using UnityEngine;
 using YooAsset;
@@ -116,6 +117,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// 是否已就"服务器地址未配置"报过错，避免每次取地址都刷一条日志。
 		/// </summary>
 		private bool m_warnedMissingServerUrl;
+
+		/// <summary>
+		/// 是否已就"服务器 TCP 地址未配置"报过错，避免每次取地址都刷一条日志。
+		/// </summary>
+		private bool m_warnedMissingServerTcpUrl;
 
 		#endregion
 
@@ -299,18 +305,92 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		}
 
 		/// <summary>
+		/// 当前环境对应的 TCP 服务器地址（形如 tcp://host:port）。
+		/// 回落语义与 <see cref="ServerUrl"/> 一致：配置为空时编辑器与 Development 构建回落本地配置；
+		/// 正式包不回落，返回空串并只报一次错。
+		/// </summary>
+		public string ServerTcpUrl
+		{
+			get
+			{
+				var url = m_config != null ? m_config.ServerTcpUrl : string.Empty;
+				if (!string.IsNullOrEmpty(url)) return url;
+
+				// 编辑器与 Development 构建：回落到本地配置的 TCP 地址
+				if (Application.isEditor || UnityEngine.Debug.isDebugBuild)
+				{
+					return GetLocalConfigServerTcpUrl();
+				}
+
+				// 正式包：绝不回落，只报一次错
+				if (!m_warnedMissingServerTcpUrl)
+				{
+					m_warnedMissingServerTcpUrl = true;
+					FuLogger.LogError($"{Environment} 环境未配置服务器 TCP 地址（tcp://host:port），正式包不会回落到本地地址，请在 Resources/GameSetting 下的配置资产中填写。");
+				}
+				return string.Empty;
+			}
+		}
+
+		/// <summary>
+		/// 尝试取当前环境的 TCP 服务器地址并解析为 <see cref="Uri"/>。
+		/// 地址为空、不是绝对地址或 scheme 不是 tcp 时返回 false（原因记入日志）。
+		/// </summary>
+		/// <param name="uri">解析后的 TCP 地址；失败时为 null。</param>
+		/// <returns>是否可用。</returns>
+		public bool TryGetServerTcpUri(out Uri uri)
+		{
+			uri = null;
+			var address = ServerTcpUrl;
+			if (string.IsNullOrEmpty(address))
+			{
+				// 空地址的原因已由 ServerTcpUrl 记录（正式包只记一次），这里不重复刷屏。
+				return false;
+			}
+
+			if (!Uri.TryCreate(address, UriKind.Absolute, out var parsed) ||
+			    !string.Equals(parsed.Scheme, "tcp", StringComparison.OrdinalIgnoreCase))
+			{
+				FuLogger.LogError($"{Environment} 环境的服务器 TCP 地址格式非法：{address}（应为 tcp://host:port）。");
+				return false;
+			}
+
+			uri = parsed;
+			return true;
+		}
+
+		/// <summary>
+		/// 取本地配置，供编辑器与 Development 构建回落使用。
+		/// </summary>
+		/// <returns>本地配置；本地配置缺失时返回 null</returns>
+		private GameSettingConfig GetLocalConfig()
+		{
+			if (m_config != null && m_config.Environment == EEnvironment.Local)
+			{
+				return m_config;
+			}
+
+			return Resources.Load<GameSettingConfig>("GameSetting/GameSettingConfig_Local");
+		}
+
+		/// <summary>
 		/// 取本地配置的服务器地址，供编辑器与 Development 构建回落使用。
 		/// </summary>
 		/// <returns>本地配置的服务器地址；本地配置缺失时返回空串</returns>
 		private string GetLocalConfigServerUrl()
 		{
-			if (m_config != null && m_config.Environment == EEnvironment.Local)
-			{
-				return m_config.ServerUrl;
-			}
-
-			var localConfig = Resources.Load<GameSettingConfig>("GameSetting/GameSettingConfig_Local");
+			var localConfig = GetLocalConfig();
 			return localConfig != null ? localConfig.ServerUrl : string.Empty;
+		}
+
+		/// <summary>
+		/// 取本地配置的 TCP 服务器地址，供编辑器与 Development 构建回落使用。
+		/// </summary>
+		/// <returns>本地配置的 TCP 服务器地址；本地配置缺失时返回空串</returns>
+		private string GetLocalConfigServerTcpUrl()
+		{
+			var localConfig = GetLocalConfig();
+			return localConfig != null ? localConfig.ServerTcpUrl : string.Empty;
 		}
 
 		#endregion

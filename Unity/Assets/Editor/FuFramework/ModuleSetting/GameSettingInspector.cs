@@ -94,7 +94,7 @@ namespace AOT.Framework.ModuleSetting.Editor
 
 			// 生效地址提示：地址为空时编辑器与 Development 构建会回落到 Local 配置，这里直接显示最终会连哪个
 			EditorGUILayout.Space(4);
-			EditorGUILayout.HelpBox($"当前生效地址：{gameSetting.ServerUrl}", MessageType.None);
+			EditorGUILayout.HelpBox($"当前生效地址：{gameSetting.ServerUrl}\nTCP：{gameSetting.ServerTcpUrl}", MessageType.None);
 
 			serializedObject.ApplyModifiedProperties();
 		}

@@ -10,6 +10,7 @@ using Hotfix.Framework.Event;
 using Hotfix.Framework.Network;
 using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
+using AOT.Framework.ModuleSetting.Runtime;
 using Hotfix.Framework.Scene;
 using Hotfix.Game.Manager_ToDelete;
 using Hotfix.Game.Network;
@@ -27,9 +28,6 @@ namespace Hotfix.Game.UI
 		/// 仅该标记为真时，网络连上事件才触发角色登录；断线重连触发的 Connected 不会自动登录。
 		/// </summary>
 		private bool m_pendingLogin;
-
-		 public static string serverIp   = "127.0.0.1"; // 服务器IP
-		 public static int    serverPort = 29100;       // 服务器端口
 
 		/// <summary>
 		/// 初始化
@@ -183,6 +181,9 @@ namespace Hotfix.Game.UI
 				return;
 			}
 
+			// 服务器地址来自运行时配置；缺失/非法时不建连（原因由 TryGetServerTcpUri 记录）。
+			if (!GameSetting.Instance.TryGetServerTcpUri(out var serverUri)) return;
+
 			if (channel != null)
 			{
 				// 未连接的旧频道直接销毁重建，保证装配状态干净
@@ -197,7 +198,7 @@ namespace Hotfix.Game.UI
 			// 心跳处理器由框架在创建频道时自动装配（NetworkChannelHelper.Initialize →
 			// 生成式静态注册表会注册游戏侧 HeartBeatReqCreatorImpl），此处无需再手动注册。
 			// （原先的手动补注册是框架反射扫描顺序问题的兜底，已随生成式静态注册消除。）
-			channel.Connect(new Uri($"tcp://{serverIp}:{serverPort}"));
+			channel.Connect(serverUri);
 		}
 
 		/// <summary>

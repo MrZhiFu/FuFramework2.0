@@ -306,9 +306,11 @@ namespace FuFramework.Core.Editor
 					return false;
 				}
 
-				if (string.IsNullOrEmpty(releaseConfig.ServerUrl) || string.IsNullOrEmpty(releaseConfig.ResCdnRootUrl))
+				if (string.IsNullOrEmpty(releaseConfig.ServerUrl) ||
+				    string.IsNullOrEmpty(releaseConfig.ServerTcpUrl) ||
+				    string.IsNullOrEmpty(releaseConfig.ResCdnRootUrl))
 				{
-					FuLogger.LogError("Release 构建的正式服配置 ServerUrl / ResCdnRootUrl 不能为空，已中止。");
+					FuLogger.LogError("Release 构建的正式服配置 ServerUrl / ServerTcpUrl / ResCdnRootUrl 不能为空，已中止。");
 					return false;
 				}
 
@@ -325,6 +327,11 @@ namespace FuFramework.Core.Editor
 			if (string.IsNullOrEmpty(testConfig.ServerUrl))
 			{
 				FuLogger.LogWarning("Debug 构建的测试服配置 ServerUrl 为空，将继续构建。");
+			}
+
+			if (string.IsNullOrEmpty(testConfig.ServerTcpUrl))
+			{
+				FuLogger.LogWarning("Debug 构建的测试服配置 ServerTcpUrl 为空，将继续构建。");
 			}
 
 			return true;

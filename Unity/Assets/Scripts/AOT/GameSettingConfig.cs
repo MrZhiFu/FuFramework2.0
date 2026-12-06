@@ -22,6 +22,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		[SerializeField] private string m_serverUrl = string.Empty;
 
 		/// <summary>
+		/// 该环境的 TCP 服务器地址（形如 tcp://host:port）。
+		/// </summary>
+		[SerializeField] private string m_serverTcpUrl = string.Empty;
+
+		/// <summary>
 		/// 该环境的资源 CDN 根地址。
 		/// </summary>
 		[SerializeField] private string m_resCdnRootUrl = string.Empty;
@@ -35,6 +40,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// 该环境的服务器根地址（不含末尾斜杠）。
 		/// </summary>
 		public string ServerUrl => m_serverUrl;
+
+		/// <summary>
+		/// 该环境的 TCP 服务器地址（形如 tcp://host:port）。
+		/// </summary>
+		public string ServerTcpUrl => m_serverTcpUrl;
 
 		/// <summary>
 		/// 该环境的资源 CDN 根地址。
