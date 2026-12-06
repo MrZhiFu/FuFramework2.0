@@ -7,7 +7,11 @@ param(
 
     [string]$AppVersion = '',
 
-    [string]$CdnRoot = ''
+    [string]$CdnRoot = '',
+
+    # Automation switch: generate RemoteUpdateConfig.json with ShowUpdateTips=false
+    # so the first launch does not wait for a manual "update" tap.
+    [switch]$NoUpdateTips
 )
 
 $ErrorActionPreference = 'Stop'
@@ -57,6 +61,8 @@ $config = @'
 }
 '@
 $config = $config.Replace('/Android/', "/$Platform/")
+$showUpdateTips = if ($NoUpdateTips) { 'false' } else { 'true' }
+$config = $config.Replace('"ShowUpdateTips": true', ('"ShowUpdateTips": ' + $showUpdateTips))
 $configPath = Join-Path $configDir 'RemoteUpdateConfig.json'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($configPath, $config, $utf8NoBom)
