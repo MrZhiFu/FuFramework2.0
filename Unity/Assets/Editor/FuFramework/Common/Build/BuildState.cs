@@ -65,6 +65,11 @@ namespace FuFramework.Core.Editor
 		/// 失败。
 		/// </summary>
 		public const string Failed = "failed";
+
+		/// <summary>
+		/// 不适用（本次构建范围不产出该步骤）。
+		/// </summary>
+		public const string Skipped = "skipped";
 	}
 
 	/// <summary>
@@ -79,7 +84,7 @@ namespace FuFramework.Core.Editor
 		public string Name { get; set; } = string.Empty;
 
 		/// <summary>
-		/// 步骤状态（pending / running / done / failed）。
+		/// 步骤状态（pending / running / done / failed / skipped）。
 		/// </summary>
 		[JsonProperty("status")]
 		public string Status { get; set; } = BuildStepStatus.Pending;

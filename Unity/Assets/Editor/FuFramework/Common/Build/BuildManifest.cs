@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using AOT.Framework.Core.Log;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
@@ -148,6 +149,24 @@ namespace FuFramework.Core.Editor
 		public long ArtifactSize { get; set; }
 
 		/// <summary>
+		/// 资源目录路径（本次是否产出 CDN 资源目录；无则空）。
+		/// </summary>
+		[JsonProperty("resourcePath")]
+		public string ResourcePath { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 资源目录内文件字节合计（无资源目录为 0）。
+		/// </summary>
+		[JsonProperty("resourceSize")]
+		public long ResourceSize { get; set; }
+
+		/// <summary>
+		/// 资源目录内文件个数（无资源目录为 0）。
+		/// </summary>
+		[JsonProperty("resourceFileCount")]
+		public int ResourceFileCount { get; set; }
+
+		/// <summary>
 		/// 构建时间。
 		/// </summary>
 		[JsonProperty("builtAt")]
@@ -198,6 +217,10 @@ namespace FuFramework.Core.Editor
 			if (string.IsNullOrEmpty(directory)) return;
 			Directory.CreateDirectory(directory);
 
+			var resourcePath = ReadArtifact(state, "resourcePath");
+			GetDirectoryStats(resourcePath, out var resourceFileCount, out var resourceSize);
+			var isResOnly = string.Equals(state.Request.Scope, BuildRequest.SCOPE_RES_ONLY, StringComparison.OrdinalIgnoreCase);
+
 			var manifest = new BuildManifest
 			{
 				BuildId         = state.BuildId,
@@ -216,12 +239,15 @@ namespace FuFramework.Core.Editor
 				SdkPackages      = SplitSemicolon(ReadArtifact(state, "sdkPackages")),
 				SdkSha256        = SplitHashes(ReadArtifact(state, "sdkHashes")),
 				EnvironmentId   = state.Request.EnvironmentId,
-				AppVersion      = state.Artifacts.TryGetValue("appVersion", out var appVersion) ? appVersion : PlayerSettings.bundleVersion,
-				BuildNumber     = state.Artifacts.TryGetValue("buildNumber", out var buildNumber) ? buildNumber : GetBuildNumber(),
+				AppVersion      = isResOnly ? string.Empty : (state.Artifacts.TryGetValue("appVersion", out var appVersion) ? appVersion : PlayerSettings.bundleVersion),
+				BuildNumber     = isResOnly ? string.Empty : (state.Artifacts.TryGetValue("buildNumber", out var buildNumber) ? buildNumber : GetBuildNumber()),
 				ResourceVersion = state.Artifacts.TryGetValue("resourceVersion", out var resourceVersion) ? resourceVersion : string.Empty,
 				ArtifactPath    = artifactPath,
 				ArtifactSha256  = File.Exists(artifactPath) ? GetSha256(artifactPath) : string.Empty,
 				ArtifactSize    = File.Exists(artifactPath) ? new FileInfo(artifactPath).Length : 0,
+				ResourcePath      = resourcePath,
+				ResourceSize      = resourceSize,
+				ResourceFileCount = resourceFileCount,
 				BuiltAt         = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
 			};
 
@@ -268,6 +294,35 @@ namespace FuFramework.Core.Editor
 			}
 
 			return result;
+		}
+
+		/// <summary>
+		/// 统计目录内文件个数与字节合计（不存在或空串返回 0）。
+		/// </summary>
+		/// <param name="directory">目录路径。</param>
+		/// <param name="fileCount">文件个数。</param>
+		/// <param name="totalBytes">字节合计。</param>
+		private static void GetDirectoryStats(string directory, out int fileCount, out long totalBytes)
+		{
+			fileCount  = 0;
+			totalBytes = 0;
+			if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return;
+
+			try
+			{
+				var files = Directory.GetFiles(directory, "*", SearchOption.AllDirectories);
+				fileCount = files.Length;
+				for (var i = 0; i < files.Length; i++)
+				{
+					totalBytes += new FileInfo(files[i]).Length;
+				}
+			}
+			catch (Exception e)
+			{
+				fileCount  = 0;
+				totalBytes = 0;
+				FuLogger.LogWarning($"统计资源目录失败，按 0 处理：{directory}（{e.Message}）");
+			}
 		}
 
 		/// <summary>

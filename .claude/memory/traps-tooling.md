@@ -53,6 +53,11 @@
 | 设置 Android 图标后没有生效或残留旧图标 | `BuildChannelIdentity` 用 `PlayerSettings.GetIconSizesForTargetGroup` 取槽位数再 `SetIconsForTargetGroup`；空路径写入全 null 清空。修改后需 `AssetDatabase.SaveAssets` 并重新出包 |
 | 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildCatalog.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
 | 渠道 APK 的 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1，本轮未改；多渠道连续构建会累加 |
+| 订单 `buildNumber > 0` 构建后 `ProjectSettings.asset` 的 versionCode 仍等于订单值（未 +1） | 这是**锁定生效**的预期：player 前写入、player 后恢复；manifest 的 `buildNumber` 记录锁定值。只有订单不给 `buildNumber`（=0）才沿用 `OnPostProcessBuild` 自增 |
+| ResOnly 构建后 `StreamingAssets/yoo` 无改动、`channelSdk`/`player` 步骤显示 `skipped` | 预期行为：ResOnly 用 `EBundledCopyOption.None` 不写内置资源，两步标 skipped；manifest 写在 `Bundles/{平台}/DefaultPackage/{版本}` 内，`artifactPath` 指向该目录；manifest 的 `appVersion/buildNumber` 为空属预期（无 player） |
+| PkgOnly 构建后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失 | 预期：PkgOnly 出包后删除 CDN 版本目录、保留 `OutputCache`；要保留资源目录请用 PkgAndRes |
+| PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | 订单路径应显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）；YooAsset `TaskPrepare` 默认会删除整个 package 根目录。若仍消失，查 `BuildProductHelper.Resource.cs` 的条件与 `Bundles/.../OutputCache/buildInfo.log` 的 `Delete package root directory` |
+| 订单 `buildNumber>0` 但构建在 player 前失败后，工程 versionCode 变成订单值 | 已修复：预写入时打 `buildNumberApplied` 标记；失败路径在 finally 还原原值。若复现，检查该分支 |
 | `BuildProductHelper.cs` 顶部仍有 `ANDROID_KEYSTORE_PATH` 等四个常量 | 渠道签名改造后已无引用，属于死代码；因每任务 ≤3 文件限制本轮未删，后续单独清理 |
 | `eval_csharp` 里给 `EditorApplication.update` 挂回调报 CS0029 | 委托类型必须写 `UnityEditor.EditorApplication.CallbackFunction`，不能写 `System.Action` |
 | 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |

@@ -30,7 +30,7 @@ namespace FuFramework.Core.Editor
 
 	/// <summary>
 	/// 构建订单执行器：校验订单 → 按步骤执行 → 记录 state.json 与 manifest。
-	/// 里程碑 1 仅支持 PkgOnly + dev/release + 存在的平台/渠道/环境。
+	/// 支持 PkgOnly / PkgAndRes / ResOnly 范围、buildNumber 锁定构建号；渠道/平台/环境来自构建目录。
 	/// </summary>
 	public static partial class BuildRunner
 	{
@@ -163,11 +163,26 @@ namespace FuFramework.Core.Editor
 		private static EBuildRunResult ExecuteRemaining(BuildState state, BuildTarget target, BuildPlatformDefinition platform,
 		                                                BuildProductHelper.BuildOriginalSettings original, bool restoreSettings)
 		{
-			var originalVersion = PlayerSettings.bundleVersion;
+			var originalVersion            = PlayerSettings.bundleVersion;
+			var originalAndroidVersionCode = PlayerSettings.Android.bundleVersionCode;
+			var originalIosBuildNumber     = PlayerSettings.iOS.buildNumber;
+			var buildNumberApplied         = false;
+			var isResOnly    = IsScope(state.Request.Scope, BuildRequest.SCOPE_RES_ONLY);
+			var isPkgOnly    = IsScope(state.Request.Scope, BuildRequest.SCOPE_PKG_ONLY);
+			var buildsPlayer = !isResOnly;
+			var lockedNumber = state.Request.BuildNumber;
 			try
 			{
 				if (!string.IsNullOrEmpty(state.Request.Version))
 					PlayerSettings.bundleVersion = state.Request.Version;
+
+				// 本次范围不适用的步骤标 skipped；Run 与 Resume 共用此处。
+				if (isResOnly)
+				{
+					MarkSkipped(state, BuildStepNames.ChannelSdk);
+					MarkSkipped(state, BuildStepNames.Player);
+					BuildStateStore.Save(state);
+				}
 
 				if (!RunStep(state, BuildStepNames.ChannelSdk, () => InjectChannelSdk(state)))
 					return EBuildRunResult.Failed;
@@ -176,20 +191,26 @@ namespace FuFramework.Core.Editor
 					    BuildProductHelper.CompileAndCopyHotfixInternal() ? null : "热更产物准备失败"))
 					return EBuildRunResult.Failed;
 
-				if (!RunStep(state, BuildStepNames.Resource, () =>
-				    {
-					    var succeeded = BuildProductHelper.BuildResourceBundleWithVersion(out var version);
-					    if (succeeded) state.Artifacts["resourceVersion"] = version;
-					    return succeeded ? null : "资源包构建失败";
-				    }))
+				if (!RunStep(state, BuildStepNames.Resource, () => BuildResourceStep(state, isResOnly, isPkgOnly)))
 					return EBuildRunResult.Failed;
+
+				// 订单锁定构建号时先写入 PlayerSettings，让下面的快照记录实际参与构建的值。
+				if (buildsPlayer && lockedNumber > 0)
+				{
+					ApplyBuildNumber(target, lockedNumber);
+					buildNumberApplied = true;
+				}
 
 				// 先快照版本信息：OnPostProcessBuild 会在构建成功后自增 versionCode，
 				// manifest 必须记录实际参与构建的值，而不是自增后的值。
-				state.Artifacts["appVersion"]  = PlayerSettings.bundleVersion;
-				state.Artifacts["buildNumber"] = target == BuildTarget.Android
-					? PlayerSettings.Android.bundleVersionCode.ToString()
-					: target == BuildTarget.iOS ? PlayerSettings.iOS.buildNumber : string.Empty;
+				// ResOnly 不出 Player，不记录 appVersion/buildNumber，避免误导。
+				if (buildsPlayer)
+				{
+					state.Artifacts["appVersion"]  = PlayerSettings.bundleVersion;
+					state.Artifacts["buildNumber"] = target == BuildTarget.Android
+						? PlayerSettings.Android.bundleVersionCode.ToString()
+						: target == BuildTarget.iOS ? PlayerSettings.iOS.buildNumber : string.Empty;
+				}
 
 				if (!RunStep(state, BuildStepNames.Player, () =>
 				    {
@@ -221,6 +242,15 @@ namespace FuFramework.Core.Editor
 
 				if (!RunStep(state, BuildStepNames.Manifest, () =>
 				    {
+					    if (isResOnly)
+					    {
+						    if (!state.Artifacts.TryGetValue("resourcePath", out var resourcePath) ||
+						        string.IsNullOrEmpty(resourcePath))
+							    return "缺少资源产物路径，无法写 manifest";
+						    BuildManifestWriter.Write(resourcePath, state);
+						    return null;
+					    }
+
 					    if (!state.Artifacts.TryGetValue("playerPath", out var playerPath) ||
 					        string.IsNullOrEmpty(playerPath))
 						    return "缺少 Player 产物路径，无法写 manifest";
@@ -248,6 +278,17 @@ namespace FuFramework.Core.Editor
 
 				if (restoreSettings) BuildProductHelper.RestoreVariantSettings(original);
 				PlayerSettings.bundleVersion = originalVersion;
+				if (buildNumberApplied)
+				{
+					// 抵消 OnPostProcessBuild 自增，保持订单锁定值。
+					ApplyBuildNumber(target, lockedNumber);
+				}
+				else if (buildsPlayer && lockedNumber > 0)
+				{
+					// 锁定但构建在 player 前失败：预写入未发生，防御性还原原值。
+					PlayerSettings.Android.bundleVersionCode = originalAndroidVersionCode;
+					PlayerSettings.iOS.buildNumber           = originalIosBuildNumber;
+				}
 				BuildChannelIdentity.ApplyDefaultIdentity();
 				// 身份恢复必须落盘，否则中断/完成后 ProjectSettings.asset 仍残留渠道包名/图标。
 				AssetDatabase.SaveAssets();
@@ -264,7 +305,7 @@ namespace FuFramework.Core.Editor
 		private static bool RunStep(BuildState state, string name, Func<string> action)
 		{
 			var step = state.FindStep(name);
-			if (step != null && step.Status == BuildStepStatus.Done) return true;
+			if (step != null && (step.Status == BuildStepStatus.Done || step.Status == BuildStepStatus.Skipped)) return true;
 
 			state.SetStep(name, BuildStepStatus.Running);
 			BuildStateStore.Save(state);
@@ -311,9 +352,17 @@ namespace FuFramework.Core.Editor
 			channel     = null;
 			error       = null;
 
-			if (!string.Equals(request.Scope, "PkgOnly", StringComparison.OrdinalIgnoreCase))
+			if (!IsScope(request.Scope, BuildRequest.SCOPE_PKG_ONLY) &&
+			    !IsScope(request.Scope, BuildRequest.SCOPE_PKG_AND_RES) &&
+			    !IsScope(request.Scope, BuildRequest.SCOPE_RES_ONLY))
 			{
-				error = $"里程碑 1 仅支持 PkgOnly，当前范围：{request.Scope}";
+				error = $"不支持的构建范围：{request.Scope}（支持 PkgOnly / PkgAndRes / ResOnly）";
+				return false;
+			}
+
+			if (request.BuildNumber < 0)
+			{
+				error = $"buildNumber 不能为负数：{request.BuildNumber}";
 				return false;
 			}
 
@@ -382,33 +431,6 @@ namespace FuFramework.Core.Editor
 			}
 
 			return false;
-		}
-
-		/// <summary>
-		/// 计算构建产物的完整路径。
-		/// </summary>
-		/// <param name="request">构建订单。</param>
-		/// <param name="platform">平台定义。</param>
-		/// <param name="applicationId">本次渠道生效的包名。</param>
-		/// <returns>产物路径。</returns>
-		private static string BuildPlayerPath(BuildRequest request, BuildPlatformDefinition platform, string applicationId)
-		{
-			var root = string.IsNullOrEmpty(request.OutputRoot) ? "Builds" : request.OutputRoot;
-			var rootFull = Path.IsPathRooted(root) ? root : Path.Combine(BuildStateStore.ProjectRoot, root);
-			var version = string.IsNullOrEmpty(request.Version) ? PlayerSettings.bundleVersion : request.Version;
-			var stamp   = DateTime.Now.ToString("yyyy-MM-dd-HHmmss");
-			var directory = Path.Combine(rootFull, SanitizePathSegment(platform.PlatformId),
-				SanitizePathSegment(request.Scope), SanitizePathSegment(request.Variant),
-				SanitizePathSegment(applicationId), SanitizePathSegment(version), stamp);
-
-			switch (platform.OutputKind)
-			{
-				case EBuildOutputKind.Apk: return $"{directory}.apk";
-				case EBuildOutputKind.Aab: return $"{directory}.aab";
-				case EBuildOutputKind.Exe: return Path.Combine(directory, $"{PlayerSettings.productName}.exe");
-				case EBuildOutputKind.Directory:
-				default: return directory;
-			}
 		}
 
 		/// <summary>

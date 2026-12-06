@@ -5,13 +5,13 @@
 | 功能 | 路径 |
 |---|---|
 | 平台×模式（Debug/Release）统一出包 | `Unity/Assets/Editor/FuFramework/Common/Build/BuildProductHelper.cs`（核心）、`.Menus.cs`（菜单）、`.Player.cs`（Player 构建）、`.Resource.cs`（资源包）、`.Pending.cs`（跨域重载续跑）、`.Requests.cs`（订单接入的 internal 包装） |
-| 构建订单（BuildRequest）与执行器 | `Build/BuildRequest.cs`、`Build/BuildRunner.cs`；CLI/菜单入口 `Build/BuildEntry.cs`（`FuFramework/Build/构建订单（JSON）…`） |
-| 构建状态与产物清单 | `Build/BuildState.cs`、`Build/BuildStateStore.cs`（`Logs/{buildId}/state.json`）、`Build/BuildManifest.cs`（产物旁 `manifest.json`） |
+| 构建订单（BuildRequest）与执行器 | `Build/BuildRequest.cs`、`Build/BuildRunner.cs`（+ `Build/BuildRunner.Scope.cs` 范围逻辑）；支持范围 `PkgOnly` / `PkgAndRes` / `ResOnly`（六步中不适用步骤标 `skipped`）、`buildNumber` 可锁定 versionCode；CLI/菜单入口 `Build/BuildEntry.cs`（`FuFramework/Build/构建订单（JSON）…`） |
+| 构建状态与产物清单 | `Build/BuildState.cs`、`Build/BuildStateStore.cs`（`Logs/{buildId}/state.json`）、`Build/BuildManifest.cs`（产物旁 `manifest.json`，新增 `resourcePath/resourceSize/resourceFileCount`；ResOnly 时 `artifactPath` 指向资源目录） |
 | 渠道/环境/服务器数据表 | `Build/BuildCatalog.cs`、`Build/BuildCatalog.Definitions.cs` + `BuildCatalog.asset` |
 | 构建配置源（模式开关/宏/编译器/裁剪/Android 产物形态） | `Build/BuildProfile.cs` + `BuildProfile.asset`；窗口 `Build/BuildSettingsWindow.cs`（菜单 `FuFramework/Build/构建设置…`） |
 | 小游戏骨架（依赖检查 + 转换待接入） | `Build/BuildProductHelper.MiniGame.cs` |
 | 一键热更链（编译热更DLL→复制产物→重建资源包→Player） | `BuildProductHelper.CompileAndCopyHotfix` / `BuildProductHelper.BuildPlatform` |
-| 资源包重建（YooAsset ScriptableBuildPipeline，复用窗口设置） | `BuildProductHelper.BuildResourceBundle`（菜单 `FuFramework/Build/<平台>/构建资源包`） |
+| 资源包重建（YooAsset ScriptableBuildPipeline） | 菜单路径 `BuildProductHelper.BuildResourceBundle`（`FuFramework/Build/<平台>/构建资源包`，沿用窗口持久化设置）；Runner 路径显式传 `EBundledCopyOption`（PkgOnly/PkgAndRes=ClearAndCopyAll、ResOnly=None），并同时显式 `ClearBuildCacheFiles=false`（保留历史版本目录与 `OutputCache`），PkgOnly 构建后删除 CDN 版本目录（保留 OutputCache） |
 | 运行时环境配置（环境/服务器/CDN） | `Unity/Assets/Scripts/AOT/GameSettingConfig.cs` + `Assets/Resources/GameSetting/GameSettingConfig_{Local|Test|Release}.asset` |
 | 热更 DLL / AOT 补充元数据复制（清单驱动） | `Unity/Assets/Editor/FuFramework/Common/Build/BuildHotfixHelper.cs` |
 | 编辑器启动强制 PlayerSettings（含 Active Input Handling=Old） | `Unity/Assets/Editor/FuFramework/Common/ProjectSettingEditor.cs` |

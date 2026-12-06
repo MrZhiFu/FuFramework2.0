@@ -21,23 +21,42 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 重建资源包，并返回本次使用的资源版本号。
+		/// 重建资源包，并返回本次使用的资源版本号（菜单路径，沿用窗口持久化的首包拷贝设置）。
 		/// </summary>
 		/// <param name="packageVersion">本次资源版本号。</param>
 		/// <returns>构建是否成功</returns>
 		internal static bool BuildResourceBundleWithVersion(out string packageVersion)
 		{
 			packageVersion = DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff");
-			return BuildResourceBundleInternal(packageVersion);
+			return BuildResourceBundleInternal(packageVersion, null, out _);
 		}
 
 		/// <summary>
-		/// 资源包构建实现
+		/// 重建资源包，返回版本号与产物目录，并显式指定首包拷贝选项（构建订单路径，不受窗口设置影响；显式 copyOption 时不清空包根目录）。
+		/// </summary>
+		/// <param name="packageVersion">本次资源版本号。</param>
+		/// <param name="outputDirectory">本次资源输出目录（Bundles/{平台}/DefaultPackage/{版本}）；失败时为空串。</param>
+		/// <param name="copyOption">首包资源拷贝选项：ClearAndCopyAll 写 StreamingAssets，None 不触碰。</param>
+		/// <returns>构建是否成功</returns>
+		internal static bool BuildResourceBundleWithVersion(out string packageVersion, out string outputDirectory,
+		                                                    YooAsset.Editor.EBundledCopyOption copyOption)
+		{
+			packageVersion = DateTime.Now.ToString("yyyy-MM-dd-HHmmssfff");
+			return BuildResourceBundleInternal(packageVersion, copyOption, out outputDirectory);
+		}
+
+		/// <summary>
+		/// 资源包构建实现；显式 copyOption 时不清空包根目录，保留历史版本目录与 OutputCache。
 		/// </summary>
 		/// <param name="packageVersion">资源包版本号</param>
+		/// <param name="copyOption">显式首包拷贝选项；为 null 时沿用窗口持久化设置。</param>
+		/// <param name="outputDirectory">成功后的输出目录；失败时为空串。</param>
 		/// <returns>构建是否成功</returns>
-		private static bool BuildResourceBundleInternal(string packageVersion)
+		private static bool BuildResourceBundleInternal(string packageVersion,
+		                                                 YooAsset.Editor.EBundledCopyOption? copyOption,
+		                                                 out string outputDirectory)
 		{
+			outputDirectory = string.Empty;
 			var packageName  = "DefaultPackage";
 			var pipelineName = YooAsset.Editor.BundleBuilderSetting.GetPackageBuildPipeline(packageName);
 			var buildTarget  = EditorUserBuildSettings.activeBuildTarget;
@@ -54,10 +73,15 @@ namespace FuFramework.Core.Editor
 				EnableSharePackRule  = true,
 				VerifyBuildingResult = true,
 				FileNameStyle        = YooAsset.Editor.BundleBuilderSetting.GetPackageFileNameStyle(packageName, pipelineName),
-				BundledCopyOption    = YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyOption(packageName, pipelineName),
+				BundledCopyOption    = copyOption
+					?? YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyOption(packageName, pipelineName),
 				BundledCopyParams    = YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyParams(packageName, pipelineName),
 				CompressOption       = YooAsset.Editor.BundleBuilderSetting.GetPackageCompressOption(packageName, pipelineName),
-				ClearBuildCacheFiles = YooAsset.Editor.BundleBuilderSetting.GetPackageClearBuildCache(packageName, pipelineName),
+				// 订单路径（显式 copyOption）不清空包根目录，保留历史版本目录与 OutputCache；
+				// 菜单路径（null）沿用窗口持久化设置。
+				ClearBuildCacheFiles = copyOption.HasValue
+					? false
+					: YooAsset.Editor.BundleBuilderSetting.GetPackageClearBuildCache(packageName, pipelineName),
 				UseAssetDependencyDB = YooAsset.Editor.BundleBuilderSetting.GetPackageUseAssetDependencyDB(packageName, pipelineName),
 			};
 
@@ -69,7 +93,8 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			FuLogger.LogInfo($"资源包构建成功：{packageName} {packageVersion} → {buildResult.OutputPackageDirectory}");
+			outputDirectory = buildResult.OutputPackageDirectory;
+			FuLogger.LogInfo($"资源包构建成功：{packageName} {packageVersion} → {outputDirectory}");
 			AssetDatabase.Refresh();
 			return true;
 		}

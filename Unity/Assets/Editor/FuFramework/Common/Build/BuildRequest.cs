@@ -10,16 +10,31 @@ namespace FuFramework.Core.Editor
 	public sealed class BuildRequest
 	{
 		/// <summary>
+		/// 只出安装包（APK/AAB），不出 CDN 资源目录。
+		/// </summary>
+		public const string SCOPE_PKG_ONLY = "PkgOnly";
+
+		/// <summary>
+		/// 出安装包，并保留 CDN 资源目录。
+		/// </summary>
+		public const string SCOPE_PKG_AND_RES = "PkgAndRes";
+
+		/// <summary>
+		/// 只出 CDN 资源目录，不出安装包。
+		/// </summary>
+		public const string SCOPE_RES_ONLY = "ResOnly";
+
+		/// <summary>
 		/// 目标平台编号（对应 BuildCatalog 中的平台）。
 		/// </summary>
 		[JsonProperty("platform")]
 		public string Platform { get; set; } = "Android";
 
 		/// <summary>
-		/// 构建范围（里程碑 1 仅支持 PkgOnly）。
+		/// 构建范围（PkgOnly / PkgAndRes / ResOnly）。
 		/// </summary>
 		[JsonProperty("scope")]
-		public string Scope { get; set; } = "PkgOnly";
+		public string Scope { get; set; } = SCOPE_PKG_ONLY;
 
 		/// <summary>
 		/// 编译变体（dev / release；perf 在里程碑 1 尚未实现）。
@@ -44,6 +59,12 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		[JsonProperty("version")]
 		public string Version { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 构建号；大于 0 时锁定本次构建的 versionCode（Android）/ buildNumber（iOS），0 表示沿用构建后自增。
+		/// </summary>
+		[JsonProperty("buildNumber")]
+		public int BuildNumber { get; set; }
 
 		/// <summary>
 		/// 产物根目录；相对路径按 Unity 工程根目录解析。
