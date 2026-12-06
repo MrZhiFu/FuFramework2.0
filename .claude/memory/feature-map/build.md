@@ -25,6 +25,7 @@
 | 进包产物 | `Unity/Assets/Bundles/Code/`（热更 DLL）、`Unity/Assets/Bundles/AOTCode/`（AOT 元数据） |
 | 出包与裁剪知识文档 | `Docs/打包与代码裁剪学习笔记/` |
 | 构建系统设计与学习文档 | `Docs/构建打包工具链学习笔记/` |
+| Build 工具目录说明 | `Unity/Assets/Editor/FuFramework/Common/Build/README.md` |
 | 真机/模拟器出包验证流程 | `.claude/skills/fu-device-build/SKILL.md` |
 | 设备探针（进程内跑 C# 探针） | `.claude/fu-device-probe.sh`、`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/` |
 | 渠道身份（包名/应用名/Android+iOS 图标/Android 签名）应用与恢复 | `Build/Channel/BuildChannelIdentity.cs`；启动与构建结束恢复 default 渠道 |

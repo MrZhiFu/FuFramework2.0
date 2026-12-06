@@ -1,124 +1,168 @@
-# 构建打包工具（Common/Build）
+# FuFramework 构建打包工具（Common/Build）
 
-本目录是 **Unity.Editor 程序集**内的构建工具，只在编辑器可用，不参与运行时构建。
-负责：构建数据、构建订单、菜单出包管线、渠道身份/渠道 SDK、热更产物复制、启动环境配置烘焙。
+## 1. 简介
 
-## 目录结构
+一句话：**把「选平台 / 渠道 / 环境 → 编译热更 → 打资源包 → 出 APK」串成一条可重复的链路。**
+
+本目录是 Unity **编辑器专用**（`Unity.Editor` 程序集）的打包工具，不参与运行时。日常出包、CI 出包、渠道包、EmptyPkg 空包都由这里驱动。
+
+## 2. 特性
+
+- **两种入口**：菜单一键出包（日常）与 JSON 构建订单（CI / 自动化）。
+- **平台 × 模式**：Android / iOS / Windows / WebGL；Debug / Release 两套构建设置。
+- **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。
+- **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
+- **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player。
+- **环境与选服（B1）**：构建期烘焙 CDN / 当前分类 / 选服策略；服务器列表由 Luban 表维护。
+
+## 3. 先看一张图
 
 ```
+构建订单（BuildRequest）
+        │
+        ▼
+BuildRunner 六步
+  prepare → channelSdk → hotfix → resource → player → manifest
+        │                                       │
+        │                                       └─ 生成 EnvironmentConfig，随包打进 Player
+        └─ 产物 + Logs/{buildId}/state.json + manifest.json
+```
+
+菜单出包走的是同一条 Player 管线，只是入口不同。
+
+## 4. 两个核心概念
+
+### 4.1 构建订单（BuildRequest）
+
+构建订单是一份 JSON，描述“这次要出什么包”。常用字段：
+
+| 字段 | 含义 |
+|---|---|
+| `platform` | `Android` / `iOS` / `Windows` / `WebGL` |
+| `scope` | `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg` |
+| `variant` | `dev` / `release`（决定构建模式与宏） |
+| `channelId` | 渠道编号（`0` 为 default） |
+| `environmentId` | 环境：`test` / `pre` / `production`；决定烘焙的服务器分类与 CDN |
+| `version` / `buildNumber` | 版本号 / versionCode；`buildNumber=0` 表示不自增、沿用构建前值 |
+| `outputKind` | `Apk` / `Aab` / `Exe` / `Directory`；为空时按平台默认（Android 跟随 `BuildProfile.AndroidBuildAab`） |
+| `outputRoot` | 产物根目录（默认 `Builds`） |
+
+示例：
+
+```json
+{
+  "platform": "Android",
+  "scope": "PkgOnly",
+  "variant": "dev",
+  "channelId": 0,
+  "environmentId": "test",
+  "version": "1.0.0",
+  "buildNumber": 0,
+  "outputKind": "Apk",
+  "outputRoot": "Builds"
+}
+```
+
+### 4.2 构建数据（BuildCatalog / BuildProfile）
+
+- **BuildCatalog**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略）。
+- **BuildProfile**：Debug / Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB 等。
+
+> 两者的 `.asset` 在 `Build/Data/`，路径写死在代码常量里；移动资产要同步改常量。
+
+## 5. 怎么用
+
+### 5.1 日常出包（菜单）
+
+1. `FuFramework/Build/构建设置…` 配好模式；
+2. `FuFramework/Build/<平台>/{Debug,Release}` 出包；
+3. 菜单路径会自动映射环境：**Debug → test，Release → production**。
+
+> 菜单点击后“秒返回”是正常的：先改宏触发域重载，构建在重载后自动续跑。
+
+### 5.2 CI / 自动化（构建订单）
+
+```bash
+Unity.exe -batchmode \
+  -executeMethod FuFramework.Core.Editor.BuildEntry.BuildFromCommandLine \
+  -buildRequest request.json
+```
+
+注意：
+
+- **不要带 `-quit`**。方法返回就退出会让域重载续跑来不及发生；入口检测到 `-quit` 会直接报错退出。
+- 结果看 `Logs/{buildId}/state.json` 与产物旁的 `manifest.json`。
+
+### 5.3 加一台服务器（B1）
+
+1. 编辑 `Config/Excels/Tables/S-Server-c-服务器表.xlsx`，加一行，例如：
+
+   | Id | Category | Name | HttpApiUrl | TcpSocketUrl | IsDefault | Sort |
+   |---|---|---|---|---|---|---|
+   | 1003 | Test | 测试3服 | https://game3.test.fu | tcp://game3.test.fu:29100 | false | 3 |
+
+2. 跑 `Config/gen-client-bin.bat`；
+3. 重新出包，或发 Config 资源热更（取决于服务器列表是否随资源更新）。
+
+> 每个分类恰好一个 `IsDefault=true`；`Category` 使用 `EServerCategory` 枚举（Local/Test/Pre/Production）。
+
+### 5.4 改 CDN
+
+改 `BuildCatalog` 对应环境的 `CdnRoot`。构建时 `BuildEnvironmentConfigWriter` 会把它烘焙进 `EnvironmentConfig`，AOT 在 YooAsset 初始化前读取。
+
+> 当前 test 环境指向本机 `http://127.0.0.1:8080/CDN/`（本地 staging）；pre / production 为占位地址，上线前替换。
+
+## 6. 目录结构
+
+```text
 Build/
-├── Catalog/            # 构建数据定义与编辑窗口
-│   ├── BuildCatalog.cs / .Definitions.cs / .Signing.cs
-│   └── BuildCatalogWindow.cs
-├── Orders/             # 构建订单、执行器、状态、产物清单、CLI/菜单入口
-│   ├── BuildRequest.cs
-│   ├── BuildRunner.cs / .Scope.cs / .ChannelSdk.cs
-│   ├── BuildEntry.cs
-│   ├── BuildState.cs / BuildStateStore.cs
-│   └── BuildManifest.cs
-├── ProductHelper/      # 菜单出包管线（partial class）
-│   ├── BuildProductHelper.cs
-│   └── .Player / .Resource / .Menus / .MiniGame / .Pending / .Requests / .Symbols
+├── Catalog/            # 构建数据与编辑窗口（BuildCatalog*、BuildCatalogWindow）
+├── Orders/             # 构建订单、Runner、状态、产物清单、入口（BuildRequest/BuildRunner*/BuildState*/BuildManifest/BuildEntry）
+├── ProductHelper/      # 菜单出包管线（BuildProductHelper 及其 Player/Resource/Menus/... 分部）
 ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
-│   ├── BuildChannelIdentity.cs
-│   ├── BuildChannelSdk.cs
-│   └── ChannelSdkModels.cs
-├── Config/             # 构建设置与启动环境配置
-│   ├── BuildProfile.cs
-│   ├── BuildSettingsWindow.cs
-│   └── BuildEnvironmentConfigWriter.cs
+├── Config/             # BuildProfile、构建设置窗口、环境配置烘焙
 ├── Hotfix/             # 热更 DLL / AOT 元数据复制
-│   └── BuildHotfixHelper.cs
-├── Data/               # 构建数据资产（路径被代码常量引用）
-│   ├── BuildCatalog.asset
-│   ├── BuildProfile.asset
-│   └── ChannelIcons/
+├── Data/               # BuildCatalog.asset、BuildProfile.asset、ChannelIcons
 └── FuMenuPriority.Build.cs   # Build 菜单 priority 常量
 ```
 
-> `Data/` 下资产路径写死在代码常量里：`BuildCatalog.ASSET_PATH`、`BuildProfile.ASSET_PATH`、`ChannelIcons` 图标路径。移动资产时必须同步改这些常量与 `BuildCatalog.asset` 的 `m_iconPath`。
+## 7. 常见问题（按症状）
 
-## 入口一览
+| 症状 | 先看这里 |
+|---|---|
+| 菜单点了立刻返回 | 正常：两阶段构建，等域重载后续跑 |
+| batchmode 只跑到 prepare 就退出 | 命令里带了 `-quit`，去掉 |
+| versionCode 比预期大 | 菜单路径会自增；订单路径用 `buildNumber` 锁定/恢复 |
+| 渠道 SDK 目录残留 | 构建结束/编辑器退出/启动会自动清理；强杀后下次启动清理 |
+| 编辑器 Play 分类不对 | 多半是 `Resources/EnvironmentConfig` 构建残留；编辑器重载会自动清，也可手动删 |
+| 服务器列表没更新 | 改了 xlsx 但没跑 `gen-client-bin.bat` |
+| EmptyPkg 启动报 CDN 为空 | 检查 `BuildCatalog` 对应环境的 `CdnRoot` |
+| release 包里能看到 test/pre 地址 | B1 已知边界：客户端表包含全部分类；需要隐藏则构建期裁剪 |
 
-| 入口 | 位置 | 用途 |
-|---|---|---|
-| `FuFramework/Build/构建设置…` | `Config/BuildSettingsWindow.cs` | 编辑 `BuildProfile`：Debug/Release 宏、IL2CPP、裁剪、Android APK/AAB |
-| `FuFramework/Build/渠道与签名…` | `Catalog/BuildCatalogWindow.cs` | 编辑渠道、环境、签名档案 |
-| `FuFramework/Build/<平台>/{Debug,Release}` | `ProductHelper/BuildProductHelper.cs` | 菜单一键出包（应用模式设置 → 热更链 → 资源包 → Player） |
-| `FuFramework/Build/构建订单（JSON）…` | `Orders/BuildEntry.cs` | 从 JSON 订单构建；CI 推荐入口 |
-| `Compile And Copy Hotfix` / `Copy Hotfix Code` / `Copy AOT Code` | `Hotfix/BuildHotfixHelper.cs`、`ProductHelper/BuildProductHelper.cs` | 热更 DLL 与 AOT 元数据复制 |
+## 8. 注意事项
 
-## 两条出包路径
+- **不要手写 `.meta`**：移动 `.cs` / `.asset` 时把对应 `.meta` 一起移动；新目录的 meta 由 Unity 生成。
+- **菜单 priority** 用 `FuMenuPriority.Build.cs` 的常量，不写数字。
+- **优先用构建订单**：菜单路径保留兼容，不要新增第三条出包流程。
+- **热更构建顺序**：DLL → 资源包 → Player，反了会出现“热更行为与代码不符”。
+- **签名密码**只存环境变量名（`FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`），不落仓库。
 
-### 1. 构建订单（推荐）
-
-`BuildEntry` 读取 `BuildRequest`，交给 `BuildRunner` 执行六步：
-
-```
-prepare → channelSdk → hotfix → resource → player → manifest
-```
-
-- 范围：`PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg`；不适用步骤标 `skipped`。
-- Player 产物形态：`outputKind` 显式指定 `Apk` / `Aab` / `Exe` / `Directory`；为空时 Android 跟随 `BuildProfile.AndroidBuildAab`，其余平台用默认。
-- `buildNumber > 0` 锁定 versionCode；`buildNumber = 0` 不自增并恢复构建前值（发版/CI 要显式给号）。
-- 状态：`Logs/{buildId}/state.json`；产物旁写 `manifest.json`。
-- batchmode：`-executeMethod …BuildFromCommandLine -buildRequest <json>`，**不能带 `-quit`**；域重载后由 Pending 续跑并写退出码。
-
-### 2. 菜单出包（兼容路径）
-
-`BuildProductHelper.BuildPlatform` 按 Debug/Release 应用模式设置并出包。菜单路径没有构建订单：
-
-- **Debug → `test` 分类，Release → `production` 分类**；
-- 与订单路径一样，在 Player 步骤内烘焙启动环境配置。
-
-新需求优先接入构建订单；菜单路径保持可用，但不要新增第三条出包流程。
-
-## 构建数据与环境
-
-- `BuildCatalog`：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略）。**服务器列表不在这里**，由 Luban `TbServer` 表维护。
-- `BuildProfile`：Debug/Release 模式设置与平台通用选项。
-- B1 启动环境配置：
-  - `BuildEnvironmentConfigWriter` 在 Player 步骤前生成 `Resources/EnvironmentConfig/EnvironmentConfig.asset`（CDN + 当前分类 + 策略），`BuildPlayer` 后删除；`[InitializeOnLoadMethod]` 在非构建域重载时清理中断残留。
-  - 编辑器 Play 不生成该资产，分类由 GameSetting 面板写入 EditorPrefs；真机分类由构建订单 `environmentId` 烘焙。
-  - `TryValidateEmptyPkgRuntimeConfig` 按构建环境校验 CDN；EmptyPkg 必须能从 CDN 拉包。
-- 服务器表：`Config/Excels/Tables/S-Server-c-服务器表.xlsx` → `TbServer`（客户端专表，`Category` 为 `EServerCategory`）。改表后必须重跑 `Config/gen-client-bin.bat`。
-
-## 渠道
-
-- `BuildChannelIdentity`：包名/应用名/Android+iOS 图标/Android 签名，player 前应用、构建结束恢复 default 渠道。签名密码只存环境变量名（`FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`）。
-- `BuildChannelSdk`：把渠道 `m_sdkPackages` 的 zip 解压到 `Assets/Plugins/Android/ChannelSDK/`；构建结束、编辑器退出、编辑器启动三道回滚；`m_sdkPackageHashes` 锁定 zip 内容（与 `m_sdkPackages` 同序）。
-- 渠道宏在 `BuildProductHelper.Symbols.cs` 合并；渠道数据在 `Data/BuildCatalog.asset`。
-
-## 热更产物
-
-- 热更 DLL 取源：`HybridCLRData/HotUpdateDlls/{平台}` → `Assets/Bundles/Code/*.bytes`。
-- AOT 补充元数据：按 `AOTGenericReferences.PatchedAOTAssemblyList` 从 `HybridCLRData/AssembliesPostIl2CppStrip/{平台}` → `Assets/Bundles/AOTCode/*.bytes`。
-- 构建顺序：DLL → 资源包 → Player；反了会出现“热更行为与代码不符”。
-
-## 约定与陷阱
-
-- **不手写 `.meta`**：新增/移动 `.cs`、`.asset` 后让 Unity 导入生成；移动时 `.cs.meta`/`.asset.meta` 必须随文件移动以保留 GUID。
-- **菜单 priority**：新增/调整菜单一律用 `FuMenuPriority.Build.cs` 的常量，禁止数字字面量。
-- **partial 文件按职责命名**：`BuildProductHelper.Player.cs`、`BuildRunner.Scope.cs` 等；同类的 partial 保持在同一个子目录。
-- **batchmode 不能带 `-quit`**：方法返回即被杀掉，Pending 续跑不会发生。
-- **versionCode**：订单默认锁定；菜单直出包路径仍会自增，构建结束恢复。
-- **渠道 SDK 残留**：强杀进程后下次启动自动清理；`Assets/Plugins/Android/ChannelSDK/` 与 `Unity/Logs/channel-sdk-active.json` 不应提交。
-- **启动环境配置残留**：`Resources/EnvironmentConfig/` 是构建产物（gitignore）；编辑器启动会自动清理，构建中跳过。
-- **EmptyPkg 哨兵 tag**：`__EMPTY_PKG__` 只用于“命中零 bundle”，任何资源收集组都不得使用。
-- **B1 已知边界**：客户端表包含全部分类，release 包会带上 test/pre 服务器地址；如需隐藏，需构建期按分类裁剪表。服务端暂无可用网关，服务器列表更新依赖 Config 资源热更。
-
-## 验证
+## 9. 验证
 
 ```bash
 bash .claude/fu-unity-compile.sh          # .cs 改动后 0 错误
 ```
 
-构建订单验证：用 `BuildEntry` 跑 `PkgOnly`/`EmptyPkg`，检查 `Logs/{buildId}/state.json` 六步与 `manifest.json`；真机用 `.claude/skills/fu-device-build` 的流程安装并看日志。
+出包后看：
 
-## 相关文档
+- `Logs/{buildId}/state.json`：六步状态；
+- 产物旁 `manifest.json`：版本、产物路径、资源信息；
+- 真机按 `.claude/skills/fu-device-build` 的流程安装并看日志。
 
-- `Unity/Assets/Editor/README.md`：Editor 目录总览。
-- `.claude/memory/feature-map/build.md`：功能 → 路径索引。
-- `Docs/打包与代码裁剪学习笔记/`：裁剪、清单、APK 结构。
-- `.claude/skills/fu-device-build/SKILL.md`：真机/模拟器出包验证。
-- `.claude/plans/2026-12-06-build-roadmap.md`、`2026-12-06-runtime-server-selection-design.md`：构建里程碑与 B1 设计记录。
+## 10. 相关文档
+
+- `Unity/Assets/Editor/README.md`：Editor 目录总览；
+- `.claude/memory/feature-map/build.md`：功能 → 路径索引；
+- `Docs/打包与代码裁剪学习笔记/`：裁剪、清单、APK 结构；
+- `.claude/skills/fu-device-build/SKILL.md`：真机/模拟器出包验证；
+- `.claude/plans/2026-12-06-build-roadmap.md`、`2026-12-06-runtime-server-selection-design.md`：构建里程碑与 B1 记录。
