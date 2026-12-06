@@ -17,3 +17,7 @@ Android_Symbols
 Assets/StreamingAssets/build_info
 Assets/StreamingAssets/build_info.meta
 .DS_Store
+
+# 渠道 SDK 注入目录（临时产物，构建/退出/启动时回滚）
+Assets/Plugins/Android/ChannelSDK/
+Assets/Plugins/Android/ChannelSDK.meta

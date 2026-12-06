@@ -16,6 +16,11 @@ namespace FuFramework.Core.Editor
 		public const string Prepare = "prepare";
 
 		/// <summary>
+		/// 注入渠道 SDK（AAR/JAR/Manifest）。
+		/// </summary>
+		public const string ChannelSdk = "channelSdk";
+
+		/// <summary>
 		/// 编译热更 DLL 并复制产物。
 		/// </summary>
 		public const string Hotfix = "hotfix";

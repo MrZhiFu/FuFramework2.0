@@ -47,7 +47,8 @@ MonoBehaviour:
     m_iconPath: Assets/Editor/FuFramework/Common/Build/ChannelIcons/huawei.png
     m_signingProfileId: huawei
     m_cdnSubdir: 
-    m_sdkPackages: []
+    m_sdkPackages:
+    - Tools/ChannelSdk/TestSdk/huawei-test.zip
     m_validPlatforms:
     - Android
     m_defines:

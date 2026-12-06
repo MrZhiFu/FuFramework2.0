@@ -58,3 +58,9 @@ FairyGUIProject/plugins/MCPBridge/bridge/screenshots/
 FairyGUIProject/plugins/MCPBridge/bridge/.alive
 FairyGUIProject/plugins/MCPBridge/bridge/bridge_owner
 FairyGUIProject/plugins/MCPBridge/bridge/cmd_audit.log
+
+# 渠道 SDK：仅 README 与测试素材入库，真实 SDK 忽略
+/Tools/ChannelSdk/*
+!/Tools/ChannelSdk/README.md
+!/Tools/ChannelSdk/TestSdk/
+!/Tools/ChannelSdk/TestSdk/**

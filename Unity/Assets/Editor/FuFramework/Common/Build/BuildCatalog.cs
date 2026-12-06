@@ -85,7 +85,7 @@ namespace FuFramework.Core.Editor
 			catalog.m_channels.Add(new BuildChannelDefinition(1, "huawei",
 				"com.fustudio.frameworkDemo.huawei", "FuFrameworkDemo-Huawei",
 				"Assets/Editor/FuFramework/Common/Build/ChannelIcons/huawei.png", "huawei",
-				string.Empty, null, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" }));
+				string.Empty, new[] { "Tools/ChannelSdk/TestSdk/huawei-test.zip" }, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" }));
 
 			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "https://cdn.test.fu/",
 				EBuildSelectionPolicy.RuntimeSelectable, 1, 0,

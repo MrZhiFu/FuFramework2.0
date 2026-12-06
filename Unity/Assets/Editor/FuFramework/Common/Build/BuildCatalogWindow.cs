@@ -121,6 +121,9 @@ namespace FuFramework.Core.Editor
 			var channels = m_serializedCatalog.FindProperty("m_channels");
 			EditorGUILayout.LabelField("渠道", EditorStyles.boldLabel);
 			EditorGUILayout.HelpBox("default 渠道（编号 0）是编辑器启动与构建结束的身份基线，不能删除。", MessageType.Info);
+			EditorGUILayout.HelpBox(
+				"渠道 SDK：路径相对仓库根（绝对路径也支持）；zip 根内容会逐个解压到 Assets/Plugins/Android/ChannelSDK/，同名后者覆盖；构建结束 / 编辑器退出 / 启动时自动回滚。真实 SDK 不入库，只有测试 SDK 与 README 入库。",
+				MessageType.Info);
 
 			for (var i = 0; i < channels.arraySize; i++)
 			{

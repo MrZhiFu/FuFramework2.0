@@ -28,3 +28,5 @@
 | 渠道图标占位素材 | `Build/ChannelIcons/default.png`、`huawei.png` |
 | Android 签名档案（密码只存环境变量名） | `Build/BuildCatalog.Signing.cs` + `BuildCatalog.asset` 的 `m_signingProfiles` |
 | 脚本宏合并（受管宏 + 变体宏 + 渠道宏） | `Build/BuildProductHelper.Symbols.cs`、`BuildProductHelper.Requests.cs` |
+| 渠道 SDK 注入与回滚（AAR/JAR/Manifest） | `Build/BuildChannelSdk.cs`（注入 / 回滚 / 启动与退出清理）；`Build/BuildRunner.cs` 的 `channelSdk` 步骤 |
+| 渠道 SDK 测试素材与说明 | `Tools/ChannelSdk/README.md`、`Tools/ChannelSdk/TestSdk/`（huawei-test.aar / .zip） |

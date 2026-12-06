@@ -55,6 +55,9 @@
 | 渠道 APK 的 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1，本轮未改；多渠道连续构建会累加 |
 | `BuildProductHelper.cs` 顶部仍有 `ANDROID_KEYSTORE_PATH` 等四个常量 | 渠道签名改造后已无引用，属于死代码；因每任务 ≤3 文件限制本轮未删，后续单独清理 |
 | `eval_csharp` 里给 `EditorApplication.update` 挂回调报 CS0029 | 委托类型必须写 `UnityEditor.EditorApplication.CallbackFunction`，不能写 `System.Action` |
+| 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |
+| 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |
+| 渠道 SDK 残留被提交进 git | `Unity/.gitignore` 忽略 `Assets/Plugins/Android/ChannelSDK/` 与 `.meta`；根 `.gitignore` 只放行 `Tools/ChannelSdk/README.md` 与 `TestSdk/` |
 
 ## 构建模式设置（无需手改，由 `BuildProfile` 统一应用与还原）
 

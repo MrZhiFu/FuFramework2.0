@@ -32,7 +32,7 @@ namespace FuFramework.Core.Editor
 	/// 构建订单执行器：校验订单 → 按步骤执行 → 记录 state.json 与 manifest。
 	/// 里程碑 1 仅支持 PkgOnly + dev/release + 存在的平台/渠道/环境。
 	/// </summary>
-	public static class BuildRunner
+	public static partial class BuildRunner
 	{
 		/// <summary>
 		/// 执行一张构建订单。
@@ -78,6 +78,15 @@ namespace FuFramework.Core.Editor
 			state.Artifacts["environment"] = environment.EnvironmentId;
 			state.Artifacts["platform"]    = platform.PlatformId;
 			BuildStateStore.Save(state);
+
+			// 预检渠道 SDK 包：缺包 / 不可读在进入 prepare 前失败并落 state，不产半成品。
+			if (!BuildChannelSdk.TryCheckPackages(channel.SdkPackages, out var sdkError))
+			{
+				state.MarkFailed(BuildStepNames.Prepare, sdkError);
+				BuildStateStore.Save(state);
+				FuLogger.LogError(sdkError);
+				return EBuildRunResult.Failed;
+			}
 
 			state.SetStep(BuildStepNames.Prepare, BuildStepStatus.Running);
 			BuildStateStore.Save(state);
@@ -160,6 +169,9 @@ namespace FuFramework.Core.Editor
 				if (!string.IsNullOrEmpty(state.Request.Version))
 					PlayerSettings.bundleVersion = state.Request.Version;
 
+				if (!RunStep(state, BuildStepNames.ChannelSdk, () => InjectChannelSdk(state)))
+					return EBuildRunResult.Failed;
+
 				if (!RunStep(state, BuildStepNames.Hotfix, () =>
 					    BuildProductHelper.CompileAndCopyHotfixInternal() ? null : "热更产物准备失败"))
 					return EBuildRunResult.Failed;
@@ -224,6 +236,16 @@ namespace FuFramework.Core.Editor
 			}
 			finally
 			{
+				// 无条件回滚渠道 SDK 注入，保证构建结束工程回到「无渠道 SDK」；异常不掩盖构建结果。
+				try
+				{
+					BuildChannelSdk.Rollback(true);
+				}
+				catch (Exception e)
+				{
+					FuLogger.LogError($"回滚渠道 SDK 失败（不影响构建结果）：{e.Message}");
+				}
+
 				if (restoreSettings) BuildProductHelper.RestoreVariantSettings(original);
 				PlayerSettings.bundleVersion = originalVersion;
 				BuildChannelIdentity.ApplyDefaultIdentity();

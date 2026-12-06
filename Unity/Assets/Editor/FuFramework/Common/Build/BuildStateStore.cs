@@ -41,6 +41,7 @@ namespace FuFramework.Core.Editor
 				Steps     = new List<BuildStepState>
 				{
 					new() { Name = BuildStepNames.Prepare },
+					new() { Name = BuildStepNames.ChannelSdk },
 					new() { Name = BuildStepNames.Hotfix },
 					new() { Name = BuildStepNames.Resource },
 					new() { Name = BuildStepNames.Player },

@@ -267,7 +267,8 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private string m_cdnSubdir = string.Empty;
 
 		/// <summary>
-		/// 渠道 SDK 压缩包 / AAR 来源清单（里程碑 1 仅记录，不注入）。
+		/// 渠道 SDK 压缩包清单（相对仓库根，绝对路径也支持）。
+		/// 逐个解压到 Assets/Plugins/Android/ChannelSDK/，同名文件后者覆盖前者。
 		/// </summary>
 		[SerializeField] private List<string> m_sdkPackages = new();
 

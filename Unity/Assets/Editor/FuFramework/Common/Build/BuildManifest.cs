@@ -94,6 +94,18 @@ namespace FuFramework.Core.Editor
 		public string[] Defines { get; set; } = Array.Empty<string>();
 
 		/// <summary>
+		/// 本次注入的渠道 SDK 包路径（与哈希同序）。
+		/// </summary>
+		[JsonProperty("sdkPackages")]
+		public string[] SdkPackages { get; set; } = Array.Empty<string>();
+
+		/// <summary>
+		/// 渠道 SDK 包 SHA256（与路径同序）。
+		/// </summary>
+		[JsonProperty("sdkSha256")]
+		public string[] SdkSha256 { get; set; } = Array.Empty<string>();
+
+		/// <summary>
 		/// 环境编号。
 		/// </summary>
 		[JsonProperty("environmentId")]
@@ -200,7 +212,9 @@ namespace FuFramework.Core.Editor
 				ProductName      = ReadArtifact(state, "productName"),
 				IconPath         = ReadArtifact(state, "iconPath"),
 				SigningProfileId = ReadArtifact(state, "signingProfileId"),
-				Defines          = SplitDefines(ReadArtifact(state, "defines")),
+				Defines          = SplitSemicolon(ReadArtifact(state, "defines")),
+				SdkPackages      = SplitSemicolon(ReadArtifact(state, "sdkPackages")),
+				SdkSha256        = SplitHashes(ReadArtifact(state, "sdkHashes")),
 				EnvironmentId   = state.Request.EnvironmentId,
 				AppVersion      = state.Artifacts.TryGetValue("appVersion", out var appVersion) ? appVersion : PlayerSettings.bundleVersion,
 				BuildNumber     = state.Artifacts.TryGetValue("buildNumber", out var buildNumber) ? buildNumber : GetBuildNumber(),
@@ -227,14 +241,33 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 把分号串拆成宏数组。
+		/// 把分号串拆成数组。
 		/// </summary>
 		/// <param name="value">分号串。</param>
-		/// <returns>宏数组；空串返回空数组。</returns>
-		private static string[] SplitDefines(string value)
+		/// <returns>数组；空串返回空数组。</returns>
+		private static string[] SplitSemicolon(string value)
 		{
 			if (string.IsNullOrEmpty(value)) return Array.Empty<string>();
 			return value.Split(';');
+		}
+
+		/// <summary>
+		/// 把 `path=sha256;...` 拆成哈希数组（与路径同序）。
+		/// </summary>
+		/// <param name="value">分号串。</param>
+		/// <returns>哈希数组；空串返回空数组。</returns>
+		private static string[] SplitHashes(string value)
+		{
+			if (string.IsNullOrEmpty(value)) return Array.Empty<string>();
+			var parts  = value.Split(';');
+			var result = new string[parts.Length];
+			for (var i = 0; i < parts.Length; i++)
+			{
+				var index = parts[i].LastIndexOf('=');
+				result[i] = index >= 0 ? parts[i].Substring(index + 1) : parts[i];
+			}
+
+			return result;
 		}
 
 		/// <summary>
