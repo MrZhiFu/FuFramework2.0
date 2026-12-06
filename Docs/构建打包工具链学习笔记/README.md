@@ -6,6 +6,23 @@
 > **定位**：这是一份**通用方案学习文档**，讲"一个多平台、多渠道、多服务器的游戏项目，构建系统应该怎么设计"。
 > 它不描述、不依赖任何具体项目的现状；示例只用于说明概念。
 
+## 本项目落地状态（2026-12-06）
+
+本系列保持“通用方案”视角；下面记录 FuFramework2.0 当前实际落地与本文设计的差异，避免把设计稿当成现状。
+
+| 篇 | 本项目状态 |
+|---|---|
+| 04 构建订单 | 已落地：`BuildRequest`（含 `buildNumber` / `outputKind`）；渠道/环境实际字段见 04 文末 |
+| 05 四种范围 | 已落地：PkgOnly / PkgAndRes / ResOnly / EmptyPkg |
+| 06 变体与环境 | 已落地：变体 `dev` / `release`；环境 `test` / `pre` / `production`；B1 启动配置 |
+| 07 状态机/清单 | 已落地：`BuildRunner` 六步、`state.json`、`manifest.json` |
+| 08 渠道 | 已落地：渠道身份/图标/签名、渠道 SDK 注入/回滚/哈希锁定 |
+| 09 服务器/选服 | 已落地 **B1**：Luban `TbServer` + `EnvironmentConfig` + `ServerSelection`；无网关 |
+| 12 六步落地 | 1-3 完成，4 骨架，5 B1 完成，6 暂缓 |
+
+- Build 工具目录：`Unity/Assets/Editor/FuFramework/Common/Build/`，按 `Catalog/Orders/ProductHelper/Channel/Config/Hotfix/Data` 分类，详见 `Build/README.md`；
+- 服务端暂无可用 Gateway；本系列中的“网关”是通用概念，不是当前实现。B1 选服不依赖网关。
+
 ## 它解决什么问题
 
 一句话：**让"出包"从"手工点按钮"变成"下一张构建订单"**。
