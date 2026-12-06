@@ -52,8 +52,8 @@
 | 构建在 player 前失败，state.json 写 `缺少签名密码环境变量` | 本机未设 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`（User 级设置后需重启 Unity）；密码不落仓库 |
 | 设置 Android 图标后没有生效或残留旧图标 | `BuildChannelIdentity` 用 `PlayerSettings.GetIconSizesForTargetGroup` 取槽位数再 `SetIconsForTargetGroup`；空路径写入全 null 清空。修改后需 `AssetDatabase.SaveAssets` 并重新出包 |
 | 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildCatalog.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
-| 渠道 APK 的 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1，本轮未改；多渠道连续构建会累加 |
-| 订单 `buildNumber > 0` 构建后 `ProjectSettings.asset` 的 versionCode 仍等于订单值（未 +1） | 这是**锁定生效**的预期：player 前写入、player 后恢复；manifest 的 `buildNumber` 记录锁定值。只有订单不给 `buildNumber`（=0）才沿用 `OnPostProcessBuild` 自增 |
+| 菜单直出包后 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1（菜单直出包路径）；订单路径在结束时抵消自增，见下条 |
+| 订单构建后 `ProjectSettings.asset` 的 versionCode 等于订单值或构建前值（未 +1） | 默认锁定策略：`buildNumber > 0` 用锁定值；`buildNumber = 0` 也恢复为构建前值，不再自增，发版/CI 必须显式给号。manifest 的 `buildNumber` 记录实际参与构建的值 |
 | ResOnly 构建后 `StreamingAssets/yoo` 无改动、`channelSdk`/`player` 步骤显示 `skipped` | 预期行为：ResOnly 用 `EBundledCopyOption.None` 不写内置资源，两步标 skipped；manifest 写在 `Bundles/{平台}/DefaultPackage/{版本}` 内，`artifactPath` 指向该目录；manifest 的 `appVersion/buildNumber` 为空属预期（无 player） |
 | PkgOnly 构建后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失 | 预期：PkgOnly 出包后删除 CDN 版本目录、保留 `OutputCache`；要保留资源目录请用 PkgAndRes |
 | PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | 订单路径应显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）；YooAsset `TaskPrepare` 默认会删除整个 package 根目录。若仍消失，查 `BuildProductHelper.Resource.cs` 的条件与 `Bundles/.../OutputCache/buildInfo.log` 的 `Delete package root directory` |

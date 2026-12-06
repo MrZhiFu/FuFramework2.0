@@ -66,7 +66,8 @@ namespace FuFramework.Core.Editor
 		public string Version { get; set; } = string.Empty;
 
 		/// <summary>
-		/// 构建号；大于 0 时锁定本次构建的 versionCode（Android）/ buildNumber（iOS），0 表示沿用构建后自增。
+		/// 构建号；大于 0 时锁定本次构建的 versionCode（Android）/ buildNumber（iOS）。
+		/// 为 0 时不自增，沿用构建前的值（默认锁定策略；发版/CI 应显式给号）。
 		/// </summary>
 		[JsonProperty("buildNumber")]
 		public int BuildNumber { get; set; }

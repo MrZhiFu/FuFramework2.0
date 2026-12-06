@@ -5,7 +5,7 @@
 | 功能 | 路径 |
 |---|---|
 | 平台×模式（Debug/Release）统一出包 | `Unity/Assets/Editor/FuFramework/Common/Build/BuildProductHelper.cs`（核心）、`.Menus.cs`（菜单）、`.Player.cs`（Player 构建）、`.Resource.cs`（资源包）、`.Pending.cs`（跨域重载续跑）、`.Requests.cs`（订单接入的 internal 包装） |
-| 构建订单（BuildRequest）与执行器 | `Build/BuildRequest.cs`、`Build/BuildRunner.cs`（+ `Build/BuildRunner.Scope.cs` 范围逻辑）；支持范围 `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg`（六步中不适用步骤标 `skipped`）、`buildNumber` 可锁定 versionCode；CLI/菜单入口 `Build/BuildEntry.cs`（`FuFramework/Build/构建订单（JSON）…`） |
+| 构建订单（BuildRequest）与执行器 | `Build/BuildRequest.cs`、`Build/BuildRunner.cs`（+ `Build/BuildRunner.Scope.cs` 范围逻辑）；支持范围 `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg`（六步中不适用步骤标 `skipped`）、`buildNumber` 锁定 versionCode（未给号默认不自增，沿用构建前值）；CLI/菜单入口 `Build/BuildEntry.cs`（`FuFramework/Build/构建订单（JSON）…`） |
 | 构建状态与产物清单 | `Build/BuildState.cs`、`Build/BuildStateStore.cs`（`Logs/{buildId}/state.json`）、`Build/BuildManifest.cs`（产物旁 `manifest.json`，新增 `resourcePath/resourceSize/resourceFileCount`；ResOnly 时 `artifactPath` 指向资源目录） |
 | 渠道/环境/服务器数据表 | `Build/BuildCatalog.cs`、`Build/BuildCatalog.Definitions.cs` + `BuildCatalog.asset` |
 | 构建配置源（模式开关/宏/编译器/裁剪/Android 产物形态） | `Build/BuildProfile.cs` + `BuildProfile.asset`；窗口 `Build/BuildSettingsWindow.cs`（菜单 `FuFramework/Build/构建设置…`） |

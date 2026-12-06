@@ -296,9 +296,11 @@ namespace FuFramework.Core.Editor
 					// 抵消 OnPostProcessBuild 自增，保持订单锁定值。
 					ApplyBuildNumber(target, lockedNumber);
 				}
-				else if (buildsPlayer && lockedNumber > 0)
+				else if (buildsPlayer)
 				{
-					// 锁定但构建在 player 前失败：预写入未发生，防御性还原原值。
+					// 默认锁定策略：订单未给 buildNumber 时也抵消 OnPostProcessBuild 自增，
+					// 工程与 APK 都沿用构建前值；发版/CI 必须显式给号。
+					// 构建在 player 前失败时原值未被改写，这里是防御性还原。
 					PlayerSettings.Android.bundleVersionCode = originalAndroidVersionCode;
 					PlayerSettings.iOS.buildNumber           = originalIosBuildNumber;
 				}
