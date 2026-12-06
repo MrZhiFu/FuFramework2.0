@@ -7,7 +7,7 @@ using AOT.Framework.Core.Log;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 渠道身份应用与恢复：包名、应用名、Android 图标、Android 签名。
+	/// 渠道身份应用与恢复：包名、应用名、Android/iOS 图标、Android 签名。
 	/// 身份的应用时机是 player 步骤开始前；构建结束（含失败）恢复到 default 渠道。
 	/// </summary>
 	public static class BuildChannelIdentity
@@ -51,7 +51,8 @@ namespace FuFramework.Core.Editor
 				PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS, applicationId);
 				PlayerSettings.productName = productName;
 
-				ApplyAndroidIcons(channel.IconPath);
+				ApplyChannelIcons(BuildTargetGroup.Android, channel.IconPath);
+				ApplyChannelIcons(BuildTargetGroup.iOS, channel.IconPath);
 
 				if (!ApplySigningProfile(catalog, channel.SigningProfileId, false, out var signingError))
 					FuLogger.LogWarning($"default 渠道签名未应用：{signingError}");
@@ -103,14 +104,15 @@ namespace FuFramework.Core.Editor
 			PlayerSettings.SetApplicationIdentifier(group, applicationId);
 			PlayerSettings.productName = productName;
 
+			if (!ApplyChannelIcons(group, channel.IconPath))
+			{
+				error = $"渠道 {channel.ChannelId} 的图标不存在：{channel.IconPath}";
+				return false;
+			}
+
+			// 签名只对 Android 有意义；iOS 由 Xcode 侧决定。
 			if (group == BuildTargetGroup.Android)
 			{
-				if (!ApplyAndroidIcons(channel.IconPath))
-				{
-					error = $"渠道 {channel.ChannelId} 的图标不存在：{channel.IconPath}";
-					return false;
-				}
-
 				var profileId = !string.IsNullOrEmpty(channel.SigningProfileId)
 					? channel.SigningProfileId
 					: defaultChannel != null ? defaultChannel.SigningProfileId : string.Empty;
@@ -122,13 +124,17 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 应用 Android 图标；路径为空表示清空图标（恢复 default 基线）。
+		/// 应用指定构建分组的图标（Android / iOS）；路径为空表示清空图标（恢复 default 基线）。
+		/// 其他分组不做图标处理。
 		/// </summary>
+		/// <param name="group">构建分组。</param>
 		/// <param name="iconPath">图标资产路径。</param>
 		/// <returns>路径非空但资产不存在时返回 false。</returns>
-		private static bool ApplyAndroidIcons(string iconPath)
+		private static bool ApplyChannelIcons(BuildTargetGroup group, string iconPath)
 		{
-			var sizes = PlayerSettings.GetIconSizesForTargetGroup(BuildTargetGroup.Android);
+			if (group != BuildTargetGroup.Android && group != BuildTargetGroup.iOS) return true;
+
+			var sizes = PlayerSettings.GetIconSizesForTargetGroup(group);
 			var icons = new Texture2D[sizes.Length];
 			if (!string.IsNullOrEmpty(iconPath))
 			{
@@ -140,7 +146,7 @@ namespace FuFramework.Core.Editor
 				}
 			}
 
-			PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Android, icons);
+			PlayerSettings.SetIconsForTargetGroup(group, icons);
 			return true;
 		}
 
