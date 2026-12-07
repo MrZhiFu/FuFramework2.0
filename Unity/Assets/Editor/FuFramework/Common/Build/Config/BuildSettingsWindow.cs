@@ -6,7 +6,7 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 构建设置窗口：可视化编辑 <see cref="BuildProfile"/> 资产（AAB 开关、Debug / Release 两套模式设置）。
-	/// 所有修改经 Undo 记录并立即写盘，下次打包读取同一资产。
+	/// 所有修改经 Undo 记录并立即写盘，下次构建读取同一资产。
 	/// </summary>
 	public sealed class BuildSettingsWindow : EditorWindow
 	{
@@ -76,7 +76,7 @@ namespace FuFramework.Core.Editor
 
 			EditorGUILayout.LabelField("通用构建设置", EditorStyles.boldLabel);
 			EditorGUILayout.PropertyField(m_serializedProfile.FindProperty("m_androidBuildAab"), new GUIContent("Android 产物使用 AAB"));
-			EditorGUILayout.PropertyField(m_serializedProfile.FindProperty("m_buildResourceBundleBeforePlayer"), new GUIContent("打包前重建资源包"));
+			EditorGUILayout.PropertyField(m_serializedProfile.FindProperty("m_buildResourceBundleBeforePlayer"), new GUIContent("构建前重建资源包"));
 
 			EditorGUILayout.Space(10f);
 			DrawModeSettings("Debug 模式设置", m_serializedProfile.FindProperty("m_debug"));

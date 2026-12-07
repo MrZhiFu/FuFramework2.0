@@ -9,9 +9,9 @@ using AOT.Framework.Core.Log;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建产品帮助类（统一打包入口）。
+	/// 构建产品帮助类（统一构建入口）。
 	/// 功能：
-	///     1. 按平台×模式（Debug / Release）执行完整打包管线：平台守卫 → 环境配置校验 → 应用模式设置 → 热更链 → 资源包 → Player。
+	///     1. 按平台×模式（Debug / Release）执行完整构建管线：平台守卫 → 环境配置校验 → 应用模式设置 → 热更链 → 资源包 → Player。
 	///     2. 构建前后保存并恢复脚本宏、IL2CPP 编译配置、裁剪级别与 Development 开关，避免污染工程设置。
 	///     3. 菜单入口见 BuildProductHelper.Menus.cs；小游戏骨架见 BuildProductHelper.MiniGame.cs；
 	///        Player 产物核心见 BuildProductHelper.Player.cs；资源包构建见 BuildProductHelper.Resource.cs。
@@ -67,7 +67,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 构建平台（内部枚举）。WeChat / Douyin 走小游戏骨架，其余走完整打包管线。
+		/// 构建平台（内部枚举）。WeChat / Douyin 走小游戏骨架，其余走完整构建管线。
 		/// </summary>
 		private enum EBuildPlatform
 		{
@@ -160,7 +160,7 @@ namespace FuFramework.Core.Editor
 			// 注：域重载后的续跑走 ExecutePendingBuild，不经过本入口，不会在此被误拦。
 			if (SessionState.GetBool(PENDING_BUILD_KEY, false))
 			{
-				FuLogger.LogWarning("已存在进行中的构建请求，本次触发已忽略，避免重复打包。");
+				FuLogger.LogWarning("已存在进行中的构建请求，本次触发已忽略，避免重复构建。");
 				return;
 			}
 
@@ -227,13 +227,13 @@ namespace FuFramework.Core.Editor
 			// 热更产物必须在资源包之前重建（DLL → 资源包顺序铁律）
 			if (!CompileAndCopyHotfixInternal())
 			{
-				FuLogger.LogError("热更产物准备失败，中止打包。");
+				FuLogger.LogError("热更产物准备失败，中止构建。");
 				return;
 			}
 
 			if (profile.BuildResourceBundleBeforePlayer && !BuildResourceBundle())
 			{
-				FuLogger.LogError("资源包构建失败，中止打包。");
+				FuLogger.LogError("资源包构建失败，中止构建。");
 				return;
 			}
 

@@ -9,7 +9,7 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 单次构建的模式设置（Debug / Release 各一份）。
-	/// 由 <see cref="BuildProfile"/> 持有，构建设置窗口编辑，打包管线构建前后应用与恢复。
+	/// 由 <see cref="BuildProfile"/> 持有，构建设置窗口编辑，构建管线构建前后应用与恢复。
 	/// </summary>
 	[Serializable]
 	public sealed class BuildModeSettings
@@ -86,7 +86,7 @@ namespace FuFramework.Core.Editor
 	}
 
 	/// <summary>
-	/// 构建配置资产：集中保存各平台通用的打包选项与 Debug / Release 两套模式设置。
+	/// 构建配置资产：集中保存各平台通用的构建选项与 Debug / Release 两套模式设置。
 	/// 资产路径固定为 Assets/Editor/FuFramework/Common/Build/Data/BuildProfile.asset，由 <see cref="EnsureProfile"/> 查找或创建。
 	/// </summary>
 	public sealed class BuildProfile : ScriptableObject
@@ -102,7 +102,7 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private bool m_androidBuildAab;
 
 		/// <summary>
-		/// 打包 Player 前是否先重建资源包。
+		/// 构建 Player 前是否先重建资源包。
 		/// </summary>
 		[SerializeField] private bool m_buildResourceBundleBeforePlayer = true;
 
@@ -126,7 +126,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 打包 Player 前是否先重建资源包。
+		/// 构建 Player 前是否先重建资源包。
 		/// </summary>
 		public bool BuildResourceBundleBeforePlayer
 		{

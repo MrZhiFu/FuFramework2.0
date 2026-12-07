@@ -106,7 +106,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 复制AOT补充元数据DLL到Assets/Bundles/AOTCode目录。
 		/// 取源 "AssembliesPostIl2CppStrip/{当前平台}"（IL2CPP裁剪后的AOT程序集池），按 AOTGenericReferences.PatchedAOTAssemblyList
-		/// 清单复制（运行时只加载清单内程序集，见 LaunchProcess.LoadHotfixAndHandoffAsync）；清单内缺失即报错中止，避免打包出缺文件的资源。
+		/// 清单复制（运行时只加载清单内程序集，见 LaunchProcess.LoadHotfixAndHandoffAsync）；清单内缺失即报错中止，避免把缺文件的资源打进包。
 		/// </summary>
 		[MenuItem("FuFramework/Build/Copy AOT Code(复制AOT代码DLL到Assets>Bundles>AOTCode)", false, FuMenuPriority.BUILD_HOTFIX_COPY_AOT_CODE)]
 		public static bool CopyAOTCode()
@@ -128,7 +128,7 @@ namespace FuFramework.Core.Editor
 			var aotCodeDir = new DirectoryInfo(path);
 
 			// 先完整校验清单内源文件都在裁剪池里，任一缺失直接失败，此时尚未创建/清空目标目录，目标保持原样。
-			// 清单与裁剪池脱节（典型：新主包未随热更代码重跑 Generate/All）。宁可中止，不打包缺文件的资源。
+			// 清单与裁剪池脱节（典型：新主包未随热更代码重跑 Generate/All）。宁可中止，不构建缺文件的资源。
 			foreach (var aotDll in AOTGenericReferences.PatchedAOTAssemblyList)
 			{
 				var srcFile = new FileInfo(Path.Combine(aotCodeDir.FullName, aotDll));

@@ -17,7 +17,7 @@ namespace FuFramework.Core.Editor
 	{
 		/// <summary>
 		/// Android Gradle 工程中间产物目录（相对 Unity 工程根）：构建前清理其 build/outputs/apk，
-		/// 避免增量打包复用旧 APK；实际目录形如 Library/Bee/Android/Prj/IL2CPP/Gradle/。
+		/// 避免增量构建复用旧 APK；实际目录形如 Library/Bee/Android/Prj/IL2CPP/Gradle/。
 		/// </summary>
 		private const string ANDROID_GRADLE_PRJ_ROOT = "Library/Bee/Android/Prj";
 
@@ -144,7 +144,7 @@ namespace FuFramework.Core.Editor
 				if (EditorUserBuildSettings.allowDebugging) buildOptions |= BuildOptions.AllowDebugging;
 			}
 
-			// Android 增量打包会复用旧的中间 APK：资源集合变化时旧产物留下大量未引用死区，构建前清理强制重打包。
+			// Android 增量构建会复用旧的中间 APK：资源集合变化时旧产物留下大量未引用死区，构建前清理强制重构建。
 			if (target == BuildTarget.Android) CleanAndroidPackagingOutputs();
 
 			var buildReport = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, buildPath, target, buildOptions);
@@ -156,7 +156,7 @@ namespace FuFramework.Core.Editor
 			}
 
 			// 删除 BackUpThisFolder_ButDontShipItWithYourGame 备份文件夹。
-			// 该文件夹是 IL2CPP 中间生成结果（C# 翻译的 cpp 及编译出的 dll），存在只为下次打包提速
+			// 该文件夹是 IL2CPP 中间生成结果（C# 翻译的 cpp 及编译出的 dll），存在只为下次构建提速
 			RemoveIl2CppBackupFolder(outputPath);
 
 			// 复制 Steam AppId.txt 配置到构建目录（仅 Standalone 桌面平台）
@@ -174,7 +174,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 删除 Android Gradle 打包的中间 APK，避免增量打包在资源集合变化时复用旧产物、
+		/// 删除 Android Gradle 构建的中间 APK，避免增量构建在资源集合变化时复用旧产物、
 		/// 留下大量未被引用的死区（表现为 APK 体积异常膨胀）。
 		/// </summary>
 		private static void CleanAndroidPackagingOutputs()
@@ -231,7 +231,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// Android 构建的输入处理预检：Both(2) 会触发 Unity 模态警告框阻塞打包，提前报错中止。
+		/// Android 构建的输入处理预检：Both(2) 会触发 Unity 模态警告框阻塞构建，提前报错中止。
 		/// 正常情况下 ProjectSettingEditor 已在编辑器启动时强制为 Input Manager (Old)(0)。
 		/// </summary>
 		/// <returns>是否通过</returns>
@@ -243,7 +243,7 @@ namespace FuFramework.Core.Editor
 			var property = new SerializedObject(projectSettings[0]).FindProperty("activeInputHandler");
 			if (property == null || property.intValue != 2) return true;
 
-			FuLogger.LogError("Active Input Handling 为 Both，Android 构建会弹模态警告框阻塞打包。请改为 Input Manager (Old)（编辑器重启时 ProjectSettingEditor 会自动修正）。");
+			FuLogger.LogError("Active Input Handling 为 Both，Android 构建会弹模态警告框阻塞构建。请改为 Input Manager (Old)（编辑器重启时 ProjectSettingEditor 会自动修正）。");
 			return false;
 		}
 
