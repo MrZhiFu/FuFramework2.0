@@ -60,6 +60,11 @@ namespace FuFramework.Core.Editor
 		private const string PENDING_BUILD_ID_KEY = "FuFramework.Build.Pending.BuildId";
 
 		/// <summary>
+		/// 当前待续跑构建的编号；旧菜单路径或没有待续跑构建时为空串，供构建窗口显示。
+		/// </summary>
+		internal static string CurrentPendingBuildId => SessionState.GetString(PENDING_BUILD_ID_KEY, string.Empty);
+
+		/// <summary>
 		/// EditorPrefs 键后缀：是否存在待续跑构建请求标记（跨编辑器重启保留，用于判断上次是否在待构建期间关闭）。
 		/// </summary>
 		private const string PENDING_PREFS_FLAG_SUFFIX = "Flag";

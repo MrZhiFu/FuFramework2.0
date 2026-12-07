@@ -71,6 +71,7 @@
 | EmptyPkg CDN 请求 404 | 资源必须扁平放到 `CDN/{platform}/v{major.minor}/`；`RemoteUpdateConfig.ResDownloadUrl` 以 `/` 结尾，`{0}` 被替换成 `v1.0` |
 | AOT 里 Newtonsoft 反序列化的 DTO 真机全默认值（如 `ResDownloadUrl == null`，随后 `string.Format` 抛 `Parameter name: format`） | IL2CPP 裁剪把只有反射调用点的属性 setter 删了（类级 `[UnityEngine.Scripting.Preserve]` 实测保不住成员）。必须在 `Unity/Assets/link.xml` 给该类型 `preserve="all"`；验收：解包 APK 在 `global-metadata.dat` 里能搜到 `set_Xxx` |
 | 菜单构建中途编辑器被杀掉后，脚本宏 / IL2CPP / Development 永久停留在构建时的值 | 续跑路径不能在构建前清 EditorPrefs 原设置备份：只清 SessionState，构建结束 `finally` 恢复设置后再清 prefs（与订单路径一致）。否则下次启动没有备份可恢复 |
+| 停靠或拉窄的 EditorWindow 里字段标签、长摘要被截断 | 固定 `labelWidth` + `LabelField` 不会自动收缩/换行；按 `EditorGUIUtility.currentViewWidth` 计算标签列宽，长值用 `EditorStyles.wordWrappedLabel`，底部按钮用带 `ExpandHeight(true)` 的 ScrollView 与内容区分开 |
 | 构建产物目录跑到错误位置（尤其工程路径含 `Assets` 子串时） | 不要用 `Application.dataPath.Replace("Assets", string.Empty)` 求工程根目录，它会删掉路径中所有 `Assets` 子串；用 `Directory.GetParent(Application.dataPath)` 或已有 `BuildStateStore.ProjectRoot` |
 | `git add` / `git commit` 报 `Unable to create '.git/index.lock': File exists` | 先确认没有 git 进程（`Get-Process git`）；本仓库出现过隔夜残留锁，确认无进程后可删除 `.git/index.lock` 再重试，不要在有进程时强删 |
 

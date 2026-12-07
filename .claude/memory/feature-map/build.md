@@ -1,4 +1,4 @@
-# 功能地图 · 打包与热更产物
+# 功能地图 · 构建与热更产物
 
 只做「功能 → 路径」索引；机制与排障见 `Docs/打包与代码裁剪学习笔记/`。
 
@@ -7,6 +7,7 @@
 | 功能 | 路径 |
 |---|---|
 | 平台×模式（Debug/Release）统一出包 | `Unity/Assets/Editor/FuFramework/Common/Build/ProductHelper/BuildProductHelper.cs`（核心）、`.Menus.cs`（菜单）、`.Player.cs`（Player 构建）、`.Resource.cs`（资源包）、`.Pending.cs`（跨域重载续跑）、`.Requests.cs`（订单接入的 internal 包装） |
+| 单窗口构建入口（Phase 1） | `Build/Window/BuildWindow.cs`、`BuildWindow.Settings.cs`、`BuildWindow.Persist.cs`（菜单 `FuFramework/Build/构建…`；拼 `BuildRequest` 调 `BuildRunner`，旧菜单保留） |
 | 构建订单（BuildRequest）与执行器 | `Build/Orders/BuildRequest.cs`、`Build/Orders/BuildRunner.cs`（+ `Build/Orders/BuildRunner.Scope.cs` 范围逻辑）；支持范围 `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg`（六步中不适用步骤标 `skipped`）、`buildNumber` 锁定 versionCode（未给号默认不自增，沿用构建前值）、`outputKind` 指定 Apk/Aab（为空时 Android 跟随 `BuildProfile.AndroidBuildAab`，其余平台用默认）；CLI/菜单入口 `Build/Orders/BuildEntry.cs`（`FuFramework/Build/构建订单（JSON）…`）；batchmode：`-executeMethod …BuildFromCommandLine -buildRequest <json>`，域重载由 Pending 续跑并写退出码（**不能带 -quit**） |
 | 构建状态与产物清单 | `Build/Orders/BuildState.cs`、`Build/Orders/BuildStateStore.cs`（`Logs/{buildId}/state.json`）、`Build/Orders/BuildManifest.cs`（产物旁 `manifest.json`，新增 `resourcePath/resourceSize/resourceFileCount`；ResOnly 时 `artifactPath` 指向资源目录） |
 | 渠道/环境数据表（服务器列表已移至 Luban `TbServer`） | `Build/Catalog/BuildCatalog.cs`、`Build/Catalog/BuildCatalog.Definitions.cs` + `Build/Data/BuildCatalog.asset` |

@@ -10,10 +10,11 @@ Editor/
 ├── Unity.Editor.asmdef             # 程序集定义（引用 YooAsset.Editor / HybridCLR.Editor / HybridCLRData / YooAsset / AOT / UniTask，仅 Editor）
 └── FuFramework/                    # 框架编辑器工具
     ├── Common/
-    │   ├── Build/                  # 打包工具统一目录（详细说明见 Build/README.md）
+    │   ├── Build/                  # 构建工具统一目录（详细说明见 Build/README.md）
     │   │   ├── Catalog/            # 构建数据（平台/渠道/环境/签名）与编辑窗口
     │   │   ├── Orders/             # 构建订单、Runner、状态、产物清单、CLI/菜单入口
     │   │   ├── ProductHelper/      # 菜单出包管线（Player/Resource/Menus/MiniGame/Pending/Requests/Symbols）
+    │   │   ├── Window/             # 单窗口构建入口（BuildWindow 参数、摘要、持久化）
     │   │   ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
     │   │   ├── Config/             # BuildProfile、构建设置窗口、启动环境配置烘焙
     │   │   ├── Hotfix/             # 热更 DLL 与 AOT 元数据复制

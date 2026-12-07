@@ -1,14 +1,14 @@
-# FuFramework 构建打包工具（Common/Build）
+# FuFramework 构建工具（Common/Build）
 
 ## 1. 简介
 
 一句话：**把「选平台 / 渠道 / 环境 → 编译热更 → 打资源包 → 出 APK」串成一条可重复的链路。**
 
-本目录是 Unity **编辑器专用**（`Unity.Editor` 程序集）的打包工具，不参与运行时。日常出包、CI 出包、渠道包、EmptyPkg 空包都由这里驱动。
+本目录是 Unity **编辑器专用**（`Unity.Editor` 程序集）的构建工具，不参与运行时。日常出包、CI 出包、渠道包、EmptyPkg 空包都由这里驱动。
 
 ## 2. 特性
 
-- **两种入口**：菜单一键出包（日常）与 JSON 构建订单（CI / 自动化）。
+- **三种入口**：单窗口构建（日常新入口）、平台菜单一键出包（保留兼容）、JSON 构建订单（CI / 自动化）。
 - **平台 × 模式**：Android / iOS / Windows / WebGL；Debug / Release 两套构建设置。
 - **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
@@ -28,7 +28,7 @@ BuildRunner 六步
         └─ 产物 + Logs/{buildId}/state.json + manifest.json
 ```
 
-菜单出包走的是同一条 Player 管线，只是入口不同。
+单窗口、旧平台菜单与 JSON 订单都汇入同一条 Player 管线，只是入口不同。
 
 ## 4. 两个核心概念
 
@@ -78,6 +78,8 @@ BuildRunner 六步
 2. `FuFramework/Build/<平台>/{Debug,Release}` 出包（完整链已包含热更编译/复制与资源包，见 6.4）；
 3. 菜单路径会自动映射环境：**Debug → test，Release → production**。
 
+> **单窗口入口（Phase 1）**：`FuFramework/Build/构建…` 打开窗口，选好平台 / 变体 / 环境 / 渠道 / 范围 / 产物后点「开始构建」；窗口把选择拼成 `BuildRequest` 交给 `BuildRunner`，产物、`state.json`、`manifest.json` 与订单路径一致。旧的平台菜单暂保留，验证稳定后再收敛入口。
+
 > 菜单点击后“秒返回”是正常的：先改宏触发域重载，构建在重载后自动续跑。
 
 ### 5.2 CI / 自动化（构建订单）
@@ -114,15 +116,16 @@ Unity.exe -batchmode \
 
 ## 6. 菜单与产物对照
 
-本节把 `FuFramework/Build` 下全部 **24 个菜单项**、Debug/Release 完整链、订单六步与落盘位置放在一起。路径中的 `{...}` 为占位。
+本节把 `FuFramework/Build` 下全部 **25 个菜单项**、Debug/Release 完整链、订单六步与落盘位置放在一起。路径中的 `{...}` 为占位。
 
-### 6.1 配置与订单入口（3 项）
+### 6.1 配置与订单入口（4 项）
 
 | 菜单 | 入口方法 | 实际逻辑 | 产物 / 副作用 |
 |---|---|---|---|
 | `FuFramework/Build/构建设置…` | `BuildSettingsWindow.Open` | 打开窗口，编辑 Debug / Release 两套设置 | 只改 `Build/Data/BuildProfile.asset` |
 | `FuFramework/Build/渠道与签名…` | `BuildCatalogWindow.Open` | 打开窗口，编辑平台 / 渠道 / 签名 / 环境 | 只改 `Build/Data/BuildCatalog.asset` |
 | `FuFramework/Build/构建订单（JSON）…` | `BuildEntry.OpenRequestFile` → `BuildRunner.Run` | 选择 JSON → 校验 → 六步管线 | Player + 资源目录 + `manifest.json` + `Logs/{buildId}/state.json`，见 6.5 |
+| `FuFramework/Build/构建…` | `BuildWindow.Open` | 单窗口选择平台 / 变体 / 环境 / 渠道 / 范围 / 产物等，拼成 `BuildRequest` 后调 `BuildRunner.Run` | 与订单路径相同的产物、`state.json`、`manifest.json`；旧平台菜单保留 |
 
 ### 6.2 热更菜单（3 项）
 
@@ -203,7 +206,8 @@ Unity.exe -batchmode \
 
 - 6 个平台资源包入口中，**WebGL / 微信 / 抖音三个是完全相同的调用**（同一 `BuildTarget.WebGL`）。
 - 微信 / 抖音的 Debug/Release 仍是骨架：不产出 WebGL Player，也不执行转换。
-- 菜单路径没有 Play 模式守卫；在 Play 中点出包会触发宏变更 / 域重载，属于已知缺口。
+- 单窗口构建（Phase 1）已加入，旧平台菜单暂保留；窗口与订单路径都走 `BuildRunner`，产物与状态一致。
+- 旧菜单路径没有 Play 模式守卫；在 Play 中点出包会触发宏变更 / 域重载，属于已知缺口；单窗口已禁用 Play / 编译 / 导入期间的构建按钮。
 - APK / AAB 的 `manifest.json` 写在时间戳文件的父目录（`.../{版本}/`），同包名同版本多次构建会覆盖；目录 / EXE 产物写在各自时间戳目录内。
 - `FuMenuPriority.Build.cs` 的 ASMDEF 段（400+）常量当前没有菜单使用。
 
@@ -214,6 +218,7 @@ Build/
 ├── Catalog/            # 构建数据与编辑窗口（BuildCatalog*、BuildCatalogWindow）
 ├── Orders/             # 构建订单、Runner、状态、产物清单、入口（BuildRequest/BuildRunner*/BuildState*/BuildManifest/BuildEntry）
 ├── ProductHelper/      # 菜单出包管线（BuildProductHelper 及其 Player/Resource/Menus/... 分部）
+├── Window/             # 单窗口构建入口（BuildWindow 参数、摘要、持久化）
 ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
 ├── Config/             # BuildProfile、构建设置窗口、环境配置烘焙
 ├── Hotfix/             # 热更 DLL / AOT 元数据复制

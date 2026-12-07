@@ -11,6 +11,16 @@ namespace FuFramework.Core.Editor
 		#region 构建
 
 		/// <summary>
+		/// 单窗口构建段基准值（排在构建设置段之前）。
+		/// </summary>
+		private const int BUILD_WINDOW_BASE = 180;
+
+		/// <summary>
+		/// 打开单窗口构建入口。
+		/// </summary>
+		public const int BUILD_WINDOW = BUILD_WINDOW_BASE + 0;
+
+		/// <summary>
 		/// 构建设置窗口段基准值。
 		/// </summary>
 		private const int BUILD_SETTINGS_BASE = 200;
