@@ -312,8 +312,9 @@ namespace FuFramework.Core.Editor
 				return;
 			}
 
-			// 旧菜单路径：先清请求再执行，避免失败时重复触发。
-			ClearPendingBuild();
+			// 旧菜单路径：先清 SessionState 避免失败时重复触发；EditorPrefs 的原设置备份必须保留到构建结束，
+			// 构建中编辑器被杀掉时，下次启动仍能按 EditorPrefs 恢复原设置（与构建订单路径一致）。
+			ClearPendingSessionState();
 			try
 			{
 				if (EditorApplication.isPlaying)
@@ -327,6 +328,7 @@ namespace FuFramework.Core.Editor
 			finally
 			{
 				RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
+				ClearPendingPrefs();
 			}
 		}
 	}

@@ -23,7 +23,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 构建导出根目录
 		/// </summary>
-		private static string BuildRootPath => $"{GetProjectPath()}/Builds";
+		private static string BuildRootPath => Path.Combine(BuildStateStore.ProjectRoot, "Builds");
 
 		/// <summary>
 		/// 构建时间
@@ -337,12 +337,6 @@ namespace FuFramework.Core.Editor
 					return EPlayerOutput.Directory;
 			}
 		}
-
-		/// <summary>
-		/// 获取工程路径
-		/// </summary>
-		/// <returns>工程根目录（含结尾分隔符）</returns>
-		private static string GetProjectPath() => Application.dataPath.Replace("Assets", string.Empty);
 
 		/// <summary>
 		/// 更新构建时间
