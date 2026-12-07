@@ -12,7 +12,8 @@
 | 渠道/环境数据表（服务器列表已移至 Luban `TbServer`） | `Build/Catalog/BuildCatalog.cs`、`Build/Catalog/BuildCatalog.Definitions.cs` + `Build/Data/BuildCatalog.asset` |
 | 构建配置源（模式开关/宏/编译器/裁剪/Android 产物形态） | `Build/Config/BuildProfile.cs` + `Build/Data/BuildProfile.asset`；窗口 `Build/Config/BuildSettingsWindow.cs`（菜单 `FuFramework/Build/构建设置…`） |
 | 小游戏骨架（依赖检查 + 转换待接入） | `Build/ProductHelper/BuildProductHelper.MiniGame.cs` |
-| 一键热更链（编译热更DLL→复制产物→重建资源包→Player） | `BuildProductHelper.CompileAndCopyHotfix` / `BuildProductHelper.BuildPlatform` |
+| 一键热更产物（编译热更DLL→复制 Hotfix/AOT，不出包） | `BuildProductHelper.CompileAndCopyHotfix` |
+| 平台完整出包（热更→资源包→Player） | `BuildProductHelper.BuildPlatform` |
 | 资源包重建（YooAsset ScriptableBuildPipeline） | 菜单路径 `BuildProductHelper.BuildResourceBundle`（`FuFramework/Build/<平台>/构建资源包`，沿用窗口持久化设置）；Runner 路径显式传 `EBundledCopyOption`（PkgOnly/PkgAndRes=ClearAndCopyAll、ResOnly=None），并同时显式 `ClearBuildCacheFiles=false`（保留历史版本目录与 `OutputCache`），PkgOnly 构建后删除 CDN 版本目录（保留 OutputCache）；EmptyPkg=ClearAndCopyByTags + BundledCopyParams="__EMPTY_PKG__"（哨兵 tag，任何收集组不得使用），保留 CDN 目录并写 resourcePath |
 | EmptyPkg 空包（内置无 bundle，强制 HostPlay） | `Build/Orders/BuildRunner.Scope.cs`（CopyByTags+哨兵 tag）、`Build/ProductHelper/BuildProductHelper.Resource.cs`（BundledCopyParams 重载）、`Assets/Scripts/AOT/GameSetting.cs`（BUILD_SCOPE_EMPTY_PKG → HostPlay）、`Tools/HttpCDN/stage-empty-pkg.ps1`（`-NoUpdateTips` 供自动化）；验收 `.claude/fu-empty-pkg-accept.sh`（取最新产物 → stage → 装包/清数据/启动 → 断言 Hotfix 加载）；AOT 远端配置 DTO 由 `Assets/link.xml` 对 `AOT.Launch.UpdateConfig.RemoteUpdateConfig` 做 `preserve="all"`（IL2CPP 裁剪会删反射 setter） |
 | 运行时环境配置（CDN/当前分类/策略） | AOT `EnvironmentConfig.cs`；构建期 `Build/Config/BuildEnvironmentConfigWriter.cs` 生成 `Resources/EnvironmentConfig/EnvironmentConfig.asset`（player 后删除，gitignore）；编辑器无烘焙时分类取 `GameSetting.EDITOR_CATEGORY_PREF_KEY` |
