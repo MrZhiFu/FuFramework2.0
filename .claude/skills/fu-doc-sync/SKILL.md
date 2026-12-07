@@ -21,7 +21,7 @@ description: 提交前同步项目知识：功能结构变了更 feature-map、�
 
 ## 2. traps（踩了新坑才动）
 
-先过 `memory/traps-authoring.md` 的**准入三问**：
+先过 `.claude/memory/traps-authoring.md` 的**准入三问**：
 
 1. 可迁移性——换个业务/会话还成立吗？
 2. 名称硬否决——含业务组件名/字段名吗？（API 名可留，业务名必剥）
@@ -30,7 +30,7 @@ description: 提交前同步项目知识：功能结构变了更 feature-map、�
 通过 → 写进对应 `traps-<域>.md`，用「违反：…；必须：…」句式。
 不通过 → **不写**。
 
-同时更新 `memory/MEMORY.md` 的索引行。
+同时更新 `.claude/memory/MEMORY.md` 的索引行。
 
 ## 3. rules（规则与现实不符才动）
 
@@ -71,4 +71,4 @@ description: 提交前同步项目知识：功能结构变了更 feature-map、�
 - [ ] 规则里有失效事实吗 → 改了吗
 - [ ] 改动所属模块的 README 还与现实一致吗（行为/API/路径/文件构成逐节对照）
 - [ ] rules 与 README 双源受影响时两边都改了吗
-- [ ] `MEMORY.md` 索引与实际文件一致吗
+- [ ] `.claude/memory/MEMORY.md` 索引与实际文件一致吗

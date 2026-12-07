@@ -13,7 +13,7 @@ description: 性能问题排查与瓶颈定位：掉帧/卡顿/发热/GPU 负载
 
 ## Edit 层（编辑器内，成本最低）
 
-取数方式见 `rules/tooling/runtime-profiling.md` 四层取数，要点：
+取数方式见 `rules/tooling/runtime-profiling.md` 的四层取数（本技能的三层是数据源编排，不是取数方法），要点：
 
 - **CPU 纳秒级**：`Stopwatch` 多轮取最小值 + 扣空循环基线；结果写文件不读控制台（`read_console` 消费式）。
 - **GC 差值**：`GC.GetTotalMemory(false)` 差值——<1KB 被噪声淹没，几十 KB 以上才可信；分配次数用 `GC.CollectionCount(0)` 差值；测前强制 `GC.Collect()` 两段式。
@@ -49,7 +49,7 @@ description: 性能问题排查与瓶颈定位：掉帧/卡顿/发热/GPU 负载
 3. **一次只改一个变量**——A/B 对比时除被测项外一切保持原样。
 4. **没有测量数据的优化不是优化，是猜测**——任何"我觉得慢"都必须先有数据。
 
-## 报告格式（结构化，落 `.claude/docs/audit/perf/` 或任务简报）
+## 报告格式（结构化，落 `Docs/audit/perf/` 或任务简报）
 
 ```
 ## 问题

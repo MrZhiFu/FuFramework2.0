@@ -26,7 +26,7 @@ bash .claude/fu-unity-compile.sh
 
 ## 第 0 步：判断要不要重跑 `HybridCLR/Generate/All`
 
-**这是唯一会跑 20–40 分钟的一步，先判断再决定。**
+**这是最耗时的步骤之一（约 20–40 分钟），先判断再决定。**
 
 | 这次改了什么 | 要不要重跑 |
 |---|---|
@@ -38,7 +38,7 @@ bash .claude/fu-unity-compile.sh
 
 判断依据：看已生成的 `Unity/Assets/HybridCLRData/Generated/link.xml`——目标是"AOT 类型有没有被 `preserve` 覆盖"。已有类型的新成员天然被 `preserve="all"` 覆盖。
 
-> ⚠️ `Generate/All` 必须**后台跑 + 轮询产物**，不能在 CLI 里等响应：它超时断连会让 bridge 主线程死锁，编辑器必须强杀。
+> ⚠️ `Generate/All` 必须**后台跑 + 轮询产物**，不能在 CLI 里等响应：它超时断连会让 bridge 主线程死锁；此时只能强杀编辑器，随后重启并清理残留。
 
 ## 第 1–3 步：顺序不能反
 
@@ -133,7 +133,7 @@ bash .claude/fu-device-probe.sh check
 
 1. **顺序**：DLL → 资源包 → APK，每步用 MD5/时间戳核过再进下一步
 2. **长任务不等待**：`Generate/All`、打包一律后台 + 轮询产物，不要等 CLI 响应
-3. **不强杀编辑器**：会留下 bridge 孤儿 socket 等残留
+3. **不随意强杀编辑器**：强杀会留下 bridge 孤儿 socket 等残留；仅在 `Generate/All` 已死锁、CLI 全部超时且无法恢复时强杀，随后重启编辑器并清理残留
 4. **验证落到设备**：设备端 `6500` 监听 + `device-probe check` + logcat，三者都看
 
 ## 环境状态提醒

@@ -12,8 +12,8 @@ description: 把评审或排查中发现的工程规律沉淀成知识：判断�
 | 特征 | 去向 |
 |---|---|
 | 稳定的工程约定，AI 每次都该遵守 | `rules/` |
-| 带反例的易错点，需要"现象 → 查什么" | `memory/traps-*.md` |
-| 功能/文件位置 | `memory/feature-map/` |
+| 带反例的易错点，需要"现象 → 查什么" | `.claude/memory/traps-*.md` |
+| 功能/文件位置 | `.claude/memory/feature-map/` |
 | 用户对协作方式的偏好 | 用户记忆（不进仓库） |
 
 **判断标准**：换个业务还成立、且是"必须怎么做" → rules；换个业务还成立、但是"曾经怎么错、症状是什么" → traps。
@@ -45,7 +45,7 @@ description: 把评审或排查中发现的工程规律沉淀成知识：判断�
 
 ## 第五步：登记
 
-- traps → 更新 `MEMORY.md` 索引行
+- traps → 更新 `.claude/memory/MEMORY.md` 索引行
 - rules → 检查 frontmatter `paths:` 是否覆盖新内容所在目录（内容在 A 目录、paths 只含 B 目录 → 规则永远不加载）
 - 演化方向单向：成熟的 traps 规律应被提取进 rules，提取后从 traps 删除
 

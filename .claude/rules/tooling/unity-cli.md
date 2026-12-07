@@ -39,7 +39,7 @@ Tools/UnityCli/unity-cli.exe tool schema <tool>                             # �
 bash .claude/fu-unity-compile.sh
 ```
 
-内部：ping → `clear_console` → `refresh_assets` → 轮询 `get_compilation_state`（看 `isCompiling`/`errorCount`）→ 有错则 `read_console` 列出。exit 0 通过 / 1 有错 / 2 未连接。
+内部：ping → `clear_console` → `refresh_assets` → 轮询 `get_compilation_state`（看 `isCompiling`/`errorCount`）→ 有错则 `read_console` 列出。exit 0 通过 / 1 有错 / 2 未连接 / 3 超时未完成 / 4 状态读不到 / 5 未检测到域重载。
 
 ## 常用命令
 

@@ -34,7 +34,7 @@ disable-model-invocation: true
 
 ### 3. 对抗验证（验证者）
 
-派 agent-feature-reviewer（只读）**独立复核**每条 finding：
+派一个只读子代理（推荐 `agent-quality-checker`，或 `Explore` / 通用只读子代理；不要用 `agent-feature-reviewer`——它只判断功能规格是否满足）**独立复核**每条 finding：
 
 - 验证者**不拿狩猎者的探索过程**，只拿 findings 清单——独立重走链路验证
 - 每条 finding 给三态之一：
@@ -55,7 +55,7 @@ disable-model-invocation: true
 
 ### 6. 目标中立报告
 
-报告**不定优先级、不写修复方案**——修复是后续任务的事，审计只陈述事实。存 `.claude/docs/audit/<域>/REPORT.md`：
+报告**不定优先级、不写修复方案**——修复是后续任务的事，审计只陈述事实。存 `Docs/audit/<域>/REPORT.md`：
 
 ```
 ## 域画像
@@ -73,7 +73,7 @@ disable-model-invocation: true
 
 ## 硬性约束
 
-- 三方全部**只读**（agent-quality-checker / agent-feature-reviewer 天然无 Edit/Write）
+- 三方全部**只读**（agent-quality-checker / Explore / 通用只读子代理均无 Edit/Write）
 - 审计过程**不改任何代码**；发现的 Critical 由用户裁决是否开修复任务
 - 每条 confirmed 必须有**可复验的证据**（命令或 file:line），不接受转述
 - 全程禁 Play/禁改场景状态——纯静态审计

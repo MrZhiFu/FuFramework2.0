@@ -9,9 +9,9 @@ description: FairyGUI 界面与插件的编辑操作流：改组件 → 发布 �
 
 ## 1. 动手前
 
-- **查 API 签名**：`Tools/FairyGUI-Editor-master/plugin/LuaAPI/<类型>.lua`（813 个类型）；全量 TS 版在同目录 `../TsAPI/editor.d.ts`。
+- **查 API 签名**：`Tools/FairyGUI-Editor-master/plugin/LuaAPI/<类型>.lua`（类型清单以该目录实况为准）；全量 TS 版在同目录 `../TsAPI/editor.d.ts`。
   编辑器本体是 IL2CPP 打包，没有托管 DLL 可查；网络文档常受限。
-- 读 `rules/ui/fgui-workflow.md` 与 `memory/traps-ui.md`，确认不踩已知坑。
+- 读 `rules/ui/fgui-workflow.md` 与 `.claude/memory/traps-ui.md`，确认不踩已知坑。
 
 ## 2. 改界面包
 
@@ -20,7 +20,7 @@ description: FairyGUI 界面与插件的编辑操作流：改组件 → 发布 �
 | 改已有组件/控件 | 发布即生效 |
 | **新增组件 XML** | 编辑器**不会自动导入**——必须重开工程确认资源库出现该组件，否则发布产物缺资源（表现为列表取默认项时空引用，不返回 null） |
 | 改绑定的 L10n key | 写在组件 customData 的 `L10n:` 段 |
-| 需要事件接线 | 落在**手写层**（Gen 层只生成首次骨架）；事件白名单在 `GenCommon.lua` 的 `COMP_EVENT_CONFIG` |
+| 需要事件接线 | 落在**手写层**（Gen 层只生成首次骨架）；事件白名单在 `FairyGUIProject/plugins/CSharpCodeGen/Src/GenCommon.lua` 的 `COMP_EVENT_CONFIG` |
 | 纯展示组件（如图片） | 不在白名单内，不生成事件 |
 
 ## 3. 发布（命令行，全自动）

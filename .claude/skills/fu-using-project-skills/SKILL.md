@@ -56,9 +56,11 @@ CLAUDE.md 或 rules 说"不要做 X"而技能说"总是做 X"时，听用户的�
 | 需要驱动 Unity Editor | `fu-unity-cli-usage` |
 | 真机（Android）上跑 C# 探针 | `fu-device-probe` |
 | 改完热更代码要出包到设备验证 | `fu-device-build` |
+| 性能排查（掉帧/卡顿/发热/GPU/draw call） | `fu-perf-analyzer` |
 | 配置表（Luban） | `fu-config-edit` |
 | 提交前同步文档与知识 | `fu-doc-sync` |
 | 代码评审自查 | `fu-code-review` |
+| 域级存量代码审计（接手前摸底） | `fu-domain-audit` |
 | 把发现的规律沉淀成规则/踩坑 | `fu-rules-from-review` |
 
 边界模糊时**宁可走重一档**。

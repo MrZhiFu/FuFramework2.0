@@ -1,7 +1,7 @@
 ---
 name: fu-unity-cli-usage
 description: 通过 unity-cli 驱动 Unity Editor 的工作流：连接检查、编译验证、Play/Stop、运行时插桩实测与还原。需要操作 Unity 编辑器、跑编译验证、或在 Play 模式里取证时使用。约束与陷阱清单见 rules/tooling/unity-cli.md。
-allowed-tools: Bash(unity-cli:*), Bash(bash:*), Read, Grep, Glob
+allowed-tools: Bash(Tools/UnityCli/unity-cli.exe:*), Bash(bash:*), Read, Grep, Glob
 ---
 
 # unity-cli 工作流
@@ -22,7 +22,7 @@ Tools/UnityCli/unity-cli.exe system ping        # 期望 "pong"
 bash .claude/fu-unity-compile.sh
 ```
 
-退出码：`0` 通过 / `1` 有编译错误 / `2` 编辑器未连接 / `3` 编译未在时限内完成 / `4` 状态读不到。
+退出码：`0` 通过 / `1` 有编译错误 / `2` 编辑器未连接 / `3` 编译未在时限内完成 / `4` 状态读不到 / `5` 编译完成但未检测到域重载（改动未生效，不能当作通过）。
 
 不要自己拼 unity-cli 命令做编译验证——脚本已包含停 Play、清控制台、刷新、轮询、读错误。
 
@@ -43,7 +43,7 @@ Tools/UnityCli/unity-cli.exe tool call eval_csharp --json '{"code":"UnityEngine.
 # → {"value":"2022.3.33f1c1","state":"completed"}
 ```
 
-参数是**表达式**（可含 LINQ、项目类型、运行时对象）。这是查运行时状态最快的路径。
+参数是**表达式**（可含项目类型与运行时对象）。这是查运行时状态最快的路径，但仅限临时探针；表达式不得复制进项目代码（尤其禁止 LINQ）。
 
 现成工具答不了再写探针。常用工具：
 

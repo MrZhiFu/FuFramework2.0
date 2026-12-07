@@ -22,7 +22,7 @@ description: >
 
 ### 普通表：4 行表头（数据行首列留空，从第 2 列起）
 
-以 `U-UIConfig-c-UI配置表.xlsx` 为准：
+以 `Config/Excels/Tables/U-UIConfig-c-UI配置表.xlsx` 为准：
 
 | 行 | A 列 | B 列起 |
 |---|---|---|
@@ -34,7 +34,7 @@ description: >
 
 ### 本地化表：4 行表头 + 固定列
 
-以 `L-Localization-c-通用.xlsx` 为准。**必须有 `is_code` 列**（缺失时生成直接报错终止）：
+以 `Config/Excels/Local/L-Localization-c-通用.xlsx` 为准。**必须有 `is_code` 列**（缺失时生成直接报错终止）：
 
 | 行 | 内容 |
 |---|---|
@@ -47,7 +47,7 @@ description: >
 - `is_code=True` → 导出到 `L10nKey` 常量类；`False` → 仅进数据供表间引用
 - AOT 前置表（启动期文案）：`L-LocalizationAOT-aot-热更前.xlsx`，`is_code` 恒为 `True`
 
-### 键值紧凑表（如 `G-GlobalDefine-全局常量定义表.xlsx`）
+### 键值紧凑表（如 `Config/Excels/Tables/G-GlobalDefine-全局常量定义表.xlsx`）
 
 表内自带列定义：第 1 行首两列为 `##column#var`、`##type` 标记；第 2 行中文说明；第 3 行起数据**含首列**。新增条目照抄现有行列布局，**不要改动标记行**。
 
@@ -57,9 +57,9 @@ description: >
 
 | 表类别 | 正文字体 | 表头样式（前 3~4 行） |
 |---|---|---|
-| 数据表 `Tables/*.xlsx` | 宋体 11 | 字色 `006100`（深绿）+ 填充 `C6EFCE`（浅绿）、垂直居中、自动换行 |
-| 本地化表 `Local/*.xlsx` | 等线 11 | 同上 |
-| 定义文件 `__enums__`/`__beans__`/`__tables__` | 等线 11 | 同上；每个段的首行另有黄色 `FFFF00` 填充 |
+| 数据表 `Config/Excels/Tables/*.xlsx` | 宋体 11 | 字色 `006100`（深绿）+ 填充 `C6EFCE`（浅绿）、垂直居中、自动换行 |
+| 本地化表 `Config/Excels/Local/*.xlsx` | 等线 11 | 同上 |
+| 定义文件 `Config/Excels/__enums__.xlsx` / `__beans__.xlsx` / `__tables__.xlsx` | 等线 11 | 同上；每个段的首行另有黄色 `FFFF00` 填充 |
 
 数据行：默认主题色文字（黑）、无填充。
 
@@ -77,8 +77,8 @@ def copy_style(src, dst):
     dst.number_format = src.number_format
 ```
 
-- 新建数据表 → 参考 `Tables/U-UIConfig-c-UI配置表.xlsx`：表头逐格复制，列宽与表头行高同样复制（`ws.column_dimensions['B'].width`、`ws.row_dimensions[4].height`）
-- 新建本地化表 → 参考 `Local/L-Localization-c-通用.xlsx`
+- 新建数据表 → 参考 `Config/Excels/Tables/U-UIConfig-c-UI配置表.xlsx`：表头逐格复制，列宽与表头行高同样复制（`ws.column_dimensions['B'].width`、`ws.row_dimensions[4].height`）
+- 新建本地化表 → 参考 `Config/Excels/Local/L-Localization-c-通用.xlsx`
 - 定义文件追加段 → 从同 sheet 上一段对应位置复制（段首行记得黄色填充）
 - 加字段 → 新表头单元格从**同行相邻表头格**复制；历史数据行新列从**相邻数据格**复制
 
