@@ -12,14 +12,14 @@ Editor/
     ├── Common/
     │   ├── Build/                  # 构建工具统一目录（详细说明见 Build/README.md）
     │   │   ├── Catalog/            # 构建数据（平台/渠道/环境/签名）与编辑窗口
-    │   │   ├── Orders/             # 构建订单、Runner、状态、产物清单、CLI/菜单入口
-    │   │   ├── ProductHelper/      # 菜单出包管线（Player/Resource/Menus/MiniGame/Pending/Requests/Symbols）
+    │   │   ├── Orders/             # 构建请求、Runner、状态、产物清单、CLI 入口
+    │   │   ├── ProductHelper/      # 构建管线（Player/Resource/Pending/Requests/Symbols；MiniGame 为待接入骨架）
     │   │   ├── Window/             # 单窗口构建入口（BuildWindow 参数、摘要、持久化）
     │   │   ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
-    │   │   ├── Config/             # BuildProfile、构建设置窗口、启动环境配置烘焙
+    │   │   ├── Config/             # BuildProfile、构建模式设置窗口、启动环境配置烘焙
     │   │   ├── Hotfix/             # 热更 DLL 与 AOT 元数据复制
     │   │   ├── Data/               # BuildCatalog.asset、BuildProfile.asset、ChannelIcons
-    │   │   └── FuMenuPriority.Build.cs
+    │   │   └── FuMenuPriority.Build.cs   # 构建段仅 BUILD_WINDOW
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
     │   ├── Misc/                   # 杂项：打开目录、删除本地数据、启动 HttpCDN、批处理 / 可执行文件执行
@@ -44,7 +44,7 @@ Editor/
 | 分组 | 内容 |
 | --- | --- |
 | MiniGame | 微信 / 抖音小游戏宏开关 |
-| Build | 构建设置…（打开 BuildSettingsWindow）；Android / iOS / Windows / WebGL / WeChat / Douyin 各含 `构建资源包` + `Debug` + `Release`（WeChat / Douyin 为 SDK 依赖检查骨架）；`Compile And Copy Hotfix(编译热更DLL并复制产物)`、`Copy Hotfix Code(复制热更新代码DLL到Assets>Bundles>Code)`、`Copy AOT Code(复制AOT代码DLL到Assets>Bundles>AOTCode)` |
+| Build | 唯一入口 `FuFramework/Build` 打开单窗口：参数、摘要、导入/导出请求、「构建模式设置（BuildProfile.asset）」「打开渠道与签名（BuildCatalog.asset）」、最底部的「热更工具（排障）」均收在窗口内 |
 | 打开文件夹 | Data / Persistent / StreamingAssets / TempCache / ConsoleLog |
 | 日志设置 | 日志总开关、级别宏开关、网络请求 / 响应日志 |
 | SRDebugger工具 | SRDebugger 开关 |

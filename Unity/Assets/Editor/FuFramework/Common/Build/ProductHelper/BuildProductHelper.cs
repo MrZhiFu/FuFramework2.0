@@ -1,35 +1,20 @@
-using System;
-using System.IO;
 using HybridCLR.Editor.Commands;
 using UnityEditor;
-using UnityEngine;
 using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建产品帮助类（统一构建入口）。
-	/// 功能：
-	///     1. 按平台×模式（Debug / Release）执行完整构建管线：平台守卫 → 环境配置校验 → 应用模式设置 → 热更链 → 资源包 → Player。
-	///     2. 构建前后保存并恢复脚本宏、IL2CPP 编译配置、裁剪级别与 Development 开关，避免污染工程设置。
-	///     3. 菜单入口见 BuildProductHelper.Menus.cs；小游戏骨架见 BuildProductHelper.MiniGame.cs；
-	///        Player 产物核心见 BuildProductHelper.Player.cs；资源包构建见 BuildProductHelper.Resource.cs。
-	/// 热更产物取源约定见 BuildHotfixHelper：热更 DLL 取 HybridCLRData/HotUpdateDlls，AOT 元数据按
-	/// AOTGenericReferences.PatchedAOTAssemblyList 清单复制。
+	/// 构建产品帮助类（编辑器构建的公共步骤）。
+	/// 完整六步由 <see cref="BuildRunner"/> 执行；本类提供：
+	///     1. 模式设置应用 / 恢复（脚本宏、IL2CPP 编译配置、裁剪级别、Development）。
+	///     2. 热更产物准备与资源包 / Player 构建的公共能力。
+	/// 单窗口入口见 Build/Window/BuildWindow.cs；Player 产物见 BuildProductHelper.Player.cs；
+	/// 资源包构建见 BuildProductHelper.Resource.cs。热更产物取源约定见 BuildHotfixHelper。
 	/// </summary>
 	public static partial class BuildProductHelper
 	{
-		/// <summary>
-		/// 构建导出根目录
-		/// </summary>
-		private static string BuildRootPath => Path.Combine(BuildStateStore.ProjectRoot, "Builds");
-
-		/// <summary>
-		/// 构建时间
-		/// </summary>
-		private static string s_buildTime;
-
 		/// <summary>
 		/// EmptyPkg 空包脚本宏：让 AOT 的 GameSetting 在非编辑器、非 WebGL 构建下强制 HostPlay。
 		/// 属于受管宏，构建结束随变体设置还原，不会残留到后续包。
@@ -61,13 +46,8 @@ namespace FuFramework.Core.Editor
 			"BUILD_SCOPE_EMPTY_PKG",
 		};
 
-		static BuildProductHelper()
-		{
-			UpdateBuildTime();
-		}
-
 		/// <summary>
-		/// 构建平台（内部枚举）。WeChat / Douyin 走小游戏骨架，其余走完整构建管线。
+		/// 构建平台（内部枚举）。
 		/// </summary>
 		private enum EBuildPlatform
 		{
@@ -92,12 +72,12 @@ namespace FuFramework.Core.Editor
 			WebGL,
 
 			/// <summary>
-			/// 微信小游戏
+			/// 微信小游戏（骨架，暂无窗口入口）
 			/// </summary>
 			WeChat,
 
 			/// <summary>
-			/// 抖音小游戏
+			/// 抖音小游戏（骨架，暂无窗口入口）
 			/// </summary>
 			Douyin,
 		}
@@ -150,97 +130,6 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 平台×模式构建入口：守卫 → 运行时配置校验 → 若需改脚本宏则记录待续跑请求并应用模式设置（改宏触发域重载会中断调用）→ 否则应用模式设置并直接执行管线。
-		/// </summary>
-		/// <param name="platform">目标平台</param>
-		/// <param name="mode">构建模式</param>
-		private static void BuildPlatform(EBuildPlatform platform, EBuildMode mode)
-		{
-			// 已有待续跑构建（等待域重载续跑或正在执行）时拒绝重复触发，避免 CLI 超时重发 / 连点产生双份产物。
-			// 注：域重载后的续跑走 ExecutePendingBuild，不经过本入口，不会在此被误拦。
-			if (SessionState.GetBool(PENDING_BUILD_KEY, false))
-			{
-				FuLogger.LogWarning("已存在进行中的构建请求，本次触发已忽略，避免重复构建。");
-				return;
-			}
-
-			var target = GetBuildTarget(platform);
-			if (!EnsureActiveBuildTarget(target)) return;
-
-			if (platform == EBuildPlatform.Android)
-			{
-				if (!EnsureLegacyInputHandlerForBuild()) return;
-				if (!EnsureAndroidSigning()) return;
-			}
-
-			var profile  = BuildProfile.EnsureProfile();
-			var settings = mode == EBuildMode.Debug ? profile.Debug : profile.Release;
-			var group    = BuildPipeline.GetBuildTargetGroup(target);
-
-			// 保存原设置，构建结束后恢复，避免污染工程（finally 保证异常路径也恢复）
-			var originalSymbols        = PlayerSettings.GetScriptingDefineSymbolsForGroup(group);
-			var originalCompiler       = PlayerSettings.GetIl2CppCompilerConfiguration(group);
-			var originalStripping      = PlayerSettings.GetManagedStrippingLevel(group);
-			var originalDevelopment    = EditorUserBuildSettings.development;
-			var originalAllowDebugging = EditorUserBuildSettings.allowDebugging;
-
-			var desiredSymbols = ComposeSymbolString(originalSymbols, settings);
-
-			// 修改脚本宏会触发脚本重编译与域重载，当前调用会被中断：记录待执行请求，
-			// 应用设置后由 ResumePendingBuild 在重载完成后续跑构建。
-			if (desiredSymbols != originalSymbols)
-			{
-				SavePendingBuild(platform, mode, originalSymbols, originalCompiler, originalStripping, originalDevelopment, originalAllowDebugging);
-				ApplyModeSettings(group, desiredSymbols, settings);
-				return;
-			}
-
-			try
-			{
-				// 宏串未变化，不会触发域重载：此处直接应用模式设置，否则宏相等时 IL2CPP/裁剪/Development 从不生效。
-				// 传入的 desiredSymbols 与原宏相同，写回不改变宏、不触发重编译；finally 负责构建后恢复。
-				ApplyModeSettings(group, desiredSymbols, settings);
-				ExecuteBuildPipeline(platform, mode, profile);
-			}
-			finally
-			{
-				RestoreModeSettings(group, originalSymbols, originalCompiler, originalStripping, originalDevelopment, originalAllowDebugging);
-			}
-		}
-
-		/// <summary>
-		/// 执行构建管线：热更产物 → 资源包 → Player（平台守卫与 Android 签名在此复检，供跨重载续跑路径使用）。
-		/// </summary>
-		/// <param name="platform">目标平台</param>
-		/// <param name="mode">构建模式</param>
-		/// <param name="profile">构建配置</param>
-		private static void ExecuteBuildPipeline(EBuildPlatform platform, EBuildMode mode, BuildProfile profile)
-		{
-			var target = GetBuildTarget(platform);
-			if (!EnsureActiveBuildTarget(target)) return;
-			if (platform == EBuildPlatform.Android)
-			{
-				if (!EnsureLegacyInputHandlerForBuild()) return;
-				if (!EnsureAndroidSigning()) return;
-			}
-
-			// 热更产物必须在资源包之前重建（DLL → 资源包顺序铁律）
-			if (!CompileAndCopyHotfixInternal())
-			{
-				FuLogger.LogError("热更产物准备失败，中止构建。");
-				return;
-			}
-
-			if (profile.BuildResourceBundleBeforePlayer && !BuildResourceBundle())
-			{
-				FuLogger.LogError("资源包构建失败，中止构建。");
-				return;
-			}
-
-			BuildPlayer(target, ResolveOutputKind(platform), mode);
-		}
-
-		/// <summary>
 		/// 应用模式设置：写入脚本宏、IL2CPP 编译配置、裁剪级别与 Development 开关。
 		/// </summary>
 		/// <param name="group">目标平台的构建分组</param>
@@ -278,7 +167,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 编译热更DLL并复制产物：HybridCLR/Compile → Copy Hotfix Code → Copy AOT Code。
+		/// 编译热更 DLL 并复制产物：HybridCLR/Compile → 复制 Hotfix → 复制 AOT。
 		/// </summary>
 		/// <returns>是否全部成功</returns>
 		internal static bool CompileAndCopyHotfixInternal()
@@ -302,6 +191,15 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 更新热更代码产物（编译 + 复制 Hotfix/AOT），不执行资源包与 Player；供构建窗口的热更工具调用。
+		/// </summary>
+		/// <returns>是否全部成功</returns>
+		public static bool CompileAndCopyHotfix()
+		{
+			return CompileAndCopyHotfixInternal();
+		}
+
+		/// <summary>
 		/// 平台枚举映射到 Unity BuildTarget。
 		/// </summary>
 		/// <param name="platform">平台枚举</param>
@@ -320,58 +218,5 @@ namespace FuFramework.Core.Editor
 			}
 		}
 
-		/// <summary>
-		/// 按平台解析产物形态：Android 由配置的 AAB 开关决定，Windows 为 exe，其余为目录产物。
-		/// </summary>
-		/// <param name="platform">平台枚举</param>
-		/// <returns>产物形态</returns>
-		private static EPlayerOutput ResolveOutputKind(EBuildPlatform platform)
-		{
-			switch (platform)
-			{
-				case EBuildPlatform.Android:
-					return BuildProfile.EnsureProfile().AndroidBuildAab ? EPlayerOutput.Aab : EPlayerOutput.Apk;
-				case EBuildPlatform.Windows:
-					return EPlayerOutput.Exe;
-				default:
-					return EPlayerOutput.Directory;
-			}
-		}
-
-		/// <summary>
-		/// 更新构建时间
-		/// </summary>
-		private static void UpdateBuildTime() => s_buildTime = DateTime.Now.ToString("yyyy-MM-dd-HH-mm-ss");
-
-		/// <summary>
-		/// 计算发布导出路径：Builds/目标平台/模式/应用标识Identifier/应用版本Version/平台特定命名（只计算，不创建目录；
-		/// 容器由 EnsureOutputContainer 按产物形态创建）。
-		/// </summary>
-		/// <param name="target">目标平台</param>
-		/// <param name="mode">构建模式</param>
-		/// <returns>构建输出目录</returns>
-		private static string BuildOutputPath(BuildTarget target, EBuildMode mode)
-		{
-			// 平台特定命名：Android/iOS 带各自 versionCode，桌面带应用版本
-			string pathName;
-			switch (target)
-			{
-				case BuildTarget.Android:
-					pathName = $"{s_buildTime}_v_{PlayerSettings.bundleVersion}_code_{PlayerSettings.Android.bundleVersionCode}";
-					break;
-				case BuildTarget.iOS:
-					pathName = $"{s_buildTime}_v_{PlayerSettings.bundleVersion}_code_{PlayerSettings.iOS.buildNumber}";
-					break;
-				case BuildTarget.StandaloneWindows:
-				case BuildTarget.StandaloneWindows64:
-				case BuildTarget.StandaloneOSX:
-				case BuildTarget.WebGL:
-				default:
-					pathName = $"{s_buildTime}_v_{PlayerSettings.bundleVersion}";
-					break;
-			}
-
-			return Path.Combine(BuildRootPath, target.ToString(), mode.ToString(), Application.identifier, Application.version, pathName);
-		}
 	}
 }

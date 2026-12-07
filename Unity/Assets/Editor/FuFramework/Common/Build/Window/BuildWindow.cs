@@ -11,7 +11,7 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 单窗口构建入口：选好本次构建参数，拼成 <see cref="BuildRequest"/> 交给 <see cref="BuildRunner"/> 执行六步管线。
-	/// 旧平台菜单（各平台 Debug/Release、构建资源包、热更）全部保留不动；本窗口只负责参数收集、只读摘要与入口校验。
+	/// 旧平台菜单已移除；构建模式设置、渠道与签名、请求导入导出、热更工具全部收在本窗口。
 	/// </summary>
 	public sealed partial class BuildWindow : EditorWindow
 	{
@@ -21,7 +21,7 @@ namespace FuFramework.Core.Editor
 		private const string REQUEST_PREFS_KEY = "FuFramework.Build.Window.Request";
 
 		/// <summary>
-		/// 当前编辑的构建订单。
+		/// 当前编辑的构建请求。
 		/// </summary>
 		private BuildRequest m_request;
 
@@ -39,6 +39,11 @@ namespace FuFramework.Core.Editor
 		/// 窗口滚动位置。
 		/// </summary>
 		private Vector2 m_scroll;
+
+		/// <summary>
+		/// 是否展开热更工具区（更新热更代码产物 / 单独复制）。
+		/// </summary>
+		private bool m_showHotfixTools;
 
 		/// <summary>
 		/// 当前构建参数校验错误；每帧重算。
@@ -71,7 +76,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 打开单窗口构建入口。
 		/// </summary>
-		[MenuItem("FuFramework/Build/构建…", false, FuMenuPriority.BUILD_WINDOW)]
+		[MenuItem("FuFramework/Build", false, FuMenuPriority.BUILD_WINDOW)]
 		public static void Open()
 		{
 			var window = GetWindow<BuildWindow>(false, "构建", true);
@@ -148,6 +153,10 @@ namespace FuFramework.Core.Editor
 			EditorGUILayout.Space(8f);
 			DrawAuxButtons();
 
+			// 排障工具放在窗口最底部，不参与主构建流程。
+			DrawHotfixTools();
+			EditorGUILayout.Space(8f);
+
 			EditorGUIUtility.labelWidth = previousLabelWidth;
 		}
 
@@ -213,34 +222,25 @@ namespace FuFramework.Core.Editor
 		{
 			var width = EditorGUIUtility.currentViewWidth;
 
-			// 窄窗口逐行铺满；中等宽度 2×2；宽窗口一行四个。
+			// 窄窗口逐行铺满；其余宽度 3 + 2 两行。
 			if (width < 460f)
 			{
-				if (GUILayout.Button("打开构建设置")) BuildSettingsWindow.Open();
-				if (GUILayout.Button("打开渠道与签名")) BuildCatalogWindow.Open();
-				if (GUILayout.Button("导出订单 JSON")) ExportRequestJson();
+				if (GUILayout.Button("构建模式设置（BuildProfile.asset）")) BuildSettingsWindow.Open();
+				if (GUILayout.Button("打开渠道与签名（BuildCatalog.asset）")) BuildCatalogWindow.Open();
+				if (GUILayout.Button("导入构建请求")) ImportRequestJson();
+				if (GUILayout.Button("导出构建请求")) ExportRequestJson();
 				if (GUILayout.Button("打开 Logs 目录")) RevealLogsDirectory();
-				return;
-			}
-
-			if (width < 760f)
-			{
-				EditorGUILayout.BeginHorizontal();
-				if (GUILayout.Button("打开构建设置")) BuildSettingsWindow.Open();
-				if (GUILayout.Button("打开渠道与签名")) BuildCatalogWindow.Open();
-				EditorGUILayout.EndHorizontal();
-
-				EditorGUILayout.BeginHorizontal();
-				if (GUILayout.Button("导出订单 JSON")) ExportRequestJson();
-				if (GUILayout.Button("打开 Logs 目录")) RevealLogsDirectory();
-				EditorGUILayout.EndHorizontal();
 				return;
 			}
 
 			EditorGUILayout.BeginHorizontal();
-			if (GUILayout.Button("打开构建设置")) BuildSettingsWindow.Open();
-			if (GUILayout.Button("打开渠道与签名")) BuildCatalogWindow.Open();
-			if (GUILayout.Button("导出订单 JSON")) ExportRequestJson();
+			if (GUILayout.Button("构建模式设置（BuildProfile.asset）")) BuildSettingsWindow.Open();
+			if (GUILayout.Button("打开渠道与签名（BuildCatalog.asset）")) BuildCatalogWindow.Open();
+			if (GUILayout.Button("导入构建请求")) ImportRequestJson();
+			EditorGUILayout.EndHorizontal();
+
+			EditorGUILayout.BeginHorizontal();
+			if (GUILayout.Button("导出构建请求")) ExportRequestJson();
 			if (GUILayout.Button("打开 Logs 目录")) RevealLogsDirectory();
 			EditorGUILayout.EndHorizontal();
 		}
@@ -261,7 +261,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 按当前参数校验订单，把错误填进 <see cref="m_errors"/>。
+		/// 按当前参数校验请求，把错误填进 <see cref="m_errors"/>。
 		/// </summary>
 		private void CollectErrors()
 		{
@@ -383,11 +383,33 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 把当前订单导出为 JSON 文件。
+		/// 从 JSON 文件导入构建请求到窗口，不立即执行。
+		/// </summary>
+		private void ImportRequestJson()
+		{
+			var path = EditorUtility.OpenFilePanel("导入构建请求 JSON", BuildStateStore.ProjectRoot, "json");
+			if (string.IsNullOrEmpty(path)) return;
+
+			try
+			{
+				m_request = BuildRequest.Load(path);
+				ClampRequest();
+				SaveRequest();
+				EditorUtility.DisplayDialog("导入完成", "已载入请求参数，确认后点击「开始构建」。", "确定");
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"导入构建请求失败：{e.Message}");
+				EditorUtility.DisplayDialog("导入失败", e.Message, "确定");
+			}
+		}
+
+		/// <summary>
+		/// 把当前请求导出为 JSON 文件。
 		/// </summary>
 		private void ExportRequestJson()
 		{
-			var path = EditorUtility.SaveFilePanel("导出构建订单 JSON", BuildStateStore.ProjectRoot,
+			var path = EditorUtility.SaveFilePanel("导出构建请求 JSON", BuildStateStore.ProjectRoot,
 			                                       "build-request.json", "json");
 			if (string.IsNullOrEmpty(path)) return;
 
@@ -397,7 +419,7 @@ namespace FuFramework.Core.Editor
 			}
 			catch (Exception e)
 			{
-				FuLogger.LogError($"导出构建订单失败：{e.Message}");
+				FuLogger.LogError($"导出构建请求失败：{e.Message}");
 				EditorUtility.DisplayDialog("导出失败", e.Message, "确定");
 			}
 		}

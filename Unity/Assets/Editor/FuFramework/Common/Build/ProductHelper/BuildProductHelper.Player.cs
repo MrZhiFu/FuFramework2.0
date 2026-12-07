@@ -22,46 +22,7 @@ namespace FuFramework.Core.Editor
 		private const string ANDROID_GRADLE_PRJ_ROOT = "Library/Bee/Android/Prj";
 
 		/// <summary>
-		/// 菜单路径的 Player 构建入口：按模式生成输出目录，再交给统一构建核心。
-		/// </summary>
-		/// <param name="target">目标平台</param>
-		/// <param name="outputKind">产物形态</param>
-		/// <param name="mode">构建模式（用于输出路径中的模式段）</param>
-		private static void BuildPlayer(BuildTarget target, EPlayerOutput outputKind, EBuildMode mode)
-		{
-			UpdateBuildTime();
-			var outputPath = BuildOutputPath(target, mode);
-			var buildPath  = GetPlayerBuildPath(outputPath, outputKind);
-
-			// 菜单路径没有构建订单：按模式选择环境（Debug→test，Release→production）烘焙启动配置，
-			// 与订单路径保持一致；否则真机会缺少 EnvironmentConfig（CDN/分类）。
-			var catalog       = BuildCatalog.EnsureCatalog();
-			var environmentId = mode == EBuildMode.Debug ? "test" : "production";
-			var environment   = catalog.FindEnvironment(environmentId);
-			if (environment == null)
-			{
-				FuLogger.LogError($"菜单构建的环境不存在：{environmentId}");
-				return;
-			}
-
-			if (!BuildEnvironmentConfigWriter.TryWrite(environment, out var environmentError))
-			{
-				FuLogger.LogError($"菜单构建启动环境配置失败：{environmentError}");
-				return;
-			}
-
-			try
-			{
-				BuildPlayerAtPath(target, outputKind, buildPath, out _);
-			}
-			finally
-			{
-				BuildEnvironmentConfigWriter.Delete();
-			}
-		}
-
-		/// <summary>
-		/// 构建订单路径的 Player 构建入口：使用调用方给定的产物路径。
+		/// 构建请求路径的 Player 构建入口：使用调用方给定的产物路径。
 		/// </summary>
 		/// <param name="target">目标平台</param>
 		/// <param name="outputKindName">产物形态名称（Apk / Aab / Exe / Directory）。</param>

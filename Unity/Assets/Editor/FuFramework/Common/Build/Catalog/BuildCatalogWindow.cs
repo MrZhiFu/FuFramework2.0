@@ -48,10 +48,9 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 打开渠道与签名窗口。
 		/// </summary>
-		[MenuItem("FuFramework/Build/渠道与签名…", false, FuMenuPriority.BUILD_CATALOG)]
 		public static void Open()
 		{
-			var window = GetWindow<BuildCatalogWindow>(false, "渠道与签名", true);
+			var window = GetWindow<BuildCatalogWindow>(false, "渠道与签名（BuildCatalog.asset）", true);
 			window.minSize = new Vector2(560f, 520f);
 			window.Show();
 		}
@@ -214,11 +213,14 @@ namespace FuFramework.Core.Editor
 				return;
 			}
 
-			// 渠道可能被历史构建订单 JSON 引用，删除前一律确认。
-			if (!EditorUtility.DisplayDialog("删除渠道", $"渠道 {id} 可能被历史订单引用，确定删除？", "删除", "取消"))
+			// 渠道可能被历史构建请求 JSON 引用，删除前一律确认。
+			if (!EditorUtility.DisplayDialog("删除渠道", $"渠道 {id} 可能被历史请求引用，确定删除？", "删除", "取消"))
 				return;
 
+			// 引用类型元素第一次删除只会置空，需再删一次才真正移除。
+			var sizeBefore = channels.arraySize;
 			channels.DeleteArrayElementAtIndex(index);
+			if (channels.arraySize == sizeBefore) channels.DeleteArrayElementAtIndex(index);
 		}
 
 		/// <summary>
@@ -251,7 +253,9 @@ namespace FuFramework.Core.Editor
 				return;
 			}
 
+			var sizeBefore = profiles.arraySize;
 			profiles.DeleteArrayElementAtIndex(index);
+			if (profiles.arraySize == sizeBefore) profiles.DeleteArrayElementAtIndex(index);
 		}
 
 		/// <summary>

@@ -43,7 +43,6 @@ namespace FuFramework.Core.Editor
 		/// 取源 HybridCLRData/HotUpdateDlls/{当前平台}/（Player 规则编译，UNITY_EDITOR 未定义、平台宏已定义）。
 		/// 前置：先跑菜单 HybridCLR/Compile/* 或 Generate/All 保证产物新鲜。
 		/// </summary>
-		[MenuItem("FuFramework/Build/Copy Hotfix Code(复制热更新代码DLL到Assets>Bundles>Code)", false, FuMenuPriority.BUILD_HOTFIX_COPY_HOTFIX_CODE)]
 		public static bool CopyHotfixCode()
 		{
 			// 源目录：Unity/HybridCLRData/HotUpdateDlls/{当前平台}。Unity编辑器运行时，当前工作目录自动设置为项目根目录。
@@ -108,7 +107,6 @@ namespace FuFramework.Core.Editor
 		/// 取源 "AssembliesPostIl2CppStrip/{当前平台}"（IL2CPP裁剪后的AOT程序集池），按 AOTGenericReferences.PatchedAOTAssemblyList
 		/// 清单复制（运行时只加载清单内程序集，见 LaunchProcess.LoadHotfixAndHandoffAsync）；清单内缺失即报错中止，避免把缺文件的资源打进包。
 		/// </summary>
-		[MenuItem("FuFramework/Build/Copy AOT Code(复制AOT代码DLL到Assets>Bundles>AOTCode)", false, FuMenuPriority.BUILD_HOTFIX_COPY_AOT_CODE)]
 		public static bool CopyAOTCode()
 		{
 			var directoryInfo = new DirectoryInfo(Application.dataPath);

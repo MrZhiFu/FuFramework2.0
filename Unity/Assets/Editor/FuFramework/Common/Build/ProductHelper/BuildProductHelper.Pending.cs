@@ -25,11 +25,6 @@ namespace FuFramework.Core.Editor
 		private const string PENDING_PLATFORM_KEY = "FuFramework.Build.Pending.Platform";
 
 		/// <summary>
-		/// 待续跑构建请求：模式。
-		/// </summary>
-		private const string PENDING_MODE_KEY = "FuFramework.Build.Pending.Mode";
-
-		/// <summary>
 		/// 待续跑构建请求：原脚本宏。
 		/// </summary>
 		private const string PENDING_SYMBOLS_KEY = "FuFramework.Build.Pending.OriginalSymbols";
@@ -55,7 +50,7 @@ namespace FuFramework.Core.Editor
 		private const string PENDING_ALLOW_DEBUGGING_KEY = "FuFramework.Build.Pending.OriginalAllowDebugging";
 
 		/// <summary>
-		/// 待续跑构建请求：构建编号（构建订单入口使用；为空表示旧菜单路径）。
+		/// 待续跑构建请求：构建编号（构建请求入口使用；为空表示旧菜单路径）。
 		/// </summary>
 		private const string PENDING_BUILD_ID_KEY = "FuFramework.Build.Pending.BuildId";
 
@@ -103,18 +98,16 @@ namespace FuFramework.Core.Editor
 		/// 记录待续跑构建请求（改宏触发域重载后由 ResumePendingBuild 读取）。
 		/// </summary>
 		/// <param name="platform">目标平台</param>
-		/// <param name="mode">构建模式</param>
 		/// <param name="symbols">原脚本宏串</param>
 		/// <param name="compiler">原 IL2CPP 编译配置</param>
 		/// <param name="stripping">原裁剪级别</param>
 		/// <param name="development">原 Development 开关</param>
 		/// <param name="allowDebugging">原 AllowDebugging 开关</param>
-		/// <param name="buildId">构建订单编号；旧菜单路径传空串</param>
-		private static void SavePendingBuild(EBuildPlatform platform, EBuildMode mode, string symbols, Il2CppCompilerConfiguration compiler, ManagedStrippingLevel stripping, bool development, bool allowDebugging, string buildId = "")
+		/// <param name="buildId">构建请求编号</param>
+		private static void SavePendingBuild(EBuildPlatform platform, string symbols, Il2CppCompilerConfiguration compiler, ManagedStrippingLevel stripping, bool development, bool allowDebugging, string buildId)
 		{
 			SessionState.SetBool(PENDING_BUILD_KEY, true);
 			SessionState.SetInt(PENDING_PLATFORM_KEY, (int)platform);
-			SessionState.SetInt(PENDING_MODE_KEY, (int)mode);
 			SessionState.SetString(PENDING_SYMBOLS_KEY, symbols);
 			SessionState.SetInt(PENDING_COMPILER_KEY, (int)compiler);
 			SessionState.SetInt(PENDING_STRIPPING_KEY, (int)stripping);
@@ -144,13 +137,12 @@ namespace FuFramework.Core.Editor
 
 		/// <summary>
 		/// 只清除 SessionState 中的待续跑请求，保留 EditorPrefs 的原设置备份。
-		/// 构建订单续跑期间编辑器被杀掉时，下次启动仍能恢复原设置。
+		/// 构建请求续跑期间编辑器被杀掉时，下次启动仍能恢复原设置。
 		/// </summary>
 		private static void ClearPendingSessionState()
 		{
 			SessionState.EraseBool(PENDING_BUILD_KEY);
 			SessionState.EraseInt(PENDING_PLATFORM_KEY);
-			SessionState.EraseInt(PENDING_MODE_KEY);
 			SessionState.EraseString(PENDING_SYMBOLS_KEY);
 			SessionState.EraseInt(PENDING_COMPILER_KEY);
 			SessionState.EraseInt(PENDING_STRIPPING_KEY);
@@ -271,7 +263,6 @@ namespace FuFramework.Core.Editor
 			}
 
 			var platform       = (EBuildPlatform)SessionState.GetInt(PENDING_PLATFORM_KEY, (int)EBuildPlatform.Android);
-			var mode           = (EBuildMode)SessionState.GetInt(PENDING_MODE_KEY, (int)EBuildMode.Debug);
 			var symbols        = SessionState.GetString(PENDING_SYMBOLS_KEY, string.Empty);
 			var compiler       = (Il2CppCompilerConfiguration)SessionState.GetInt(PENDING_COMPILER_KEY, (int)Il2CppCompilerConfiguration.Release);
 			var stripping      = (ManagedStrippingLevel)SessionState.GetInt(PENDING_STRIPPING_KEY, (int)ManagedStrippingLevel.Medium);
@@ -282,59 +273,45 @@ namespace FuFramework.Core.Editor
 			var target = GetBuildTarget(platform);
 			var group  = BuildPipeline.GetBuildTargetGroup(target);
 
-			// 构建订单路径：只清 SessionState，保留 EditorPrefs 的原设置备份。
-			// 续跑期间编辑器被杀掉时，下次启动仍能按 EditorPrefs 恢复原设置。
-			if (!string.IsNullOrEmpty(buildId))
+			// 只有构建请求会写入待续跑请求；缺少编号说明状态已损坏，清理并恢复原设置。
+			if (string.IsNullOrEmpty(buildId))
 			{
-				ClearPendingSessionState();
-				var resumed = EBuildRunResult.Failed;
-				try
-				{
-					if (EditorApplication.isPlaying)
-					{
-						FuLogger.LogError("待续跑构建时编辑器处于 Play 模式，已中止。");
-					}
-					else
-					{
-						resumed = BuildRunner.Resume(buildId);
-						if (resumed != EBuildRunResult.Succeeded)
-							FuLogger.LogError($"构建订单续跑未成功：{buildId}（{resumed}）");
-					}
-				}
-				catch (Exception e)
-				{
-					FuLogger.LogError($"构建订单续跑异常：{buildId}（{e.Message}）");
-				}
-				finally
-				{
-					ClearPendingPrefs();
-					RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
-				}
-
-				// batchmode：续跑结束即写退出码（CI 依赖）；在线编辑器不退出。
-				if (Application.isBatchMode)
-					EditorApplication.Exit(resumed == EBuildRunResult.Succeeded ? 0 : 1);
+				FuLogger.LogError("待续跑构建缺少构建编号，已清理并恢复原设置。");
+				ClearPendingBuild();
+				RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
 				return;
 			}
 
-			// 旧菜单路径：先清 SessionState 避免失败时重复触发；EditorPrefs 的原设置备份必须保留到构建结束，
-			// 构建中编辑器被杀掉时，下次启动仍能按 EditorPrefs 恢复原设置（与构建订单路径一致）。
+			// 只清 SessionState，保留 EditorPrefs 的原设置备份；
+			// 续跑期间编辑器被杀掉时，下次启动仍能按 EditorPrefs 恢复原设置。
 			ClearPendingSessionState();
+			var resumed = EBuildRunResult.Failed;
 			try
 			{
 				if (EditorApplication.isPlaying)
 				{
 					FuLogger.LogError("待续跑构建时编辑器处于 Play 模式，已中止。");
-					return;
 				}
-
-				ExecuteBuildPipeline(platform, mode, BuildProfile.EnsureProfile());
+				else
+				{
+					resumed = BuildRunner.Resume(buildId);
+					if (resumed != EBuildRunResult.Succeeded)
+						FuLogger.LogError($"构建请求续跑未成功：{buildId}（{resumed}）");
+				}
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"构建请求续跑异常：{buildId}（{e.Message}）");
 			}
 			finally
 			{
-				RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
 				ClearPendingPrefs();
+				RestoreModeSettings(group, symbols, compiler, stripping, development, allowDebugging);
 			}
+
+			// batchmode：续跑结束即写退出码（CI 依赖）；在线编辑器不退出。
+			if (Application.isBatchMode)
+				EditorApplication.Exit(resumed == EBuildRunResult.Succeeded ? 0 : 1);
 		}
 	}
 }

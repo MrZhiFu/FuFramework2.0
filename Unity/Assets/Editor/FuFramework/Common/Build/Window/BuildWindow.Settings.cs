@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
 using UnityEditor;
 using UnityEngine;
@@ -12,11 +13,6 @@ namespace FuFramework.Core.Editor
 	/// </summary>
 	public sealed partial class BuildWindow
 	{
-		/// <summary>
-		/// 变体下拉标签(与内部值 Dev / Release 一一对应)。
-		/// </summary>
-		private static readonly string[] sr_variantLabels = { "开发版(Dev)", "正式版(Release)" };
-
 		/// <summary>
 		/// 构建范围下拉的内部值。
 		/// </summary>
@@ -58,7 +54,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DrawRequestFields()
 		{
-			DrawSectionHeader("构建参数");
+			BuildEditorGui.DrawSectionHeader("构建参数");
 
 			EditorGUILayout.LabelField("基础参数", EditorStyles.miniBoldLabel);
 			DrawPlatformField();
@@ -127,13 +123,30 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 绘制变体下拉(Dev / Release)。
+		/// 绘制变体下拉（内置 Dev / Release + 自定义模式）。
 		/// </summary>
 		private void DrawVariantField()
 		{
-			var index    = IsDev(m_request.Variant) ? 0 : 1;
-			var newIndex = EditorGUILayout.Popup("变体", index, sr_variantLabels);
-			m_request.Variant = newIndex == 0 ? "Dev" : "Release";
+			var labels = new string[m_profile.ModeCount];
+			var index  = 0;
+			var found  = false;
+			for (var i = 0; i < labels.Length; i++)
+			{
+				var id = m_profile.GetModeId(i);
+				labels[i] = m_profile.GetModeDisplayName(i);
+				if (!string.Equals(id, m_request.Variant, StringComparison.OrdinalIgnoreCase)) continue;
+				index = i;
+				found = true;
+			}
+
+			if (!found)
+			{
+				m_request.Variant = m_profile.GetModeId(0);
+				index             = 0;
+			}
+
+			var newIndex = EditorGUILayout.Popup("变体", index, labels);
+			if (newIndex != index) m_request.Variant = m_profile.GetModeId(newIndex);
 		}
 
 		/// <summary>
@@ -256,15 +269,15 @@ namespace FuFramework.Core.Editor
 		{
 			EditorGUILayout.Space(8f);
 			EditorGUILayout.Space(8f);
-			DrawSectionHeader("本次构建摘要(只读)");
+			BuildEditorGui.DrawSectionHeader("本次构建摘要(只读)");
 
-			var isDev = IsDev(m_request.Variant);
-			var mode  = isDev ? m_profile.Debug : m_profile.Release;
+			var mode      = m_profile.FindMode(m_request.Variant);
+			var modeLabel = m_profile.GetModeDisplayName(m_request.Variant);
 
-			EditorGUILayout.LabelField("构建模式", isDev ? "开发版(Debug 设置)" : "正式版(Release 设置)");
+			EditorGUILayout.LabelField("构建模式", modeLabel);
 			if (mode == null)
 			{
-				EditorGUILayout.HelpBox("当前变体的构建设置缺失，请到构建设置窗口检查。", MessageType.Warning);
+				EditorGUILayout.HelpBox("当前模式的构建模式设置缺失，请到构建模式设置窗口检查。", MessageType.Warning);
 			}
 			else
 			{
@@ -305,12 +318,65 @@ namespace FuFramework.Core.Editor
 			}
 
 			EditorGUILayout.Space(6f);
-			EditorGUILayout.LabelField("构建前重建资源包", m_profile.BuildResourceBundleBeforePlayer ? "是" : "否");
 			DrawWrappedField("版本号", string.IsNullOrEmpty(m_request.Version)
 				? $"沿用 PlayerSettings({PlayerSettings.bundleVersion})"
 				: m_request.Version);
 			EditorGUILayout.LabelField("构建号", ResolveSummaryBuildNumber());
 			DrawWrappedField("预计输出", BuildExpectedOutputPreview());
+		}
+
+		/// <summary>
+		/// 绘制热更工具区：更新热更代码产物或单独复制，不执行资源包与 Player。
+		/// </summary>
+		private void DrawHotfixTools()
+		{
+			EditorGUILayout.Space(16f);
+			m_showHotfixTools = BuildEditorGui.DrawFoldoutHeader(m_showHotfixTools, "热更工具（排障）");
+			if (!m_showHotfixTools) return;
+
+			var active = EditorUserBuildSettings.activeBuildTarget;
+			EditorGUILayout.HelpBox($"使用当前激活平台 {active}；不会执行资源包与 Player。", MessageType.Info);
+
+			var blockers = CollectBlockers();
+			var canRun   = blockers.Count == 0;
+			using (new EditorGUI.DisabledScope(!canRun))
+			{
+				if (GUILayout.Button("更新热更代码产物 -> Bundle目录（编译 + 复制HotfixDLL + 复制补充元数据AotDLL）"))
+					RunHotfixTool(BuildProductHelper.CompileAndCopyHotfix, "热更产物");
+				if (GUILayout.Button("仅复制HotfixDLL -> Bundle目录"))
+					RunHotfixTool(BuildHotfixHelper.CopyHotfixCode, "热更 DLL");
+				if (GUILayout.Button("仅复制补充元数据AotDLL -> Bundle目录"))
+					RunHotfixTool(BuildHotfixHelper.CopyAOTCode, "AOT DLL");
+			}
+
+			if (!canRun) EditorGUILayout.HelpBox(JoinLines(blockers), MessageType.Warning);
+		}
+
+		/// <summary>
+		/// 执行一个热更工具并提示结果。
+		/// </summary>
+		/// <param name="action">工具方法；返回是否成功。</param>
+		/// <param name="name">工具名称。</param>
+		private static void RunHotfixTool(Func<bool> action, string name)
+		{
+			try
+			{
+				var succeeded = action();
+				if (succeeded)
+				{
+					FuLogger.LogInfo($"{name}更新完成。");
+					EditorUtility.DisplayDialog("完成", $"{name}已更新。", "确定");
+					return;
+				}
+
+				FuLogger.LogError($"{name}更新失败。");
+				EditorUtility.DisplayDialog("失败", $"{name}更新失败，详见 Console。", "确定");
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"{name}更新异常：{e.Message}");
+				EditorUtility.DisplayDialog("失败", $"{name}更新异常：{e.Message}", "确定");
+			}
 		}
 
 		/// <summary>
@@ -423,30 +489,6 @@ namespace FuFramework.Core.Editor
 		private static string SelectionPolicyText(EBuildSelectionPolicy policy)
 		{
 			return policy == EBuildSelectionPolicy.Fixed ? "固定一台服务器" : "包内服务器列表，运行期可选";
-		}
-
-		/// <summary>
-		/// 绘制分组标题条：整行浅色背景 + 加粗标题 + 底部 1px 分隔线。
-		/// </summary>
-		/// <param name="title">标题。</param>
-		private static void DrawSectionHeader(string title)
-		{
-			var rect = EditorGUILayout.GetControlRect(false, 22f);
-
-			var background = EditorGUIUtility.isProSkin
-				? new Color(0f, 0f, 0f, 0.18f)
-				: new Color(0f, 0f, 0f, 0.08f);
-			EditorGUI.DrawRect(rect, background);
-
-			EditorGUI.LabelField(new Rect(rect.x + 6f, rect.y, rect.width - 12f, rect.height), title,
-				EditorStyles.boldLabel);
-
-			var lineColor = EditorGUIUtility.isProSkin
-				? new Color(1f, 1f, 1f, 0.12f)
-				: new Color(0f, 0f, 0f, 0.15f);
-			EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 1f, rect.width, 1f), lineColor);
-
-			EditorGUILayout.Space(4f);
 		}
 
 		/// <summary>

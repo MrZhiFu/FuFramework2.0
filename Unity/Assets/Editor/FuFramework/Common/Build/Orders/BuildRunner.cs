@@ -29,21 +29,21 @@ namespace FuFramework.Core.Editor
 	}
 
 	/// <summary>
-	/// 构建订单执行器：校验订单 → 按步骤执行 → 记录 state.json 与 manifest。
+	/// 构建请求执行器：校验请求 → 按步骤执行 → 记录 state.json 与 manifest。
 	/// 支持 PkgOnly / PkgAndRes / ResOnly / EmptyPkg 范围、buildNumber 锁定构建号；渠道/平台/环境来自构建目录。
 	/// </summary>
 	public static partial class BuildRunner
 	{
 		/// <summary>
-		/// 执行一张构建订单。
+		/// 执行一份构建请求。
 		/// </summary>
-		/// <param name="request">构建订单。</param>
+		/// <param name="request">构建请求。</param>
 		/// <returns>执行结果。</returns>
 		public static EBuildRunResult Run(BuildRequest request)
 		{
 			if (request == null)
 			{
-				FuLogger.LogError("构建订单为空。");
+				FuLogger.LogError("构建请求为空。");
 				return EBuildRunResult.Failed;
 			}
 
@@ -117,7 +117,7 @@ namespace FuFramework.Core.Editor
 
 			if (reloadRequired)
 			{
-				FuLogger.LogInfo($"构建订单 {buildId} 已应用变体设置，等待域重载后续跑。");
+				FuLogger.LogInfo($"构建请求 {buildId} 已应用变体设置，等待域重载后续跑。");
 				return EBuildRunResult.ReloadScheduled;
 			}
 
@@ -208,7 +208,7 @@ namespace FuFramework.Core.Editor
 				if (!RunStep(state, BuildStepNames.Resource, () => BuildResourceStep(state, isResOnly, isPkgOnly, isEmptyPkg)))
 					return EBuildRunResult.Failed;
 
-				// 订单锁定构建号时先写入 PlayerSettings，让下面的快照记录实际参与构建的值。
+				// 请求锁定构建号时先写入 PlayerSettings，让下面的快照记录实际参与构建的值。
 				if (buildsPlayer && lockedNumber > 0)
 				{
 					ApplyBuildNumber(target, lockedNumber);
@@ -289,7 +289,7 @@ namespace FuFramework.Core.Editor
 
 				state.MarkSucceeded();
 				BuildStateStore.Save(state);
-				FuLogger.LogInfo($"构建订单完成：{state.BuildId}");
+				FuLogger.LogInfo($"构建请求完成：{state.BuildId}");
 				return EBuildRunResult.Succeeded;
 			}
 			finally
@@ -308,12 +308,12 @@ namespace FuFramework.Core.Editor
 				PlayerSettings.bundleVersion = originalVersion;
 				if (buildNumberApplied)
 				{
-					// 抵消 OnPostProcessBuild 自增，保持订单锁定值。
+					// 抵消 OnPostProcessBuild 自增，保持请求锁定值。
 					ApplyBuildNumber(target, lockedNumber);
 				}
 				else if (buildsPlayer)
 				{
-					// 默认锁定策略：订单未给 buildNumber 时也抵消 OnPostProcessBuild 自增，
+					// 默认锁定策略：请求未给 buildNumber 时也抵消 OnPostProcessBuild 自增，
 					// 工程与 APK 都沿用构建前值；发版/CI 必须显式给号。
 					// 构建在 player 前失败时原值未被改写，这里是防御性还原。
 					PlayerSettings.Android.bundleVersionCode = originalAndroidVersionCode;
@@ -365,9 +365,9 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 校验订单与目录数据。
+		/// 校验请求与目录数据。
 		/// </summary>
-		/// <param name="request">构建订单。</param>
+		/// <param name="request">构建请求。</param>
 		/// <param name="platform">平台定义。</param>
 		/// <param name="environment">环境定义。</param>
 		/// <param name="channel">渠道定义。</param>
@@ -397,16 +397,15 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			if (!string.Equals(request.Variant, "dev", StringComparison.OrdinalIgnoreCase) &&
-			    !string.Equals(request.Variant, "release", StringComparison.OrdinalIgnoreCase))
+			if (BuildProfile.EnsureProfile().FindMode(request.Variant) == null)
 			{
-				error = $"里程碑 1 仅支持 dev / release 变体，当前变体：{request.Variant}";
+				error = $"构建配置中不存在模式：{request.Variant}（内置 dev / release，或构建模式设置窗口的自定义模式）。";
 				return false;
 			}
 
 			if (string.IsNullOrEmpty(request.EnvironmentId))
 			{
-				error = "构建订单缺少 environmentId。";
+				error = "构建请求缺少 environmentId。";
 				return false;
 			}
 
@@ -454,27 +453,22 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 解析本次构建的产物形态：订单显式值优先；为空时 Android 跟随 BuildProfile 的 AAB 开关，其余平台用平台默认。
+		/// 解析本次构建的产物形态：请求显式值优先；为空时用平台定义中的默认产物形态。
 		/// </summary>
-		/// <param name="request">构建订单。</param>
+		/// <param name="request">构建请求。</param>
 		/// <param name="platform">平台定义。</param>
 		/// <returns>产物形态名称（Apk / Aab / Exe / Directory）。</returns>
 		private static string ResolveOutputKind(BuildRequest request, BuildPlatformDefinition platform)
 		{
 			var explicitKind = request.OutputKind?.Trim();
-			if (!string.IsNullOrEmpty(explicitKind)) return explicitKind;
-
-			if (platform.BuildTarget == BuildTarget.Android && BuildProfile.EnsureProfile().AndroidBuildAab)
-				return EBuildOutputKind.Aab.ToString();
-
-			return platform.OutputKind.ToString();
+			return !string.IsNullOrEmpty(explicitKind) ? explicitKind : platform.OutputKind.ToString();
 		}
 
 		/// <summary>
-		/// 校验订单显式产物形态与平台匹配；为空表示跟随默认。
+		/// 校验请求显式产物形态与平台匹配；为空表示跟随默认。
 		/// </summary>
 		/// <param name="target">Unity 构建目标。</param>
-		/// <param name="outputKind">订单中的产物形态。</param>
+		/// <param name="outputKind">请求中的产物形态。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否通过。</returns>
 		private static bool TryValidateOutputKind(BuildTarget target, string outputKind, out string error)

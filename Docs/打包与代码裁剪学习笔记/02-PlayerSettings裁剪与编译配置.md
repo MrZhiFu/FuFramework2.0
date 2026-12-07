@@ -69,14 +69,14 @@ C++ 编译器的优化（内联等）会**丢失托管堆栈信息**：Release/M
 
 ### 3.3 本项目定案汇总
 
-> 现行构建配置（`BuildProfile`，菜单 `FuFramework/Build/构建设置…`）：
+> 现行构建配置（`BuildProfile`，构建窗口 `FuFramework/Build` →「构建模式设置（BuildProfile.asset）」）：
 > Debug = `Stripping Medium` + `Compiler Debug`；Release = `Stripping Medium` + `Compiler Master`；
 > 两者都配 `Assets/link.xml` 6 条手补名单（名单内容见 03 篇）。
 > 14 包实验的"Medium + Release"是测试包组合，正式发布改 Master；实验路径见 04 篇"14 包对照实验"。
 
 ### 3.4 实用配置建议
 
-- **真机调试**：用菜单 `FuFramework/Build/<平台>/Debug`（Medium + Debug），无需手改；
+- **真机调试**：用构建窗口 `FuFramework/Build` 选「开发版(Dev)」（Medium + Debug），无需手改；
   优先保证堆栈完整与调试体验。
 - **发布**：用 `Release`（Medium + Master，配合保留名单）；若必须用 High 裁剪，务必全面回归测试反射相关功能。
 - **手工临时实验**：才直接改 PlayerSettings；验证后必须还原（构建菜单会自动还原，手改不会）。

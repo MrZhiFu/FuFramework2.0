@@ -14,7 +14,7 @@ paths:
 
 **铁律：AOT 绝不能引用 Hotfix**；热更可引用 AOT。AOT 不含任何框架模块注册代码。
 
-构建产物：AOT 补充元数据按 `AOTGenericReferences.PatchedAOTAssemblyList` 清单从 `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` 复制到 `Assets/Bundles/AOTCode/`；热更 DLL 从 `Unity/HybridCLRData/HotUpdateDlls/{平台}/` 复制到 `Assets/Bundles/Code/`，均为 `.bytes` 供 YooAsset 分发。菜单 `FuFramework/Build/Copy AOT Code(...)`、`Copy Hotfix Code(...)`、`Compile And Copy Hotfix(...)`（完整名见 `BuildHotfixHelper.cs` / `BuildProductHelper.cs`；用 `execute_menu_item` 需完整名）。
+构建产物：AOT 补充元数据按 `AOTGenericReferences.PatchedAOTAssemblyList` 清单从 `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` 复制到 `Assets/Bundles/AOTCode/`；热更 DLL 从 `Unity/HybridCLRData/HotUpdateDlls/{平台}/` 复制到 `Assets/Bundles/Code/`，均为 `.bytes` 供 YooAsset 分发。入口为构建窗口 `FuFramework/Build` 最底部的「热更工具（排障）」：更新热更代码产物 -> Bundle目录 / 仅复制HotfixDLL -> Bundle目录 / 仅复制补充元数据AotDLL -> Bundle目录（实现见 `BuildProductHelper.cs` / `BuildHotfixHelper.cs`）。
 
 ## 热更框架模块（19 个）
 

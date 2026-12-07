@@ -35,7 +35,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 把当前订单以 JSON 文本写入 EditorPrefs。
+		/// 把当前请求以 JSON 文本写入 EditorPrefs。
 		/// </summary>
 		private void SaveRequest()
 		{
@@ -44,9 +44,9 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 创建首次打开时的默认订单：Android / dev / test / 渠道 0 / PkgAndRes / 平台默认产物 / Builds / 空版本 / 构建号 0。
+		/// 创建首次打开时的默认请求：Android / dev / test / 渠道 0 / PkgAndRes / 平台默认产物 / Builds / 空版本 / 构建号 0。
 		/// </summary>
-		/// <returns>默认构建订单。</returns>
+		/// <returns>默认构建请求。</returns>
 		private BuildRequest CreateDefaultRequest()
 		{
 			var platform = m_catalog.FindPlatform("Android");
@@ -65,7 +65,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 把订单中失效的取值夹紧到当前构建数据可用的范围。
+		/// 把请求中失效的取值夹紧到当前构建数据可用的范围。
 		/// </summary>
 		private void ClampRequest()
 		{
@@ -78,7 +78,7 @@ namespace FuFramework.Core.Editor
 				m_request.Platform = platform.PlatformId;
 			}
 
-			if (!IsDev(m_request.Variant) && !IsRelease(m_request.Variant)) m_request.Variant = "dev";
+			if (m_profile.FindMode(m_request.Variant) == null) m_request.Variant = BuildProfile.MODE_DEV;
 
 			if (m_catalog.FindEnvironment(m_request.EnvironmentId) == null)
 				m_request.EnvironmentId = DefaultEnvironmentId();
@@ -120,7 +120,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 把产物形态夹紧到当前平台允许的值；Android 跟随 BuildProfile 的 AAB 开关。
+		/// 把产物形态夹紧到当前平台允许的值。
 		/// </summary>
 		/// <param name="platform">当前平台定义。</param>
 		private void ClampOutputKind(BuildPlatformDefinition platform)
@@ -133,18 +133,13 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 计算平台默认产物形态：Android 跟随 BuildProfile 的 AAB 开关，其余用平台定义的产物形态。
+		/// 计算平台默认产物形态：直接取平台定义中的产物形态。
 		/// </summary>
 		/// <param name="platform">平台定义（可为空）。</param>
 		/// <returns>产物形态名称。</returns>
-		private string DefaultOutputKindForPlatform(BuildPlatformDefinition platform)
+		private static string DefaultOutputKindForPlatform(BuildPlatformDefinition platform)
 		{
-			if (platform == null) return nameof(EBuildOutputKind.Apk);
-			if (platform.BuildTarget == BuildTarget.Android)
-				return m_profile != null && m_profile.AndroidBuildAab
-					? nameof(EBuildOutputKind.Aab)
-					: nameof(EBuildOutputKind.Apk);
-			return platform.OutputKind.ToString();
+			return platform == null ? nameof(EBuildOutputKind.Apk) : platform.OutputKind.ToString();
 		}
 
 		/// <summary>

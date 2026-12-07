@@ -14,9 +14,9 @@ namespace FuFramework.Core.Editor
 		private const string EMPTY_PKG_BUNDLE_TAG = "__EMPTY_PKG__";
 
 		/// <summary>
-		/// 判断订单范围是否等于期望值（大小写不敏感）。
+		/// 判断请求范围是否等于期望值（大小写不敏感）。
 		/// </summary>
-		/// <param name="scope">订单中的范围。</param>
+		/// <param name="scope">请求中的范围。</param>
 		/// <param name="expected">期望的范围常量。</param>
 		/// <returns>是否相等。</returns>
 		private static bool IsScope(string scope, string expected)
@@ -44,7 +44,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 把订单锁定的构建号写入 PlayerSettings（Android versionCode / iOS buildNumber）。
+		/// 把请求锁定的构建号写入 PlayerSettings（Android versionCode / iOS buildNumber）。
 		/// </summary>
 		/// <param name="target">目标平台。</param>
 		/// <param name="buildNumber">锁定的构建号（大于 0）。</param>
@@ -119,7 +119,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 计算构建产物的完整路径。
 		/// </summary>
-		/// <param name="request">构建订单。</param>
+		/// <param name="request">构建请求。</param>
 		/// <param name="platform">平台定义。</param>
 		/// <param name="applicationId">本次渠道生效的包名。</param>
 		/// <param name="outputKind">本次生效的产物形态（Apk / Aab / Exe / Directory）。</param>

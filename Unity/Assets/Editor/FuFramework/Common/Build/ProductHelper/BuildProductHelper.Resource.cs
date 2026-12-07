@@ -32,7 +32,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 重建资源包，返回版本号与产物目录，并显式指定首包拷贝选项（构建订单路径，不受窗口设置影响；显式 copyOption 时不清空包根目录）。
+		/// 重建资源包，返回版本号与产物目录，并显式指定首包拷贝选项（构建请求路径，不受窗口设置影响；显式 copyOption 时不清空包根目录）。
 		/// </summary>
 		/// <param name="packageVersion">本次资源版本号。</param>
 		/// <param name="outputDirectory">本次资源输出目录（Bundles/{平台}/DefaultPackage/{版本}）；失败时为空串。</param>
@@ -46,7 +46,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 重建资源包，返回版本号与产物目录，并显式指定首包拷贝选项与拷贝参数（构建订单路径）。
+		/// 重建资源包，返回版本号与产物目录，并显式指定首包拷贝选项与拷贝参数（构建请求路径）。
 		/// </summary>
 		/// <param name="packageVersion">本次资源版本号。</param>
 		/// <param name="outputDirectory">本次资源输出目录（Bundles/{平台}/DefaultPackage/{版本}）；失败时为空串。</param>
@@ -96,7 +96,7 @@ namespace FuFramework.Core.Editor
 				BundledCopyParams    = bundledCopyParams
 					?? YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyParams(packageName, pipelineName),
 				CompressOption       = YooAsset.Editor.BundleBuilderSetting.GetPackageCompressOption(packageName, pipelineName),
-				// 订单路径（显式 copyOption）不清空包根目录，保留历史版本目录与 OutputCache；
+				// 请求路径（显式 copyOption）不清空包根目录，保留历史版本目录与 OutputCache；
 				// 菜单路径（null）沿用窗口持久化设置。
 				ClearBuildCacheFiles = copyOption.HasValue
 					? false

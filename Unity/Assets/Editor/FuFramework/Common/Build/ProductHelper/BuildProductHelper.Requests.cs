@@ -7,7 +7,7 @@ using AOT.Framework.Core.Log;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建产品帮助类——构建订单接入部分：把现有私有构建能力以最小 internal 接口暴露给 BuildRunner。
+	/// 构建产品帮助类——构建请求接入部分：把现有私有构建能力以最小 internal 接口暴露给 BuildRunner。
 	/// </summary>
 	public static partial class BuildProductHelper
 	{
@@ -83,7 +83,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 按变体应用构建设置，并把渠道 defines 与变体宏合并；若脚本宏变化需要域重载，则写入 Pending 并返回 reloadRequired=true。
+		/// 按变体应用构建模式设置，并把渠道 defines 与变体宏合并；若脚本宏变化需要域重载，则写入 Pending 并返回 reloadRequired=true。
 		/// </summary>
 		/// <param name="target">目标平台。</param>
 		/// <param name="variant">变体（dev / release）。</param>
@@ -102,14 +102,11 @@ namespace FuFramework.Core.Editor
 			reloadRequired = false;
 			error          = null;
 
-			EBuildMode mode;
-			if (string.Equals(variant, "dev", StringComparison.OrdinalIgnoreCase))
-				mode = EBuildMode.Debug;
-			else if (string.Equals(variant, "release", StringComparison.OrdinalIgnoreCase))
-				mode = EBuildMode.Release;
-			else
+			var profile  = BuildProfile.EnsureProfile();
+			var settings = profile.FindMode(variant);
+			if (settings == null)
 			{
-				error = $"里程碑 1 暂不支持变体：{variant}（仅 dev / release）";
+				error = $"构建配置中不存在模式：{variant}（内置 dev / release，或构建模式设置窗口的自定义模式）。";
 				return false;
 			}
 
@@ -131,9 +128,7 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			var profile  = BuildProfile.EnsureProfile();
-			var settings = mode == EBuildMode.Debug ? profile.Debug : profile.Release;
-			var group    = BuildPipeline.GetBuildTargetGroup(target);
+			var group = BuildPipeline.GetBuildTargetGroup(target);
 
 			var originalSymbols        = PlayerSettings.GetScriptingDefineSymbolsForGroup(group);
 			var originalCompiler       = PlayerSettings.GetIl2CppCompilerConfiguration(group);
@@ -144,7 +139,7 @@ namespace FuFramework.Core.Editor
 
 			if (desiredSymbols != originalSymbols)
 			{
-				SavePendingBuild(platform, mode, originalSymbols, originalCompiler, originalStripping,
+				SavePendingBuild(platform, originalSymbols, originalCompiler, originalStripping,
 					originalDevelopment, originalAllowDebugging, buildId);
 				ApplyModeSettings(group, desiredSymbols, settings);
 				// 宏 / IL2CPP / Development 必须落盘，避免后台重载前只存在于内存。

@@ -1,7 +1,5 @@
 using System;
 using System.Reflection;
-using UnityEditor;
-using UnityEngine;
 using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
@@ -10,67 +8,53 @@ namespace FuFramework.Core.Editor
 	/// <summary>
 	/// 构建产品帮助类——小游戏部分：微信 / 抖音小游戏的依赖检查与转换骨架。
 	/// 当前为骨架：依赖未就绪即报错中止，不写小游戏宏、不切换 build target。
+	/// 旧菜单已移除；SDK 接入后再开放窗口入口。
 	/// </summary>
 	public static partial class BuildProductHelper
 	{
-		#region 微信小游戏菜单
-
 		/// <summary>
-		/// 构建微信小游戏 Debug 产物（骨架，依赖未就绪时中止）。
+		/// 构建微信小游戏 Debug 产物（骨架，无菜单入口；保留公共 API 供脚本调用）。
 		/// </summary>
-		[MenuItem("FuFramework/Build/WeChat/Debug", false, FuMenuPriority.BUILD_WECHAT_DEBUG)]
 		public static void BuildWeChatDebug()
 		{
 			BuildMiniGame(EBuildPlatform.WeChat, EBuildMode.Debug);
 		}
 
 		/// <summary>
-		/// 构建微信小游戏 Release 产物（骨架，依赖未就绪时中止）。
+		/// 构建微信小游戏 Release 产物（骨架，无菜单入口；保留公共 API 供脚本调用）。
 		/// </summary>
-		[MenuItem("FuFramework/Build/WeChat/Release", false, FuMenuPriority.BUILD_WECHAT_RELEASE)]
 		public static void BuildWeChatRelease()
 		{
 			BuildMiniGame(EBuildPlatform.WeChat, EBuildMode.Release);
 		}
 
-		#endregion
-
-		#region 抖音小游戏菜单
-
 		/// <summary>
-		/// 构建抖音小游戏 Debug 产物（骨架，依赖未就绪时中止）。
+		/// 构建抖音小游戏 Debug 产物（骨架，无菜单入口；保留公共 API 供脚本调用）。
 		/// </summary>
-		[MenuItem("FuFramework/Build/Douyin/Debug", false, FuMenuPriority.BUILD_DOUYIN_DEBUG)]
 		public static void BuildDouyinDebug()
 		{
 			BuildMiniGame(EBuildPlatform.Douyin, EBuildMode.Debug);
 		}
 
 		/// <summary>
-		/// 构建抖音小游戏 Release 产物（骨架，依赖未就绪时中止）。
+		/// 构建抖音小游戏 Release 产物（骨架，无菜单入口；保留公共 API 供脚本调用）。
 		/// </summary>
-		[MenuItem("FuFramework/Build/Douyin/Release", false, FuMenuPriority.BUILD_DOUYIN_RELEASE)]
 		public static void BuildDouyinRelease()
 		{
 			BuildMiniGame(EBuildPlatform.Douyin, EBuildMode.Release);
 		}
 
-		#endregion
-
 		/// <summary>
-		/// 小游戏构建入口：依赖检查 → 计算输出目录 → 执行转换。不写小游戏宏、不切换 build target。
+		/// 小游戏构建入口：依赖检查 → 执行转换。不写小游戏宏、不切换 build target。
 		/// </summary>
 		/// <param name="platform">小游戏平台</param>
 		/// <param name="mode">构建模式</param>
 		private static void BuildMiniGame(EBuildPlatform platform, EBuildMode mode)
 		{
 			if (!EnsureMiniGameReady(platform)) return;
+			if (!RunMiniGameConvert(platform, mode)) return;
 
-			UpdateBuildTime();
-			var buildOutput = BuildOutputPath(BuildTarget.WebGL, mode);
-			if (!RunMiniGameConvert(platform, buildOutput)) return;
-
-			FuLogger.LogInfo($"小游戏转换成功:{buildOutput}");
+			FuLogger.LogInfo($"小游戏转换成功：{platform}");
 		}
 
 		/// <summary>
@@ -104,9 +88,9 @@ namespace FuFramework.Core.Editor
 		/// 执行小游戏转换（骨架）：SDK 未接入前统一报错返回 false。
 		/// </summary>
 		/// <param name="_platform">小游戏平台（待接入 SDK 后使用）</param>
-		/// <param name="_buildOutput">WebGL 构建输出目录（待接入 SDK 后使用）</param>
+		/// <param name="_mode">构建模式（待接入 SDK 后使用）</param>
 		/// <returns>是否转换成功</returns>
-		private static bool RunMiniGameConvert(EBuildPlatform _platform, string _buildOutput)
+		private static bool RunMiniGameConvert(EBuildPlatform _platform, EBuildMode _mode)
 		{
 			FuLogger.LogError("小游戏转换未接入：待安装 SDK 后实现");
 			return false;

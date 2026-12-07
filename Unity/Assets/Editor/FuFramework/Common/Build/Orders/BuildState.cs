@@ -11,7 +11,7 @@ namespace FuFramework.Core.Editor
 	public static class BuildStepNames
 	{
 		/// <summary>
-		/// 准备：校验订单、应用变体设置。
+		/// 准备：校验请求、应用变体设置。
 		/// </summary>
 		public const string Prepare = "prepare";
 
@@ -108,7 +108,7 @@ namespace FuFramework.Core.Editor
 		public string BuildId { get; set; } = string.Empty;
 
 		/// <summary>
-		/// 构建订单。
+		/// 构建请求。
 		/// </summary>
 		[JsonProperty("request")]
 		public BuildRequest Request { get; set; }

@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 一张构建订单：描述本次要出什么包。菜单和命令行都应先拼成这张订单，再交给统一的构建管线。
+	/// 一份构建请求：描述本次要出什么包。菜单和命令行都应先拼成这份请求，再交给统一的构建管线。
 	/// </summary>
 	public sealed class BuildRequest
 	{
@@ -42,7 +42,7 @@ namespace FuFramework.Core.Editor
 		public string Scope { get; set; } = SCOPE_PKG_ONLY;
 
 		/// <summary>
-		/// 编译变体（dev / release；perf 在里程碑 1 尚未实现）。
+		/// 构建模式 ID（内置 dev / release；可在构建模式设置窗口添加自定义模式）。
 		/// </summary>
 		[JsonProperty("variant")]
 		public string Variant { get; set; } = "release";
@@ -74,7 +74,7 @@ namespace FuFramework.Core.Editor
 
 		/// <summary>
 		/// 产物形态（Android：Apk / Aab；Windows：Exe；其他：Directory）。
-		/// 为空时 Android 跟随 BuildProfile 的 AAB 开关，其余平台用平台默认。
+		/// 为空时用平台定义中的默认产物形态（当前 Android 默认 APK）。
 		/// </summary>
 		[JsonProperty("outputKind")]
 		public string OutputKind { get; set; } = string.Empty;
@@ -86,15 +86,15 @@ namespace FuFramework.Core.Editor
 		public string OutputRoot { get; set; } = "Builds";
 
 		/// <summary>
-		/// 从 JSON 文件读取构建订单。
+		/// 从 JSON 文件读取构建请求。
 		/// </summary>
 		/// <param name="path">JSON 文件路径。</param>
-		/// <returns>构建订单。</returns>
+		/// <returns>构建请求。</returns>
 		public static BuildRequest Load(string path)
 		{
 			var json = File.ReadAllText(path);
 			return JsonConvert.DeserializeObject<BuildRequest>(json)
-			       ?? throw new InvalidDataException($"构建订单反序列化为空：{path}");
+			       ?? throw new InvalidDataException($"构建请求反序列化为空：{path}");
 		}
 
 		/// <summary>

@@ -7,25 +7,14 @@ using AOT.Framework.Core.Log;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建订单命令行入口：读取 -buildRequest 指定的 JSON，交给 BuildRunner。
+	/// 构建请求命令行入口：读取 -buildRequest 指定的 JSON，交给 BuildRunner。
 	/// 支持编辑器在线与 batchmode：需要域重载时由 Pending 机制在重载后续跑并写入退出码
 	/// （batchmode 不能带 -quit，否则方法返回即被 Unity 杀掉，续跑不会发生）。
 	/// </summary>
 	public static class BuildEntry
 	{
 		/// <summary>
-		/// 菜单入口：选择 JSON 构建订单并执行。构建期间 Unity 会短暂无响应，属正常现象。
-		/// </summary>
-		[MenuItem("FuFramework/Build/构建订单（JSON）…", false, FuMenuPriority.BUILD_REQUEST)]
-		private static void OpenRequestFile()
-		{
-			var path = EditorUtility.OpenFilePanel("选择构建订单 JSON", BuildStateStore.ProjectRoot, "json");
-			if (string.IsNullOrEmpty(path)) return;
-			BuildFromRequestFile(path);
-		}
-
-		/// <summary>
-		/// 构建订单文件参数。
+		/// 构建请求文件参数。
 		/// </summary>
 		private const string REQUEST_ARG = "-buildRequest";
 
@@ -47,7 +36,7 @@ namespace FuFramework.Core.Editor
 			var requestPath = GetArgument(REQUEST_ARG);
 			if (string.IsNullOrEmpty(requestPath))
 			{
-				FuLogger.LogError($"缺少 {REQUEST_ARG} 参数（构建订单 JSON 路径）。");
+				FuLogger.LogError($"缺少 {REQUEST_ARG} 参数（构建请求 JSON 路径）。");
 				ExitIfBatchmode(EBuildRunResult.Failed);
 				return;
 			}
@@ -93,7 +82,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 从 JSON 文件执行构建（编辑器在线时可经 eval/脚本直接调用）。
 		/// </summary>
-		/// <param name="path">构建订单 JSON 路径。</param>
+		/// <param name="path">构建请求 JSON 路径。</param>
 		/// <returns>执行结果。</returns>
 		public static EBuildRunResult BuildFromRequestFile(string path)
 		{
@@ -104,7 +93,7 @@ namespace FuFramework.Core.Editor
 			}
 			catch (Exception e)
 			{
-				FuLogger.LogError($"读取/执行构建订单失败：{e.Message}");
+				FuLogger.LogError($"读取/执行构建请求失败：{e.Message}");
 				return EBuildRunResult.Failed;
 			}
 		}

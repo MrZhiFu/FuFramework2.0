@@ -12,8 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6819914ccc6f1dc40a253639779c48db, type: 3}
   m_Name: BuildProfile
   m_EditorClassIdentifier: 
-  m_androidBuildAab: 0
-  m_buildResourceBundleBeforePlayer: 1
   m_debug:
     m_development: 1
     m_allowDebugging: 1
@@ -33,3 +31,4 @@ MonoBehaviour:
     m_extraDefineSymbols:
     - ENABLE_ERROR_AND_ABOVE_LOG
     - BUILD_ENV_RELEASE
+  m_extraModes: []

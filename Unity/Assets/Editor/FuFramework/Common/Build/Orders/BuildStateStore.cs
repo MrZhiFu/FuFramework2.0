@@ -25,7 +25,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 创建一次新构建的状态并落盘。
 		/// </summary>
-		/// <param name="request">构建订单。</param>
+		/// <param name="request">构建请求。</param>
 		/// <param name="gitCode">当前 git 提交。</param>
 		/// <returns>构建编号。</returns>
 		public static string Create(BuildRequest request, string gitCode)

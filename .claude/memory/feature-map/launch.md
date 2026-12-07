@@ -15,8 +15,8 @@
 | 热更入口（模块注册） | `Hotfix/HotfixLauncher.cs` |
 | 热更程序集定义 | `Hotfix/HotFix.asmdef` |
 | AOT 程序集定义 | `AOT/AOT.asmdef` |
-| 热更 DLL 产物 | `Unity/Assets/Bundles/Code/`（菜单 `FuFramework/Build/Copy Hotfix Code(复制热更新代码DLL到Assets>Bundles>Code)`） |
-| AOT DLL 产物 | `Unity/Assets/Bundles/AOTCode/`（菜单 `FuFramework/Build/Copy AOT Code(复制AOT代码DLL到Assets>Bundles>AOTCode)`） |
+| 热更 DLL 产物 | `Unity/Assets/Bundles/Code/`（构建窗口底部「热更工具（排障）」→ 仅复制HotfixDLL -> Bundle目录） |
+| AOT DLL 产物 | `Unity/Assets/Bundles/AOTCode/`（构建窗口底部「热更工具（排障）」→ 仅复制补充元数据AotDLL -> Bundle目录） |
 | HybridCLR 配置 | `Unity/HybridCLRData/` |
 | 服务端启动器 | `Server/FuFramework.Launcher/`（`quick_start-game.bat`） |
 
