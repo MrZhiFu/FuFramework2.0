@@ -1,13 +1,13 @@
 ---
 name: fu-develop-standard
-description: 中等规模任务的开发流：需求澄清 → 方案确认 → 复杂度评估 → 实现 → 编译验证 → 代码评审 → 用户验收 → 提交 → 文档同步。适用于需求基本清晰、不需要完整文档流的中等任务（多文件、跨 2-3 层）。比 fu-develop-quick 重、比 fu-develop-full 轻。需人显式调用。
+description: 中等规模任务的开发流：需求澄清 → 方案确认 → 复杂度评估 → 实现 → 编译验证 → 代码评审 → 用户验收 → 文档同步（fu-doc-sync）→ 提交。适用于需求基本清晰、不需要完整文档流的中等任务（多文件、跨 2-3 层）。比 fu-develop-quick 重、比 fu-develop-full 轻。需人显式调用。
 disable-model-invocation: true
 ---
 
 # FuFramework 中等任务开发流
 
 ```
-需求澄清 → 方案确认 → 复杂度评估 → 实现 → 编译验证 → 代码评审 → 用户验收 → 提交 → 文档同步
+需求澄清 → 方案确认 → 复杂度评估 → 实现 → 编译验证 → 代码评审 → 用户验收 → 文档同步（fu-doc-sync）→ 提交
 ```
 
 **主 Agent 可以自己实现**（不像 `fu-develop-full` 强制派发子代理），但跨层任务要派专家子代理。
@@ -139,7 +139,17 @@ bash .claude/fu-unity-compile.sh
 
 ---
 
-## Phase 4: 提交
+## Phase 4: 文档同步
+
+**前置条件：Phase 3 用户已明确回复验收通过。未通过前禁止同步文档。**
+
+**Phase 1-3 中间过程不得主动同步文档**——发现 `feature-map` / `traps` / `rules` / 模块 README / 架构文档与现实不符时，只记录、不落笔，留到本阶段统一处理。
+
+调用 `fu-doc-sync` 技能执行完整文档同步流程。
+
+---
+
+## Phase 5: 提交
 
 **提交前必须列清单询问用户确认**（见 `rules/coding/git-conventions.md`）：
 
@@ -147,17 +157,9 @@ bash .claude/fu-unity-compile.sh
 git status --short   # 先看清楚有什么
 ```
 
-- 只提交本次任务的改动
+- 只提交本次任务的改动，文档同步产生的改动一并核对
 - 非本次会话产生的改动绝不纳入
 - 提交信息 `[AI]<type>: <中文描述>`
-
----
-
-## Phase 5: 文档同步
-
-- 改动影响了功能结构 → 更新 `feature-map/` 对应域
-- 踩到新坑 → 按 `traps-authoring.md` 准入三问决定是否入库
-- 规则与现实不符 → 更新 `rules/`
 
 ---
 
