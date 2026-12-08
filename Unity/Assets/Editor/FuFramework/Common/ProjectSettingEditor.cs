@@ -1,7 +1,7 @@
 ﻿using System.IO;
 using UnityEditor;
 using UnityEngine;
-using BuildCatalog = FuFramework.Core.Editor.BuildCatalog;
+using BuildBaseConfig = FuFramework.Core.Editor.BuildBaseConfig;
 using BuildChannelIdentity = FuFramework.Core.Editor.BuildChannelIdentity;
 
 // ReSharper disable once CheckNamespace
@@ -169,7 +169,7 @@ namespace Unity.Editor
 
 		/// <summary>
 		/// 把 default 渠道身份应用排到资源库就绪后的 update 执行（去重；执行前先移除自身）。
-		/// InitializeOnLoad 阶段资产库尚未就绪，此时 EnsureCatalog 会把已有资产读成 null 并重建，
+		/// InitializeOnLoad 阶段资产库尚未就绪，此时 EnsureBaseConfig 会把已有资产读成 null 并重建，
 		/// 写出 m_Script 为 0 的坏资产；因此等资产可读或超时后再应用。
 		/// </summary>
 		private static void ScheduleApplyDefaultIdentity()
@@ -179,7 +179,7 @@ namespace Unity.Editor
 			{
 				if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
 				// 资产暂时读不到时先等待导入完成；超时才按「缺失」处理。
-				if (AssetDatabase.LoadAssetAtPath<BuildCatalog>(BuildCatalog.ASSET_PATH) == null && s_identityWaitFrames++ < IDENTITY_WAIT_MAX_FRAMES) return;
+				if (AssetDatabase.LoadAssetAtPath<BuildBaseConfig>(BuildBaseConfig.ASSET_PATH) == null && s_identityWaitFrames++ < IDENTITY_WAIT_MAX_FRAMES) return;
 
 				EditorApplication.update -= s_identityTick;
 				s_identityTick           =  null;

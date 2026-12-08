@@ -49,7 +49,7 @@ namespace FuFramework.Core.Editor
 		/// <returns>默认构建请求。</returns>
 		private BuildRequest CreateDefaultRequest()
 		{
-			var platform = m_catalog.FindPlatform("Android");
+			var platform = m_baseConfig.FindPlatform("Android");
 			return new BuildRequest
 			{
 				Platform      = "Android",
@@ -69,18 +69,18 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void ClampRequest()
 		{
-			if (m_catalog == null) ReloadAssets();
+			if (m_baseConfig == null) ReloadAssets();
 
-			var platform = m_catalog.FindPlatform(m_request.Platform);
-			if (platform == null && m_catalog.Platforms.Count > 0)
+			var platform = m_baseConfig.FindPlatform(m_request.Platform);
+			if (platform == null && m_baseConfig.Platforms.Count > 0)
 			{
-				platform           = m_catalog.Platforms[0];
+				platform           = m_baseConfig.Platforms[0];
 				m_request.Platform = platform.PlatformId;
 			}
 
-			if (m_profile.FindMode(m_request.Variant) == null) m_request.Variant = BuildProfile.MODE_DEV;
+			if (m_modeConfig.FindMode(m_request.Variant) == null) m_request.Variant = BuildModeConfig.MODE_DEV;
 
-			if (m_catalog.FindEnvironment(m_request.EnvironmentId) == null)
+			if (m_baseConfig.FindEnvironment(m_request.EnvironmentId) == null)
 				m_request.EnvironmentId = DefaultEnvironmentId();
 
 			ClampChannel(platform);
@@ -98,13 +98,13 @@ namespace FuFramework.Core.Editor
 		/// <param name="platform">当前平台定义。</param>
 		private void ClampChannel(BuildPlatformDefinition platform)
 		{
-			var channel = m_catalog.FindChannel(m_request.ChannelId);
+			var channel = m_baseConfig.FindChannel(m_request.ChannelId);
 			if (channel != null && IsChannelValidForPlatform(channel, platform)) return;
 
-			for (var i = 0; i < m_catalog.Channels.Count; i++)
+			for (var i = 0; i < m_baseConfig.Channels.Count; i++)
 			{
-				if (!IsChannelValidForPlatform(m_catalog.Channels[i], platform)) continue;
-				m_request.ChannelId = m_catalog.Channels[i].ChannelId;
+				if (!IsChannelValidForPlatform(m_baseConfig.Channels[i], platform)) continue;
+				m_request.ChannelId = m_baseConfig.Channels[i].ChannelId;
 				return;
 			}
 
@@ -148,8 +148,8 @@ namespace FuFramework.Core.Editor
 		/// <returns>环境编号。</returns>
 		private string DefaultEnvironmentId()
 		{
-			if (m_catalog.FindEnvironment("test") != null) return "test";
-			return m_catalog.Environments.Count > 0 ? m_catalog.Environments[0].EnvironmentId : "test";
+			if (m_baseConfig.FindEnvironment("test") != null) return "test";
+			return m_baseConfig.Environments.Count > 0 ? m_baseConfig.Environments[0].EnvironmentId : "test";
 		}
 
 		/// <summary>

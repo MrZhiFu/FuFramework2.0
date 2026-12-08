@@ -83,7 +83,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 按变体应用构建模式设置，并把渠道 defines 与变体宏合并；若脚本宏变化需要域重载，则写入 Pending 并返回 reloadRequired=true。
+		/// 按变体应用构建模式配置，并把渠道 defines 与变体宏合并；若脚本宏变化需要域重载，则写入 Pending 并返回 reloadRequired=true。
 		/// </summary>
 		/// <param name="target">目标平台。</param>
 		/// <param name="variant">变体（dev / release）。</param>
@@ -102,11 +102,11 @@ namespace FuFramework.Core.Editor
 			reloadRequired = false;
 			error          = null;
 
-			var profile  = BuildProfile.EnsureProfile();
+			var profile  = BuildModeConfig.EnsureModeConfig();
 			var settings = profile.FindMode(variant);
 			if (settings == null)
 			{
-				error = $"构建配置中不存在模式：{variant}（内置 dev / release，或构建模式设置窗口的自定义模式）。";
+				error = $"构建配置中不存在模式：{variant}（内置 dev / release，或构建模式配置窗口的自定义模式）。";
 				return false;
 			}
 

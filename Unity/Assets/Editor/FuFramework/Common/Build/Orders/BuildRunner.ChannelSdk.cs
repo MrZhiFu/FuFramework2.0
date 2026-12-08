@@ -14,7 +14,7 @@ namespace FuFramework.Core.Editor
 		/// <returns>成功返回 null，失败返回错误信息。</returns>
 		private static string InjectChannelSdk(BuildState state)
 		{
-			var catalog = BuildCatalog.EnsureCatalog();
+			var catalog = BuildBaseConfig.EnsureBaseConfig();
 			var channel = catalog.FindChannel(state.Request.ChannelId);
 			if (channel == null) return $"构建数据中不存在渠道：{state.Request.ChannelId}";
 

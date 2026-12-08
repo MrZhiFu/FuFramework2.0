@@ -10,7 +10,7 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 单个构建模式的设置（内置 Debug / Release 或自定义模式各一份）。
-	/// 由 <see cref="BuildProfile"/> 持有，构建模式设置窗口编辑，构建管线构建前后应用与恢复。
+	/// 由 <see cref="BuildModeConfig"/> 持有，构建模式配置窗口编辑，构建管线构建前后应用与恢复。
 	/// </summary>
 	[Serializable]
 	public sealed class BuildModeSettings
@@ -125,9 +125,9 @@ namespace FuFramework.Core.Editor
 
 	/// <summary>
 	/// 构建配置资产：集中保存内置 Debug / Release 与自定义模式设置。
-	/// 资产路径固定为 Assets/Editor/FuFramework/Common/Build/Data/BuildProfile.asset，由 <see cref="EnsureProfile"/> 查找或创建。
+	/// 资产路径固定为 Assets/Editor/FuFramework/Common/Build/Data/BuildModeConfig.asset，由 <see cref="EnsureModeConfig"/> 查找或创建。
 	/// </summary>
-	public sealed class BuildProfile : ScriptableObject
+	public sealed class BuildModeConfig : ScriptableObject
 	{
 		/// <summary>
 		/// 内置 Debug 模式 ID。
@@ -142,7 +142,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 构建配置资产路径（相对 Unity 工程根）。
 		/// </summary>
-		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildProfile.asset";
+		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildModeConfig.asset";
 
 		/// <summary>
 		/// Debug 模式设置。
@@ -250,23 +250,23 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 构建配置脚本路径（相对 Unity 工程根），用于创建资产前确认资源库已识别脚本。
 		/// </summary>
-		private const string SCRIPT_PATH = "Assets/Editor/FuFramework/Common/Build/Config/BuildProfile.cs";
+		private const string SCRIPT_PATH = "Assets/Editor/FuFramework/Common/Build/Config/BuildModeConfig.cs";
 
 		/// <summary>
 		/// 查找构建配置资产；不存在则按推荐默认值创建。
 		/// 资产文件存在但暂时读不到时不覆盖重建，避免写出 m_Script 为 0 的坏资产。
 		/// </summary>
 		/// <returns>构建配置资产（必定非空）</returns>
-		public static BuildProfile EnsureProfile()
+		public static BuildModeConfig EnsureModeConfig()
 		{
-			var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(ASSET_PATH);
+			var profile = AssetDatabase.LoadAssetAtPath<BuildModeConfig>(ASSET_PATH);
 			if (profile != null) return profile;
 
 			// 文件在磁盘上但读不到：先重新导入一次；仍失败且脚本已就绪时才按坏资产重建。
 			if (File.Exists(ASSET_PATH))
 			{
 				AssetDatabase.ImportAsset(ASSET_PATH, ImportAssetOptions.ForceUpdate);
-				profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(ASSET_PATH);
+				profile = AssetDatabase.LoadAssetAtPath<BuildModeConfig>(ASSET_PATH);
 				if (profile != null) return profile;
 			}
 
@@ -274,10 +274,10 @@ namespace FuFramework.Core.Editor
 			if (!IsScriptReady())
 			{
 				FuLogger.LogWarning($"资源库尚未就绪，暂用内存默认构建配置，不写入资产：{ASSET_PATH}");
-				return CreateDefaultProfile();
+				return CreateDefaultModeConfig();
 			}
 
-			profile = CreateDefaultProfile();
+			profile = CreateDefaultModeConfig();
 			var directory = Path.GetDirectoryName(ASSET_PATH);
 			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
 
@@ -288,22 +288,22 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 判断资源库是否已把脚本识别为 <see cref="BuildProfile"/>。
+		/// 判断资源库是否已把脚本识别为 <see cref="BuildModeConfig"/>。
 		/// </summary>
 		/// <returns>脚本可解析时为 true。</returns>
 		private static bool IsScriptReady()
 		{
 			var script = AssetDatabase.LoadAssetAtPath<MonoScript>(SCRIPT_PATH);
-			return script != null && script.GetClass() == typeof(BuildProfile);
+			return script != null && script.GetClass() == typeof(BuildModeConfig);
 		}
 
 		/// <summary>
 		/// 生成一份不落盘的默认构建配置。
 		/// </summary>
 		/// <returns>内存中的默认配置。</returns>
-		private static BuildProfile CreateDefaultProfile()
+		private static BuildModeConfig CreateDefaultModeConfig()
 		{
-			var profile = CreateInstance<BuildProfile>();
+			var profile = CreateInstance<BuildModeConfig>();
 			profile.m_debug   = CreateDebugDefaults();
 			profile.m_release = CreateReleaseDefaults();
 			return profile;

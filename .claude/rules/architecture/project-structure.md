@@ -44,7 +44,7 @@ Asset · Config · Download · Entity · Event · FSM · Guide · Localization �
 
 ## 平台与宏
 
-条件编译 `#if UNITY_EDITOR` / `#if UNITY_WEBGL` 等；自定义宏经 `FuFramework/MiniGame/{WeChat,DouYin}/{Open,Close}`、`FuFramework/日志设置/*`、`FuFramework/网络/网络类型设置/*`、`FuFramework/SRDebugger工具/*` 等菜单管理（`ENABLE_WECHAT_MINI_GAME`、`ENABLE_DOUYIN_MINI_GAME` 等）；Debug/Release 整组宏（含 `BUILD_ENV_TEST`/`BUILD_ENV_RELEASE`）由 `BuildProfile` 管理。日志分级宏：`ENABLE_LOG`、`ENABLE_INFO_LOG`、`ENABLE_DEBUG_AND_ABOVE_LOG`。
+条件编译 `#if UNITY_EDITOR` / `#if UNITY_WEBGL` 等；自定义宏经 `FuFramework/MiniGame/{WeChat,DouYin}/{Open,Close}`、`FuFramework/日志设置/*`、`FuFramework/网络/网络类型设置/*`、`FuFramework/SRDebugger工具/*` 等菜单管理（`ENABLE_WECHAT_MINI_GAME`、`ENABLE_DOUYIN_MINI_GAME` 等）；Debug/Release 整组宏（含 `BUILD_ENV_TEST`/`BUILD_ENV_RELEASE`）由 `BuildModeConfig` 管理。日志分级宏：`ENABLE_LOG`、`ENABLE_INFO_LOG`、`ENABLE_DEBUG_AND_ABOVE_LOG`。
 
 ## 模块文档
 

@@ -30,7 +30,7 @@ namespace FuFramework.Core.Editor
 		public const string SCOPE_EMPTY_PKG = "EmptyPkg";
 
 		/// <summary>
-		/// 目标平台编号（对应 BuildCatalog 中的平台）。
+		/// 目标平台编号（对应 BuildBaseConfig 中的平台）。
 		/// </summary>
 		[JsonProperty("platform")]
 		public string Platform { get; set; } = "Android";
@@ -42,7 +42,7 @@ namespace FuFramework.Core.Editor
 		public string Scope { get; set; } = SCOPE_PKG_ONLY;
 
 		/// <summary>
-		/// 构建模式 ID（内置 dev / release；可在构建模式设置窗口添加自定义模式）。
+		/// 构建模式 ID（内置 dev / release；可在构建模式配置窗口添加自定义模式）。
 		/// </summary>
 		[JsonProperty("variant")]
 		public string Variant { get; set; } = "release";

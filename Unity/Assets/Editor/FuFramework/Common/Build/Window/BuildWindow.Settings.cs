@@ -88,7 +88,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DrawPlatformField()
 		{
-			var platforms = m_catalog.Platforms;
+			var platforms = m_baseConfig.Platforms;
 			if (platforms.Count == 0)
 			{
 				EditorGUILayout.LabelField("平台", "(构建数据中没有平台)");
@@ -127,13 +127,13 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DrawVariantField()
 		{
-			var labels = new string[m_profile.ModeCount];
+			var labels = new string[m_modeConfig.ModeCount];
 			var index  = 0;
 			var found  = false;
 			for (var i = 0; i < labels.Length; i++)
 			{
-				var id = m_profile.GetModeId(i);
-				labels[i] = m_profile.GetModeDisplayName(i);
+				var id = m_modeConfig.GetModeId(i);
+				labels[i] = m_modeConfig.GetModeDisplayName(i);
 				if (!string.Equals(id, m_request.Variant, StringComparison.OrdinalIgnoreCase)) continue;
 				index = i;
 				found = true;
@@ -141,12 +141,12 @@ namespace FuFramework.Core.Editor
 
 			if (!found)
 			{
-				m_request.Variant = m_profile.GetModeId(0);
+				m_request.Variant = m_modeConfig.GetModeId(0);
 				index             = 0;
 			}
 
 			var newIndex = EditorGUILayout.Popup("变体", index, labels);
-			if (newIndex != index) m_request.Variant = m_profile.GetModeId(newIndex);
+			if (newIndex != index) m_request.Variant = m_modeConfig.GetModeId(newIndex);
 		}
 
 		/// <summary>
@@ -154,7 +154,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DrawEnvironmentField()
 		{
-			var environments = m_catalog.Environments;
+			var environments = m_baseConfig.Environments;
 			if (environments.Count == 0)
 			{
 				EditorGUILayout.LabelField("环境", "(构建数据中没有环境)");
@@ -216,10 +216,10 @@ namespace FuFramework.Core.Editor
 		{
 			m_channelOptions.Clear();
 			var platform = CurrentPlatform;
-			for (var i = 0; i < m_catalog.Channels.Count; i++)
+			for (var i = 0; i < m_baseConfig.Channels.Count; i++)
 			{
-				if (IsChannelValidForPlatform(m_catalog.Channels[i], platform))
-					m_channelOptions.Add(m_catalog.Channels[i]);
+				if (IsChannelValidForPlatform(m_baseConfig.Channels[i], platform))
+					m_channelOptions.Add(m_baseConfig.Channels[i]);
 			}
 		}
 
@@ -271,13 +271,13 @@ namespace FuFramework.Core.Editor
 			EditorGUILayout.Space(8f);
 			BuildEditorGui.DrawSectionHeader("本次构建摘要(只读)");
 
-			var mode      = m_profile.FindMode(m_request.Variant);
-			var modeLabel = m_profile.GetModeDisplayName(m_request.Variant);
+			var mode      = m_modeConfig.FindMode(m_request.Variant);
+			var modeLabel = m_modeConfig.GetModeDisplayName(m_request.Variant);
 
 			EditorGUILayout.LabelField("构建模式", modeLabel);
 			if (mode == null)
 			{
-				EditorGUILayout.HelpBox("当前模式的构建模式设置缺失，请到构建模式设置窗口检查。", MessageType.Warning);
+				EditorGUILayout.HelpBox("当前模式的构建模式配置缺失，请到构建模式配置窗口检查。", MessageType.Warning);
 			}
 			else
 			{

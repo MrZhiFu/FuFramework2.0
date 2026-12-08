@@ -7,25 +7,25 @@ using UnityEngine;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建模式设置窗口：可视化编辑 <see cref="BuildProfile"/> 资产（内置 Debug / Release 与自定义模式）。
+	/// 构建模式配置窗口：可视化编辑 <see cref="BuildModeConfig"/> 资产（内置 Debug / Release 与自定义模式）。
 	/// 修改先留在内存并标记未保存，点「保存」才写盘；关闭时提示 Yes/No。
 	/// </summary>
-	public sealed class BuildSettingsWindow : EditorWindow
+	public sealed class BuildModeWindow : EditorWindow
 	{
 		/// <summary>
 		/// 磁盘上的真实构建配置资产；只在保存时写入。
 		/// </summary>
-		private BuildProfile m_asset;
+		private BuildModeConfig m_asset;
 
 		/// <summary>
 		/// 当前编辑的内存副本；所有编辑只改它。
 		/// </summary>
-		private BuildProfile m_profile;
+		private BuildModeConfig m_modeConfig;
 
 		/// <summary>
 		/// 构建配置资产的序列化包装。
 		/// </summary>
-		private SerializedObject m_serializedProfile;
+		private SerializedObject m_serializedModeConfig;
 
 		/// <summary>
 		/// 窗口内容滚动位置。
@@ -53,12 +53,12 @@ namespace FuFramework.Core.Editor
 		private string m_snapshot;
 
 		/// <summary>
-		/// 打开构建模式设置窗口。
+		/// 打开构建模式配置窗口。
 		/// </summary>
 		public static void Open()
 		{
-			var window = GetWindow<BuildSettingsWindow>(false, "构建模式设置（BuildProfile.asset）", true);
-			window.minSize = new Vector2(420f, 480f);
+			var window = GetWindow<BuildModeWindow>(false, "构建模式配置（BuildModeConfig.asset）", true);
+			window.minSize = new Vector2(640f, 720f);
 			window.Show();
 		}
 
@@ -84,8 +84,8 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void HandleUndoRedo()
 		{
-			if (m_serializedProfile == null) return;
-			m_serializedProfile.Update();
+			if (m_serializedModeConfig == null) return;
+			m_serializedModeConfig.Update();
 			RefreshDirtyState();
 			Repaint();
 		}
@@ -95,7 +95,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnFocus()
 		{
-			if (m_profile == null) Reload();
+			if (m_modeConfig == null) Reload();
 		}
 
 		/// <summary>
@@ -103,12 +103,12 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void Reload()
 		{
-			m_asset = BuildProfile.EnsureProfile();
-			m_profile = Instantiate(m_asset);
-			m_profile.name = m_asset.name;
-			m_profile.hideFlags = HideFlags.DontSave;
-			m_serializedProfile = new SerializedObject(m_profile);
-			m_snapshot          = EditorJsonUtility.ToJson(m_profile);
+			m_asset = BuildModeConfig.EnsureModeConfig();
+			m_modeConfig = Instantiate(m_asset);
+			m_modeConfig.name = m_asset.name;
+			m_modeConfig.hideFlags = HideFlags.DontSave;
+			m_serializedModeConfig = new SerializedObject(m_modeConfig);
+			m_snapshot          = EditorJsonUtility.ToJson(m_modeConfig);
 			m_dirty             = false;
 		}
 
@@ -117,9 +117,9 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnGUI()
 		{
-			if (m_profile == null) Reload();
+			if (m_modeConfig == null) Reload();
 
-			m_serializedProfile.Update();
+			m_serializedModeConfig.Update();
 
 			DrawSaveBar();
 
@@ -127,18 +127,18 @@ namespace FuFramework.Core.Editor
 
 			m_scroll = EditorGUILayout.BeginScrollView(m_scroll);
 
-			DrawModeSettings("Debug 模式设置", m_serializedProfile.FindProperty("m_debug"));
+			DrawModeSettings("Debug 模式设置", m_serializedModeConfig.FindProperty("m_debug"));
 
 			EditorGUILayout.Space(10f);
-			DrawModeSettings("Release 模式设置", m_serializedProfile.FindProperty("m_release"));
+			DrawModeSettings("Release 模式设置", m_serializedModeConfig.FindProperty("m_release"));
 
 			EditorGUILayout.Space(10f);
 			DrawExtraModes();
 
-			EditorGUILayout.EndScrollView();
-
 			EditorGUILayout.Space(6f);
-			if (GUILayout.Button("添加模式")) m_addMode = true;
+			if (BuildEditorGui.DrawGreenButton("添加模式")) m_addMode = true;
+
+			EditorGUILayout.EndScrollView();
 
 			var changed = EditorGUI.EndChangeCheck();
 
@@ -149,8 +149,8 @@ namespace FuFramework.Core.Editor
 			if (!changed) return;
 
 			NormalizeExtraModes();
-			Undo.RecordObject(m_profile, "修改构建模式设置");
-			m_serializedProfile.ApplyModifiedProperties();
+			Undo.RecordObject(m_modeConfig, "修改构建模式配置");
+			m_serializedModeConfig.ApplyModifiedProperties();
 			RefreshDirtyState();
 		}
 
@@ -159,7 +159,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void RefreshDirtyState()
 		{
-			m_dirty = EditorJsonUtility.ToJson(m_profile) != m_snapshot;
+			m_dirty = EditorJsonUtility.ToJson(m_modeConfig) != m_snapshot;
 		}
 
 		/// <summary>
@@ -193,11 +193,11 @@ namespace FuFramework.Core.Editor
 				return;
 			}
 
-			m_serializedProfile.ApplyModifiedProperties();
-			EditorUtility.CopySerialized(m_profile, m_asset);
+			m_serializedModeConfig.ApplyModifiedProperties();
+			EditorUtility.CopySerialized(m_modeConfig, m_asset);
 			EditorUtility.SetDirty(m_asset);
 			AssetDatabase.SaveAssets();
-			m_snapshot = EditorJsonUtility.ToJson(m_profile);
+			m_snapshot = EditorJsonUtility.ToJson(m_modeConfig);
 			m_dirty    = false;
 		}
 
@@ -206,8 +206,8 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DiscardChanges()
 		{
-			if (!string.IsNullOrEmpty(m_snapshot)) EditorJsonUtility.FromJsonOverwrite(m_snapshot, m_profile);
-			m_serializedProfile.Update();
+			if (!string.IsNullOrEmpty(m_snapshot)) EditorJsonUtility.FromJsonOverwrite(m_snapshot, m_modeConfig);
+			m_serializedModeConfig.Update();
 			m_dirty = false;
 		}
 
@@ -223,7 +223,7 @@ namespace FuFramework.Core.Editor
 				if (save) SaveChanges();
 			}
 
-			if (m_profile != null) DestroyImmediate(m_profile);
+			if (m_modeConfig != null) DestroyImmediate(m_modeConfig);
 		}
 
 		/// <summary>
@@ -231,7 +231,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DrawExtraModes()
 		{
-			var modes = m_serializedProfile.FindProperty("m_extraModes");
+			var modes = m_serializedModeConfig.FindProperty("m_extraModes");
 			if (modes == null) return;
 
 			BuildEditorGui.DrawSectionHeader("自定义模式");
@@ -263,7 +263,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void AddExtraMode()
 		{
-			var modes = m_serializedProfile.FindProperty("m_extraModes");
+			var modes = m_serializedModeConfig.FindProperty("m_extraModes");
 			modes.InsertArrayElementAtIndex(modes.arraySize);
 			var element = modes.GetArrayElementAtIndex(modes.arraySize - 1);
 			element.FindPropertyRelative("m_modeId").stringValue = NextModeId(modes);
@@ -283,7 +283,7 @@ namespace FuFramework.Core.Editor
 		/// <param name="index">自定义模式下标。</param>
 		private void DeleteExtraMode(int index)
 		{
-			var modes = m_serializedProfile.FindProperty("m_extraModes");
+			var modes = m_serializedModeConfig.FindProperty("m_extraModes");
 			if (index < 0 || index >= modes.arraySize) return;
 
 			var id = modes.GetArrayElementAtIndex(index).FindPropertyRelative("m_modeId").stringValue;
@@ -301,13 +301,13 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void NormalizeExtraModes()
 		{
-			var modes = m_serializedProfile.FindProperty("m_extraModes");
+			var modes = m_serializedModeConfig.FindProperty("m_extraModes");
 			if (modes == null) return;
 
 			var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 			{
-				BuildProfile.MODE_DEV,
-				BuildProfile.MODE_RELEASE,
+				BuildModeConfig.MODE_DEV,
+				BuildModeConfig.MODE_RELEASE,
 			};
 
 			for (var i = 0; i < modes.arraySize; i++)
@@ -341,8 +341,8 @@ namespace FuFramework.Core.Editor
 		{
 			var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 			{
-				BuildProfile.MODE_DEV,
-				BuildProfile.MODE_RELEASE,
+				BuildModeConfig.MODE_DEV,
+				BuildModeConfig.MODE_RELEASE,
 			};
 
 			for (var i = 0; i < modes.arraySize; i++)

@@ -9,7 +9,7 @@
 ## 2. 特性
 
 - **两种入口**：单窗口构建（日常）与 JSON 构建请求（CI / 自动化）。
-- **平台 × 模式**：Android / iOS / Windows / WebGL；Debug / Release 两套构建模式设置。
+- **平台 × 模式**：Android / iOS / Windows / WebGL；Debug / Release 两套构建模式配置。
 - **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
 - **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player。
@@ -40,7 +40,7 @@ BuildRunner 六步
 |---|---|
 | `platform` | `Android` / `iOS` / `Windows` / `WebGL` |
 | `scope` | `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg` |
-| `variant` | 构建模式 ID：内置 `dev` / `release`，可在构建模式设置（BuildProfile.asset）窗口添加自定义模式 |
+| `variant` | 构建模式 ID：内置 `dev` / `release`，可在构建模式配置（BuildModeConfig.asset）窗口添加自定义模式 |
 | `channelId` | 渠道编号（`0` 为 default） |
 | `environmentId` | 环境：`test` / `pre` / `production`；决定烘焙的服务器分类与 CDN |
 | `version` / `buildNumber` | 版本号 / versionCode；`buildNumber=0` 表示不自增、沿用构建前值 |
@@ -63,12 +63,14 @@ BuildRunner 六步
 }
 ```
 
-### 4.2 构建数据（BuildCatalog / BuildProfile）
+### 4.2 构建数据（BuildBaseConfig / BuildModeConfig）
 
-- **BuildCatalog**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略）。
-- **BuildProfile**：Debug / Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB 等。
+- **BuildBaseConfig**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略）。
+- **BuildModeConfig**：Debug / Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB 等。
 
 > 两者的 `.asset` 在 `Build/Data/`，路径写死在代码常量里；移动资产要同步改常量。
+>
+> 渠道编辑窗口：`Channel Id` 只读（唯一锚点，新建自动分配）；`Signing Profile Id` 从已有档案下拉选择；`Valid Platforms` 用平台勾选（全不勾=不限）；渠道级 CDN 子目录未实现，资源按环境 `CdnRoot` 统一。
 
 ## 5. 怎么用
 
@@ -77,7 +79,7 @@ BuildRunner 六步
 1. 菜单 `FuFramework/Build` 打开构建窗口；
 2. 选好平台 / 变体 / 环境 / 渠道 / 范围 / 产物，点「开始构建」；
 3. 窗口把选择拼成 `BuildRequest` 交给 `BuildRunner`，产物、`state.json`、`manifest.json` 与请求文件一致；
-4. 窗口内的「构建模式设置（BuildProfile.asset）」「打开渠道与签名（BuildCatalog.asset）」维护 `BuildProfile` / `BuildCatalog`；
+4. 窗口内的「构建模式配置（BuildModeConfig.asset）」「打开构建基础配置（BuildBaseConfig.asset）」维护 `BuildModeConfig` / `BuildBaseConfig`；
 5. 平台不匹配时，底部提示可直接「切换到目标平台」；
 6. 只更新热更产物或单独复制 DLL/AOT，用窗口最底部的「热更工具（排障）」。
 
@@ -111,7 +113,7 @@ Unity.exe -batchmode \
 
 ### 5.4 改 CDN
 
-改 `BuildCatalog` 对应环境的 `CdnRoot`。构建时 `BuildEnvironmentConfigWriter` 会把它烘焙进 `EnvironmentConfig`，AOT 在 YooAsset 初始化前读取。
+改 `BuildBaseConfig` 对应环境的 `CdnRoot`。构建时 `BuildEnvironmentConfigWriter` 会把它烘焙进 `EnvironmentConfig`，AOT 在 YooAsset 初始化前读取。
 
 > 当前 test 环境指向本机 `http://127.0.0.1:8080/CDN/`（本地 staging）；pre / production 为占位地址，上线前替换。
 
@@ -130,19 +132,19 @@ Unity.exe -batchmode \
 | 功能 | 位置 | 说明 |
 |---|---|---|
 | 开始构建 | 底部绿色按钮 | 拼 `BuildRequest` 调 `BuildRunner.Run`；产物、`state.json`、`manifest.json` 与请求一致 |
-| 构建模式设置（BuildProfile.asset）/ 渠道与签名（BuildCatalog.asset） | 底部辅助按钮 | 打开 `BuildSettingsWindow` / `BuildCatalogWindow` |
+| 构建模式配置（BuildModeConfig.asset）/ 构建基础配置（BuildBaseConfig.asset） | 底部辅助按钮 | 打开 `BuildModeWindow` / `BuildBaseConfigWindow` |
 | 导入 / 导出构建请求 | 底部辅助按钮 | 导入只填参数、不执行；导出可用于 CI |
 | 热更工具（排障） | 窗口最底部折叠区 | 更新热更代码产物 -> Bundle目录 / 仅复制HotfixDLL -> Bundle目录 / 仅复制补充元数据AotDLL -> Bundle目录 |
 | 平台切换 | 底部平台提示 | 当前平台不匹配时出现「切换到目标平台」 |
 
-> `BuildCatalog.asset` / `BuildProfile.asset` 的 Inspector 由 `BuildCatalogInspector` / `BuildProfileInspector` 接管：只显示说明和「打开窗口」按钮，不绘制可编辑字段。Debug Inspector 或直接改 YAML 仍可绕过，属已知边界。
+> `BuildBaseConfig.asset` / `BuildModeConfig.asset` 的 Inspector 由 `BuildBaseConfigInspector` / `BuildModeConfigInspector` 接管：只显示说明和「打开窗口」按钮，不绘制可编辑字段。Debug Inspector 或直接改 YAML 仍可绕过，属已知边界。
 
 ### 6.2 窗口参数
 
 | 参数 | 字段 | 说明 |
 |---|---|---|
 | 平台 | `platform` | Android / iOS / Windows / WebGL |
-| 变体 | `variant` | 内置开发版（Dev）/ 正式版（Release）；构建模式设置（BuildProfile.asset）窗口可添加自定义模式 |
+| 变体 | `variant` | 内置开发版（Dev）/ 正式版（Release）；构建模式配置（BuildModeConfig.asset）窗口可添加自定义模式 |
 | 环境 | `environmentId` | test / pre / production；决定 CDN 与选服策略 |
 | 渠道 | `channelId` | 只列出允许当前平台的渠道 |
 | 版本号 | `version` | 默认 `PlayerSettings.bundleVersion` |
@@ -151,7 +153,7 @@ Unity.exe -batchmode \
 | 产物形态 | `outputKind` | Android APK/AAB；Windows Exe；iOS/WebGL Directory |
 | 输出根目录 | `outputRoot` | 相对路径按 Unity 工程根解析；默认 Builds |
 
-> 构建模式设置（BuildProfile.asset）窗口底部的「添加模式」可新增自定义模式：模式 ID 写入请求的 `variant`，显示名用于构建窗口下拉。
+> 构建模式配置（BuildModeConfig.asset）窗口底部的「添加模式」可新增自定义模式：模式 ID 写入请求的 `variant`，显示名用于构建窗口下拉。
 
 ### 6.3 参数与产物
 
@@ -165,21 +167,21 @@ Unity.exe -batchmode \
 
 > **AOT 是复制，不是编译。** 裁剪池由一次 Player 构建或 `HybridCLR/Generate/All` 生成；池子缺失 / 过期时第 3 步会中止。
 >
-> **完整构建已内置这三步**：窗口的完整构建与请求的 `hotfix` 步骤都会调用同一个方法。热更工具只在“只更新热更代码产物、不出包”时使用；单独点时使用当前工程宏，不会自动套用 `BuildProfile` 的 Debug/Release 设置。
+> **完整构建已内置这三步**：窗口的完整构建与请求的 `hotfix` 步骤都会调用同一个方法。热更工具只在“只更新热更代码产物、不出包”时使用；单独点时使用当前工程宏，不会自动套用 `BuildModeConfig` 的 Debug/Release 设置。
 
-> 小游戏平台当前不在 `BuildCatalog` 中，窗口暂不提供微信/抖音入口；依赖检查与转换骨架保留在 `BuildProductHelper.MiniGame.cs`，SDK 接入后再补平台定义与窗口选项。
+> 小游戏平台当前不在 `BuildBaseConfig` 中，窗口暂不提供微信/抖音入口；依赖检查与转换骨架保留在 `BuildProductHelper.MiniGame.cs`，SDK 接入后再补平台定义与窗口选项。
 
 ### 6.4 Debug/Release 完整链
 
 平台守卫（当前 `activeBuildTarget` 必须匹配）通过后：
 
-1. **应用模式设置**：写入 `BuildProfile` 对应模式的宏、IL2CPP 编译配置、裁剪级别、Development / AllowDebugging。宏串变化会触发域重载，构建由 Pending 机制在重载后续跑；
+1. **应用模式设置**：写入 `BuildModeConfig` 对应模式的宏、IL2CPP 编译配置、裁剪级别、Development / AllowDebugging。宏串变化会触发域重载，构建由 Pending 机制在重载后续跑；
 2. **热更链**：`CompileDll(当前平台)` → `Assets/Bundles/Code/Hotfix.dll.bytes` → `Assets/Bundles/AOTCode/*.bytes`；
 3. **资源包**（完整构建始终执行）：`Bundles/{当前平台}/DefaultPackage/{版本}`，按窗口设置同步 StreamingAssets；
 4. **Player**：写入 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`（Debug → `test`，Release → `production`；含 CDN 根与选服策略）→ `BuildPlayer` → 构建结束删除该临时配置；
 5. **收尾**：`OnPostProcessBuild` 先自增 `versionCode` / `buildNumber`，随后由 `BuildRunner` 按 `buildNumber` 锁定或恢复构建前值；渠道身份按请求 `channelId` 应用并在构建结束恢复。
 
-当前 `BuildProfile.asset` 的实际值：
+当前 `BuildModeConfig.asset` 的实际值：
 
 | 设置 | Debug | Release |
 |---|---|---|
@@ -213,7 +215,7 @@ Unity.exe -batchmode \
 ### 6.7 现状与边界
 
 - 旧平台构建、资源包、热更与 JSON 请求菜单已移除；所有交互收进窗口。
-- 小游戏平台未进入 `BuildCatalog`，窗口暂无微信 / 抖音入口。
+- 小游戏平台未进入 `BuildBaseConfig`，窗口暂无微信 / 抖音入口。
 - 窗口禁用 Play / 编译 / 导入期间的「开始构建」与热更工具按钮。
 - APK / AAB 的 `manifest.json` 写在时间戳文件的父目录（`.../{版本}/`），同包名同版本多次构建会覆盖；目录 / EXE 产物写在各自时间戳目录内。
 - `FuMenuPriority.Build.cs` 只保留 `BUILD_WINDOW`。
@@ -222,14 +224,14 @@ Unity.exe -batchmode \
 
 ```text
 Build/
-├── Catalog/            # 构建数据与编辑窗口（BuildCatalog*、BuildCatalogWindow）
+├── Catalog/            # 构建数据与编辑窗口（BuildBaseConfig*、BuildBaseConfigWindow）
 ├── Orders/             # 构建请求、Runner、状态、产物清单、入口（BuildRequest/BuildRunner*/BuildState*/BuildManifest/BuildEntry）
 ├── ProductHelper/      # 构建管线（BuildProductHelper 及其 Player/Resource/Requests/Symbols 分部）
 ├── Window/             # 单窗口构建入口（BuildWindow 参数、摘要、持久化）
 ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
-├── Config/             # BuildProfile、构建模式设置窗口、环境配置烘焙
+├── Config/             # BuildModeConfig、构建模式配置窗口、环境配置烘焙
 ├── Hotfix/             # 热更 DLL / AOT 元数据复制
-├── Data/               # BuildCatalog.asset、BuildProfile.asset、ChannelIcons
+├── Data/               # BuildBaseConfig.asset、BuildModeConfig.asset、ChannelIcons
 └── FuMenuPriority.Build.cs   # Build 菜单 priority（仅 BUILD_WINDOW）
 ```
 
@@ -243,7 +245,7 @@ Build/
 | 渠道 SDK 目录残留 | 构建结束/编辑器退出/启动会自动清理；强杀后下次启动清理 |
 | 编辑器 Play 分类不对 | 多半是 `Resources/EnvironmentConfig` 构建残留；编辑器重载会自动清，也可手动删 |
 | 服务器列表没更新 | 改了 xlsx 但没跑 `gen-client-bin.bat` |
-| EmptyPkg 启动报 CDN 为空 | 检查 `BuildCatalog` 对应环境的 `CdnRoot` |
+| EmptyPkg 启动报 CDN 为空 | 检查 `BuildBaseConfig` 对应环境的 `CdnRoot` |
 | release 包里能看到 test/pre 地址 | B1 已知边界：客户端表包含全部分类；需要隐藏则构建期裁剪 |
 
 ## 9. 注意事项

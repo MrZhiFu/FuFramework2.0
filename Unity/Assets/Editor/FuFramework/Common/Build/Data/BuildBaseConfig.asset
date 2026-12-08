@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d89ffa742d3eb754b95932c3f4eeb16f, type: 3}
-  m_Name: BuildCatalog
+  m_Name: BuildBaseConfig
   m_EditorClassIdentifier: 
   m_platforms:
   - m_platformId: Android
@@ -36,7 +36,6 @@ MonoBehaviour:
     m_productName: FuFrameworkDemo
     m_iconPath: Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/default.png
     m_signingProfileId: default
-    m_cdnSubdir: 
     m_sdkPackages: []
     m_sdkPackageHashes: []
     m_validPlatforms: []
@@ -47,7 +46,6 @@ MonoBehaviour:
     m_productName: FuFrameworkDemo-Huawei
     m_iconPath: Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/huawei.png
     m_signingProfileId: huawei
-    m_cdnSubdir: 
     m_sdkPackages:
     - Tools/ChannelSdk/TestSdk/huawei-test.zip
     m_sdkPackageHashes:

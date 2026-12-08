@@ -45,6 +45,21 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 绘制绿色背景按钮（用于新增类操作），点击返回 true。
+		/// </summary>
+		/// <param name="text">按钮文字。</param>
+		/// <param name="options">布局选项。</param>
+		/// <returns>是否点击。</returns>
+		public static bool DrawGreenButton(string text, params GUILayoutOption[] options)
+		{
+			var previous = GUI.backgroundColor;
+			GUI.backgroundColor = Color.green;
+			var clicked = GUILayout.Button(text, options);
+			GUI.backgroundColor = previous;
+			return clicked;
+		}
+
+		/// <summary>
 		/// 绘制「未保存」提示标签，颜色随皮肤取琥珀色。
 		/// </summary>
 		public static void DrawDirtyLabel()

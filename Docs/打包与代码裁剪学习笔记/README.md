@@ -26,7 +26,7 @@
 
 ## 操作入口速览（改完代码 / 打包前）
 
-- 构建模式设置：构建窗口 `FuFramework/Build` →「构建模式设置（BuildProfile.asset）」（编辑 `BuildProfile`：Debug/Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB）。
+- 构建模式配置：构建窗口 `FuFramework/Build` →「构建模式配置（BuildModeConfig.asset）」（编辑 `BuildModeConfig`：Debug/Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB）。
 - 启动期环境配置：`Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`（构建期生成：CDN、当前分类、选服策略；AOT 在 YooAsset 初始化前读取）；服务器列表在 Luban `Config/Excels/Tables/S-Server-c-服务器表.xlsx`（生成 `TbServer`）。
 - 编译热更并复制产物：构建窗口最底部「热更工具（排障）」→「更新热更代码产物 -> Bundle目录」（CompileDll → Copy Hotfix → Copy AOT，一步到位）。
 - 单独复制：构建窗口最底部「热更工具（排障）」→「仅复制HotfixDLL -> Bundle目录」（取源 `HybridCLRData/HotUpdateDlls/{平台}`）/「仅复制补充元数据AotDLL -> Bundle目录」（按 `PatchedAOTAssemblyList` 清单从当前平台裁剪池复制）。

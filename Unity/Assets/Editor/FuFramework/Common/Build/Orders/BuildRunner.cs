@@ -149,7 +149,7 @@ namespace FuFramework.Core.Editor
 				return EBuildRunResult.Failed;
 			}
 
-			var catalog  = BuildCatalog.EnsureCatalog();
+			var catalog  = BuildBaseConfig.EnsureBaseConfig();
 			var platform = catalog.FindPlatform(state.Request.Platform);
 			if (platform == null)
 			{
@@ -228,7 +228,7 @@ namespace FuFramework.Core.Editor
 
 				if (!RunStep(state, BuildStepNames.Player, () =>
 				    {
-					    var catalog = BuildCatalog.EnsureCatalog();
+					    var catalog = BuildBaseConfig.EnsureBaseConfig();
 					    var channel = catalog.FindChannel(state.Request.ChannelId);
 					    if (channel == null) return $"构建数据中不存在渠道：{state.Request.ChannelId}";
 
@@ -397,9 +397,9 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			if (BuildProfile.EnsureProfile().FindMode(request.Variant) == null)
+			if (BuildModeConfig.EnsureModeConfig().FindMode(request.Variant) == null)
 			{
-				error = $"构建配置中不存在模式：{request.Variant}（内置 dev / release，或构建模式设置窗口的自定义模式）。";
+				error = $"构建配置中不存在模式：{request.Variant}（内置 dev / release，或构建模式配置窗口的自定义模式）。";
 				return false;
 			}
 
@@ -409,7 +409,7 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			var catalog = BuildCatalog.EnsureCatalog();
+			var catalog = BuildBaseConfig.EnsureBaseConfig();
 			platform = catalog.FindPlatform(request.Platform);
 			if (platform == null)
 			{

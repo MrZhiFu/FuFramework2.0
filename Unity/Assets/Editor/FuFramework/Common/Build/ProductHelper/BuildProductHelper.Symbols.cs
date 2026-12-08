@@ -31,7 +31,7 @@ namespace FuFramework.Core.Editor
 		                                          IReadOnlyList<string> channelDefines)
 		{
 			var symbols           = new List<string>(currentSymbols.Split(';'));
-			var allChannelDefines = BuildCatalog.EnsureCatalog().GetAllChannelDefines();
+			var allChannelDefines = BuildBaseConfig.EnsureBaseConfig().GetAllChannelDefines();
 
 			// 先移除全部受管宏与所有渠道宏（含空串），保留 ENABLE_UI_FAIRYGUI、MOREMOUNTAINS_* 等非受管宏。
 			for (var i = symbols.Count - 1; i >= 0; i--)

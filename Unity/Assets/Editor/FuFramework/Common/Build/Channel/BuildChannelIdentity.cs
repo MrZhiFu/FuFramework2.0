@@ -34,7 +34,7 @@ namespace FuFramework.Core.Editor
 		{
 			try
 			{
-				var catalog = BuildCatalog.EnsureCatalog();
+				var catalog = BuildBaseConfig.EnsureBaseConfig();
 
 				var channel = catalog.FindChannel(DEFAULT_CHANNEL_ID);
 				if (channel == null)
@@ -72,7 +72,7 @@ namespace FuFramework.Core.Editor
 		/// <param name="group">目标构建分组。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否成功。</returns>
-		public static bool TryApplyChannelIdentity(BuildChannelDefinition channel, BuildCatalog catalog,
+		public static bool TryApplyChannelIdentity(BuildChannelDefinition channel, BuildBaseConfig catalog,
 		                                            BuildTargetGroup group, out string error)
 		{
 			error = null;
@@ -158,7 +158,7 @@ namespace FuFramework.Core.Editor
 		/// <param name="requirePasswords">是否要求密码环境变量必须有值（构建为 true，启动为 false）。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否成功。</returns>
-		private static bool ApplySigningProfile(BuildCatalog catalog, string profileId, bool requirePasswords,
+		private static bool ApplySigningProfile(BuildBaseConfig catalog, string profileId, bool requirePasswords,
 		                                        out string error)
 		{
 			error = null;

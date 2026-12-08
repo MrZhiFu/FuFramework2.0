@@ -10,9 +10,9 @@
 | 单窗口构建入口（阶段 2 唯一菜单） | `Build/Window/BuildWindow.cs`、`BuildWindow.Settings.cs`、`BuildWindow.Persist.cs`（菜单 `FuFramework/Build`；拼 `BuildRequest` 调 `BuildRunner`；旧菜单已移除） |
 | 构建请求（BuildRequest）与执行器 | `Build/Orders/BuildRequest.cs`、`Build/Orders/BuildRunner.cs`（+ `Build/Orders/BuildRunner.Scope.cs` 范围逻辑）；支持范围 `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg`（六步中不适用步骤标 `skipped`）、`buildNumber` 锁定 versionCode（未给号默认不自增，沿用构建前值）、`outputKind` 指定 Apk/Aab（为空时用平台定义默认，当前 Android 为 APK）；CLI 入口 `Build/Orders/BuildEntry.cs`（窗口内「导入/导出构建请求」）；batchmode：`-executeMethod …BuildFromCommandLine -buildRequest <json>`，域重载由 Pending 续跑并写退出码（**不能带 -quit**） |
 | 构建状态与产物清单 | `Build/Orders/BuildState.cs`、`Build/Orders/BuildStateStore.cs`（`Logs/{buildId}/state.json`）、`Build/Orders/BuildManifest.cs`（产物旁 `manifest.json`，新增 `resourcePath/resourceSize/resourceFileCount`；ResOnly 时 `artifactPath` 指向资源目录） |
-| 渠道/环境数据表（服务器列表已移至 Luban `TbServer`） | `Build/Catalog/BuildCatalog.cs`、`Build/Catalog/BuildCatalog.Definitions.cs` + `Build/Data/BuildCatalog.asset` |
-| 配置 SO 只读 Inspector 守卫 | `Build/Catalog/BuildCatalogInspector.cs`、`Build/Config/BuildProfileInspector.cs` |
-| 构建配置源（内置 Debug/Release + 自定义模式；宏/编译器/裁剪） | `Build/Config/BuildProfile.cs` + `Build/Data/BuildProfile.asset`；窗口 `Build/Config/BuildSettingsWindow.cs`（构建窗口按钮打开） |
+| 渠道/环境数据表（服务器列表已移至 Luban `TbServer`） | `Build/Catalog/BuildBaseConfig.cs`、`Build/Catalog/BuildBaseConfig.Definitions.cs` + `Build/Data/BuildBaseConfig.asset` |
+| 配置 SO 只读 Inspector 守卫 | `Build/Catalog/BuildBaseConfigInspector.cs`、`Build/Config/BuildModeConfigInspector.cs` |
+| 构建配置源（内置 Debug/Release + 自定义模式；宏/编译器/裁剪） | `Build/Config/BuildModeConfig.cs` + `Build/Data/BuildModeConfig.asset`；窗口 `Build/Config/BuildModeWindow.cs`（构建窗口按钮打开） |
 | 小游戏骨架（依赖检查 + 转换待接入，暂无窗口入口） | `Build/ProductHelper/BuildProductHelper.MiniGame.cs` |
 | 一键热更产物（编译热更DLL→复制 Hotfix/AOT，不出包） | `BuildProductHelper.CompileAndCopyHotfix`（构建窗口最底部「热更工具（排障）」） |
 | 窗口/请求完整构建（热更→资源包→Player） | `Build/Orders/BuildRunner.cs` |
@@ -32,9 +32,9 @@
 | 真机/模拟器出包验证流程 | `.claude/skills/fu-device-build/SKILL.md` |
 | 设备探针（进程内跑 C# 探针） | `.claude/fu-device-probe.sh`、`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/` |
 | 渠道身份（包名/应用名/Android+iOS 图标/Android 签名）应用与恢复 | `Build/Channel/BuildChannelIdentity.cs`；启动与构建结束恢复 default 渠道 |
-| 渠道/签名档案编辑窗口 | `Build/Catalog/BuildCatalogWindow.cs`（构建窗口按钮打开） |
+| 渠道/签名档案编辑窗口 | `Build/Catalog/BuildBaseConfigWindow.cs`（构建窗口按钮打开） |
 | 渠道图标占位素材 | `Build/Data/ChannelIcons/default.png`、`huawei.png` |
-| Android 签名档案（密码只存环境变量名） | `Build/Catalog/BuildCatalog.Signing.cs` + `Build/Data/BuildCatalog.asset` 的 `m_signingProfiles` |
+| Android 签名档案（密码只存环境变量名） | `Build/Catalog/BuildBaseConfig.Signing.cs` + `Build/Data/BuildBaseConfig.asset` 的 `m_signingProfiles` |
 | 脚本宏合并（受管宏 + 变体宏 + 渠道宏） | `Build/ProductHelper/BuildProductHelper.Symbols.cs`、`Build/ProductHelper/BuildProductHelper.Requests.cs` |
-| 渠道 SDK 注入与回滚（AAR/JAR/Manifest） | `Build/Channel/BuildChannelSdk.cs`（注入 / 回滚 / 启动与退出清理 / 哈希锁定）；`Build/Orders/BuildRunner.cs` 的 `channelSdk` 步骤；锁定值在 `Build/Data/BuildCatalog.asset` 的 `m_sdkPackageHashes`（与 `m_sdkPackages` 同序，空=不锁定） |
+| 渠道 SDK 注入与回滚（AAR/JAR/Manifest） | `Build/Channel/BuildChannelSdk.cs`（注入 / 回滚 / 启动与退出清理 / 哈希锁定）；`Build/Orders/BuildRunner.cs` 的 `channelSdk` 步骤；锁定值在 `Build/Data/BuildBaseConfig.asset` 的 `m_sdkPackageHashes`（与 `m_sdkPackages` 同序，空=不锁定） |
 | 渠道 SDK 测试素材与说明 | `Tools/ChannelSdk/README.md`、`Tools/ChannelSdk/TestSdk/`（huawei-test.aar / .zip） |

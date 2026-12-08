@@ -12,16 +12,16 @@ namespace FuFramework.Core.Editor
 	/// <summary>
 	/// 构建数据总表：平台、渠道、环境（服务器列表由 Luban 的 TbServer 表维护）。里程碑 1 只读，后续再提供编辑窗口。
 	/// </summary>
-	public sealed class BuildCatalog : ScriptableObject
+	public sealed class BuildBaseConfig : ScriptableObject
 	{
 		/// <summary>
 		/// 数据资产路径（相对 Unity 工程根）。
 		/// </summary>
-		internal const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildCatalog.asset";
+		internal const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildBaseConfig.asset";
 
 		/// <summary>
 		/// 入库测试 SDK（Tools/ChannelSdk/TestSdk/huawei-test.zip）的锁定哈希。
-		/// 仅用于「资产缺失时重建默认数据」；仓库内的 BuildCatalog.asset 是权威值。
+		/// 仅用于「资产缺失时重建默认数据」；仓库内的 BuildBaseConfig.asset 是权威值。
 		/// </summary>
 		private const string HUAWEI_TEST_SDK_SHA256 = "383a5b6e97fc28460775b1c50e854fddb25cc7c859214954143316ff9c935dbe";
 
@@ -68,23 +68,23 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 构建数据脚本路径（相对 Unity 工程根），用于创建资产前确认资源库已识别脚本。
 		/// </summary>
-		private const string SCRIPT_PATH = "Assets/Editor/FuFramework/Common/Build/Catalog/BuildCatalog.cs";
+		private const string SCRIPT_PATH = "Assets/Editor/FuFramework/Common/Build/Catalog/BuildBaseConfig.cs";
 
 		/// <summary>
 		/// 查找或创建构建数据资产。
 		/// 资产文件存在但暂时读不到时不覆盖重建，避免写出 m_Script 为 0 的坏资产。
 		/// </summary>
 		/// <returns>构建数据资产（必定非空）。</returns>
-		public static BuildCatalog EnsureCatalog()
+		public static BuildBaseConfig EnsureBaseConfig()
 		{
-			var catalog = AssetDatabase.LoadAssetAtPath<BuildCatalog>(ASSET_PATH);
+			var catalog = AssetDatabase.LoadAssetAtPath<BuildBaseConfig>(ASSET_PATH);
 			if (catalog != null) return catalog;
 
 			// 文件在磁盘上但读不到：先重新导入一次；仍失败且脚本已就绪时才按坏资产重建。
 			if (File.Exists(ASSET_PATH))
 			{
 				AssetDatabase.ImportAsset(ASSET_PATH, ImportAssetOptions.ForceUpdate);
-				catalog = AssetDatabase.LoadAssetAtPath<BuildCatalog>(ASSET_PATH);
+				catalog = AssetDatabase.LoadAssetAtPath<BuildBaseConfig>(ASSET_PATH);
 				if (catalog != null) return catalog;
 			}
 
@@ -92,10 +92,10 @@ namespace FuFramework.Core.Editor
 			if (!IsScriptReady())
 			{
 				FuLogger.LogWarning($"资源库尚未就绪，暂用内存默认构建数据，不写入资产：{ASSET_PATH}");
-				return CreateDefaultCatalog();
+				return CreateDefaultBaseConfig();
 			}
 
-			catalog = CreateDefaultCatalog();
+			catalog = CreateDefaultBaseConfig();
 			var directory = Path.GetDirectoryName(ASSET_PATH);
 			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
 
@@ -106,22 +106,22 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 判断资源库是否已把脚本识别为 <see cref="BuildCatalog"/>。
+		/// 判断资源库是否已把脚本识别为 <see cref="BuildBaseConfig"/>。
 		/// </summary>
 		/// <returns>脚本可解析时为 true。</returns>
 		private static bool IsScriptReady()
 		{
 			var script = AssetDatabase.LoadAssetAtPath<MonoScript>(SCRIPT_PATH);
-			return script != null && script.GetClass() == typeof(BuildCatalog);
+			return script != null && script.GetClass() == typeof(BuildBaseConfig);
 		}
 
 		/// <summary>
 		/// 生成一份不落盘的默认构建数据。
 		/// </summary>
 		/// <returns>内存中的默认构建数据。</returns>
-		private static BuildCatalog CreateDefaultCatalog()
+		private static BuildBaseConfig CreateDefaultBaseConfig()
 		{
-			var catalog = CreateInstance<BuildCatalog>();
+			var catalog = CreateInstance<BuildBaseConfig>();
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Android", BuildTarget.Android, EBuildOutputKind.Apk, "Android"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("iOS", BuildTarget.iOS, EBuildOutputKind.Directory, "iOS"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Windows", BuildTarget.StandaloneWindows64, EBuildOutputKind.Exe, "Windows"));
@@ -135,11 +135,11 @@ namespace FuFramework.Core.Editor
 			catalog.m_channels.Add(new BuildChannelDefinition(0, "default",
 				"com.fustudio.frameworkDemo", "FuFrameworkDemo",
 				"Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/default.png", "default",
-				string.Empty, null, null, null));
+				null, null, null));
 			catalog.m_channels.Add(new BuildChannelDefinition(1, "huawei",
 				"com.fustudio.frameworkDemo.huawei", "FuFrameworkDemo-Huawei",
 				"Assets/Editor/FuFramework/Common/Build/Data/ChannelIcons/huawei.png", "huawei",
-				string.Empty, new[] { "Tools/ChannelSdk/TestSdk/huawei-test.zip" }, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" },
+				new[] { "Tools/ChannelSdk/TestSdk/huawei-test.zip" }, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" },
 				new[] { HUAWEI_TEST_SDK_SHA256 }));
 
 			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "http://127.0.0.1:8080/CDN/",

@@ -11,7 +11,7 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 单窗口构建入口：选好本次构建参数，拼成 <see cref="BuildRequest"/> 交给 <see cref="BuildRunner"/> 执行六步管线。
-	/// 旧平台菜单已移除；构建模式设置、渠道与签名、请求导入导出、热更工具全部收在本窗口。
+	/// 旧平台菜单已移除；构建模式配置、构建基础配置、请求导入导出、热更工具全部收在本窗口。
 	/// </summary>
 	public sealed partial class BuildWindow : EditorWindow
 	{
@@ -28,12 +28,12 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 构建数据资产（平台 / 渠道 / 环境）。
 		/// </summary>
-		private BuildCatalog m_catalog;
+		private BuildBaseConfig m_baseConfig;
 
 		/// <summary>
 		/// 构建配置资产（Debug / Release 两套模式设置）。
 		/// </summary>
-		private BuildProfile m_profile;
+		private BuildModeConfig m_modeConfig;
 
 		/// <summary>
 		/// 窗口滚动位置。
@@ -59,19 +59,19 @@ namespace FuFramework.Core.Editor
 		/// 当前选中的平台定义。
 		/// </summary>
 		private BuildPlatformDefinition CurrentPlatform =>
-			m_catalog == null ? null : m_catalog.FindPlatform(m_request.Platform);
+			m_baseConfig == null ? null : m_baseConfig.FindPlatform(m_request.Platform);
 
 		/// <summary>
 		/// 当前选中的渠道定义。
 		/// </summary>
 		private BuildChannelDefinition CurrentChannel =>
-			m_catalog == null ? null : m_catalog.FindChannel(m_request.ChannelId);
+			m_baseConfig == null ? null : m_baseConfig.FindChannel(m_request.ChannelId);
 
 		/// <summary>
 		/// 当前选中的环境定义。
 		/// </summary>
 		private BuildEnvironmentDefinition CurrentEnvironment =>
-			m_catalog == null ? null : m_catalog.FindEnvironment(m_request.EnvironmentId);
+			m_baseConfig == null ? null : m_baseConfig.FindEnvironment(m_request.EnvironmentId);
 
 		/// <summary>
 		/// 打开单窗口构建入口。
@@ -106,7 +106,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnFocus()
 		{
-			if (m_catalog == null || m_profile == null) ReloadAssets();
+			if (m_baseConfig == null || m_modeConfig == null) ReloadAssets();
 		}
 
 		/// <summary>
@@ -114,8 +114,8 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void ReloadAssets()
 		{
-			m_catalog = BuildCatalog.EnsureCatalog();
-			m_profile = BuildProfile.EnsureProfile();
+			m_baseConfig = BuildBaseConfig.EnsureBaseConfig();
+			m_modeConfig = BuildModeConfig.EnsureModeConfig();
 		}
 
 		/// <summary>
@@ -123,7 +123,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnGUI()
 		{
-			if (m_catalog == null || m_profile == null) ReloadAssets();
+			if (m_baseConfig == null || m_modeConfig == null) ReloadAssets();
 			if (m_request == null) LoadRequest();
 
 			CollectErrors();
@@ -225,8 +225,8 @@ namespace FuFramework.Core.Editor
 			// 窄窗口逐行铺满；其余宽度 3 + 2 两行。
 			if (width < 460f)
 			{
-				if (GUILayout.Button("构建模式设置（BuildProfile.asset）")) BuildSettingsWindow.Open();
-				if (GUILayout.Button("打开渠道与签名（BuildCatalog.asset）")) BuildCatalogWindow.Open();
+				if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
+				if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）")) BuildBaseConfigWindow.Open();
 				if (GUILayout.Button("导入构建请求")) ImportRequestJson();
 				if (GUILayout.Button("导出构建请求")) ExportRequestJson();
 				if (GUILayout.Button("打开 Logs 目录")) RevealLogsDirectory();
@@ -234,8 +234,8 @@ namespace FuFramework.Core.Editor
 			}
 
 			EditorGUILayout.BeginHorizontal();
-			if (GUILayout.Button("构建模式设置（BuildProfile.asset）")) BuildSettingsWindow.Open();
-			if (GUILayout.Button("打开渠道与签名（BuildCatalog.asset）")) BuildCatalogWindow.Open();
+			if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
+			if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）")) BuildBaseConfigWindow.Open();
 			if (GUILayout.Button("导入构建请求")) ImportRequestJson();
 			EditorGUILayout.EndHorizontal();
 
@@ -267,22 +267,22 @@ namespace FuFramework.Core.Editor
 		{
 			m_errors.Clear();
 
-			if (m_catalog == null)
+			if (m_baseConfig == null)
 			{
 				m_errors.Add("构建数据资产未加载。");
 				return;
 			}
 
-			var platform = m_catalog.FindPlatform(m_request.Platform);
+			var platform = m_baseConfig.FindPlatform(m_request.Platform);
 			if (platform == null) m_errors.Add($"构建数据中不存在平台：{m_request.Platform}");
 
-			var channel = m_catalog.FindChannel(m_request.ChannelId);
+			var channel = m_baseConfig.FindChannel(m_request.ChannelId);
 			if (channel == null)
 				m_errors.Add($"构建数据中不存在渠道：{m_request.ChannelId}");
 			else if (platform != null && !IsChannelValidForPlatform(channel, platform))
 				m_errors.Add($"渠道 {channel.ChannelId} 不允许平台 {platform.PlatformId}。");
 
-			var environment = m_catalog.FindEnvironment(m_request.EnvironmentId);
+			var environment = m_baseConfig.FindEnvironment(m_request.EnvironmentId);
 			if (environment == null)
 				m_errors.Add($"构建数据中不存在环境：{m_request.EnvironmentId}");
 			else if (string.IsNullOrEmpty(environment.CdnRoot))

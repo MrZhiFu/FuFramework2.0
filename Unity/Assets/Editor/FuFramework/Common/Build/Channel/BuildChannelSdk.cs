@@ -223,7 +223,7 @@ namespace FuFramework.Core.Editor
 				var actual = i < actualHashes.Count ? actualHashes[i] : string.Empty;
 				if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
 				{
-					error = $"渠道 SDK 包哈希与锁定值不符：{ResolvePackagePath(packages[i])}\r\n期望：{expected}\r\n实际：{actual}\r\n如确需更换 SDK，请同步更新 BuildCatalog 中该渠道的 m_sdkPackageHashes。";
+					error = $"渠道 SDK 包哈希与锁定值不符：{ResolvePackagePath(packages[i])}\r\n期望：{expected}\r\n实际：{actual}\r\n如确需更换 SDK，请同步更新 BuildBaseConfig 中该渠道的 m_sdkPackageHashes。";
 					return false;
 				}
 			}

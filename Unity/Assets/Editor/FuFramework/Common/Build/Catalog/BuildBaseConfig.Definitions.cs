@@ -138,11 +138,6 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private string m_signingProfileId = string.Empty;
 
 		/// <summary>
-		/// 该渠道的资源 CDN 子目录。
-		/// </summary>
-		[SerializeField] private string m_cdnSubdir = string.Empty;
-
-		/// <summary>
 		/// 渠道 SDK 压缩包清单（相对仓库根，绝对路径也支持）。
 		/// 逐个解压到 Assets/Plugins/Android/ChannelSDK/，同名文件后者覆盖前者。
 		/// </summary>
@@ -178,13 +173,12 @@ namespace FuFramework.Core.Editor
 		/// <param name="productName">应用名。</param>
 		/// <param name="iconPath">图标路径。</param>
 		/// <param name="signingProfileId">签名配置编号。</param>
-		/// <param name="cdnSubdir">CDN 子目录。</param>
 		/// <param name="sdkPackages">SDK 来源清单。</param>
 		/// <param name="validPlatforms">允许的平台编号。</param>
 		/// <param name="defines">渠道显式脚本宏。</param>
 		/// <param name="sdkPackageHashes">与 SDK 来源清单同序的期望 SHA-256；null 表示不锁定。</param>
 		public BuildChannelDefinition(int channelId, string channelName, string applicationId, string productName,
-		                              string iconPath, string signingProfileId, string cdnSubdir,
+		                              string iconPath, string signingProfileId,
 		                              IReadOnlyList<string> sdkPackages, IReadOnlyList<string> validPlatforms,
 		                              IReadOnlyList<string> defines, IReadOnlyList<string> sdkPackageHashes = null)
 		{
@@ -194,7 +188,6 @@ namespace FuFramework.Core.Editor
 			m_productName      = productName;
 			m_iconPath         = iconPath;
 			m_signingProfileId = signingProfileId;
-			m_cdnSubdir        = cdnSubdir;
 			m_sdkPackages      = CopyList(sdkPackages);
 			m_sdkPackageHashes = CopyList(sdkPackageHashes);
 			m_validPlatforms   = CopyList(validPlatforms);
@@ -230,11 +223,6 @@ namespace FuFramework.Core.Editor
 		/// 签名配置编号。
 		/// </summary>
 		public string SigningProfileId => m_signingProfileId;
-
-		/// <summary>
-		/// CDN 子目录。
-		/// </summary>
-		public string CdnSubdir => m_cdnSubdir;
 
 		/// <summary>
 		/// SDK 来源清单。

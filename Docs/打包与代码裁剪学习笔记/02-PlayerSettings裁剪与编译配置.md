@@ -65,11 +65,11 @@ C++ 编译器的优化（内联等）会**丢失托管堆栈信息**：Release/M
 | **Release** | 中等 | 较快 | 一般（C++ 内联可能丢失部分托管方法） |
 | **Master** | 最慢 | 最快 | 较差（优化最激进，含 MSVC 链接时代码生成） |
 
-**本项目构建模式**：Debug 包用 `Debug` 编译（堆栈完整、体积大）；Release 包用 `Master`（发布优化）。二者由 `BuildProfile` 按模式自动应用，见 3.3。
+**本项目构建模式**：Debug 包用 `Debug` 编译（堆栈完整、体积大）；Release 包用 `Master`（发布优化）。二者由 `BuildModeConfig` 按模式自动应用，见 3.3。
 
 ### 3.3 本项目定案汇总
 
-> 现行构建配置（`BuildProfile`，构建窗口 `FuFramework/Build` →「构建模式设置（BuildProfile.asset）」）：
+> 现行构建配置（`BuildModeConfig`，构建窗口 `FuFramework/Build` →「构建模式配置（BuildModeConfig.asset）」）：
 > Debug = `Stripping Medium` + `Compiler Debug`；Release = `Stripping Medium` + `Compiler Master`；
 > 两者都配 `Assets/link.xml` 6 条手补名单（名单内容见 03 篇）。
 > 14 包实验的"Medium + Release"是测试包组合，正式发布改 Master；实验路径见 04 篇"14 包对照实验"。

@@ -24,7 +24,7 @@
 | 设备启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem`（反射构造被裁），或 `Assembly.Load` 抛 `TypeLoadException` | Managed 裁剪砍掉"热更 TypeRef 表里没有的类型"。正式解法：重跑 `HybridCLR/Generate/All` + 把反射创建的类型**手补进 `Assets/link.xml`**（生成器只收集热更直接引用面，YooAsset 内部工厂、编译器优化掉的调用都收集不到，10 包对照实验已实证 Low 下必崩、补名单后消失）。Stripping=Disabled 可整体绕开——仅限临时验证包，正式包不要关 |
 | 真机/模拟器启动崩 `il2cpp::os::CpuInfo::Create()`（native SIGABRT/CpuInfo） | **Debug 编译 + 模拟器 x86 转译 arm64 的组合问题，非业务代码**。换 Master/Release 编译（正式包配置）即消失；真机 arm64 原生无此问题。排查时先看 IL2CPP 编译等级 |
 | 热更代码改了、包也重装了，设备上行为没变 | 出包顺序反了：资源包早于 `Hotfix.dll.bytes` 复制 → 包里是旧 DLL。见 `skills/fu-device-build` |
-| 打不出可调试包（裁剪/资源模式不对） | 用构建窗口（`FuFramework/Build`）选择「开发版」：模式设置由 `BuildProfile` 自动应用并在构建后还原，资源模式按平台自动（编辑器 EditorSimulate / 设备 OfflinePlay / WebGL WebPlay），见下节「构建模式设置」；手改 PlayerSettings 的临时补丁已废弃 |
+| 打不出可调试包（裁剪/资源模式不对） | 用构建窗口（`FuFramework/Build`）选择「开发版」：模式设置由 `BuildModeConfig` 自动应用并在构建后还原，资源模式按平台自动（编辑器 EditorSimulate / 设备 OfflinePlay / WebGL WebPlay），见下节「构建模式配置」；手改 PlayerSettings 的临时补丁已废弃 |
 | EditorWindow 的样式改了但表现像"代码没生效"（跨 domain reload/重启后回退旧值） | GUIStyle 字段会被 EditorWindow **序列化持久化**——恢复的是首次的旧值。样式字段必须 `[NonSerialized]` |
 | Play 中改代码编译完成后行为没变 | 项目是 Recompile After Finished Playing：编译完成但**推迟到退出 Play 才 reload**。改代码后必须 stop_game→play_game 完整循环 |
 | 调试面板正常显示但功能（如录制）永不生效 | DebugWindowBase.OnEnable 早于 Hotfix 程序集加载，OnPanelEnabled 里依赖反射的初始化**静默跳过**。凡迁移 DebugWindowBase 的窗口，OnRefresh 开头必须补应用一次（SetDebugRecording 幂等） |
@@ -47,11 +47,11 @@
 | 按旧文档或旧模板手动把 Unity 安装目录的 `libil2cpp` 替换为 HybridCLR 版 | 当前 HybridCLR 版本全平台**本地安装即可**，官方明确不需要建立该引用（仅全局安装特殊场景保留）；手动替换会给后续升级带来"先还原原目录"的负担。旧模板里的"打印替换命令"工具应删除 |
 | 编辑器反复弹 "native platform backends for the new input system are not enabled ... RESTART" | Input System 包已安装但 `Active Input Handling = Old`：该提示每次域重载都弹（包内 `InputSystem.ShowRestartWarning`，`s_SystemObject` 不持久）。本项目输入走旧版 Input，包仅为 bridge 输入工具而装——把 bridge 对包的依赖一并剥离、移除包即根除 |
 | 移除/未安装某包后，第三方插件报 `CS0103`（如 `MMNVRumble` 不存在） | 插件把可选能力绑定在"包存在"上：NiceVibrations 的 Rumble 程序集用 `defineConstraints: MOREMOUNTAINS_INPUTSYSTEM_INSTALLED` 绑定 Input System，且调用处由项目宏 `MOREMOUNTAINS_NICEVIBRATIONS_RUMBLE` 开启。项目未用手柄震动时，**去掉平台宏即可**，无需删插件或改厂商代码 |
-| 手动改了包名 / 应用名 / 图标 / keystore，下次域重载或重启又被改回 | `ProjectSettingEditor` 现在会在资源库就绪后调用 `BuildChannelIdentity.ApplyDefaultIdentity()`，default 渠道是唯一基线；要改身份改 `BuildCatalog.asset` 的 default 渠道 |
+| 手动改了包名 / 应用名 / 图标 / keystore，下次域重载或重启又被改回 | `ProjectSettingEditor` 现在会在资源库就绪后调用 `BuildChannelIdentity.ApplyDefaultIdentity()`，default 渠道是唯一基线；要改身份改 `BuildBaseConfig.asset` 的 default 渠道 |
 | 生产渠道包名正确但编辑器里被重置为 default | 身份在 player 步骤前应用、构建结束恢复；域重载会重新应用 default，这是预期。检查是否在 player 步骤之外读包名 |
 | 构建在 player 前失败，state.json 写 `缺少签名密码环境变量` | 本机未设 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`（User 级设置后需重启 Unity）；密码不落仓库 |
 | 设置 Android 图标后没有生效或残留旧图标 | `BuildChannelIdentity` 用 `PlayerSettings.GetIconSizesForTargetGroup` 取槽位数再 `SetIconsForTargetGroup`；空路径写入全 null 清空。修改后需 `AssetDatabase.SaveAssets` 并重新出包 |
-| 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildCatalog.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
+| 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildBaseConfig.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
 | 菜单直出包后 versionCode 比上一次大 | `OnPostProcessBuild` 每次成功构建 Android 全局 +1（菜单直出包路径）；请求路径在结束时抵消自增，见下条 |
 | 请求构建后 `ProjectSettings.asset` 的 versionCode 等于请求值或构建前值（未 +1） | 默认锁定策略：`buildNumber > 0` 用锁定值；`buildNumber = 0` 也恢复为构建前值，不再自增，发版/CI 必须显式给号。manifest 的 `buildNumber` 记录实际参与构建的值 |
 | 编辑器 Play 的服务器分类/列表与预期不符 | `Resources/EnvironmentConfig/EnvironmentConfig.asset` 是构建期生成物（gitignore）；上次构建中断未删会覆盖编辑器分类。`BuildEnvironmentConfigWriter` 的 `[InitializeOnLoadMethod]` 会在非构建的域重载时自动清理，也可手动删目录；正常构建在 player 后删除。编辑器分类以 GameSetting 面板（EditorPrefs）为准 |
@@ -65,7 +65,7 @@
 | 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |
 | 渠道 SDK 残留被提交进 git | `Unity/.gitignore` 忽略 `Assets/Plugins/Android/ChannelSDK/` 与 `.meta`；根 `.gitignore` 只放行 `Tools/ChannelSdk/README.md` 与 `TestSdk/` |
 | EmptyPkg 构建后 APK 里仍有 bundle / 内置 catalog 的 Entries 非空 | 有人给资源收集组打了哨兵 tag `__EMPTY_PKG__`（`BuildRunner.Scope.cs`）。该 tag 的唯一用途是“命中零 bundle”，任何收集组都不得使用 |
-| EmptyPkg 包启动报「CDN 根地址为空」 | 构建环境的 `BuildCatalog.CdnRoot` 为空；`BuildEnvironmentConfigWriter` 与 `BuildProductHelper.TryValidateEmptyPkgRuntimeConfig` 会拦截。当前 test/pre/production 的 CDN 均为占位地址，上线前替换 |
+| EmptyPkg 包启动报「CDN 根地址为空」 | 构建环境的 `BuildBaseConfig.CdnRoot` 为空；`BuildEnvironmentConfigWriter` 与 `BuildProductHelper.TryValidateEmptyPkgRuntimeConfig` 会拦截。当前 test/pre/production 的 CDN 均为占位地址，上线前替换 |
 | EmptyPkg 包启动报无法连接 / 一直转圈 | 设备上的 `127.0.0.1` 指设备自己；先 `adb reverse tcp:8080 tcp:8080`，再确认 PC 的 miniserve 在 8080 提供 `Tools/HttpCDN/CDN` |
 | EmptyPkg 出包后 ProjectSettings 残留 `BUILD_SCOPE_EMPTY_PKG` | 该宏必须在 `BuildProductHelper.sr_managedSymbols`；残留会让后续所有 Player 包强制 HostPlay |
 | EmptyPkg CDN 请求 404 | 资源必须扁平放到 `CDN/{platform}/v{major.minor}/`；`RemoteUpdateConfig.ResDownloadUrl` 以 `/` 结尾，`{0}` 被替换成 `v1.0` |
@@ -82,12 +82,14 @@
 | EditorWindow 里用 `SerializedObject` 画的字段全部变灰、无法输入 | 编辑对象（常见是 `Instantiate` 出来的副本）的 `hideFlags` 含 `HideFlags.NotEditable`，例如 `HideAndDontSave`。改用不含该位的 `HideFlags.DontSave`，并验证 `SerializedProperty.editable == true` |
 | 资产里有 X 类数据，编辑窗口只显示其中几类 | 通常不是“显示失败”，而是窗口从未实现这些字段的绘制。用 `grep "\[SerializeField\]"` 对照窗口的 `FindProperty` 清单；新增 SO 字段必须同步窗口，否则按缺陷处理 |
 | 界面截图只拍了默认态，改动相关的边界问题没发现 | 边界态必须能触发本次改动（如列表空数据、长文本溢出、被改语言、禁用/错误态），不能随便选一个；真机适配、安全区、输入相关改动按 `rules/tooling/unity-cli.md`「界面截图验收」的最低设备矩阵用 `adb exec-out screencap`，不能只用编辑器截图 |
+| 改了渠道的 CDN 子目录但资源下载地址没变 | 本项目不消费渠道级 CDN 子目录，资源 CDN 按环境 `CdnRoot` 统一；原 `cdnSubdir` 字段已从 `BuildChannelDefinition` 移除 |
+| 修改渠道 `Channel Id` 后，历史构建请求/清单找不到渠道 | `Channel Id` 是请求、state、manifest 的唯一锚点；编辑器窗口已改为只读，新建渠道自动分配 ID，禁止在界面改 |
 
-## 构建模式设置（无需手改，由 `BuildProfile` 统一应用与还原）
+## 构建模式配置（无需手改，由 `BuildModeConfig` 统一应用与还原）
 
 | 对象 | 现状 |
 |---|---|
-| `BuildProfile.asset`（构建窗口「构建模式设置（BuildProfile.asset）」） | Debug：Development + AllowDebugging、IL2CPP Debug、Stripping Medium、Test 宏组；Release：IL2CPP Master、Release 宏组。`BuildProductHelper` 构建前应用、构建后还原，**不用再手改** `ProjectSettings.asset` 的 stripping/编译器配置 |
+| `BuildModeConfig.asset`（构建窗口「构建模式配置（BuildModeConfig.asset）」） | Debug：Development + AllowDebugging、IL2CPP Debug、Stripping Medium、Test 宏组；Release：IL2CPP Master、Release 宏组。`BuildProductHelper` 构建前应用、构建后还原，**不用再手改** `ProjectSettings.asset` 的 stripping/编译器配置 |
 | Android 签名 | 由 default 渠道身份 / 渠道签名档案在 player 步骤前应用；密码从环境变量 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS` 读取，keystore 仍用工程相对路径 `../Tools/...` |
 | `EditorUserBuildSettings.development/allowDebugging` | 已自动转成 `BuildOptions.Development/AllowDebugging`；直接走构建窗口（开发版/正式版） |
 | `Launcher.unity` 的 `m_playModeOverride` | 保持 `None`：编辑器 `EditorSimulate`、设备 `OfflinePlay`（StreamingAssets 内置资源）、WebGL `WebPlay`；只有需要联机热更时才临时设为 `HostPlay` |

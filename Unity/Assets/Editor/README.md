@@ -16,9 +16,9 @@ Editor/
     │   │   ├── ProductHelper/      # 构建管线（Player/Resource/Pending/Requests/Symbols；MiniGame 为待接入骨架）
     │   │   ├── Window/             # 单窗口构建入口（BuildWindow 参数、摘要、持久化）
     │   │   ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
-    │   │   ├── Config/             # BuildProfile、构建模式设置窗口、启动环境配置烘焙
+    │   │   ├── Config/             # BuildModeConfig、构建模式配置窗口、启动环境配置烘焙
     │   │   ├── Hotfix/             # 热更 DLL 与 AOT 元数据复制
-    │   │   ├── Data/               # BuildCatalog.asset、BuildProfile.asset、ChannelIcons
+    │   │   ├── Data/               # BuildBaseConfig.asset、BuildModeConfig.asset、ChannelIcons
     │   │   └── FuMenuPriority.Build.cs   # 构建段仅 BUILD_WINDOW
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
@@ -44,7 +44,7 @@ Editor/
 | 分组 | 内容 |
 | --- | --- |
 | MiniGame | 微信 / 抖音小游戏宏开关 |
-| Build | 唯一入口 `FuFramework/Build` 打开单窗口：参数、摘要、导入/导出请求、「构建模式设置（BuildProfile.asset）」「打开渠道与签名（BuildCatalog.asset）」、最底部的「热更工具（排障）」均收在窗口内 |
+| Build | 唯一入口 `FuFramework/Build` 打开单窗口：参数、摘要、导入/导出请求、「构建模式配置（BuildModeConfig.asset）」「打开构建基础配置（BuildBaseConfig.asset）」、最底部的「热更工具（排障）」均收在窗口内 |
 | 打开文件夹 | Data / Persistent / StreamingAssets / TempCache / ConsoleLog |
 | 日志设置 | 日志总开关、级别宏开关、网络请求 / 响应日志 |
 | SRDebugger工具 | SRDebugger 开关 |
@@ -56,7 +56,7 @@ Editor/
 
 ## 构建数据保存时机
 
-「渠道与签名（BuildCatalog.asset）」与「构建模式设置（BuildProfile.asset）」两个窗口采用**手动保存**：
+「构建基础配置（BuildBaseConfig.asset）」与「构建模式配置（BuildModeConfig.asset）」两个窗口采用**手动保存**：
 
 | 操作 | 行为 |
 |---|---|
@@ -65,7 +65,7 @@ Editor/
 | 未保存提示 | 有差异时显示琥珀色「● 未保存」；改回旧值或撤销回旧值会自动消失 |
 | 关闭窗口 | 有未保存改动时弹 Yes/No：Yes 保存后关闭；No 直接丢弃副本，磁盘不变 |
 | 域重载 / 资源导入 | 不弹提示，副本丢弃，磁盘不变 |
-| 资产创建或修复 | `EnsureCatalog` / `EnsureProfile` 在文件缺失/读不到且脚本已就绪时 `CreateAsset` + `SaveAssets` |
+| 资产创建或修复 | `EnsureBaseConfig` / `EnsureModeConfig` 在文件缺失/读不到且脚本已就绪时 `CreateAsset` + `SaveAssets` |
 | 外部标记 dirty | Debug Inspector、手改 YAML、外部 `SetDirty` 由下一次全局 `SaveAssets`、Ctrl+S 或退出 Unity 写盘 |
 
 注意：未保存的修改只存在于窗口副本；构建和其他窗口读取的是**上次保存的值**，即使设置窗口仍开着也不会用到未保存内容。
@@ -74,5 +74,5 @@ Editor/
 
 - **新增 / 调整菜单**：priority 一律引用 `FuMenuPriority` 常量，禁止写字面量；整组调序只改分组基准值。
 - **跨命名空间引用常量 / 基类**：使用 using 别名（`using FuMenuPriority = FuFramework.Core.Editor.FuMenuPriority;`、`using DebugWindowBase = FuFramework.Core.Editor.DebugWindowBase;`、`using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;`），不写裸 `using FuFramework.Core.Editor;`——既有惯例，避免 `FuFramework.Core.Editor` 命名空间后续新增类型时产生二义性。
-- **ProjectSettingEditor**：每次编辑器启动强制覆盖包名、屏幕方向、Active Input Handling（强制 Input Manager (Old)，避免 Android 构建弹 Both 警告框阻塞自动化）等关键设置，手动修改会被重置（有意为之的安全网）。渠道身份与 Active Input Handling 延后到资源库就绪后应用，避免启动早期重建 `BuildCatalog` 资产。**Splash 不做强制**：Unity Personal 许可证下无法关闭（引擎强制并反复改写序列化值），Pro 环境如需关闭需手动设置或在该文件恢复设置。
+- **ProjectSettingEditor**：每次编辑器启动强制覆盖包名、屏幕方向、Active Input Handling（强制 Input Manager (Old)，避免 Android 构建弹 Both 警告框阻塞自动化）等关键设置，手动修改会被重置（有意为之的安全网）。渠道身份与 Active Input Handling 延后到资源库就绪后应用，避免启动早期重建 `BuildBaseConfig` 资产。**Splash 不做强制**：Unity Personal 许可证下无法关闭（引擎强制并反复改写序列化值），Pro 环境如需关闭需手动设置或在该文件恢复设置。
 - **调试面板**（配置 / 对象池 / 红点 / 引用池 / 事件 / 计时器 / Web / 网络 / 本地化）仅在 Play 模式下可用，通过反射访问 Hotfix 程序集中的模块实例。新增调试面板继承 `DebugWindowBase`；`EnsureReflection` 必须配 `private bool IsReflectionReady()` 判定就绪，面板内反射 `Invoke` 一律走基类 `InvokeOrLog`；Hotfix 类型全名一律登记到 `Common/Debug/HotfixReflection.cs` 的类型属性（如 `HotfixReflection.ModuleManager`），禁止在窗口内写字面量 `"XXX, Hotfix"`（改热更类型名 / 命名空间时只需同步 `HotfixReflection` 一处）。
