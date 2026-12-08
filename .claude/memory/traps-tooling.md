@@ -47,7 +47,7 @@
 | 按旧文档或旧模板手动把 Unity 安装目录的 `libil2cpp` 替换为 HybridCLR 版 | 当前 HybridCLR 版本全平台**本地安装即可**，官方明确不需要建立该引用（仅全局安装特殊场景保留）；手动替换会给后续升级带来"先还原原目录"的负担。旧模板里的"打印替换命令"工具应删除 |
 | 编辑器反复弹 "native platform backends for the new input system are not enabled ... RESTART" | Input System 包已安装但 `Active Input Handling = Old`：该提示每次域重载都弹（包内 `InputSystem.ShowRestartWarning`，`s_SystemObject` 不持久）。本项目输入走旧版 Input，包仅为 bridge 输入工具而装——把 bridge 对包的依赖一并剥离、移除包即根除 |
 | 移除/未安装某包后，第三方插件报 `CS0103`（如 `MMNVRumble` 不存在） | 插件把可选能力绑定在"包存在"上：NiceVibrations 的 Rumble 程序集用 `defineConstraints: MOREMOUNTAINS_INPUTSYSTEM_INSTALLED` 绑定 Input System，且调用处由项目宏 `MOREMOUNTAINS_NICEVIBRATIONS_RUMBLE` 开启。项目未用手柄震动时，**去掉平台宏即可**，无需删插件或改厂商代码 |
-| 手动改了包名 / 应用名 / 图标 / keystore，下次域重载或重启又被改回 | `ProjectSettingEditor` 现在调用 `BuildChannelIdentity.ApplyDefaultIdentity()`，default 渠道是唯一基线；要改身份改 `BuildCatalog.asset` 的 default 渠道 |
+| 手动改了包名 / 应用名 / 图标 / keystore，下次域重载或重启又被改回 | `ProjectSettingEditor` 现在会在资源库就绪后调用 `BuildChannelIdentity.ApplyDefaultIdentity()`，default 渠道是唯一基线；要改身份改 `BuildCatalog.asset` 的 default 渠道 |
 | 生产渠道包名正确但编辑器里被重置为 default | 身份在 player 步骤前应用、构建结束恢复；域重载会重新应用 default，这是预期。检查是否在 player 步骤之外读包名 |
 | 构建在 player 前失败，state.json 写 `缺少签名密码环境变量` | 本机未设 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`（User 级设置后需重启 Unity）；密码不落仓库 |
 | 设置 Android 图标后没有生效或残留旧图标 | `BuildChannelIdentity` 用 `PlayerSettings.GetIconSizesForTargetGroup` 取槽位数再 `SetIconsForTargetGroup`；空路径写入全 null 清空。修改后需 `AssetDatabase.SaveAssets` 并重新出包 |

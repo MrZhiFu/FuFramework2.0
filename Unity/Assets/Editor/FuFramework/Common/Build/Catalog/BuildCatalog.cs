@@ -66,7 +66,13 @@ namespace FuFramework.Core.Editor
 		public IReadOnlyList<BuildEnvironmentDefinition> Environments => m_environments;
 
 		/// <summary>
+		/// 构建数据脚本路径（相对 Unity 工程根），用于创建资产前确认资源库已识别脚本。
+		/// </summary>
+		private const string SCRIPT_PATH = "Assets/Editor/FuFramework/Common/Build/Catalog/BuildCatalog.cs";
+
+		/// <summary>
 		/// 查找或创建构建数据资产。
+		/// 资产文件存在但暂时读不到时不覆盖重建，避免写出 m_Script 为 0 的坏资产。
 		/// </summary>
 		/// <returns>构建数据资产（必定非空）。</returns>
 		public static BuildCatalog EnsureCatalog()
@@ -74,7 +80,48 @@ namespace FuFramework.Core.Editor
 			var catalog = AssetDatabase.LoadAssetAtPath<BuildCatalog>(ASSET_PATH);
 			if (catalog != null) return catalog;
 
-			catalog = CreateInstance<BuildCatalog>();
+			// 文件在磁盘上但读不到：先重新导入一次；仍失败且脚本已就绪时才按坏资产重建。
+			if (File.Exists(ASSET_PATH))
+			{
+				AssetDatabase.ImportAsset(ASSET_PATH, ImportAssetOptions.ForceUpdate);
+				catalog = AssetDatabase.LoadAssetAtPath<BuildCatalog>(ASSET_PATH);
+				if (catalog != null) return catalog;
+			}
+
+			// 资源库尚未识别脚本时 CreateAsset 会把 m_Script 写成 0；此阶段只给内存默认数据，不落盘。
+			if (!IsScriptReady())
+			{
+				FuLogger.LogWarning($"资源库尚未就绪，暂用内存默认构建数据，不写入资产：{ASSET_PATH}");
+				return CreateDefaultCatalog();
+			}
+
+			catalog = CreateDefaultCatalog();
+			var directory = Path.GetDirectoryName(ASSET_PATH);
+			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+
+			AssetDatabase.CreateAsset(catalog, ASSET_PATH);
+			AssetDatabase.SaveAssets();
+			FuLogger.LogInfo($"已创建构建数据资产：{ASSET_PATH}");
+			return catalog;
+		}
+
+		/// <summary>
+		/// 判断资源库是否已把脚本识别为 <see cref="BuildCatalog"/>。
+		/// </summary>
+		/// <returns>脚本可解析时为 true。</returns>
+		private static bool IsScriptReady()
+		{
+			var script = AssetDatabase.LoadAssetAtPath<MonoScript>(SCRIPT_PATH);
+			return script != null && script.GetClass() == typeof(BuildCatalog);
+		}
+
+		/// <summary>
+		/// 生成一份不落盘的默认构建数据。
+		/// </summary>
+		/// <returns>内存中的默认构建数据。</returns>
+		private static BuildCatalog CreateDefaultCatalog()
+		{
+			var catalog = CreateInstance<BuildCatalog>();
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Android", BuildTarget.Android, EBuildOutputKind.Apk, "Android"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("iOS", BuildTarget.iOS, EBuildOutputKind.Directory, "iOS"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Windows", BuildTarget.StandaloneWindows64, EBuildOutputKind.Exe, "Windows"));
@@ -101,13 +148,6 @@ namespace FuFramework.Core.Editor
 				EBuildSelectionPolicy.Fixed));
 			catalog.m_environments.Add(new BuildEnvironmentDefinition("production", "正式环境", "https://cdn.production.fu/",
 				EBuildSelectionPolicy.Fixed));
-
-			var directory = Path.GetDirectoryName(ASSET_PATH);
-			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
-
-			AssetDatabase.CreateAsset(catalog, ASSET_PATH);
-			AssetDatabase.SaveAssets();
-			FuLogger.LogInfo($"已创建构建数据资产：{ASSET_PATH}");
 			return catalog;
 		}
 

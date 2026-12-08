@@ -23,94 +23,113 @@ namespace Unity.Editor
 	internal static class ProjectSettingEditor
 	{
 		/// <summary>
-		/// 编辑器启动时自动执行，统一关键 PlayerSettings 并创建必需的 Bundle 目录
+		/// 公司名称。
+		/// </summary>
+		private const string COMPANY_NAME = "FuStudio";
+
+		/// <summary>
+		/// iOS 开发团队 ID 占位；接入真实签名后替换。
+		/// </summary>
+		private const string IOS_TEAM_ID = "XXXXXX";
+
+		/// <summary>
+		/// 工程设置资产路径。
+		/// </summary>
+		private const string PROJECT_SETTINGS_ASSET_PATH = "ProjectSettings/ProjectSettings.asset";
+
+		/// <summary>
+		/// YooAsset 构建管线依赖的目录清单。
+		/// </summary>
+		private static readonly string[] sr_bundleFolders =
+		{
+			"Assets/StreamingAssets",
+			"Assets/Bundles/AOTCode",
+			"Assets/Bundles/Code",
+			"Assets/Bundles/Shader",
+			"Assets/Bundles/Textures",
+			"Assets/Bundles/Sprites",
+			"Assets/Bundles/Config",
+			"Assets/Bundles/Sound",
+			"Assets/Bundles/UI"
+		};
+
+		/// <summary>
+		/// 编辑器启动时自动执行：依次应用渠道身份、通用/平台 PlayerSettings，补齐 Bundle 目录，最后落盘。
 		/// </summary>
 		[InitializeOnLoadMethod]
 		private static void Start()
 		{
-			// ========== 项目身份（default 渠道统一基线） ==========
-			// default 渠道是包名 / 应用名 / 图标 / 签名的唯一事实源；构建结束也恢复到它。
-			// 延后到启动后的 update：InitializeOnLoad 阶段资源库尚未就绪，此时 EnsureCatalog
-			// 会把已有资产读成 null 并重建，写出的资产 m_Script 为 0，导致每次启动都重建一遍。
-			ScheduleApplyDefaultIdentity();
+			ApplyCommonPlayerSettings();
+			ApplyPlatformSettings();
+			EnsureBundleFolders();
 
-			// ========== 启动画面 ==========
-			// 不在这里强制关闭 Splash：Unity Personal 许可证下该写入会被引擎静默忽略并反复改写序列化值，
-			// 导致仓库 0↔1 的无意义 diff。Pro 环境如需关闭（用 FairyGUI 自定义启动界面替代），
-			// 请恢复下面两行或直接在 Player Settings 手动关闭：
+			ScheduleApplyDefaultIdentity();
+			ScheduleEnsureLegacyInputHandler();
+
+			// 保存设置，确保本次初始化的修改立即写入磁盘
+			AssetDatabase.SaveAssets();
+		}
+
+		/// <summary>
+		/// 应用与平台无关的 PlayerSettings（项目信息、屏幕方向、音频、窗口与全屏）。
+		/// 不强制关闭 Splash：Unity Personal 下写入会被静默忽略并反复改写序列化值，导致仓库 0↔1 的无意义 diff；
+		/// Pro 环境如需关闭，恢复下面注释的两行或手动关闭。
+		/// </summary>
+		private static void ApplyCommonPlayerSettings()
+		{
+			// Pro 环境如需关闭 Splash，恢复以下两行：
 			// PlayerSettings.SplashScreen.show          = false;
 			// PlayerSettings.SplashScreen.showUnityLogo = false;
 
-			// ========== 项目信息 ==========
-			PlayerSettings.companyName = "FuStudio"; // 公司名称
+			PlayerSettings.companyName = COMPANY_NAME;
 
-			// ========== 屏幕方向(只允许横屏) ==========
-			PlayerSettings.defaultInterfaceOrientation           = UIOrientation.AutoRotation; // 默认方向设为自动旋转
-			PlayerSettings.allowedAutorotateToPortrait           = false;                      // 禁止竖屏
-			PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;                      // 禁止倒置竖屏
-			PlayerSettings.allowedAutorotateToLandscapeLeft      = true;                       // 允许左横屏
-			PlayerSettings.allowedAutorotateToLandscapeRight     = true;                       // 允许右横屏
+			// 屏幕方向：只允许横屏
+			PlayerSettings.defaultInterfaceOrientation           = UIOrientation.AutoRotation;
+			PlayerSettings.allowedAutorotateToPortrait           = false;
+			PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+			PlayerSettings.allowedAutorotateToLandscapeLeft      = true;
+			PlayerSettings.allowedAutorotateToLandscapeRight     = true;
 
-			// ========== 音频 ==========
-			PlayerSettings.muteOtherAudioSources = false; // 不静音其他应用音频（允许后台音乐播放）
+			PlayerSettings.muteOtherAudioSources = false;
+			PlayerSettings.statusBarHidden       = true;
+			PlayerSettings.fullScreenMode        = FullScreenMode.ExclusiveFullScreen;
+		}
 
-			// ========== 窗口与全屏 ==========
-			PlayerSettings.statusBarHidden = true;                               // 隐藏系统状态栏
-			PlayerSettings.fullScreenMode  = FullScreenMode.ExclusiveFullScreen; // 独占全屏模式（避免窗口化导致的输入延迟）
-
-			// ========== 输入处理 ==========
-			// 项目输入链路只依赖旧版 Input（FairyGUI 未启用 FAIRYGUI_INPUT_SYSTEM、SRDebugger 快捷键读 Input.*）。
-			// Both 会被 Unity 判定为 Android 不受支持并弹模态警告框阻塞自动化打包，故强制为 Input Manager (Old)。
-			// 该设置变更会触发脚本重编译，延后到启动初始化完成后再应用。
-			ScheduleEnsureLegacyInputHandler();
-
+		/// <summary>
+		/// 应用各平台的 PlayerSettings；未启用的平台由编译宏裁掉。
+		/// </summary>
+		private static void ApplyPlatformSettings()
+		{
 #if UNITY_ANDROID
-			// ========== Android 平台设置 ==========
-			PlayerSettings.Android.renderOutsideSafeArea = true;                                              // 允许渲染到安全区之外（刘海屏适配）
-			PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);     // 脚本后端 IL2CPP
-			PlayerSettings.SetApiCompatibilityLevel(BuildTargetGroup.Android, ApiCompatibilityLevel.NET_4_6); // API 兼容级别 .NET 4.x
-			if (EditorUserBuildSettings.development)
-			{
-				PlayerSettings.SetIl2CppCompilerConfiguration(BuildTargetGroup.Android, Il2CppCompilerConfiguration.Debug); // Development 模式 Debug 编译（便于排查）
-			}
-			else
-			{
-				PlayerSettings.SetIl2CppCompilerConfiguration(BuildTargetGroup.Android, Il2CppCompilerConfiguration.Release); // Release 模式 Release 编译（性能最优）
-			}
-
-			PlayerSettings.Android.targetArchitectures    = AndroidArchitecture.ARM64; // 目标 CPU 架构仅 ARM64
-			PlayerSettings.Android.androidTVCompatibility = false;                     // 关闭 Android TV 兼容模式
+			PlayerSettings.Android.renderOutsideSafeArea = true;
+			PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+			PlayerSettings.SetApiCompatibilityLevel(BuildTargetGroup.Android, ApiCompatibilityLevel.NET_4_6);
+			PlayerSettings.SetIl2CppCompilerConfiguration(BuildTargetGroup.Android,
+				EditorUserBuildSettings.development
+					? Il2CppCompilerConfiguration.Debug
+					: Il2CppCompilerConfiguration.Release);
+			PlayerSettings.Android.targetArchitectures    = AndroidArchitecture.ARM64;
+			PlayerSettings.Android.androidTVCompatibility = false;
 #endif
 
 #if UNITY_IOS
-			// ========== iOS 平台设置 ==========
-			PlayerSettings.iOS.appleDeveloperTeamID = "XXXXXX";      // Apple Developer Team ID（需替换为实际 ID）
-			PlayerSettings.iOS.appleEnableAutomaticSigning = true;   // 启用自动签名
-			PlayerSettings.iOS.hideHomeButton = true;                // 隐藏 Home 指示条（全屏沉浸体验）
-			PlayerSettings.SetArchitecture(BuildTargetGroup.iOS, 1); // CPU 架构 ARM64
+			PlayerSettings.iOS.appleDeveloperTeamID        = IOS_TEAM_ID;
+			PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+			PlayerSettings.iOS.hideHomeButton              = true;
+			PlayerSettings.SetArchitecture(BuildTargetGroup.iOS, 1);
 #endif
+		}
 
-			// ========== Bundle 目录创建(YooAsset构建管线依赖这些目录) ==========
-			var folderList = new[]
-			{
-				"Assets/StreamingAssets",
-				"Assets/Bundles/AOTCode",
-				"Assets/Bundles/Code",
-				"Assets/Bundles/Shader",
-				"Assets/Bundles/Textures",
-				"Assets/Bundles/Sprites",
-				"Assets/Bundles/Config",
-				"Assets/Bundles/Sound",
-				"Assets/Bundles/UI"
-			};
-			foreach (var folder in folderList)
+		/// <summary>
+		/// 创建 YooAsset 构建管线依赖的目录。
+		/// </summary>
+		private static void EnsureBundleFolders()
+		{
+			foreach (var folder in sr_bundleFolders)
 			{
 				if (Directory.Exists(folder)) continue;
 				Directory.CreateDirectory(folder);
 			}
-
-			// 保存设置，确保本次初始化的修改立即写入磁盘
-			AssetDatabase.SaveAssets();
 		}
 
 		/// <summary>
@@ -121,7 +140,7 @@ namespace Unity.Editor
 		/// </summary>
 		private static void EnsureLegacyInputHandler()
 		{
-			var projectSettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+			var projectSettings = AssetDatabase.LoadAllAssetsAtPath(PROJECT_SETTINGS_ASSET_PATH);
 			if (projectSettings == null || projectSettings.Length == 0) return;
 
 			var serializedObject = new SerializedObject(projectSettings[0]);
@@ -150,16 +169,17 @@ namespace Unity.Editor
 
 		/// <summary>
 		/// 把 default 渠道身份应用排到资源库就绪后的 update 执行（去重；执行前先移除自身）。
+		/// InitializeOnLoad 阶段资产库尚未就绪，此时 EnsureCatalog 会把已有资产读成 null 并重建，
+		/// 写出 m_Script 为 0 的坏资产；因此等资产可读或超时后再应用。
 		/// </summary>
 		private static void ScheduleApplyDefaultIdentity()
 		{
 			if (s_identityTick != null) return;
 			s_identityTick = () =>
 			{
-				// 资源库仍在导入/编译时读不到已有资产，此时重建会写出 m_Script 为 0 的坏资产。
 				if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
-				if (AssetDatabase.LoadAssetAtPath<BuildCatalog>(BuildCatalog.ASSET_PATH) == null &&
-				    s_identityWaitFrames++                                               < IDENTITY_WAIT_MAX_FRAMES) return;
+				// 资产暂时读不到时先等待导入完成；超时才按「缺失」处理。
+				if (AssetDatabase.LoadAssetAtPath<BuildCatalog>(BuildCatalog.ASSET_PATH) == null && s_identityWaitFrames++ < IDENTITY_WAIT_MAX_FRAMES) return;
 
 				EditorApplication.update -= s_identityTick;
 				s_identityTick           =  null;
@@ -176,6 +196,7 @@ namespace Unity.Editor
 
 		/// <summary>
 		/// 把 Input 设置应用排到下一次编辑器 update 执行（去重；执行前先移除自身）。
+		/// 该设置变更会触发脚本重编译，必须等启动初始化完成后再写入。
 		/// </summary>
 		private static void ScheduleEnsureLegacyInputHandler()
 		{

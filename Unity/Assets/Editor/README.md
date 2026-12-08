@@ -58,5 +58,5 @@ Editor/
 
 - **新增 / 调整菜单**：priority 一律引用 `FuMenuPriority` 常量，禁止写字面量；整组调序只改分组基准值。
 - **跨命名空间引用常量 / 基类**：使用 using 别名（`using FuMenuPriority = FuFramework.Core.Editor.FuMenuPriority;`、`using DebugWindowBase = FuFramework.Core.Editor.DebugWindowBase;`、`using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;`），不写裸 `using FuFramework.Core.Editor;`——既有惯例，避免 `FuFramework.Core.Editor` 命名空间后续新增类型时产生二义性。
-- **ProjectSettingEditor**：每次编辑器启动强制覆盖包名、屏幕方向、Active Input Handling（强制 Input Manager (Old)，避免 Android 构建弹 Both 警告框阻塞自动化）等关键设置，手动修改会被重置（有意为之的安全网）。**Splash 不做强制**：Unity Personal 许可证下无法关闭（引擎强制并反复改写序列化值），Pro 环境如需关闭需手动设置或在该文件恢复设置。
+- **ProjectSettingEditor**：每次编辑器启动强制覆盖包名、屏幕方向、Active Input Handling（强制 Input Manager (Old)，避免 Android 构建弹 Both 警告框阻塞自动化）等关键设置，手动修改会被重置（有意为之的安全网）。渠道身份与 Active Input Handling 延后到资源库就绪后应用，避免启动早期重建 `BuildCatalog` 资产。**Splash 不做强制**：Unity Personal 许可证下无法关闭（引擎强制并反复改写序列化值），Pro 环境如需关闭需手动设置或在该文件恢复设置。
 - **调试面板**（配置 / 对象池 / 红点 / 引用池 / 事件 / 计时器 / Web / 网络 / 本地化）仅在 Play 模式下可用，通过反射访问 Hotfix 程序集中的模块实例。新增调试面板继承 `DebugWindowBase`；`EnsureReflection` 必须配 `private bool IsReflectionReady()` 判定就绪，面板内反射 `Invoke` 一律走基类 `InvokeOrLog`；Hotfix 类型全名一律登记到 `Common/Debug/HotfixReflection.cs` 的类型属性（如 `HotfixReflection.ModuleManager`），禁止在窗口内写字面量 `"XXX, Hotfix"`（改热更类型名 / 命名空间时只需同步 `HotfixReflection` 一处）。
