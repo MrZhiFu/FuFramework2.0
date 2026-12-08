@@ -106,7 +106,7 @@ namespace FuFramework.Core.Editor
 			m_asset = BuildProfile.EnsureProfile();
 			m_profile = Instantiate(m_asset);
 			m_profile.name = m_asset.name;
-			m_profile.hideFlags = HideFlags.HideAndDontSave;
+			m_profile.hideFlags = HideFlags.DontSave;
 			m_serializedProfile = new SerializedObject(m_profile);
 			m_snapshot          = EditorJsonUtility.ToJson(m_profile);
 			m_dirty             = false;

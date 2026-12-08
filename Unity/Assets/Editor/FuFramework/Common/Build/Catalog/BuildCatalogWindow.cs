@@ -115,7 +115,7 @@ namespace FuFramework.Core.Editor
 			m_asset = BuildCatalog.EnsureCatalog();
 			m_catalog = Instantiate(m_asset);
 			m_catalog.name = m_asset.name;
-			m_catalog.hideFlags = HideFlags.HideAndDontSave;
+			m_catalog.hideFlags = HideFlags.DontSave;
 			m_serializedCatalog = new SerializedObject(m_catalog);
 			m_snapshot          = EditorJsonUtility.ToJson(m_catalog);
 			m_dirty             = false;
