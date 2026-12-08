@@ -17,7 +17,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 数据资产路径（相对 Unity 工程根）。
 		/// </summary>
-		private const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildCatalog.asset";
+		internal const string ASSET_PATH = "Assets/Editor/FuFramework/Common/Build/Data/BuildCatalog.asset";
 
 		/// <summary>
 		/// 入库测试 SDK（Tools/ChannelSdk/TestSdk/huawei-test.zip）的锁定哈希。

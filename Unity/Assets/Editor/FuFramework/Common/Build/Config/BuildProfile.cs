@@ -248,7 +248,13 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 构建配置脚本路径（相对 Unity 工程根），用于创建资产前确认资源库已识别脚本。
+		/// </summary>
+		private const string SCRIPT_PATH = "Assets/Editor/FuFramework/Common/Build/Config/BuildProfile.cs";
+
+		/// <summary>
 		/// 查找构建配置资产；不存在则按推荐默认值创建。
+		/// 资产文件存在但暂时读不到时不覆盖重建，避免写出 m_Script 为 0 的坏资产。
 		/// </summary>
 		/// <returns>构建配置资产（必定非空）</returns>
 		public static BuildProfile EnsureProfile()
@@ -256,16 +262,50 @@ namespace FuFramework.Core.Editor
 			var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(ASSET_PATH);
 			if (profile != null) return profile;
 
-			profile         = CreateInstance<BuildProfile>();
-			profile.m_debug = CreateDebugDefaults();
-			profile.m_release = CreateReleaseDefaults();
+			// 文件在磁盘上但读不到：先重新导入一次；仍失败且脚本已就绪时才按坏资产重建。
+			if (File.Exists(ASSET_PATH))
+			{
+				AssetDatabase.ImportAsset(ASSET_PATH, ImportAssetOptions.ForceUpdate);
+				profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(ASSET_PATH);
+				if (profile != null) return profile;
+			}
 
+			// 资源库尚未识别脚本时 CreateAsset 会把 m_Script 写成 0；此阶段只给内存默认值，不落盘。
+			if (!IsScriptReady())
+			{
+				FuLogger.LogWarning($"资源库尚未就绪，暂用内存默认构建配置，不写入资产：{ASSET_PATH}");
+				return CreateDefaultProfile();
+			}
+
+			profile = CreateDefaultProfile();
 			var directory = Path.GetDirectoryName(ASSET_PATH);
 			if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
 
 			AssetDatabase.CreateAsset(profile, ASSET_PATH);
 			AssetDatabase.SaveAssets();
 			FuLogger.LogInfo($"已创建构建配置资产:{ASSET_PATH}");
+			return profile;
+		}
+
+		/// <summary>
+		/// 判断资源库是否已把脚本识别为 <see cref="BuildProfile"/>。
+		/// </summary>
+		/// <returns>脚本可解析时为 true。</returns>
+		private static bool IsScriptReady()
+		{
+			var script = AssetDatabase.LoadAssetAtPath<MonoScript>(SCRIPT_PATH);
+			return script != null && script.GetClass() == typeof(BuildProfile);
+		}
+
+		/// <summary>
+		/// 生成一份不落盘的默认构建配置。
+		/// </summary>
+		/// <returns>内存中的默认配置。</returns>
+		private static BuildProfile CreateDefaultProfile()
+		{
+			var profile = CreateInstance<BuildProfile>();
+			profile.m_debug   = CreateDebugDefaults();
+			profile.m_release = CreateReleaseDefaults();
 			return profile;
 		}
 
