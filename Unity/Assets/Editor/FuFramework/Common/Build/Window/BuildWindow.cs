@@ -431,7 +431,7 @@ namespace FuFramework.Core.Editor
 		{
 			var logs = Path.Combine(BuildStateStore.ProjectRoot, "Logs");
 			if (!Directory.Exists(logs)) Directory.CreateDirectory(logs);
-			EditorUtility.RevealInFinder(logs);
+			OpenFolder.Open(logs);
 		}
 
 		/// <summary>

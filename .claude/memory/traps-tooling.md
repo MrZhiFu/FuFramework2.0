@@ -82,6 +82,7 @@
 | 编辑窗口做了“手动保存”，但未点保存的修改仍被写盘 | 编辑直接改真实 SO 时，任何全局 `AssetDatabase.SaveAssets()`（构建、启动、Ctrl+S）都会把 dirty 修改一并落盘。必须 `Instantiate` 内存副本编辑，保存时 `CopySerialized(副本, 真实资产)`；副本要设 `name = asset.name`，否则会把 `(Clone)` 写进资产名 |
 | EditorWindow 里用 `SerializedObject` 画的字段全部变灰、无法输入 | 编辑对象（常见是 `Instantiate` 出来的副本）的 `hideFlags` 含 `HideFlags.NotEditable`，例如 `HideAndDontSave`。改用不含该位的 `HideFlags.DontSave`，并验证 `SerializedProperty.editable == true` |
 | 资产里有 X 类数据，编辑窗口只显示其中几类 | 通常不是“显示失败”，而是窗口从未实现这些字段的绘制。用 `grep "\[SerializeField\]"` 对照窗口的 `FindProperty` 清单；新增 SO 字段必须同步窗口，否则按缺陷处理 |
+| 点“打开某目录”后资源管理器只把文件夹选中（蓝色高亮），没有进入 | `EditorUtility.RevealInFinder(path)` 的语义是**在父目录中定位**目标，传文件夹也只选中它；要直接进入文件夹用 `OpenFolder.Open(path)`（`Common/Misc/OpenFolder.cs`，内部按平台调 `Explorer.exe` / `open`） |
 | 界面截图只拍了默认态，改动相关的边界问题没发现 | 边界态必须能触发本次改动（如列表空数据、长文本溢出、被改语言、禁用/错误态），不能随便选一个；真机适配、安全区、输入相关改动按 `rules/tooling/unity-cli.md`「界面截图验收」的最低设备矩阵用 `adb exec-out screencap`，不能只用编辑器截图 |
 | 改了渠道的 CDN 子目录但资源下载地址没变 | 本项目不消费渠道级 CDN 子目录，资源 CDN 按环境 `CdnRoot` 统一；原 `cdnSubdir` 字段已从 `BuildChannelDefinition` 移除 |
 | 修改渠道 `Channel Id` 后，历史构建请求/清单找不到渠道 | `Channel Id` 是请求、state、manifest 的唯一锚点；编辑器窗口已改为只读，新建渠道自动分配 ID，禁止在界面改 |

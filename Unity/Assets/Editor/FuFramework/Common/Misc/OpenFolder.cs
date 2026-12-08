@@ -51,7 +51,7 @@ namespace FuFramework.Core.Editor
 		/// 打开指定路径的文件夹。
 		/// </summary>
 		/// <param name="folder">要打开的文件夹的路径。</param>
-		private static void Open(string folder)
+		public static void Open(string folder)
 		{
 			folder = $"\"{folder}\"";
 			switch (Application.platform)
