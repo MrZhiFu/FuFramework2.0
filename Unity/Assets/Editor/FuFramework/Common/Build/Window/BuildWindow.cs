@@ -216,7 +216,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 绘制底部辅助按钮（打开配置、导出 JSON、打开 Logs）。
+		/// 绘制底部辅助按钮（打开配置、导出 JSON、打开构建状态 Logs）。
 		/// </summary>
 		private void DrawAuxButtons()
 		{
@@ -225,23 +225,23 @@ namespace FuFramework.Core.Editor
 			// 窄窗口逐行铺满；其余宽度 3 + 2 两行。
 			if (width < 460f)
 			{
-				if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
 				if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）")) BuildBaseConfigWindow.Open();
+				if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
 				if (GUILayout.Button("导入构建请求")) ImportRequestJson();
 				if (GUILayout.Button("导出构建请求")) ExportRequestJson();
-				if (GUILayout.Button("打开 Logs 目录")) RevealLogsDirectory();
+				if (GUILayout.Button("打开构建状态Logs目录")) RevealLogsDirectory();
 				return;
 			}
 
 			EditorGUILayout.BeginHorizontal();
-			if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
 			if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）")) BuildBaseConfigWindow.Open();
+			if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
 			if (GUILayout.Button("导入构建请求")) ImportRequestJson();
 			EditorGUILayout.EndHorizontal();
 
 			EditorGUILayout.BeginHorizontal();
 			if (GUILayout.Button("导出构建请求")) ExportRequestJson();
-			if (GUILayout.Button("打开 Logs 目录")) RevealLogsDirectory();
+			if (GUILayout.Button("打开构建状态Logs目录")) RevealLogsDirectory();
 			EditorGUILayout.EndHorizontal();
 		}
 
@@ -338,11 +338,11 @@ namespace FuFramework.Core.Editor
 				switch (result)
 				{
 					case EBuildRunResult.Succeeded:
-						EditorUtility.DisplayDialog("构建完成", "构建已完成，产物与日志见 Logs 目录。", "确定");
+						EditorUtility.DisplayDialog("构建完成", "构建已完成，产物与构建状态见 Logs 目录。", "确定");
 						break;
 					case EBuildRunResult.Failed:
-						FuLogger.LogError("构建失败，详见 Console / Logs。");
-						EditorUtility.DisplayDialog("构建失败", "构建失败，详见 Console / Logs。", "确定");
+						FuLogger.LogError("构建失败，详见 Console / Logs 构建状态。");
+						EditorUtility.DisplayDialog("构建失败", "构建失败，详见 Console / Logs 构建状态。", "确定");
 						break;
 					case EBuildRunResult.ReloadScheduled:
 						EditorUtility.DisplayDialog("等待域重载", "已应用设置，等待域重载后续跑构建。", "确定");

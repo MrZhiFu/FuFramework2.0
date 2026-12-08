@@ -40,7 +40,7 @@ BuildRunner 六步
 |---|---|
 | `platform` | `Android` / `iOS` / `Windows` / `WebGL` |
 | `scope` | `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg` |
-| `variant` | 构建模式 ID：内置 `dev` / `release`，可在构建模式配置（BuildModeConfig.asset）窗口添加自定义模式 |
+| `variant` | 构建模式 ID：内置 `dev` / `release`，可在「构建模式配置」窗口添加自定义模式 |
 | `channelId` | 渠道编号（`0` 为 default） |
 | `environmentId` | 环境：`test` / `pre` / `production`；决定烘焙的服务器分类与 CDN |
 | `version` / `buildNumber` | 版本号 / versionCode；`buildNumber=0` 表示不自增、沿用构建前值 |
@@ -79,7 +79,7 @@ BuildRunner 六步
 1. 菜单 `FuFramework/Build` 打开构建窗口；
 2. 选好平台 / 变体 / 环境 / 渠道 / 范围 / 产物，点「开始构建」；
 3. 窗口把选择拼成 `BuildRequest` 交给 `BuildRunner`，产物、`state.json`、`manifest.json` 与请求文件一致；
-4. 窗口内的「构建模式配置（BuildModeConfig.asset）」「打开构建基础配置（BuildBaseConfig.asset）」维护 `BuildModeConfig` / `BuildBaseConfig`；
+4. 窗口内的「打开构建基础配置（BuildBaseConfig.asset）」「打开构建模式配置（BuildModeConfig.asset）」维护 `BuildBaseConfig` / `BuildModeConfig`；
 5. 平台不匹配时，底部提示可直接「切换到目标平台」；
 6. 只更新热更产物或单独复制 DLL/AOT，用窗口最底部的「热更工具（排障）」。
 
@@ -132,10 +132,12 @@ Unity.exe -batchmode \
 | 功能 | 位置 | 说明 |
 |---|---|---|
 | 开始构建 | 底部绿色按钮 | 拼 `BuildRequest` 调 `BuildRunner.Run`；产物、`state.json`、`manifest.json` 与请求一致 |
-| 构建模式配置（BuildModeConfig.asset）/ 构建基础配置（BuildBaseConfig.asset） | 底部辅助按钮 | 打开 `BuildModeWindow` / `BuildBaseConfigWindow` |
+| 构建基础配置（BuildBaseConfig.asset）/ 构建模式配置（BuildModeConfig.asset） | 底部辅助按钮 | 打开 `BuildBaseConfigWindow` / `BuildModeWindow` |
 | 导入 / 导出构建请求 | 底部辅助按钮 | 导入只填参数、不执行；导出可用于 CI |
 | 热更工具（排障） | 窗口最底部折叠区 | 更新热更代码产物 -> Bundle目录 / 仅复制HotfixDLL -> Bundle目录 / 仅复制补充元数据AotDLL -> Bundle目录 |
 | 平台切换 | 底部平台提示 | 当前平台不匹配时出现「切换到目标平台」 |
+
+> 两个配置窗口的标签标题为「构建基础配置」「构建模式配置」（Unity 标签宽度有上限，完整 SO 文件名放在标签悬停提示里）；构建窗口按钮文案保留完整文件名。
 
 > `BuildBaseConfig.asset` / `BuildModeConfig.asset` 的 Inspector 由 `BuildBaseConfigInspector` / `BuildModeConfigInspector` 接管：只显示说明和「打开窗口」按钮，不绘制可编辑字段。Debug Inspector 或直接改 YAML 仍可绕过，属已知边界。
 
@@ -144,7 +146,7 @@ Unity.exe -batchmode \
 | 参数 | 字段 | 说明 |
 |---|---|---|
 | 平台 | `platform` | Android / iOS / Windows / WebGL |
-| 变体 | `variant` | 内置开发版（Dev）/ 正式版（Release）；构建模式配置（BuildModeConfig.asset）窗口可添加自定义模式 |
+| 变体 | `variant` | 内置开发版（Dev）/ 正式版（Release）；「构建模式配置」窗口可添加自定义模式 |
 | 环境 | `environmentId` | test / pre / production；决定 CDN 与选服策略 |
 | 渠道 | `channelId` | 只列出允许当前平台的渠道 |
 | 版本号 | `version` | 默认 `PlayerSettings.bundleVersion` |
@@ -153,7 +155,7 @@ Unity.exe -batchmode \
 | 产物形态 | `outputKind` | Android APK/AAB；Windows Exe；iOS/WebGL Directory |
 | 输出根目录 | `outputRoot` | 相对路径按 Unity 工程根解析；默认 Builds |
 
-> 构建模式配置（BuildModeConfig.asset）窗口底部的「添加模式」可新增自定义模式：模式 ID 写入请求的 `variant`，显示名用于构建窗口下拉。
+> 「构建模式配置」窗口底部的「添加模式」可新增自定义模式：模式 ID 写入请求的 `variant`，显示名用于构建窗口下拉。
 
 ### 6.3 参数与产物
 

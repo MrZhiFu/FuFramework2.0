@@ -116,7 +116,8 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		public static void Open()
 		{
-			var window = GetWindow<BuildBaseConfigWindow>(false, "构建基础配置（BuildBaseConfig.asset）", true);
+			var window = GetWindow<BuildBaseConfigWindow>(false, "构建基础配置", true);
+			window.titleContent = new GUIContent("构建基础配置", "BuildBaseConfig.asset");
 			window.minSize = new Vector2(900f, 760f);
 			window.Show();
 		}
