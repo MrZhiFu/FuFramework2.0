@@ -118,6 +118,7 @@ bash .claude/fu-unity-compile.sh
 - 命名规范（`m_` / `Async` 后缀 / `E` 前缀）
 - 注释是否为中文 XML 文档注释
 - 改动是否超出必要范围
+- 涉及界面/窗口时：按 `rules/tooling/unity-cli.md` 的「界面截图验收」做字段对照 + 截图，截图路径写入报告
 
 ### 7. 报告
 

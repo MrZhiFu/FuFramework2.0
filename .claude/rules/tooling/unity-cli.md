@@ -203,6 +203,16 @@ public static object MyCommand(string code, int timeout_ms = 0) { ... }
 4. **还原**：从快照逐字节还原并用 `md5sum` 比对。
 5. **清理**：删探针目录后，一并删孤儿 `.meta`；`git status --porcelain -uall | grep -i "temp\|probe"` 复查。
 
+## 界面截图验收（UI 改动必做）
+
+涉及界面的改动，编译通过不算完成，必须提供截图证据：
+
+1. **字段对照**（EditorWindow / SO 编辑窗口）：`grep "\[SerializeField\]"` 列出目标 SO 的全部字段，逐个核对窗口的 `FindProperty` / 绘制入口；缺失要么补绘制，要么注释说明“有意隐藏/只读”。
+2. **EditorWindow 截图**：打开窗口后用 `PrintWindow` 截图；逐区块核对字段、按钮、增删入口；内容超屏滚动到底再截；字段必须是可编辑状态（不能变灰）。
+3. **FGUI / UGUI 运行时截图**：`play_game` → 打开目标界面 → Game 视图截图（`capture_screenshot`；报 `GAME_VIEW_NOT_FOCUSED` 时先聚焦 Game 视图）。至少覆盖默认态 + 一个边界态（空数据 / 长文本 / 多语言之一）。
+4. **真机相关改动**：用 `adb exec-out screencap` 截图，补充分辨率、安全区、输入等真机特有状态。
+5. **证据入报告**：截图路径 + 每张对应的状态说明写进验收报告，不能只写“已实现”。
+
 ## 关键陷阱（实测）
 
 - **`read_console` 是消费式读取**：读一次 `totalCaptured` 即清零。

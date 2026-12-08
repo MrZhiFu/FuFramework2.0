@@ -25,6 +25,14 @@ using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;
 
 `ProjectSettingEditor.cs`（`[InitializeOnLoadMethod]`）每次编辑器启动强制覆盖包名、屏幕方向、脚本后端、Active Input Handling（强制 Input Manager (Old)，避免 Android 构建弹 Both 警告框阻塞自动化）等关键 PlayerSettings 并创建 Bundle 目录。**手动修改这些设置会被下次启动重置——这是有意的安全网，不是 bug**。要改这些值改该文件，不要改 PlayerSettings 界面。**渠道身份（包名/应用名/图标/签名）延后到资源库就绪后再应用**，避免启动早期读不到 `BuildCatalog` 资产而重建出 `m_Script: 0` 的坏资产；Active Input Handling 同样延后（变更会触发脚本重编译）。**Splash 不在强制列表内**：Unity Personal 许可证下无法关闭（写入被静默忽略并反复改写序列化值），Pro 环境如需关闭再由该文件恢复设置或手动关闭。
 
+## SO 编辑窗口：字段覆盖检查 + 截图验证
+
+改动或新增编辑 SO 的 `EditorWindow` 时（截图方法见 `rules/tooling/unity-cli.md`「界面截图验收」）：
+
+1. **字段对照**：`grep "\[SerializeField\]"` 列出目标 SO 的全部字段，逐个核对窗口里的 `FindProperty` / 绘制入口；缺失要么补绘制，要么注释说明“有意隐藏/只读”。新增 SO 字段必须同步窗口。
+2. **截图核对**：打开窗口截图，逐区块核对字段、按钮、增删入口；内容超屏滚动到底再截；字段必须可编辑（不能变灰）。
+3. **证据入报告**：截图路径与状态说明写进验收报告。
+
 ## 新调试面板继承 DebugWindowBase + 登记 HotfixReflection
 
 调试面板（仅 Play 模式）经反射访问 Hotfix 程序集。新增面板：

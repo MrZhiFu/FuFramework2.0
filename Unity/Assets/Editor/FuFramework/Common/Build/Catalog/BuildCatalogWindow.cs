@@ -1,3 +1,4 @@
+using AOT.Framework.ModuleSetting.Runtime;
 using UnityEditor;
 using UnityEngine;
 
@@ -5,7 +6,7 @@ using UnityEngine;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 渠道与签名窗口：编辑 BuildCatalog 中的渠道列表与签名档案列表。
+	/// 渠道与签名窗口：编辑 BuildCatalog 中的平台、环境、渠道与签名档案列表。
 	/// 修改先留在内存并标记未保存，点「保存」才写盘；关闭时提示 Yes/No。
 	/// default 渠道（编号 0）是身份基线，不允许删除；被渠道引用的签名档案不允许删除。
 	/// </summary>
@@ -32,6 +33,16 @@ namespace FuFramework.Core.Editor
 		private Vector2 m_scroll;
 
 		/// <summary>
+		/// 待删除的平台下标；-1 表示无。
+		/// </summary>
+		private int m_deletePlatformIndex = -1;
+
+		/// <summary>
+		/// 待删除的环境下标；-1 表示无。
+		/// </summary>
+		private int m_deleteEnvironmentIndex = -1;
+
+		/// <summary>
 		/// 待删除的渠道下标；-1 表示无。
 		/// </summary>
 		private int m_deleteChannelIndex = -1;
@@ -40,6 +51,16 @@ namespace FuFramework.Core.Editor
 		/// 待删除的签名档案下标；-1 表示无。
 		/// </summary>
 		private int m_deleteProfileIndex = -1;
+
+		/// <summary>
+		/// 是否请求新增平台。
+		/// </summary>
+		private bool m_addPlatform;
+
+		/// <summary>
+		/// 是否请求新增环境。
+		/// </summary>
+		private bool m_addEnvironment;
 
 		/// <summary>
 		/// 是否请求新增渠道。
@@ -135,6 +156,10 @@ namespace FuFramework.Core.Editor
 			EditorGUI.BeginChangeCheck();
 
 			m_scroll = EditorGUILayout.BeginScrollView(m_scroll);
+			DrawPlatforms();
+			EditorGUILayout.Space(10f);
+			DrawEnvironments();
+			EditorGUILayout.Space(10f);
 			DrawChannels();
 			EditorGUILayout.Space(10f);
 			DrawSigningProfiles();
@@ -143,8 +168,12 @@ namespace FuFramework.Core.Editor
 			var changed = EditorGUI.EndChangeCheck();
 
 			// 增删只在布局结束后执行，避免 GUILayout 组序列错位。
+			if (m_addPlatform) { AddPlatform(); m_addPlatform = false; changed = true; }
+			if (m_addEnvironment) { AddEnvironment(); m_addEnvironment = false; changed = true; }
 			if (m_addChannel) { AddChannel(); m_addChannel = false; changed = true; }
 			if (m_addProfile) { AddSigningProfile(); m_addProfile = false; changed = true; }
+			if (m_deletePlatformIndex >= 0) { DeletePlatform(m_deletePlatformIndex); m_deletePlatformIndex = -1; changed = true; }
+			if (m_deleteEnvironmentIndex >= 0) { DeleteEnvironment(m_deleteEnvironmentIndex); m_deleteEnvironmentIndex = -1; changed = true; }
 			if (m_deleteChannelIndex >= 0) { DeleteChannel(m_deleteChannelIndex); m_deleteChannelIndex = -1; changed = true; }
 			if (m_deleteProfileIndex >= 0) { DeleteSigningProfile(m_deleteProfileIndex); m_deleteProfileIndex = -1; changed = true; }
 
@@ -225,6 +254,165 @@ namespace FuFramework.Core.Editor
 			}
 
 			if (m_catalog != null) DestroyImmediate(m_catalog);
+		}
+
+		/// <summary>
+		/// 绘制平台列表。
+		/// </summary>
+		private void DrawPlatforms()
+		{
+			var platforms = m_serializedCatalog.FindProperty("m_platforms");
+			EditorGUILayout.LabelField("平台", EditorStyles.boldLabel);
+
+			for (var i = 0; i < platforms.arraySize; i++)
+			{
+				var element = platforms.GetArrayElementAtIndex(i);
+				var id      = element.FindPropertyRelative("m_platformId").stringValue;
+
+				EditorGUILayout.BeginVertical("box");
+				EditorGUILayout.BeginHorizontal();
+				EditorGUILayout.LabelField($"平台 {i} - {id}", EditorStyles.boldLabel);
+				if (GUILayout.Button("删除", GUILayout.Width(60f))) m_deletePlatformIndex = i;
+				EditorGUILayout.EndHorizontal();
+
+				element.isExpanded = true;
+				EditorGUILayout.PropertyField(element, GUIContent.none, true);
+				EditorGUILayout.EndVertical();
+			}
+
+			if (GUILayout.Button("添加平台")) m_addPlatform = true;
+		}
+
+		/// <summary>
+		/// 绘制环境列表。
+		/// </summary>
+		private void DrawEnvironments()
+		{
+			var environments = m_serializedCatalog.FindProperty("m_environments");
+			EditorGUILayout.LabelField("环境", EditorStyles.boldLabel);
+
+			for (var i = 0; i < environments.arraySize; i++)
+			{
+				var element = environments.GetArrayElementAtIndex(i);
+				var id      = element.FindPropertyRelative("m_environmentId").stringValue;
+
+				EditorGUILayout.BeginVertical("box");
+				EditorGUILayout.BeginHorizontal();
+				EditorGUILayout.LabelField($"环境 {i} - {id}", EditorStyles.boldLabel);
+				if (GUILayout.Button("删除", GUILayout.Width(60f))) m_deleteEnvironmentIndex = i;
+				EditorGUILayout.EndHorizontal();
+
+				element.isExpanded = true;
+				EditorGUILayout.PropertyField(element, GUIContent.none, true);
+				EditorGUILayout.EndVertical();
+			}
+
+			if (GUILayout.Button("添加环境")) m_addEnvironment = true;
+		}
+
+		/// <summary>
+		/// 新增一个平台并填入默认值。
+		/// </summary>
+		private void AddPlatform()
+		{
+			var platforms = m_serializedCatalog.FindProperty("m_platforms");
+			platforms.InsertArrayElementAtIndex(platforms.arraySize);
+			var element = platforms.GetArrayElementAtIndex(platforms.arraySize - 1);
+			element.FindPropertyRelative("m_platformId").stringValue = NextPlatformId(platforms);
+			element.FindPropertyRelative("m_buildTarget").intValue  = (int)BuildTarget.Android;
+			element.FindPropertyRelative("m_outputKind").intValue   = (int)EBuildOutputKind.Apk;
+			element.FindPropertyRelative("m_adapter").stringValue   = string.Empty;
+		}
+
+		/// <summary>
+		/// 删除指定下标的平台。
+		/// </summary>
+		/// <param name="index">平台下标。</param>
+		private void DeletePlatform(int index)
+		{
+			var platforms = m_serializedCatalog.FindProperty("m_platforms");
+			if (index < 0 || index >= platforms.arraySize) return;
+
+			// 引用类型元素第一次删除只会置空，需再删一次才真正移除。
+			var sizeBefore = platforms.arraySize;
+			platforms.DeleteArrayElementAtIndex(index);
+			if (platforms.arraySize == sizeBefore) platforms.DeleteArrayElementAtIndex(index);
+		}
+
+		/// <summary>
+		/// 新增一个环境并填入默认值。
+		/// </summary>
+		private void AddEnvironment()
+		{
+			var environments = m_serializedCatalog.FindProperty("m_environments");
+			environments.InsertArrayElementAtIndex(environments.arraySize);
+			var element = environments.GetArrayElementAtIndex(environments.arraySize - 1);
+			element.FindPropertyRelative("m_environmentId").stringValue   = NextEnvironmentId(environments);
+			element.FindPropertyRelative("m_displayName").stringValue     = "新环境";
+			element.FindPropertyRelative("m_cdnRoot").stringValue         = string.Empty;
+			element.FindPropertyRelative("m_selectionPolicy").intValue    = (int)EBuildSelectionPolicy.Fixed;
+		}
+
+		/// <summary>
+		/// 删除指定下标的环境。
+		/// </summary>
+		/// <param name="index">环境下标。</param>
+		private void DeleteEnvironment(int index)
+		{
+			var environments = m_serializedCatalog.FindProperty("m_environments");
+			if (index < 0 || index >= environments.arraySize) return;
+
+			var sizeBefore = environments.arraySize;
+			environments.DeleteArrayElementAtIndex(index);
+			if (environments.arraySize == sizeBefore) environments.DeleteArrayElementAtIndex(index);
+		}
+
+		/// <summary>
+		/// 生成不重复的平台编号。
+		/// </summary>
+		/// <param name="platforms">平台数组属性。</param>
+		/// <returns>平台编号。</returns>
+		private static string NextPlatformId(SerializedProperty platforms)
+		{
+			var suffix = platforms.arraySize;
+			while (true)
+			{
+				var candidate = $"platform{suffix}";
+				var exists    = false;
+				for (var i = 0; i < platforms.arraySize; i++)
+				{
+					if (platforms.GetArrayElementAtIndex(i).FindPropertyRelative("m_platformId").stringValue != candidate) continue;
+					exists = true;
+					break;
+				}
+
+				if (!exists) return candidate;
+				suffix++;
+			}
+		}
+
+		/// <summary>
+		/// 生成不重复的环境编号。
+		/// </summary>
+		/// <param name="environments">环境数组属性。</param>
+		/// <returns>环境编号。</returns>
+		private static string NextEnvironmentId(SerializedProperty environments)
+		{
+			var suffix = environments.arraySize;
+			while (true)
+			{
+				var candidate = $"environment{suffix}";
+				var exists    = false;
+				for (var i = 0; i < environments.arraySize; i++)
+				{
+					if (environments.GetArrayElementAtIndex(i).FindPropertyRelative("m_environmentId").stringValue != candidate) continue;
+					exists = true;
+					break;
+				}
+
+				if (!exists) return candidate;
+				suffix++;
+			}
 		}
 
 		/// <summary>

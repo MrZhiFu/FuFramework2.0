@@ -135,6 +135,8 @@ bash .claude/fu-unity-compile.sh
 
 编译通过 ≠ 行为正确。技法表见 `fu-develop-full` Phase 10（数据链三层核对 / Golden Master / 边界值 / 状态机全转移 / 幂等重复调用 / 池化压力 / 负向注入 / 关后立即再开）。中等任务至少选一项与改动对应的技法实际跑一遍。
 
+涉及界面/窗口时，额外按 `rules/tooling/unity-cli.md` 的「界面截图验收」执行：字段对照 + EditorWindow / FGUI 运行时截图（至少默认态 + 一个边界态），截图路径写入验收报告。
+
 ---
 
 ## Phase 3: 用户验收

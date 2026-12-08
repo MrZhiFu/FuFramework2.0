@@ -17,6 +17,14 @@ paths:
 - 插件跑在 FairyGUI 编辑器内，**unity-cli 管不到**——运行时验证只能由用户在编辑器实测（重开编辑器重载插件）。
 - 产物验证用「发布后 `git diff` 对照」。
 
+## 运行时截图验收
+
+FGUI 运行时界面改动必须截图，完整规则见 `rules/tooling/unity-cli.md` 的「界面截图验收」：
+
+- 编辑器验证：`play_game` → 打开目标界面 → Game 视图截图；至少覆盖默认态 + 一个边界态（空数据 / 长文本 / 多语言之一）。
+- 真机相关（适配、安全区、输入）：Development 包部署后用 `adb exec-out screencap` 截图。
+- 截图路径与状态说明写入验收报告；发布产物的 `*.Gen.cs` diff 不能替代运行时截图。
+
 ## 发布与查询：fairygui-cli（已接入）
 
 CLI 与插件已随项目提供：`FairyGUIProject/fairygui-cli.exe` + `FairyGUIProject/plugins/MCPBridge/`（编辑器插件，通信目录在 `bridge/`，已 gitignore）。
