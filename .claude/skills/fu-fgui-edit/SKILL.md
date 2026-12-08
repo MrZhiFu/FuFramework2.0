@@ -45,7 +45,7 @@ FairyGUIProject/fairygui-cli.exe resources list Login
 1. **产物 diff**：发布后 `git diff` 看生成的 `*.Gen.cs` 是否符合预期。
 2. **编译**：`bash .claude/fu-unity-compile.sh`。
 3. **运行时验收**：`play_game` → `eval_csharp` 查 FGUI 层级、点按钮、拖拽（见 `rules/tooling/unity-cli.md` 的 FairyGUI 自动化段）。
-4. **截图验收**：按 `rules/tooling/unity-cli.md` 的「界面截图验收」，至少截默认态 + 一个边界态（空数据 / 长文本 / 多语言之一）；真机相关改动用 `adb exec-out screencap`。截图路径与状态说明写入报告。
+4. **截图验收（必做）**：按 `rules/tooling/unity-cli.md` 的「界面截图验收」，至少截默认态 + 一个能触发本次改动的边界态；真机相关改动按 canonical 规则的最低设备矩阵用 `adb exec-out screencap`。截图路径与状态说明写入报告。
 
 ## 5. 插件开发
 

@@ -130,7 +130,7 @@ bash .claude/fu-unity-compile.sh
 | 池化压力 | 对象池改动：高频获取/归还循环（如千次），检查复位与泄漏 |
 | 负向注入 | 校验/异常处理：喂非法输入，确认兜底而不是崩溃 |
 | 关后立即再开 | 窗口/流程改动：关闭瞬间再打开，查状态残留与双订阅 |
-| UI 截图验证 | 界面/窗口改动：按 `rules/tooling/unity-cli.md`「界面截图验收」做字段对照 + EditorWindow / FGUI 运行时截图，至少默认态 + 一个边界态 |
+| UI 截图验证（必做） | 界面/窗口改动：按 `rules/tooling/unity-cli.md`「界面截图验收」执行——EditorWindow 字段对照（仅 SO）+ 窗口截图；FGUI / UGUI 运行时截图（默认态 + 能触发本次改动的边界态） |
 
 ## Phase 11: 三阶段评审（顺序不可逆）
 

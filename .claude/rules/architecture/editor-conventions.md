@@ -27,11 +27,11 @@ using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;
 
 ## SO 编辑窗口：字段覆盖检查 + 截图验证
 
-改动或新增编辑 SO 的 `EditorWindow` 时（截图方法见 `rules/tooling/unity-cli.md`「界面截图验收」）：
+改动或新增编辑 SO 的 `EditorWindow` 时，按 `rules/tooling/unity-cli.md`「界面截图验收」执行。本文件只强调 SO 专属要求：
 
-1. **字段对照**：`grep "\[SerializeField\]"` 列出目标 SO 的全部字段，逐个核对窗口里的 `FindProperty` / 绘制入口；缺失要么补绘制，要么注释说明“有意隐藏/只读”。新增 SO 字段必须同步窗口。
-2. **截图核对**：打开窗口截图，逐区块核对字段、按钮、增删入口；内容超屏滚动到底再截；字段必须可编辑（不能变灰）。
-3. **证据入报告**：截图路径与状态说明写进验收报告。
+- **全部可编辑成员**：`[SerializeField]`、public 字段、`[SerializeReference]` 都要核对窗口的 `FindProperty` / 绘制入口；新增 SO 字段必须同步窗口，缺失要么补绘制，要么注释说明「有意隐藏/只读」。
+- **截图**：窗口截图 + 逐区块核对；可编辑字段不能变灰，只读 / 调试窗口按设计核对并在报告说明。
+- **证据入报告**：截图路径与状态说明。
 
 ## 新调试面板继承 DebugWindowBase + 登记 HotfixReflection
 
