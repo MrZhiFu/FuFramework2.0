@@ -12,7 +12,12 @@ namespace FuFramework.Core.Editor
 	public sealed class BuildCatalogWindow : EditorWindow
 	{
 		/// <summary>
-		/// 构建数据资产。
+		/// 磁盘上的真实构建数据资产；只在保存时写入。
+		/// </summary>
+		private BuildCatalog m_asset;
+
+		/// <summary>
+		/// 当前编辑的内存副本；所有编辑只改它。
 		/// </summary>
 		private BuildCatalog m_catalog;
 
@@ -107,7 +112,10 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void Reload()
 		{
-			m_catalog           = BuildCatalog.EnsureCatalog();
+			m_asset = BuildCatalog.EnsureCatalog();
+			m_catalog = Instantiate(m_asset);
+			m_catalog.name = m_asset.name;
+			m_catalog.hideFlags = HideFlags.HideAndDontSave;
 			m_serializedCatalog = new SerializedObject(m_catalog);
 			m_snapshot          = EditorJsonUtility.ToJson(m_catalog);
 			m_dirty             = false;
@@ -153,8 +161,6 @@ namespace FuFramework.Core.Editor
 		private void RefreshDirtyState()
 		{
 			m_dirty = EditorJsonUtility.ToJson(m_catalog) != m_snapshot;
-			if (m_dirty) EditorUtility.SetDirty(m_catalog);
-			else EditorUtility.ClearDirty(m_catalog);
 		}
 
 		/// <summary>
@@ -182,8 +188,15 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void SaveChanges()
 		{
+			if (m_asset == null || !AssetDatabase.Contains(m_asset))
+			{
+				EditorUtility.DisplayDialog("保存失败", "构建数据资产尚未导入完成，请稍后重试。", "确定");
+				return;
+			}
+
 			m_serializedCatalog.ApplyModifiedProperties();
-			EditorUtility.SetDirty(m_catalog);
+			EditorUtility.CopySerialized(m_catalog, m_asset);
+			EditorUtility.SetDirty(m_asset);
 			AssetDatabase.SaveAssets();
 			m_snapshot = EditorJsonUtility.ToJson(m_catalog);
 			m_dirty    = false;
@@ -195,7 +208,7 @@ namespace FuFramework.Core.Editor
 		private void DiscardChanges()
 		{
 			if (!string.IsNullOrEmpty(m_snapshot)) EditorJsonUtility.FromJsonOverwrite(m_snapshot, m_catalog);
-			EditorUtility.ClearDirty(m_catalog);
+			m_serializedCatalog.Update();
 			m_dirty = false;
 		}
 
@@ -204,13 +217,14 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnDestroy()
 		{
-			if (!m_dirty) return;
-			if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+			if (m_dirty && !EditorApplication.isCompiling && !EditorApplication.isUpdating)
+			{
+				var save = EditorUtility.DisplayDialog("未保存的修改",
+					$"「{titleContent.text}」有未保存的修改，是否保存？", "Yes", "No");
+				if (save) SaveChanges();
+			}
 
-			var save = EditorUtility.DisplayDialog("未保存的修改",
-				$"「{titleContent.text}」有未保存的修改，是否保存？", "Yes", "No");
-			if (save) SaveChanges();
-			else DiscardChanges();
+			if (m_catalog != null) DestroyImmediate(m_catalog);
 		}
 
 		/// <summary>

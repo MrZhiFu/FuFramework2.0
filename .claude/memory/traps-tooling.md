@@ -78,6 +78,7 @@
 | `EnsureXxx` 把「磁盘上存在但暂时读不到」的资产当缺失，直接 `CreateAsset` 覆盖 | `LoadAssetAtPath` 返回 null 不等于文件不存在。先判断 `File.Exists`：已存在则 `ImportAsset(ForceUpdate)` 重试；仍读不到且脚本不可解析时**不要落盘**（返回内存默认值或明确报错），只有文件确实缺失/已损坏且脚本可解析时才重建 |
 | 手动保存的编辑窗口把值改回旧值后仍显示「未保存」 | 不能用 `m_dirty = true` 这种一次性布尔：每次变化后用 `EditorJsonUtility.ToJson` 与打开/保存时的快照比较；同时监听 `Undo.undoRedoPerformed`，撤销回旧值也要刷新脏状态并 `ClearDirty` |
 | 关闭 EditorWindow 时弹保存确认，在脚本编译/域重载时也弹出或卡住 | `OnDestroy` 里弹模态框前必须判断 `EditorApplication.isCompiling \|\| EditorApplication.isUpdating` 并直接返回；这类模态框会阻塞主循环与 CLI，无法自动化点击 |
+| 编辑窗口做了“手动保存”，但未点保存的修改仍被写盘 | 编辑直接改真实 SO 时，任何全局 `AssetDatabase.SaveAssets()`（构建、启动、Ctrl+S）都会把 dirty 修改一并落盘。必须 `Instantiate` 内存副本编辑，保存时 `CopySerialized(副本, 真实资产)`；副本要设 `name = asset.name`，否则会把 `(Clone)` 写进资产名 |
 
 ## 构建模式设置（无需手改，由 `BuildProfile` 统一应用与还原）
 

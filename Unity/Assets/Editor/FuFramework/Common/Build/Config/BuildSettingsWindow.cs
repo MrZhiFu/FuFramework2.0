@@ -13,7 +13,12 @@ namespace FuFramework.Core.Editor
 	public sealed class BuildSettingsWindow : EditorWindow
 	{
 		/// <summary>
-		/// 当前编辑的构建配置资产。
+		/// 磁盘上的真实构建配置资产；只在保存时写入。
+		/// </summary>
+		private BuildProfile m_asset;
+
+		/// <summary>
+		/// 当前编辑的内存副本；所有编辑只改它。
 		/// </summary>
 		private BuildProfile m_profile;
 
@@ -98,7 +103,10 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void Reload()
 		{
-			m_profile           = BuildProfile.EnsureProfile();
+			m_asset = BuildProfile.EnsureProfile();
+			m_profile = Instantiate(m_asset);
+			m_profile.name = m_asset.name;
+			m_profile.hideFlags = HideFlags.HideAndDontSave;
 			m_serializedProfile = new SerializedObject(m_profile);
 			m_snapshot          = EditorJsonUtility.ToJson(m_profile);
 			m_dirty             = false;
@@ -152,8 +160,6 @@ namespace FuFramework.Core.Editor
 		private void RefreshDirtyState()
 		{
 			m_dirty = EditorJsonUtility.ToJson(m_profile) != m_snapshot;
-			if (m_dirty) EditorUtility.SetDirty(m_profile);
-			else EditorUtility.ClearDirty(m_profile);
 		}
 
 		/// <summary>
@@ -181,8 +187,15 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void SaveChanges()
 		{
+			if (m_asset == null || !AssetDatabase.Contains(m_asset))
+			{
+				EditorUtility.DisplayDialog("保存失败", "构建配置资产尚未导入完成，请稍后重试。", "确定");
+				return;
+			}
+
 			m_serializedProfile.ApplyModifiedProperties();
-			EditorUtility.SetDirty(m_profile);
+			EditorUtility.CopySerialized(m_profile, m_asset);
+			EditorUtility.SetDirty(m_asset);
 			AssetDatabase.SaveAssets();
 			m_snapshot = EditorJsonUtility.ToJson(m_profile);
 			m_dirty    = false;
@@ -194,7 +207,7 @@ namespace FuFramework.Core.Editor
 		private void DiscardChanges()
 		{
 			if (!string.IsNullOrEmpty(m_snapshot)) EditorJsonUtility.FromJsonOverwrite(m_snapshot, m_profile);
-			EditorUtility.ClearDirty(m_profile);
+			m_serializedProfile.Update();
 			m_dirty = false;
 		}
 
@@ -203,13 +216,14 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnDestroy()
 		{
-			if (!m_dirty) return;
-			if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+			if (m_dirty && !EditorApplication.isCompiling && !EditorApplication.isUpdating)
+			{
+				var save = EditorUtility.DisplayDialog("未保存的修改",
+					$"「{titleContent.text}」有未保存的修改，是否保存？", "Yes", "No");
+				if (save) SaveChanges();
+			}
 
-			var save = EditorUtility.DisplayDialog("未保存的修改",
-				$"「{titleContent.text}」有未保存的修改，是否保存？", "Yes", "No");
-			if (save) SaveChanges();
-			else DiscardChanges();
+			if (m_profile != null) DestroyImmediate(m_profile);
 		}
 
 		/// <summary>
