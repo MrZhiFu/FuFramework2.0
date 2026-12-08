@@ -45,6 +45,19 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 绘制「未保存」提示标签，颜色随皮肤取琥珀色。
+		/// </summary>
+		public static void DrawDirtyLabel()
+		{
+			var previous = GUI.color;
+			GUI.color = EditorGUIUtility.isProSkin
+				? new Color(1f, 0.75f, 0.2f)
+				: new Color(0.8f, 0.45f, 0f);
+			GUILayout.Label("● 未保存", EditorStyles.boldLabel);
+			GUI.color = previous;
+		}
+
+		/// <summary>
 		/// 填充标题条的浅色背景。
 		/// </summary>
 		/// <param name="rect">标题条区域。</param>

@@ -8,7 +8,7 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 构建模式设置窗口：可视化编辑 <see cref="BuildProfile"/> 资产（内置 Debug / Release 与自定义模式）。
-	/// 所有修改经 Undo 记录并立即写盘，下次构建读取同一资产。
+	/// 修改先留在内存并标记未保存，点「保存」才写盘；关闭时提示 Yes/No。
 	/// </summary>
 	public sealed class BuildSettingsWindow : EditorWindow
 	{
@@ -38,6 +38,16 @@ namespace FuFramework.Core.Editor
 		private bool m_addMode;
 
 		/// <summary>
+		/// 是否有未写盘的修改。
+		/// </summary>
+		private bool m_dirty;
+
+		/// <summary>
+		/// 最近一次加载或保存时的资产快照；关闭时选 No 用它回滚。
+		/// </summary>
+		private string m_snapshot;
+
+		/// <summary>
 		/// 打开构建模式设置窗口。
 		/// </summary>
 		public static void Open()
@@ -52,7 +62,27 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnEnable()
 		{
+			Undo.undoRedoPerformed += HandleUndoRedo;
 			Reload();
+		}
+
+		/// <summary>
+		/// 窗口停用时解除 Undo 回调。
+		/// </summary>
+		private void OnDisable()
+		{
+			Undo.undoRedoPerformed -= HandleUndoRedo;
+		}
+
+		/// <summary>
+		/// 撤销/重做后重新同步序列化对象并刷新未保存状态。
+		/// </summary>
+		private void HandleUndoRedo()
+		{
+			if (m_serializedProfile == null) return;
+			m_serializedProfile.Update();
+			RefreshDirtyState();
+			Repaint();
 		}
 
 		/// <summary>
@@ -70,6 +100,8 @@ namespace FuFramework.Core.Editor
 		{
 			m_profile           = BuildProfile.EnsureProfile();
 			m_serializedProfile = new SerializedObject(m_profile);
+			m_snapshot          = EditorJsonUtility.ToJson(m_profile);
+			m_dirty             = false;
 		}
 
 		/// <summary>
@@ -80,6 +112,8 @@ namespace FuFramework.Core.Editor
 			if (m_profile == null) Reload();
 
 			m_serializedProfile.Update();
+
+			DrawSaveBar();
 
 			EditorGUI.BeginChangeCheck();
 
@@ -109,8 +143,73 @@ namespace FuFramework.Core.Editor
 			NormalizeExtraModes();
 			Undo.RecordObject(m_profile, "修改构建模式设置");
 			m_serializedProfile.ApplyModifiedProperties();
+			RefreshDirtyState();
+		}
+
+		/// <summary>
+		/// 按当前内容与快照是否一致刷新未保存状态；一致时清除 dirty。
+		/// </summary>
+		private void RefreshDirtyState()
+		{
+			m_dirty = EditorJsonUtility.ToJson(m_profile) != m_snapshot;
+			if (m_dirty) EditorUtility.SetDirty(m_profile);
+			else EditorUtility.ClearDirty(m_profile);
+		}
+
+		/// <summary>
+		/// 绘制顶部保存栏：按钮靠右，无未保存修改时禁用。
+		/// </summary>
+		private void DrawSaveBar()
+		{
+			EditorGUILayout.BeginHorizontal();
+			GUILayout.FlexibleSpace();
+			if (m_dirty)
+			{
+				BuildEditorGui.DrawDirtyLabel();
+				GUILayout.Space(6f);
+			}
+
+			using (new EditorGUI.DisabledScope(!m_dirty))
+			{
+				if (GUILayout.Button("保存", GUILayout.Width(120f))) SaveChanges();
+			}
+			EditorGUILayout.EndHorizontal();
+		}
+
+		/// <summary>
+		/// 把当前修改写入磁盘并刷新快照。
+		/// </summary>
+		private void SaveChanges()
+		{
+			m_serializedProfile.ApplyModifiedProperties();
 			EditorUtility.SetDirty(m_profile);
 			AssetDatabase.SaveAssets();
+			m_snapshot = EditorJsonUtility.ToJson(m_profile);
+			m_dirty    = false;
+		}
+
+		/// <summary>
+		/// 放弃未保存的修改，把资产恢复到最近一次加载或保存时的状态。
+		/// </summary>
+		private void DiscardChanges()
+		{
+			if (!string.IsNullOrEmpty(m_snapshot)) EditorJsonUtility.FromJsonOverwrite(m_snapshot, m_profile);
+			EditorUtility.ClearDirty(m_profile);
+			m_dirty = false;
+		}
+
+		/// <summary>
+		/// 窗口关闭时若有未保存修改，提示是否保存；域重载/资源导入期间不弹框。
+		/// </summary>
+		private void OnDestroy()
+		{
+			if (!m_dirty) return;
+			if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+
+			var save = EditorUtility.DisplayDialog("未保存的修改",
+				$"「{titleContent.text}」有未保存的修改，是否保存？", "Yes", "No");
+			if (save) SaveChanges();
+			else DiscardChanges();
 		}
 
 		/// <summary>
