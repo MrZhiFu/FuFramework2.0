@@ -64,6 +64,7 @@
 | 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |
 | 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |
 | 渠道 SDK 残留被提交进 git | `Unity/.gitignore` 忽略 `Assets/Plugins/Android/ChannelSDK/` 与 `.meta`；根 `.gitignore` 只放行 `Tools/ChannelSdk/README.md` 与 `TestSdk/` |
+| 换了渠道 SDK 的 zip，构建却照常通过 / 报「哈希与锁定值不符」 | `m_sdkPackageHashes` 空=不锁定，填了=构建前比对 SHA-256；换包后到渠道编辑窗口点「按 SDK 包计算并填入哈希」显式重算并保存。不要把重算做成选包/保存时自动执行，否则锁定形同虚设 |
 | EmptyPkg 构建后 APK 里仍有 bundle / 内置 catalog 的 Entries 非空 | 有人给资源收集组打了哨兵 tag `__EMPTY_PKG__`（`BuildRunner.Scope.cs`）。该 tag 的唯一用途是“命中零 bundle”，任何收集组都不得使用 |
 | EmptyPkg 包启动报「CDN 根地址为空」 | 构建环境的 `BuildBaseConfig.CdnRoot` 为空；`BuildEnvironmentConfigWriter` 与 `BuildProductHelper.TryValidateEmptyPkgRuntimeConfig` 会拦截。当前 test/pre/production 的 CDN 均为占位地址，上线前替换 |
 | EmptyPkg 包启动报无法连接 / 一直转圈 | 设备上的 `127.0.0.1` 指设备自己；先 `adb reverse tcp:8080 tcp:8080`，再确认 PC 的 miniserve 在 8080 提供 `Tools/HttpCDN/CDN` |

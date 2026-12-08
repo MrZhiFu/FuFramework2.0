@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using AOT.Framework.ModuleSetting.Runtime;
 using UnityEditor;
@@ -535,8 +536,7 @@ namespace FuFramework.Core.Editor
 					DrawChannelField(element, "m_productName", "Product Name");
 					DrawSigningProfileField(element);
 					DrawSdkPackagesField(element);
-					DrawChannelField(element, "m_sdkPackageHashes",
-						"Sdk Package Hashes（与包同序的 SHA-256；空=不锁定，非空时数量必须与包一致）", true);
+					DrawSdkPackageHashesField(element);
 					DrawValidPlatformsField(element);
 					DrawChannelField(element, "m_defines",
 						"Defines（该渠道额外启用的脚本宏，如 CHANNEL_HUAWEI）", true);
@@ -716,6 +716,49 @@ namespace FuFramework.Core.Editor
 					DeleteSdkPackage(packages, hashes, packages.arraySize - 1);
 			}
 			EditorGUILayout.EndHorizontal();
+		}
+
+		/// <summary>
+		/// 绘制渠道 SDK 哈希列表，并提供「按 SDK 包计算并填入」按钮。
+		/// </summary>
+		/// <param name="element">渠道元素属性。</param>
+		private void DrawSdkPackageHashesField(SerializedProperty element)
+		{
+			DrawChannelField(element, "m_sdkPackageHashes",
+				"Sdk Package Hashes（与包同序的 SHA-256；空=不锁定，非空时数量必须与包一致）", true);
+
+			EditorGUILayout.BeginHorizontal();
+			GUILayout.FlexibleSpace();
+			if (GUILayout.Button("按 SDK 包计算并填入哈希", GUILayout.Width(200f)))
+				ComputeSdkPackageHashes(element);
+			EditorGUILayout.EndHorizontal();
+		}
+
+		/// <summary>
+		/// 按当前 SDK 包顺序计算 SHA-256 并整体写回哈希列表；任一包缺失或无效时一项都不写。
+		/// 只改内存副本，仍需点「保存」才落盘。
+		/// </summary>
+		/// <param name="element">渠道元素属性。</param>
+		private void ComputeSdkPackageHashes(SerializedProperty element)
+		{
+			var packages = element.FindPropertyRelative("m_sdkPackages");
+			var hashes   = element.FindPropertyRelative("m_sdkPackageHashes");
+
+			var pathList = new List<string>(packages.arraySize);
+			for (var i = 0; i < packages.arraySize; i++)
+				pathList.Add(packages.GetArrayElementAtIndex(i).stringValue);
+
+			if (!BuildChannelSdk.TryValidate(pathList, null, out _, out var computed, out var error))
+			{
+				EditorUtility.DisplayDialog("计算渠道 SDK 哈希失败", error, "确定");
+				return;
+			}
+
+			Undo.RecordObject(m_baseConfig, "计算渠道 SDK 哈希");
+			hashes.arraySize = computed.Length;
+			for (var i = 0; i < computed.Length; i++)
+				hashes.GetArrayElementAtIndex(i).stringValue = computed[i];
+			m_channelListChanged = true;
 		}
 
 		/// <summary>

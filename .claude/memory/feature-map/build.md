@@ -32,7 +32,7 @@
 | 真机/模拟器出包验证流程 | `.claude/skills/fu-device-build/SKILL.md` |
 | 设备探针（进程内跑 C# 探针） | `.claude/fu-device-probe.sh`、`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/` |
 | 渠道身份（包名/应用名/Android+iOS 图标/Android 签名）应用与恢复 | `Build/Channel/BuildChannelIdentity.cs`；启动与构建结束恢复 default 渠道 |
-| 渠道/签名档案编辑窗口 | `Build/Catalog/BuildBaseConfigWindow.cs`（构建窗口按钮打开） |
+| 渠道/签名档案编辑窗口 | `Build/Catalog/BuildBaseConfigWindow.cs`（构建窗口按钮打开；含 SDK 哈希一键重算、平台白名单勾选） |
 | 渠道图标占位素材 | `Build/Data/ChannelIcons/default.png`、`huawei.png` |
 | Android 签名档案（密码只存环境变量名） | `Build/Catalog/BuildBaseConfig.Signing.cs` + `Build/Data/BuildBaseConfig.asset` 的 `m_signingProfiles` |
 | 脚本宏合并（受管宏 + 变体宏 + 渠道宏） | `Build/ProductHelper/BuildProductHelper.Symbols.cs`、`Build/ProductHelper/BuildProductHelper.Requests.cs` |

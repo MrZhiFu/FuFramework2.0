@@ -70,7 +70,7 @@ BuildRunner 六步
 
 > 两者的 `.asset` 在 `Build/Data/`，路径写死在代码常量里；移动资产要同步改常量。
 >
-> 渠道编辑窗口：`Channel Id` 只读（唯一锚点，新建自动分配）；`Signing Profile Id` 从已有档案下拉选择；`Valid Platforms` 用平台勾选（全不勾=不限）；渠道级 CDN 子目录未实现，资源按环境 `CdnRoot` 统一。
+> 渠道编辑窗口：`Channel Id` 只读（唯一锚点，新建自动分配）；`Signing Profile Id` 从已有档案下拉选择；`Valid Platforms` 用平台勾选（全不勾=不限，构建窗口渠道下拉与构建校验都按它过滤）；`Sdk Package Hashes` 可点「按 SDK 包计算并填入哈希」按当前包顺序重算（空=不锁定，仅改内存，保存才落盘）；渠道级 CDN 子目录未实现，资源按环境 `CdnRoot` 统一。
 
 ## 5. 怎么用
 
