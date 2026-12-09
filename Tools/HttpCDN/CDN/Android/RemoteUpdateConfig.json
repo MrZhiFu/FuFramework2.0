@@ -1,0 +1,8 @@
+{
+  "ForceUpdate": false,
+  "ShowUpdateTips": true,
+  "UpdateAnnouncement": "A new version is available.",
+  "AppDownloadUrl": "http://127.0.0.1:8080",
+  "ResDownloadUrl": "http://127.0.0.1:8080/CDN/Android/{0}/",
+  "ResDownloadBackupUrl": "http://127.0.0.1:8080/CDN/Android/{0}/"
+}
