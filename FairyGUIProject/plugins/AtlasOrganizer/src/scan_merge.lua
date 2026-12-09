@@ -1,7 +1,7 @@
 -- 功能6: 一键合并同文件重复ID
 -- 同一张图片在 package.xml 中可能出现多个条目(不同 ID 指向同一文件),
 -- 导致删除并替换引用时, DeleteItem 把共享的物理文件一并删掉, 保留条目无图可用。
--- 本功能按物理文件路径分组, 组内保留引用最多/已导出/最早创建的条目,
+-- 本功能按物理文件路径分组, 组内按九宫格 > 引用最多 > 已导出 > 最早创建保留条目,
 -- 将其余条目的引用统一改写并删除条目, 物理图片文件始终保留。
 
 ---@type CS.FairyEditor.App
@@ -50,6 +50,7 @@ function M.merge()
         for _, e in ipairs(entries) do
             e.refCount = utils.getRefCount(e.item)
             e.exported = e.item.exported
+            e.nineSlice = utils.hasNineSlice(e.item)
         end
 
         local keep = entries[1]
@@ -85,8 +86,9 @@ function M.merge()
 
         mergedGroups = mergedGroups + 1
         local fileName = group.filePath:match("[^/\\]+$") or group.filePath
-        fprint(string.format("[AtlasOrganizer] [%s] %s 保留 %s，合并: %s",
-            keep.pkg.name, fileName, keep.item.id, table.concat(details, "、")))
+        fprint(string.format("[AtlasOrganizer] [%s] %s 保留 %s%s，合并: %s",
+            keep.pkg.name, fileName, keep.item.id,
+            keep.nineSlice and "（九宫格）" or "", table.concat(details, "、")))
     end
 
     local pkgList = {}

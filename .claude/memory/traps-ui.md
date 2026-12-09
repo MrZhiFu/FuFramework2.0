@@ -12,6 +12,18 @@
 | 内存里包一直不释放 | 确认打包颗粒度，再判断销毁策略是否真的异常 |
 | 切换语言后部分界面文本不变 | 是否漏了整界面刷新调用 |
 | FGUI 报 `FairyGUI: not virtual list` | 对非虚拟 `GList` 调了 `RefreshVirtualList()`；非虚拟列表用 `numItems` 创建项 + 逐子项（`GetChildAt(i)`）刷新标题 |
+| 编辑器内脚本按包名查包得到 nil，但磁盘 `assets/<包名>/` 明明存在 | `GetPackageByName`/`allPackages` 只反映**编辑器已加载**的包；先核对 `allPackages` 名单，不要以磁盘目录存在为准 |
+| XLua 下 `Encoding.UTF8.GetBytes(str)` 报 `invalid arguments to GetBytes` | 重载解析失败；改用 `File.AppendAllText`/`File.WriteAllText` 等更高层 API，或显式构造 byte[] |
+| `ImportResource` 导入后 `GetAsset()` 为 nil、条目类型是 misc | `ImportResource` 按**源文件后缀**判定类型，无后缀会建成 misc；导入前保证源文件名带扩展名（无扩展名时先复制为临时 `.png`） |
+| 内容重复扫描漏掉了某张图 | `package.xml` 条目可能指向磁盘已缺失的文件；扫描前 `File.Exists` 核对，缺失文件跳过 |
+
+## FGUI 编辑器插件隔离自测踩坑（2026-12-09 AtlasOrganizer 九宫格改动实测）
+
+编辑器插件无法用 unity-cli 驱动，真实逻辑验证靠 MCPBridge 文件队列在编辑器内跑脚本（方法见 `rules/ui/fgui-workflow.md`「插件隔离自测」）。踩到：
+
+- **测试图片必须让 MD5 与工程真实图片不同**：直接从工程复制现有 PNG 当测试源，会与真实条目归入同一「内容重复组」，触发对真实资源的清理。做法：复制后 `File.AppendAllText` 追加标记字节（PNG 解码器忽略 IEND 之后的数据，`GetAsset()` 仍正常）。
+- **同一临时文件重复导入会句柄争用**：`ImportResource` 的源文件被编辑器持有期间，再次 `File.Copy(..., overwrite=true)` 到同名目标会报 `being used by another process`。做法：每次导入用唯一文件名（时间戳+计数），同一组的多份副本由「场景源」各自复制；清理与核对只针对本次记录的文件。
+- **迁移/删除验证后必须核对包状态**：测试条目落盘会改 `package.xml` 并产生物理文件；收尾要删除全部测试条目（按隔离路径/前缀）、删空目录、核对 `git status` 干净，并把临时改过的 MCPBridge 文件 `git checkout` 还原（`git diff --exit-code` 验证）。
 
 ## FuiPkgManager 资源生命周期实测结论（2026-12-02 OfflinePlayMode 二轮复测）
 

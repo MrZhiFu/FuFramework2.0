@@ -92,6 +92,17 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 
 改完插件必须**重开 FairyGUI 编辑器**才加载新版；`fu-fgui-publish.sh` 拉起编辑器时自然用的是最新版。
 
+### 插件隔离自测（编辑器内跑真实逻辑）
+
+插件无法用 unity-cli 驱动，需要验证真实逻辑（会改包/条目的功能）时，用 MCPBridge 文件队列在编辑器内跑脚本：
+
+1. **临时给 MCPBridge 加 `run_lua_file` 命令**：在 `src/command_handler.lua` 的 handlers 表加一行 + 实现 `loadfile(path)` 执行并返回 table。改完再拉起编辑器（新插件才生效）。
+2. **拉起/关闭编辑器**：PowerShell `Start-Process` 打开 `Game.fairy`；用 bridge 命令（如 `list_components`）探测就绪；收尾 `Stop-Process -Id <PID> -Force`。
+3. **自测脚本**：`require`/`dofile` 生产代码 → 在隔离路径（如 `__atlas_selftest__/`）导入临时资源 → 跑真实流程 → 逐项断言 → 收尾清理。
+4. **收尾三件事**：删测试条目（按隔离路径/文件名前缀）并删空目录；`git checkout` 还原临时改过的 MCPBridge 文件并用 `git diff --exit-code` 验证；`git status --short -- FairyGUIProject/` 确认只剩本次功能改动。
+
+测试数据与包状态相关的坑（追加标记字节改 MD5、唯一临时文件名、包加载集合可能小于磁盘目录）见 `.claude/memory/traps-ui.md`。
+
 ## CSharpCodeGen 架构决策（已定案，勿反向）
 
 - **`InitUIEvent` 归手写层**：首次生成自动填注册代码，之后开发自管。Gen 层 `ConstructFromXML` 保留调用（与 `OnInit` 同模式）。

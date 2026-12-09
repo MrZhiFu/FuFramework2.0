@@ -67,11 +67,59 @@ function M.getRefCount(item)
     return 0
 end
 
---- 候选条目是否优于当前保留项(保留规则: 引用多 > 已导出 > 序号早)
----@param candidate table {refCount=number, exported=boolean}
+--- 图片条目是否设置了九宫格(缩放设置为 9grid 或存在有效网格)
+---@param item FPackageItem
+---@return boolean
+function M.hasNineSlice(item)
+    local ok, result = pcall(function()
+        local asset = item:GetAsset()
+        if not asset then return false end
+        if string.lower(tostring(asset.scaleOption)) == "9grid" then
+            return true
+        end
+        local rect = asset.scale9Grid
+        return rect.width > 0 or rect.height > 0
+    end)
+    if not ok then
+        fprint(string.format("[AtlasOrganizer] [警告] 读取图片属性失败, 按非九宫格处理: %s - %s",
+            item.fileName, tostring(result)))
+        return false
+    end
+    return result == true
+end
+
+--- 把源条目的九宫格设置复制到目标条目(目标条目作为保留项接管引用)
+---@param srcItem FPackageItem 已设置九宫格的源条目
+---@param dstItem FPackageItem 需要继承九宫格的目标条目
+---@return boolean 是否成功
+---@return string|nil 失败原因
+function M.copyNineSliceSettings(srcItem, dstItem)
+    local ok, err = pcall(function()
+        local srcAsset = srcItem:GetAsset()
+        local dstAsset = dstItem:GetAsset()
+        if not srcAsset or not dstAsset then
+            error("图片资源未加载")
+        end
+        local rect = srcAsset.scale9Grid
+        dstAsset.scaleOption = "9grid"
+        dstAsset.scale9Grid = CS.UnityEngine.Rect(rect.x, rect.y, rect.width, rect.height)
+        dstAsset.gridTile = srcAsset.gridTile
+        dstItem:SetChanged()
+        dstItem:Touch()
+    end)
+    return ok, err
+end
+
+--- 候选条目是否优于当前保留项(保留规则: 九宫格 > 引用多 > 已导出 > 序号早)
+---@param candidate table {nineSlice=boolean, refCount=number, exported=boolean}
 ---@param currentKeep table 同结构
 ---@return boolean
 function M.isBetterKeep(candidate, currentKeep)
+    local candidateNineSlice = candidate.nineSlice == true
+    local keepNineSlice = currentKeep.nineSlice == true
+    if candidateNineSlice ~= keepNineSlice then
+        return candidateNineSlice
+    end
     if candidate.refCount ~= currentKeep.refCount then
         return candidate.refCount > currentKeep.refCount
     end

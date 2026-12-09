@@ -1,7 +1,9 @@
 -- 功能7: 一键清理重复图片
 -- 基于 MD5 检测内容重复的图片(物理文件不同但内容相同), 一键自动合并:
--- 同包组: 组内保留引用最多/已导出/最早创建的条目, 其余改写引用后删除;
--- 跨包组: 图片收拢到 Common 包 /Res/ 并设置导出, 各包引用统一改指 Common。
+-- 保留优先级: 九宫格 > 引用最多 > 已导出 > 最早创建;
+-- 同包组: 组内按上述优先级保留条目, 其余改写引用后删除;
+-- 跨包组: 图片收拢到 Common 包 /Res/ 并设置导出, 各包引用统一改指 Common;
+--         收拢目标本身未设九宫格而待删副本有时, 先把九宫格设置迁到目标再删除。
 -- 与功能6(一键合并同文件重复ID)互补: 功能6处理不同ID指向同一物理文件,
 -- 本功能处理MD5相同但物理文件不同的重复。
 
@@ -73,6 +75,36 @@ local function replaceAndDelete(e, targetItem, stats)
     return false
 end
 
+--- 目标条目缺少九宫格时, 把待删除副本的九宫格设置迁到目标(内容相同的图片网格坐标可直接复用)
+---@param group table {entries}
+---@param target table {pkg, item, nineSlice}
+---@param stats table
+---@return boolean 是否可继续删除副本(false 表示迁移失败)
+local function ensureNineSliceOnTarget(group, target, stats)
+    if target.nineSlice then return true end
+
+    local src = nil
+    for _, e in ipairs(group.entries) do
+        if e.item ~= target.item and e.nineSlice and (not src or utils.isBetterKeep(e, src)) then
+            src = e
+        end
+    end
+    if not src then return true end
+
+    local ok, err = utils.copyNineSliceSettings(src.item, target.item)
+    if not ok then
+        fprint(string.format("[AtlasOrganizer] [跳过] 九宫格迁移失败: [%s]%s → [%s]%s - %s",
+            src.pkg.name, src.item.fileName, target.pkg.name, target.item.fileName, tostring(err)))
+        return false
+    end
+
+    target.nineSlice = true
+    stats.migratedNineSlice = stats.migratedNineSlice + 1
+    fprint(string.format("[AtlasOrganizer] 九宫格迁移: [%s]%s → [%s]%s",
+        src.pkg.name, src.item.fileName, target.pkg.name, target.item.fileName))
+    return true
+end
+
 --- 同包组: 组内保留最优条目, 其余改写引用后删除
 ---@param group table {entries}
 ---@param stats table
@@ -95,8 +127,9 @@ local function cleanSamePackageGroup(group, stats)
     end
 
     stats.mergedGroups = stats.mergedGroups + 1
-    fprint(string.format("[AtlasOrganizer] [%s] %s 保留 %s，合并: %s",
-        keep.pkg.name, keep.item.fileName, keep.item.id, table.concat(details, "、")))
+    fprint(string.format("[AtlasOrganizer] [%s] %s 保留 %s%s，合并: %s",
+        keep.pkg.name, keep.item.fileName, keep.item.id,
+        keep.nineSlice and "（九宫格）" or "", table.concat(details, "、")))
 end
 
 --- 跨包组: 收拢到 Common 包 /Res/ 并设置导出
@@ -116,12 +149,11 @@ local function cleanCrossPackageGroup(group, commonPkg, stats)
         return
     end
 
-    -- 收拢目标: 组内已有 Common 条目则用之(B1), 否则从源文件导入新条目(B2)
+    -- 收拢目标: 组内已有 Common 条目则取其中最优者(B1), 否则从源文件导入新条目(B2)
     local target = nil
     for _, e in ipairs(entries) do
-        if e.pkg.name == COMMON_PKG_NAME then
+        if e.pkg.name == COMMON_PKG_NAME and (not target or utils.isBetterKeep(e, target)) then
             target = e
-            break
         end
     end
 
@@ -145,29 +177,62 @@ local function cleanCrossPackageGroup(group, commonPkg, stats)
             return
         end
     else
-        -- B2: 从引用最多的条目导入 Common
+        -- B2: 从最优条目导入 Common
         local src = entries[1]
         for i = 2, #entries do
             if utils.isBetterKeep(entries[i], src) then src = entries[i] end
         end
+
+        -- 源文件无扩展名时 ImportResource 按源文件后缀判定类型, 会建成 misc;
+        -- 先复制为 .png 临时文件再导入, 导入后删除临时文件
+        local srcFilePath = src.filePath
+        local tempFile = nil
+        local srcFileName = src.item.fileName
+        if not srcFileName:match("%.[^%.]+$") then
+            tempFile = CS.System.IO.Path.Combine(
+                CS.System.IO.Path.GetTempPath(),
+                string.format("atlas_organizer_%s_%s.png", tostring(os.time()), tostring(src.item.id)))
+            local okCopy, copyErr = pcall(function()
+                CS.System.IO.File.Copy(src.filePath, tempFile, true)
+            end)
+            if not okCopy then
+                if tempFile then pcall(function() CS.System.IO.File.Delete(tempFile) end) end
+                stats.skippedGroups = stats.skippedGroups + 1
+                fprint("[AtlasOrganizer] [跳过] 创建临时导入文件失败: " .. tostring(copyErr))
+                return
+            end
+            srcFilePath = tempFile
+            srcFileName = srcFileName .. ".png"
+        end
+
         local ok, err = pcall(function()
             local resFolder = commonPkg:EnsurePathExists(COMMON_RES_PATH, true)
-            -- 物理文件名经 GetUniqueName 去重, 资源名取去扩展名部分
-            local uniqueFileName = commonPkg:GetUniqueName(resFolder, src.item.fileName)
-            local resName = uniqueFileName:match("^(.*)%.[^%.]+$") or uniqueFileName
-            local task = commonPkg:ImportResource(src.filePath, COMMON_RES_PATH, resName)
+            -- 物理文件名经 GetUniqueName 去重, 直接使用带扩展名的文件名(保证导入为 image)
+            local uniqueFileName = commonPkg:GetUniqueName(resFolder, srcFileName)
+            local task = commonPkg:ImportResource(srcFilePath, COMMON_RES_PATH, uniqueFileName)
             local newItem = task:GetAwaiter():GetResult()
             newItem.exported = true
             stats.exportedItems = stats.exportedItems + 1
             stats.importedItems = stats.importedItems + 1
             stats.touchedPkgs[commonPkg] = true
-            target = { pkg = commonPkg, item = newItem }
+            target = { pkg = commonPkg, item = newItem, nineSlice = false }
         end)
+
+        if tempFile then
+            pcall(function() CS.System.IO.File.Delete(tempFile) end)
+        end
+
         if not ok or not target then
             stats.skippedGroups = stats.skippedGroups + 1
             fprint("[AtlasOrganizer] [跳过] 导入 Common 失败: " .. tostring(err))
             return
         end
+    end
+
+    -- 目标缺九宫格时先从最优副本迁入; 迁移失败则跳过整组, 不删除任何副本
+    if not ensureNineSliceOnTarget(group, target, stats) then
+        stats.skippedGroups = stats.skippedGroups + 1
+        return
     end
 
     -- 组内其余条目改写引用到收拢目标并删除
@@ -183,8 +248,9 @@ local function cleanCrossPackageGroup(group, commonPkg, stats)
     end
 
     stats.mergedGroups = stats.mergedGroups + 1
-    fprint(string.format("[AtlasOrganizer] 跨包组收拢 [%s]%s%s 保留 %s，合并: %s",
-        COMMON_PKG_NAME, target.item.path, target.item.fileName, target.item.id, table.concat(details, "、")))
+    fprint(string.format("[AtlasOrganizer] 跨包组收拢 [%s]%s%s 保留 %s%s，合并: %s",
+        COMMON_PKG_NAME, target.item.path, target.item.fileName, target.item.id,
+        target.nineSlice and "（九宫格）" or "", table.concat(details, "、")))
 end
 
 --- 一键清理全部包中的 MD5 重复图片
@@ -224,15 +290,17 @@ function M.clean()
         movedItems = 0,
         importedItems = 0,
         exportedItems = 0,
+        migratedNineSlice = 0,
         skippedGroups = 0,
         touchedPkgs = {},
     }
 
     for _, group in ipairs(groups) do
-        -- 预取引用数与导出状态(保留规则依赖)
+        -- 预取引用数/导出状态/九宫格(保留规则依赖)
         for _, e in ipairs(group.entries) do
             e.refCount = utils.getRefCount(e.item)
             e.exported = e.item.exported
+            e.nineSlice = utils.hasNineSlice(e.item)
         end
 
         -- 分流: 组内条目是否跨包
@@ -258,10 +326,10 @@ function M.clean()
     end
 
     fprint(string.format(
-        "[AtlasOrganizer] ======== 完成: 清理 %d 组 / 删除 %d 张 / 改写 %d 处引用 / 移动 %d 张 / 导入 %d 张 / 设导出 %d 张 / 跳过 %d 组 / 保存 %d 个包 ========",
+        "[AtlasOrganizer] ======== 完成: 清理 %d 组 / 删除 %d 张 / 改写 %d 处引用 / 移动 %d 张 / 导入 %d 张 / 设导出 %d 张 / 迁移九宫格 %d 张 / 跳过 %d 组 / 保存 %d 个包 ========",
         stats.mergedGroups, stats.deletedItems, stats.rewrittenRefs,
         stats.movedItems, stats.importedItems, stats.exportedItems,
-        stats.skippedGroups, #pkgList))
+        stats.migratedNineSlice, stats.skippedGroups, #pkgList))
 end
 
 return M
