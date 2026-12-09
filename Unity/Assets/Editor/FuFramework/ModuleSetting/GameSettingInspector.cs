@@ -97,7 +97,7 @@ namespace AOT.Framework.ModuleSetting.Editor
 			EditorGUILayout.PropertyField(m_enableEncrypt,    new GUIContent("是否加密"));
 			EditorGUILayout.PropertyField(m_encryptKey,       new GUIContent("加密密钥"));
 
-			// 服务器配置：分类选择只影响编辑器 Play；真机分类由构建订单烘焙
+			// 服务器配置：分类选择只影响编辑器 Play；真机分类由构建请求烘焙
 			EditorGUILayout.Space(20);
 			EditorGUILayout.LabelField("服务器配置", EditorStyles.boldLabel);
 
@@ -123,7 +123,7 @@ namespace AOT.Framework.ModuleSetting.Editor
 				EditorPrefs.SetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, sr_categoryIds[selectedIndex]);
 			}
 
-			EditorGUILayout.HelpBox("服务器列表来自 Luban 的 TbServer 表，按分类过滤。编辑器选择只影响 Play；真机分类由构建订单的 environmentId 烘焙。", MessageType.Info);
+			EditorGUILayout.HelpBox("服务器列表来自 Luban 的 TbServer 表，按分类过滤。编辑器选择只影响 Play；真机分类由构建请求的 environmentId 烘焙。", MessageType.Info);
 			if (EditorApplication.isPlaying)
 			{
 				EditorGUILayout.HelpBox("Play 中切换分类需重新进入 Play 才会重建服务器列表。", MessageType.Warning);

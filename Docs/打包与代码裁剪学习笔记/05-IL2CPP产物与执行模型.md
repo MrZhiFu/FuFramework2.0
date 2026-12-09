@@ -113,8 +113,8 @@ Launcher（AOT，原生）→ 初始化 YooAsset（AOT 原生）
 `BuildProductHelper` 会把 `EditorUserBuildSettings.development/allowDebugging` 自动转成
 `BuildOptions.Development/AllowDebugging`（API 构建不会自动转换）。所以：
 
-- 要验证热更/探针 → 用 `FuFramework/Build/Android/Debug`（Debug 包，IL2CPP Debug 编译，体积明显更大，带 Development 水印）；
-- 要发布/看体积 → 走 `FuFramework/Build/Android/Release`（Release 模式，约 72MB）。
+- 要验证热更/探针 → 构建窗口 `FuFramework/Build` 选 `Android / 开发版(Dev)`（Debug 包，IL2CPP Debug 编译，体积明显更大，带 Development 水印）；
+- 要发布/看体积 → 构建窗口选 `Android / 正式版(Release)`（Release 模式，约 72MB）。
 
 ---
 

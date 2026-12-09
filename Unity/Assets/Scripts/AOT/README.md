@@ -44,7 +44,7 @@ AOT/
 
 ### 3.1 环境配置（EnvironmentConfig）
 
-`EnvironmentConfig` 是启动期环境配置（`ScriptableObject`），由构建期按 `BuildCatalog` 的环境定义生成到 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`，BuildPlayer 完成后删除；AOT 在 `Awake` 中经 `Resources.Load` 读取，此时 YooAsset 尚未初始化。
+`EnvironmentConfig` 是启动期环境配置（`ScriptableObject`），由构建期按 `BuildBaseConfig` 的环境定义生成到 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`，BuildPlayer 完成后删除；AOT 在 `Awake` 中经 `Resources.Load` 读取，此时 YooAsset 尚未初始化。
 
 字段：
 
