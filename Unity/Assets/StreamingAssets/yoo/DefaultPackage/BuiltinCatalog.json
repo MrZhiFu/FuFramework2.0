@@ -1,18 +1,18 @@
 {
     "FileVersion": 1,
     "PackageName": "DefaultPackage",
-    "PackageVersion": "2026-12-03-2339",
+    "PackageVersion": "2026-12-06-215051749",
     "Entries": [
         {
-            "BundleGuid": "f64eaba9edd69f6b0dd3d668e74e2eec",
+            "BundleGuid": "e40bfe433d54335fed41427203b66d79",
             "FileName": "defaultpackage_assets_bundles_aotcode.bundle"
         },
         {
-            "BundleGuid": "2590b0111b6e9d64b70e6380e0eab126",
+            "BundleGuid": "be873d06716c92edd1babae70a23a7c0",
             "FileName": "defaultpackage_assets_bundles_code.bundle"
         },
         {
-            "BundleGuid": "e1a9cc7ab9c18223246e5ac06e8a6291",
+            "BundleGuid": "ca5aec260aa31c73c829472615b89556",
             "FileName": "defaultpackage_assets_bundles_config_data.bundle"
         },
         {
@@ -64,7 +64,7 @@
             "FileName": "defaultpackage_assets_bundles_ui_loading.bundle"
         },
         {
-            "BundleGuid": "fcfee56a3457983535ec917160e386e1",
+            "BundleGuid": "0924a8d228696123b316fbd76655b0b0",
             "FileName": "defaultpackage_assets_bundles_ui_login.bundle"
         },
         {
