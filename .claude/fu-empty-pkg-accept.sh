@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # fu-empty-pkg-accept.sh - EmptyPkg first-launch acceptance (one command).
 #
-# 用途：取最新一次 EmptyPkg 构建产物，自动完成 stage CDN（关闭更新提示框）→ 起 miniserve
-#       → 安装 APK → 清数据 → 启动 → 等 Hotfix 加载；任何一步失败即退出非 0。
+# 用途：取最新一次 EmptyPkg 构建产物（构建时需在构建窗口勾「上传+发布」，由构建系统完成
+#       CDN 上传与 RemoteUpdateConfig.json 生成）→ 起 miniserve → 安装 APK → 清数据 → 启动
+#       → 等 Hotfix 加载；任何一步失败即退出非 0。
 # 用法（项目根执行）：
 #   bash .claude/fu-empty-pkg-accept.sh
 #   bash .claude/fu-empty-pkg-accept.sh --serial 127.0.0.1:7555 --package com.xxx
@@ -79,10 +80,9 @@ log "apk=$APK"
 log "res=$RES"
 log "package=$PKG"
 
-# 2) stage CDN（关闭更新提示框，自动化不经过人工点击）
-powershell -NoProfile -File "$ROOT/Tools/HttpCDN/stage-empty-pkg.ps1" -ResourceDir "$RES" -Platform Android -NoUpdateTips >/dev/null \
-	|| fail "CDN staging failed"
-log "staged CDN (update tips disabled)"
+# 2) 本地 CDN 由构建系统上传（构建窗口勾「上传+发布」，或请求 upload/publish）。
+#    这里不再 stage，只检查 CDN 上是否已有更新配置（下一段 probe_cdn）。
+log "checking CDN config (uploaded by build pipeline)"
 
 # 3) 确保 miniserve 在端口监听 Tools/HttpCDN
 probe_cdn() {
@@ -96,7 +96,7 @@ if [ "$(probe_cdn)" != "200" ]; then
 		[ "$(probe_cdn)" = "200" ] && break
 	done
 fi
-[ "$(probe_cdn)" = "200" ] || fail "miniserve did not serve CDN on port $PORT (see /tmp/fu-empty-pkg-miniserve.log)"
+[ "$(probe_cdn)" = "200" ] || fail "CDN config missing: http://127.0.0.1:$PORT/CDN/Android/RemoteUpdateConfig.json; build EmptyPkg with upload+publish first, or check environment upload config (see /tmp/fu-empty-pkg-miniserve.log)"
 log "CDN reachable at http://127.0.0.1:$PORT/CDN/Android/"
 
 # 4) 设备准备：连接 / reverse / 安装 / 清数据 / 启动

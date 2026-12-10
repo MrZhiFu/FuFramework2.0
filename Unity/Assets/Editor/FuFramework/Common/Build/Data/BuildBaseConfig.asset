@@ -72,15 +72,27 @@ MonoBehaviour:
     m_selectionPolicy: 1
     m_bundleUploadMode: 0
     m_bundleUploadTarget: 
+    m_forceUpdate: 0
+    m_showUpdateTips: 0
+    m_updateAnnouncement: 
+    m_appDownloadUrl: 
   - m_environmentId: pre
     m_displayName: "\u9884\u53D1\u5E03\u73AF\u5883"
     m_cdnRoot: https://cdn.pre.fu/
     m_selectionPolicy: 0
     m_bundleUploadMode: 0
     m_bundleUploadTarget: 
+    m_forceUpdate: 0
+    m_showUpdateTips: 1
+    m_updateAnnouncement: 
+    m_appDownloadUrl: 
   - m_environmentId: production
     m_displayName: "\u6B63\u5F0F\u73AF\u5883"
     m_cdnRoot: https://cdn.production.fu/
     m_selectionPolicy: 0
     m_bundleUploadMode: 0
     m_bundleUploadTarget: 
+    m_forceUpdate: 0
+    m_showUpdateTips: 1
+    m_updateAnnouncement: 
+    m_appDownloadUrl: 

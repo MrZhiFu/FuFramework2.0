@@ -382,6 +382,10 @@ namespace FuFramework.Core.Editor
 				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_selectionPolicy"));
 				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_bundleUploadMode"));
 				DrawUploadTargetField(element);
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_forceUpdate"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_showUpdateTips"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_updateAnnouncement"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_appDownloadUrl"));
 				EditorGUILayout.EndVertical();
 			}
 

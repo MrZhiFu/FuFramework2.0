@@ -52,6 +52,11 @@ namespace FuFramework.Core.Editor
 		private const string VERSIONS_FILE = "versions.json";
 
 		/// <summary>
+		/// 远端更新配置文件名（客户端启动第一跳请求）。
+		/// </summary>
+		private const string REMOTE_CONFIG_FILE = "RemoteUpdateConfig.json";
+
+		/// <summary>
 		/// 缺少版本信息时的兜底版本号。
 		/// </summary>
 		private const string DEFAULT_VERSION = "0.0";
@@ -129,6 +134,42 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 发布时生成的远端更新配置（字段与运行期 RemoteUpdateConfig 对应）。
+		/// </summary>
+		private sealed class RemoteUpdateConfigRecord
+		{
+			/// <summary>
+			/// 是否强制更新。
+			/// </summary>
+			[JsonProperty("ForceUpdate")] public bool ForceUpdate { get; set; }
+
+			/// <summary>
+			/// 是否显示更新提示。
+			/// </summary>
+			[JsonProperty("ShowUpdateTips")] public bool ShowUpdateTips { get; set; }
+
+			/// <summary>
+			/// 更新公告。
+			/// </summary>
+			[JsonProperty("UpdateAnnouncement")] public string UpdateAnnouncement { get; set; } = string.Empty;
+
+			/// <summary>
+			/// App 下载地址。
+			/// </summary>
+			[JsonProperty("AppDownloadUrl")] public string AppDownloadUrl { get; set; } = string.Empty;
+
+			/// <summary>
+			/// 资源下载地址（含 {0} 占位）。
+			/// </summary>
+			[JsonProperty("ResDownloadUrl")] public string ResDownloadUrl { get; set; } = string.Empty;
+
+			/// <summary>
+			/// 资源下载备用地址。
+			/// </summary>
+			[JsonProperty("ResDownloadBackupUrl")] public string ResDownloadBackupUrl { get; set; } = string.Empty;
+		}
+
+		/// <summary>
 		/// 解析本地上传目标目录（仅本地目录模式）；无效配置返回 null。
 		/// 路径结构：{BundleUploadTarget}/{平台}/v{主.次}。
 		/// </summary>
@@ -197,10 +238,13 @@ namespace FuFramework.Core.Editor
 			if (!File.Exists(manifestPath)) return $"版本不一致：缺少清单 {manifestPath}";
 			if (!File.Exists(hashPath)) return $"版本不一致：缺少清单哈希 {hashPath}";
 
-			if (env.BundleUploadMode == EBundleUploadMode.LocalDirectory)
-				return PublishToLocalDirectory(env, platform, appVersion, pointerPath, resourceVersion);
+			var publishError = env.BundleUploadMode == EBundleUploadMode.LocalDirectory
+				? PublishToLocalDirectory(env, platform, appVersion, pointerPath, resourceVersion)
+				: PublishByExternalCommand(env, platform, appVersion, versionDirToPublish, pointerPath, resourceVersion);
+			if (!string.IsNullOrEmpty(publishError)) return publishError;
 
-			return PublishByExternalCommand(env, platform, appVersion, versionDirToPublish, pointerPath, resourceVersion);
+			// 指针切换成功后写更新配置（客户端启动第一跳）；失败即发布失败。
+			return PublishRemoteUpdateConfig(env, platform, appVersion);
 		}
 
 		/// <summary>
@@ -439,6 +483,85 @@ namespace FuFramework.Core.Editor
 			}
 
 			FuLogger.LogInfo($"发布完成（外部命令）：资源版本 {resourceVersion}，模板：{template}");
+			return null;
+		}
+
+		/// <summary>
+		/// 生成并上传远端更新配置 RemoteUpdateConfig.json（客户端启动第一跳）。
+		/// 资源下载地址由环境 CDN 根 + 平台自动拼成含 {0} 占位的形式（运行期替换为 v{主.次}）。
+		/// </summary>
+		/// <param name="env">构建环境定义。</param>
+		/// <param name="platform">平台编号。</param>
+		/// <param name="appVersion">App 版本号。</param>
+		/// <returns>成功返回 null，失败返回错误信息。</returns>
+		private static string PublishRemoteUpdateConfig(BuildEnvironmentDefinition env, string platform, string appVersion)
+		{
+			if (string.IsNullOrEmpty(env.CdnRoot)) return "发布更新配置失败：环境缺少 CDN 根地址（CdnRoot）。";
+
+			var cdnRoot = env.CdnRoot;
+			if (!cdnRoot.EndsWith("/")) cdnRoot += "/";
+			var resUrl = $"{cdnRoot}{platform}/v{{0}}/";
+
+			var record = new RemoteUpdateConfigRecord
+			{
+				ForceUpdate          = env.ForceUpdate,
+				ShowUpdateTips       = env.ShowUpdateTips,
+				UpdateAnnouncement   = env.UpdateAnnouncement,
+				AppDownloadUrl       = env.AppDownloadUrl,
+				ResDownloadUrl       = resUrl,
+				ResDownloadBackupUrl = resUrl,
+			};
+			var json = JsonConvert.SerializeObject(record, Formatting.Indented);
+
+			if (env.BundleUploadMode == EBundleUploadMode.LocalDirectory)
+			{
+				if (string.IsNullOrEmpty(env.BundleUploadTarget)) return "本地上传目标为空：请检查环境的 BundleUploadTarget。";
+				var platformDir = Path.Combine(env.BundleUploadTarget, platform);
+				try
+				{
+					Directory.CreateDirectory(platformDir);
+					File.WriteAllText(Path.Combine(platformDir, REMOTE_CONFIG_FILE), json);
+				}
+				catch (Exception e)
+				{
+					return $"写入更新配置失败：{platformDir}（{e.Message}）";
+				}
+
+				FuLogger.LogInfo($"更新配置已写入：{Path.Combine(platformDir, REMOTE_CONFIG_FILE)}");
+				return null;
+			}
+
+			var template = env.BundleUploadTarget;
+			if (string.IsNullOrEmpty(template)) return "外部命令上传模式缺少命令模板（BundleUploadTarget 为空）。";
+
+			// 临时文件保持 RemoteUpdateConfig.json 文件名，远端文件名才正确。
+			var tempDir  = Path.Combine(Path.GetTempPath(), $"fubuild-update-config-{DateTime.Now.Ticks}");
+			var tempPath = Path.Combine(tempDir, REMOTE_CONFIG_FILE);
+			try
+			{
+				Directory.CreateDirectory(tempDir);
+				File.WriteAllText(tempPath, json);
+				// {target} 用平台目录（配置文件放在 {平台}/ 下，不在 v{主.次}/ 里）。
+				var error = RunExternalCommand(template, tempPath, platform, platform, platform, appVersion);
+				if (!string.IsNullOrEmpty(error)) return error;
+			}
+			catch (Exception e)
+			{
+				return $"上传更新配置失败：{e.Message}";
+			}
+			finally
+			{
+				try
+				{
+					if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+				}
+				catch (Exception)
+				{
+					// 临时目录删除失败不影响发布结果。
+				}
+			}
+
+			FuLogger.LogInfo($"更新配置已上传：{platform}/{REMOTE_CONFIG_FILE}");
 			return null;
 		}
 

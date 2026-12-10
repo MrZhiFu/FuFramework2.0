@@ -97,6 +97,30 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private string m_bundleUploadTarget = string.Empty;
 
 		/// <summary>
+		/// 发布时写入 RemoteUpdateConfig.json 的强制更新开关。
+		/// </summary>
+		[Tooltip("发布时写入更新配置：true=强制更新（弹公告并跳 App 下载页）")]
+		[SerializeField] private bool m_forceUpdate;
+
+		/// <summary>
+		/// 发布时写入 RemoteUpdateConfig.json 的是否显示更新提示。
+		/// </summary>
+		[Tooltip("发布时写入更新配置：需要下载新资源时是否弹「发现新版本」确认框；自动化验收环境建议关闭")]
+		[SerializeField] private bool m_showUpdateTips = true;
+
+		/// <summary>
+		/// 发布时写入 RemoteUpdateConfig.json 的更新公告文本。
+		/// </summary>
+		[Tooltip("发布时写入更新配置：强更或更新提示里显示的公告文本")]
+		[SerializeField] private string m_updateAnnouncement = string.Empty;
+
+		/// <summary>
+		/// 发布时写入 RemoteUpdateConfig.json 的 App 下载地址。
+		/// </summary>
+		[Tooltip("发布时写入更新配置：强更时打开的安装包下载页地址（可留空）")]
+		[SerializeField] private string m_appDownloadUrl = string.Empty;
+
+		/// <summary>
 		/// 创建一个空的环境定义（供 Unity 序列化使用）。
 		/// </summary>
 		public BuildEnvironmentDefinition() { }
@@ -110,10 +134,18 @@ namespace FuFramework.Core.Editor
 		/// <param name="selectionPolicy">选服策略。</param>
 		/// <param name="bundleUploadMode">上传方式（默认不上传）。</param>
 		/// <param name="bundleUploadTarget">上传目标（本地目录或外部命令模板，默认空）。</param>
+		/// <param name="forceUpdate">发布时写入更新配置的强制更新开关。</param>
+		/// <param name="showUpdateTips">发布时写入更新配置的是否显示更新提示。</param>
+		/// <param name="updateAnnouncement">发布时写入更新配置的更新公告。</param>
+		/// <param name="appDownloadUrl">发布时写入更新配置的 App 下载地址。</param>
 		public BuildEnvironmentDefinition(string environmentId, string displayName, string cdnRoot,
 		                                  EBuildSelectionPolicy selectionPolicy,
 		                                  EBundleUploadMode bundleUploadMode = EBundleUploadMode.None,
-		                                  string bundleUploadTarget = "")
+		                                  string bundleUploadTarget = "",
+		                                  bool forceUpdate = false,
+		                                  bool showUpdateTips = true,
+		                                  string updateAnnouncement = "",
+		                                  string appDownloadUrl = "")
 		{
 			m_environmentId   = environmentId;
 			m_displayName     = displayName;
@@ -121,6 +153,10 @@ namespace FuFramework.Core.Editor
 			m_selectionPolicy = selectionPolicy;
 			m_bundleUploadMode      = bundleUploadMode;
 			m_bundleUploadTarget    = bundleUploadTarget ?? string.Empty;
+			m_forceUpdate           = forceUpdate;
+			m_showUpdateTips        = showUpdateTips;
+			m_updateAnnouncement    = updateAnnouncement ?? string.Empty;
+			m_appDownloadUrl        = appDownloadUrl ?? string.Empty;
 		}
 
 		/// <summary>
@@ -152,6 +188,26 @@ namespace FuFramework.Core.Editor
 		/// 上传目标（本地目录或外部命令模板）。
 		/// </summary>
 		public string BundleUploadTarget => m_bundleUploadTarget;
+
+		/// <summary>
+		/// 发布时写入更新配置的强制更新开关。
+		/// </summary>
+		public bool ForceUpdate => m_forceUpdate;
+
+		/// <summary>
+		/// 发布时写入更新配置的是否显示更新提示。
+		/// </summary>
+		public bool ShowUpdateTips => m_showUpdateTips;
+
+		/// <summary>
+		/// 发布时写入更新配置的更新公告。
+		/// </summary>
+		public string UpdateAnnouncement => m_updateAnnouncement;
+
+		/// <summary>
+		/// 发布时写入更新配置的 App 下载地址。
+		/// </summary>
+		public string AppDownloadUrl => m_appDownloadUrl;
 	}
 
 	/// <summary>
