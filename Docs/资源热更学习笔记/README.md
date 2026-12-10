@@ -49,5 +49,14 @@
 - 设计与学习：`Docs/构建打包工具链学习笔记/`（尤其 `10-上传与发布.md`、`05-四种构建范围` 系列）
 - 出包与裁剪：`Docs/打包与代码裁剪学习笔记/`
 - 功能索引：`.claude/memory/feature-map/build.md`、`launch.md`
-- 踩坑记录：`.claude/memory/traps-tooling.md`（EmptyPkg 404、`{0}` 替换等）
+- 踩坑记录：`.claude/memory/traps-tooling.md`（EmptyPkg 404、`{0}` 替换等）、`.claude/memory/traps-build.md`（命名、AOT 池、上传发布）
 - 真机出包验证：`.claude/skills/fu-device-build/SKILL.md`
+
+## 外部参考
+
+- [YooAsset 官方 · 资源构建](https://www.yooasset.com/docs/guide-editor/AssetBundleBuilder)
+- [YooAsset 热更新完整流程实战（上传流程与增量上传）](https://juejin.cn/post/7704869487622979627)
+- [YooAsset 生态 · UOS CDN 与服务器部署（版本化上传/索引/回滚）](https://juejin.cn/post/7706766580286275638)
+- [YooAsset + UOS CDN 云服务部署实战](https://www.cnblogs.com/wgwyanfs/p/20092882)
+- [Addressables · 内容更新构建（catalog = 版本指针）](https://docs.unity3d.com/Packages/com.unity.addressables@2.7/manual/content-update-builds-overview.html)
+- [Revolution · 腾讯云 COS 热更发布工具（生成 ossutil/coscmd/aws 上传脚本，bundle 先、清单后）](https://github.com/Yokino337088/Revolution/blob/ab2feb9d7e94aa2d697373f106cd4083fbf86322/Revolution.Document/%E7%83%AD%E6%9B%B4%E6%96%B0/RevHotUpdate%E6%8A%80%E6%9C%AF%E6%96%B9%E6%A1%88.md)
