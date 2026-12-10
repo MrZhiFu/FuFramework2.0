@@ -13,7 +13,7 @@
 - **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
 - **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player；AOT 补充元数据缺失或比当前代码旧时，构建前自动执行 `HybridCLR/Generate/All` 重新生成。
-- **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`）；可按本地历史资源版本回滚。
+- **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`），同时按环境配置生成并上传 `RemoteUpdateConfig.json`（强制更新 / 显示更新提示 / 公告 / App 下载地址）；可按本地历史资源版本回滚。
 - **内容寻址命名**：bundle 文件名带内容哈希（`BundleName_HashName`），新版本不覆盖旧文件，回滚才能成立。
 - **环境与选服（B1）**：构建期烘焙 CDN / 当前分类 / 选服策略；服务器列表由 Luban 表维护。
 
@@ -74,7 +74,7 @@ BuildRunner 管线
 
 ### 4.2 构建数据（BuildBaseConfig / BuildModeConfig）
 
-- **BuildBaseConfig**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略 / 资源包上传方式与目标 `BundleUploadMode`、`BundleUploadTarget`）。
+- **BuildBaseConfig**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略 / 资源包上传方式与目标 `BundleUploadMode`、`BundleUploadTarget` / 发布时写入更新配置的 4 个策略字段：强制更新、显示更新提示、更新公告、App 下载地址）。
 - **BuildModeConfig**：Debug / Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB 等。
 
 > 两者的 `.asset` 在 `Build/Data/`，路径写死在代码常量里；移动资产要同步改常量。
@@ -226,7 +226,7 @@ Unity.exe -batchmode \
 | `player` | 应用渠道身份 → 烘焙 `EnvironmentConfig`（取请求 `environmentId`）→ 构建 Player → 恢复 default 身份 | `Builds/{PlatformId}/{Scope}/{Variant}/{包名}/{版本}/{时间戳}` + `.apk/.aab`，或 `/{productName}.exe`，或目录 |
 | `manifest` | 写产物清单 | 产物旁 `manifest.json`（`ResOnly` 写在资源目录内） |
 | `upload` | 请求 `upload=true` 时执行：上传资源目录的 bundle 与清单（不含指针）到环境配置的目标 | 目标目录（本地目录或外部命令） |
-| `publish` | 请求 `publish=true` 时执行：上传线上版本号指针 `DefaultPackage.version` | 目标目录的 `DefaultPackage.version` 与 `versions.json` |
+| `publish` | 请求 `publish=true` 时执行：上传线上版本号指针 `DefaultPackage.version`，并按环境配置生成/上传 `RemoteUpdateConfig.json` | 目标目录的 `DefaultPackage.version`、`versions.json`、`RemoteUpdateConfig.json` |
 
 **窗口与请求文件的差异**
 
@@ -283,6 +283,8 @@ Build/
 - **热更构建顺序**：DLL → 资源包 → Player，反了会出现“热更行为与代码不符”。
 - **AOT 补充元数据**：AOT 池只在 Player 构建后更新，而资源构建在 Player 之前；构建前会自动检查，缺失/过期时自动执行 `HybridCLR/Generate/All`（耗时几分钟），不需要手动跑。
 - **资源命名**：`FileNameStyle` 显式固定为 `BundleName_HashName`（不读本机 EditorPrefs），保证各机器/CI 构建一致，且新版本不覆盖旧 bundle 文件——这是回滚能成立的前提。
+- **本地上传不删除旧文件**：同名覆盖，旧 bundle 保留；旧文件清理暂不自动做（按 `versions.json` 或 CDN 生命周期外部处理）。
+- **构建范围下拉**：`sr_scopeValues`（内部值）与 `sr_scopeLabels`（显示文本）必须同序——按下标一一对应，只改标签顺序会导致选的范围与实际产出错位。
 - **签名密码**只存环境变量名（`FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`），不落仓库。
 
 ## 10. 验证

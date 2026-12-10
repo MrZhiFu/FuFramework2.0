@@ -23,7 +23,7 @@
 | [03 · 运行期：启动链怎么拉资源](03-运行期-启动链怎么拉资源.md) | 启动时的完整资源链路 | `RemoteUpdateConfig`、版本、清单、差量下载、3 次重试、错误弹窗 |
 | [04 · 资源运行模式](04-资源运行模式.md) | 什么时候走 CDN、什么时候读内置 | `EditorSimulate` / `OfflinePlay` / `HostPlay` / `WebPlay`、`BUILD_SCOPE_EMPTY_PKG` |
 | [05 · 发布侧：上传与版本指针（线上版本号）](05-发布侧-上传与版本指针.md) | 上传 ≠ 发布 | `DefaultPackage.version`、回滚、环境 CDN 根、构建窗口已内置上传/发布 |
-| [06 · 本地 CDN 验证链路](06-本地CDN验证链路.md) | 在自己电脑上模拟一套 CDN | `stage-empty-pkg.ps1`、miniserve、`adb reverse`、一键验收脚本 |
+| [06 · 本地 CDN 验证链路](06-本地CDN验证链路.md) | 在自己电脑上模拟一套 CDN | 构建系统上传/发布、miniserve、`adb reverse`、一键验收脚本 |
 | [07 · 常见疑问](07-常见疑问.md) | 高频困惑集中答疑 | 编辑器热更、上传了不生效、两个版本的区分、强更、扁平目录 |
 
 ## 使用建议

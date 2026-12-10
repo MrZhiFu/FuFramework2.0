@@ -1,7 +1,7 @@
 # 06 · 本地 CDN 验证链路
 
 > 本篇范围：在**不接真实 CDN**的情况下，用自己电脑模拟一台服务器，把"构建 → 上传 → 启动下载 → 热更成功"整条链跑通。
-> 对应工具：`Tools/HttpCDN/stage-empty-pkg.ps1`、`Tools/HttpCDN/miniserve.exe`、`.claude/fu-empty-pkg-accept.sh`。
+> 对应工具：构建窗口的「上传与发布」（`BuildUploader`）、`Tools/HttpCDN/miniserve.exe`、`.claude/fu-empty-pkg-accept.sh`。
 
 ---
 
@@ -9,7 +9,7 @@
 
 | 组件 | 角色 |
 |---|---|
-| `stage-empty-pkg.ps1` | 把构建产物目录复制到 `Tools/HttpCDN/CDN/{平台}/v{主.次}/`，并生成 `RemoteUpdateConfig.json` |
+| 构建系统的上传/发布（`BuildUploader`） | 把构建产物复制到环境配置的上传目标（本地 `Tools/HttpCDN/CDN/{平台}/v{主.次}/`），发布时生成 `RemoteUpdateConfig.json` 并切换版本指针（线上版本号） |
 | `miniserve.exe` | 一个静态文件服务器，把 `Tools/HttpCDN/` 目录当 Web 根，监听 8080 |
 | `adb reverse tcp:8080 tcp:8080` | 把**真机**的 `127.0.0.1:8080` 转发到 **PC** 的 8080 |
 
@@ -17,52 +17,44 @@
 
 ---
 
-## 二、How：手动跑一遍
+## 二、How：跑一遍
 
-### 2.1 第一步：stage（复制 + 生成配置）
+### 2.1 第一步：用构建系统上传并发布
 
-```bash
-powershell -NoProfile -File Tools/HttpCDN/stage-empty-pkg.ps1 \
-    -ResourceDir "Unity/Bundles/Android/DefaultPackage/2026-12-06-150957867" \
-    -Platform Android
-```
+**前置配置**（构建窗口 →「打开构建基础配置」→ test 环境）：
 
-参数说明（脚本头 `param` 块）：
+| 字段 | 填什么 |
+|---|---|
+| Bundle Upload Mode | 本地目录 |
+| Bundle Upload Target | `D:/_WorkSpace/Unity/FuFramework2.0/Tools/HttpCDN/CDN` |
+| 显示更新提示 | 自动化验收建议关闭（否则设备会弹"发现新版本"等人点） |
+| 强制更新 / 更新公告 / App 下载地址 | 按需 |
 
-| 参数 | 必填 | 说明 |
-|---|---|---|
-| `-ResourceDir` | ✅ | 构建产出的版本目录（第 2 篇的 `Bundles/.../{版本}/`） |
-| `-Platform` | 默认 `Android` | 目标平台目录 |
-| `-AppVersion` | 默认读 `ProjectSettings.asset` 的 `bundleVersion` | 决定目标目录 `v{主.次}`；如 `-AppVersion 2.1.3` → `v2.1/`（只取前两段） |
-| `-CdnRoot` | 默认 `Tools/HttpCDN/CDN` | 输出根 |
-| `-NoUpdateTips` | 开关 | 生成 `ShowUpdateTips: false`，自动化跳过人工点"更新" |
+**触发方式**（二选一）：
 
-> 脚本在复制前会**先删除目标 `v{主.次}/` 目录再重建**（`Remove-Item -Recurse; New-Item`），因此该目录始终是"本次构建的完整快照"，不会残留上一次的文件。上传器在本地模式下也采用同样的"清空重建"语义。
+- 构建窗口：勾「构建后上传资源」+「上传后发布」，构建范围选 EmptyPkg；
+- 请求 JSON：`"upload": true, "publish": true`。
 
-跑完后得到：
+构建结束后自动完成三件事：
 
-```
-Tools/HttpCDN/CDN/Android/
-├── RemoteUpdateConfig.json     ← 生成的配置
-└── v1.0/                       ← 复制的资源（被 .gitignore:69 忽略）
-    ├── DefaultPackage.version
-    ├── DefaultPackage_{版本}.bytes
-    ├── DefaultPackage_{版本}.hash
-    └── defaultpackage_*.bundle
-```
+1. 资源复制到 `Tools/HttpCDN/CDN/Android/v1.0/`（白名单：bundle / 清单 / 清单哈希；**不删除旧文件**，回滚依赖旧文件）；
+2. 生成 `Tools/HttpCDN/CDN/Android/RemoteUpdateConfig.json`（内容来自环境配置的 4 个策略字段；`ResDownloadUrl` 自动为 `{CdnRoot}{平台}/v{0}/`）；
+3. 上传 `DefaultPackage.version` 指针，切到本次资源版本。
 
-生成的配置内容（默认参数）：
+生成的配置（test 环境关闭更新提示）：
 
 ```json
 {
   "ForceUpdate": false,
-  "ShowUpdateTips": true,
-  "UpdateAnnouncement": "A new version is available.",
-  "AppDownloadUrl": "http://127.0.0.1:8080",
-  "ResDownloadUrl": "http://127.0.0.1:8080/CDN/Android/{0}/",
-  "ResDownloadBackupUrl": "http://127.0.0.1:8080/CDN/Android/{0}/"
+  "ShowUpdateTips": false,
+  "UpdateAnnouncement": "",
+  "AppDownloadUrl": "",
+  "ResDownloadUrl": "http://127.0.0.1:8080/CDN/Android/v{0}/",
+  "ResDownloadBackupUrl": "http://127.0.0.1:8080/CDN/Android/v{0}/"
 }
 ```
+
+> **与旧 stage 脚本的区别**：①不再有独立的 `stage-empty-pkg.ps1`（已删除），上传、配置生成、发布都由构建系统完成；②本地上传**不删除**旧 bundle（回滚需要），同名覆盖；③更新提示开关来自环境配置，而不是脚本参数。
 
 ### 2.2 第二步：起本地服务器
 
@@ -92,7 +84,7 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 ```
 1. 取最新 EmptyPkg 产物（APK + 资源目录）
 2. 空包语义守卫：unzip -l APK | grep 'assets/yoo/DefaultPackage/.*\.bundle$' 必须为 0
-3. stage（-NoUpdateTips）
+3. 检查 CDN 上已有 RemoteUpdateConfig.json（由构建系统上传；没有则提示先构建时勾上传+发布）
 4. 起 miniserve（已可达则跳过），最多等 10 秒
 5. adb reverse / install -r / pm clear / logcat -c / monkey 启动
 6. 轮询 logcat：
@@ -109,13 +101,14 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
+| 验收脚本报 `CDN config missing` | 构建时没勾「上传+发布」，或环境没配上传方式 | 先在构建窗口勾选并构建 EmptyPkg；检查环境 `BundleUploadMode` / `BundleUploadTarget` |
 | 设备请求 404 | 资源放进了子目录，或目录名不是 `v{主.次}` | 资源必须**扁平**放在 `CDN/{平台}/v1.0/` 下 |
 | `启动失败：RemoteUpdateConfig：... Received no data in response` | 设备连不上 PC 的 miniserve | `adb reverse tcp:8080 tcp:8080`；确认 miniserve 在 8080 且 `curl` 200 |
-| 弹"发现新版本"卡住，自动化不继续 | `ShowUpdateTips: true` 等人点 | 用 `-NoUpdateTips` 重新 stage |
+| 弹"发现新版本"卡住，自动化不继续 | 环境配置「显示更新提示」为开 | 到构建基础配置把该环境设为关闭，重新发布 |
 | 启动报"CDN 根地址为空（EnvironmentConfig 未配置）" | 包构建时所选环境没有 CDN 根 | 检查 `BuildBaseConfig.asset` 的环境定义 |
 | 改了资源但设备上没变化 | 设备上已有同版本缓存，或版本指针（线上版本号）没变 | `pm clear` 清数据；确认 CDN 上 `DefaultPackage.version` 已更新 |
 
-> `.gitignore:69` 忽略 `/Tools/HttpCDN/CDN/*/v*/`——因为版本目录里有十几 MB 的 bundle，不能进仓库；而 `RemoteUpdateConfig.json` 这个几百字节的小配置**有意入库**（`2026-12-06-empty-pkg-design.md:56`），供新克隆的仓库开箱对照。
+> `.gitignore:69` 忽略 `/Tools/HttpCDN/CDN/*/v*/`——因为版本目录里有十几 MB 的 bundle，不能进仓库。`RemoteUpdateConfig.json` 现在由构建系统发布时生成（内容来自环境配置），运行发布会覆盖仓库里入库的那份；本地 CDN 版本目录仍被忽略。
 
 ---
 
@@ -124,15 +117,15 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 ### 题目
 
 1. 为什么设备请求 `127.0.0.1:8080` 之前必须先 `adb reverse`？
-2. `stage-empty-pkg.ps1` 做了哪两件事？
+2. 本地 CDN 的资源和 `RemoteUpdateConfig.json` 现在由谁生成？更新提示开关从哪里来？
 3. 验收脚本怎么判断"热更成功"？
-4. 为什么 `RemoteUpdateConfig.json` 入库，而 `v1.0/` 下的资源不入库？
+4. 为什么本地上传不删除旧 bundle 文件？
 5. 设备上资源没更新，除了 CDN 没发布，还有哪些可能？
 
 ### 答案
 
 1. 设备的 `127.0.0.1` 是设备自己。`adb reverse tcp:8080 tcp:8080` 把设备的 8080 反向映射到 PC 的 8080，游戏请求才能落到 PC 上的 miniserve。
-2. ①按平台/版本把资源目录复制到 `CDN/{平台}/v{主.次}/`；②生成 `RemoteUpdateConfig.json`（含下载基址，`-NoUpdateTips` 时关闭更新提示）。
+2. 由构建系统的上传/发布（`BuildUploader`）生成。更新提示开关来自构建基础配置里环境的策略字段：显示更新提示 / 强制更新 / 更新公告 / App 下载地址。
 3. 轮询设备 `logcat`，命中 `Hotfix 程序集加载完成` 即 PASS；命中 `启动失败|启动流程异常` 或超时则 FAIL（并打印关键日志）。
-4. 资源目录里有十几 MB bundle，进仓库会显著膨胀且可重复生成；配置 JSON 只有几百字节，是"下载地址"的默认参考，入库方便对照与诊断。
+4. 新版本 bundle 是内容寻址命名（文件名带内容哈希），旧文件保留是回滚的前提；删除旧文件后，回滚切换指针会因引用的旧 bundle 缺失而校验失败。
 5. ①设备上有同版本缓存（`pm clear` 后重试）；②`DefaultPackage.version` 指针没改；③下载的语言 tag 与当前语种不匹配；④本地/远端清单不一致（清缓存后重下）。
