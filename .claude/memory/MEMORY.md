@@ -27,6 +27,7 @@
 | `traps-config.md` | 配置表 / Luban | 诊断表：表生成了但没类、手写文件消失、改模板无效、脚本乱码、缺列中止、服务端集合异常 |
 | `traps-l10n.md` | 本地化 | 诊断表：AOT 文案串行、同名枚举冲突、启动语言不一致、文案空白、不刷新、输入被清空 |
 | `traps-tooling.md` | 工具链 | 诊断表：控制台二次读取为空、Play 阻断、探针轮询空转、模拟模式无时序、改名字段丢失、末尾无换行 diff（约定是保留换行）、网络异常逃逸（`Task.Wait` 抛 `AggregateException`）、`SocketException` 消息 NUL 尾巴、工具名不被 CLI 识别、真机连 localhost 连不上本机服务器、自定义 Inspector 下新字段不显示、EnvironmentConfig 残留覆盖编辑器分类、Pending 原设置备份、工程根目录写法、git 残留锁、EditorWindow 窄宽度布局 |
+| `traps-build.md` | 构建系统 | 诊断表：bundle 命名必须内容寻址（否则覆盖旧文件、回滚失效）、AOT 补充元数据池只有 Player 构建后更新（构建前自动检查生成）、上传白名单、发布指针语义、上传目录不得清空、外部命令上传文件名、环境未配置上传方式被拦下 |
 
 ## 其他索引
 

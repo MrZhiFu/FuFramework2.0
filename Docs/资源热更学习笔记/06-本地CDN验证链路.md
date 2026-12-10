@@ -33,9 +33,11 @@ powershell -NoProfile -File Tools/HttpCDN/stage-empty-pkg.ps1 \
 |---|---|---|
 | `-ResourceDir` | ✅ | 构建产出的版本目录（第 2 篇的 `Bundles/.../{版本}/`） |
 | `-Platform` | 默认 `Android` | 目标平台目录 |
-| `-AppVersion` | 默认读 `ProjectSettings.asset` 的 `bundleVersion` | 决定目标目录 `v{主.次}` |
+| `-AppVersion` | 默认读 `ProjectSettings.asset` 的 `bundleVersion` | 决定目标目录 `v{主.次}`；如 `-AppVersion 2.1.3` → `v2.1/`（只取前两段） |
 | `-CdnRoot` | 默认 `Tools/HttpCDN/CDN` | 输出根 |
 | `-NoUpdateTips` | 开关 | 生成 `ShowUpdateTips: false`，自动化跳过人工点"更新" |
+
+> 脚本在复制前会**先删除目标 `v{主.次}/` 目录再重建**（`Remove-Item -Recurse; New-Item`），因此该目录始终是"本次构建的完整快照"，不会残留上一次的文件。上传器在本地模式下也采用同样的"清空重建"语义。
 
 跑完后得到：
 
@@ -44,7 +46,8 @@ Tools/HttpCDN/CDN/Android/
 ├── RemoteUpdateConfig.json     ← 生成的配置
 └── v1.0/                       ← 复制的资源（被 .gitignore:69 忽略）
     ├── DefaultPackage.version
-    ├── PackageManifest_*.bytes
+    ├── DefaultPackage_{版本}.bytes
+    ├── DefaultPackage_{版本}.hash
     └── defaultpackage_*.bundle
 ```
 
@@ -110,7 +113,7 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 | `启动失败：RemoteUpdateConfig：... Received no data in response` | 设备连不上 PC 的 miniserve | `adb reverse tcp:8080 tcp:8080`；确认 miniserve 在 8080 且 `curl` 200 |
 | 弹"发现新版本"卡住，自动化不继续 | `ShowUpdateTips: true` 等人点 | 用 `-NoUpdateTips` 重新 stage |
 | 启动报"CDN 根地址为空（EnvironmentConfig 未配置）" | 包构建时所选环境没有 CDN 根 | 检查 `BuildBaseConfig.asset` 的环境定义 |
-| 改了资源但设备上没变化 | 设备上已有同版本缓存，或版本指针没变 | `pm clear` 清数据；确认 CDN 上 `DefaultPackage.version` 已更新 |
+| 改了资源但设备上没变化 | 设备上已有同版本缓存，或版本指针（线上版本号）没变 | `pm clear` 清数据；确认 CDN 上 `DefaultPackage.version` 已更新 |
 
 > `.gitignore:69` 忽略 `/Tools/HttpCDN/CDN/*/v*/`——因为版本目录里有十几 MB 的 bundle，不能进仓库；而 `RemoteUpdateConfig.json` 这个几百字节的小配置**有意入库**（`2026-12-06-empty-pkg-design.md:56`），供新克隆的仓库开箱对照。
 

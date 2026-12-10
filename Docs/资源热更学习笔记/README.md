@@ -18,11 +18,11 @@
 
 | 篇 | 主题 | 关键词 |
 |----|------|--------|
-| [01 · 资源热更全景](01-资源热更全景.md) | 一条资源从构建到设备的一生 | 构建 → CDN 目录 → 版本指针 → 启动链 → 下载 → 加载 Hotfix |
+| [01 · 资源热更全景](01-资源热更全景.md) | 一条资源从构建到设备的一生 | 构建 → CDN 目录 → 版本指针（线上版本号） → 启动链 → 下载 → 加载 Hotfix |
 | [02 · 构建侧：资源目录怎么产出来](02-构建侧-资源目录怎么产出来.md) | 四种构建范围与产物目录 | `BuildRequest`、`BuildRunner`、`Bundles/{平台}/DefaultPackage/{版本}/`、StreamingAssets 首包 |
 | [03 · 运行期：启动链怎么拉资源](03-运行期-启动链怎么拉资源.md) | 启动时的完整资源链路 | `RemoteUpdateConfig`、版本、清单、差量下载、3 次重试、错误弹窗 |
 | [04 · 资源运行模式](04-资源运行模式.md) | 什么时候走 CDN、什么时候读内置 | `EditorSimulate` / `OfflinePlay` / `HostPlay` / `WebPlay`、`BUILD_SCOPE_EMPTY_PKG` |
-| [05 · 发布侧：上传与版本指针](05-发布侧-上传与版本指针.md) | 上传 ≠ 发布 | `DefaultPackage.version`、回滚、环境 CDN 根、现状（手动） |
+| [05 · 发布侧：上传与版本指针（线上版本号）](05-发布侧-上传与版本指针.md) | 上传 ≠ 发布 | `DefaultPackage.version`、回滚、环境 CDN 根、构建窗口已内置上传/发布 |
 | [06 · 本地 CDN 验证链路](06-本地CDN验证链路.md) | 在自己电脑上模拟一套 CDN | `stage-empty-pkg.ps1`、miniserve、`adb reverse`、一键验收脚本 |
 | [07 · 常见疑问](07-常见疑问.md) | 高频困惑集中答疑 | 编辑器热更、上传了不生效、两个版本的区分、强更、扁平目录 |
 
@@ -38,8 +38,8 @@
 - **资源包**：YooAsset 的 `DefaultPackage`，由若干 bundle + 清单 + 版本文件组成。
 - **CDN 目录**：构建产出的、准备上传到服务器的那个版本目录，形如 `Bundles/Android/DefaultPackage/{版本号}/`。
 - **首包（内置包）**：随 APK 打进 `Assets/StreamingAssets/yoo/DefaultPackage/` 的那一份，供 `OfflinePlayMode` 读取。
-- **版本指针**：CDN 上的 `DefaultPackage.version` 文件，内容就是当前线上资源版本号；换它 = 发布。
-- **清单（Manifest）**：`PackageManifest_*.bytes`，记录每个 bundle 的文件名、哈希、大小，客户端用它和本地账本比对出差量。
+- **版本指针（线上版本号）**：CDN 上的 `DefaultPackage.version` 文件，内容就是当前线上资源版本号；换它 = 发布。
+- **清单（Manifest）**：`DefaultPackage_{资源版本}.bytes`，记录每个 bundle 的文件名、哈希、大小，客户端用它和本地账本比对出差量；配套 `.hash` 是清单自身的哈希。
 - **HostPlay**：YooAsset 的联机模式，资源从 CDN 下载到沙盒缓存；**OfflinePlay**：只读 APK 内置资源。
 - **App 版本**：`ProjectSettings.asset` 的 `bundleVersion`（如 `1.0`），决定 CDN 上的目录名 `v1.0`。
 - **资源版本**：构建时生成的时间戳（如 `2026-12-06-215051749`），每次构建都不同。

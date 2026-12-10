@@ -12,7 +12,9 @@
 - **平台 × 模式**：Android / iOS / Windows / WebGL；Debug / Release 两套构建模式配置。
 - **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
-- **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player。
+- **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player；AOT 补充元数据缺失或比当前代码旧时，构建前自动执行 `HybridCLR/Generate/All` 重新生成。
+- **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`）；可按本地历史资源版本回滚。
+- **内容寻址命名**：bundle 文件名带内容哈希（`BundleName_HashName`），新版本不覆盖旧文件，回滚才能成立。
 - **环境与选服（B1）**：构建期烘焙 CDN / 当前分类 / 选服策略；服务器列表由 Luban 表维护。
 
 ## 3. 先看一张图
@@ -21,12 +23,15 @@
 构建请求（BuildRequest）
         │
         ▼
-BuildRunner 六步
-  prepare → channelSdk → hotfix → resource → player → manifest
+BuildRunner 管线
+  prepare → channelSdk → aot → hotfix → resource → player → manifest
+  → upload（可选，请求勾选 upload） → publish（可选，请求勾选 publish）
         │                                       │
         │                                       └─ 生成 EnvironmentConfig，随包打进 Player
         └─ 产物 + Logs/{buildId}/state.json + manifest.json
 ```
+
+`aot` 步骤自动检查 AOT 补充元数据（缺失/过期则生成，新鲜则跳过）；`upload` / `publish` 按请求开关执行。
 
 单窗口与 JSON 请求都汇入同一条 Player 管线，只是参数来源不同。
 
@@ -46,6 +51,10 @@ BuildRunner 六步
 | `version` / `buildNumber` | 版本号 / versionCode；`buildNumber=0` 表示不自增、沿用构建前值 |
 | `outputKind` | `Apk` / `Aab` / `Exe` / `Directory`；为空时按平台定义默认（当前 Android 为 APK） |
 | `outputRoot` | 产物根目录（默认 `Builds`） |
+| `upload` | 构建后上传资源（bundle + 清单，不含版本指针）；需要在环境里配置 `BundleUploadMode` / `BundleUploadTarget` |
+| `publish` | 上传后发布（更新线上版本号）；需要同时 `upload=true` |
+
+> AOT 补充元数据无需请求字段：构建前自动检查，缺失或过期时自动执行 `HybridCLR/Generate/All`。
 
 示例：
 
@@ -65,7 +74,7 @@ BuildRunner 六步
 
 ### 4.2 构建数据（BuildBaseConfig / BuildModeConfig）
 
-- **BuildBaseConfig**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略）。
+- **BuildBaseConfig**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略 / 资源包上传方式与目标 `BundleUploadMode`、`BundleUploadTarget`）。
 - **BuildModeConfig**：Debug / Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB 等。
 
 > 两者的 `.asset` 在 `Build/Data/`，路径写死在代码常量里；移动资产要同步改常量。
@@ -77,11 +86,12 @@ BuildRunner 六步
 ### 5.1 日常出包（单窗口）
 
 1. 菜单 `FuFramework/Build` 打开构建窗口；
-2. 选好平台 / 变体 / 环境 / 渠道 / 范围 / 产物，点「开始构建」；
+2. 选好平台 / 变体 / 环境 / 渠道 / 范围 / 产物，点「开始构建」；需要上传/发布时在「上传与发布」区勾选（环境未配置上传方式时勾选框禁用）；
 3. 窗口把选择拼成 `BuildRequest` 交给 `BuildRunner`，产物、`state.json`、`manifest.json` 与请求文件一致；
 4. 窗口内的「打开构建基础配置（BuildBaseConfig.asset）」「打开构建模式配置（BuildModeConfig.asset）」维护 `BuildBaseConfig` / `BuildModeConfig`；
 5. 平台不匹配时，底部提示可直接「切换到目标平台」；
-6. 只更新热更产物或单独复制 DLL/AOT，用窗口最底部的「热更工具（排障）」。
+6. 回滚：窗口底部「发布指定版本（回滚）」选本地历史资源版本并发布；
+7. 只更新热更产物或单独复制 DLL/AOT，用窗口最底部的「热更工具（排障）」。
 
 > 点击后“秒返回”是正常的：先改宏触发域重载，构建在重载后自动续跑。
 
@@ -97,6 +107,14 @@ Unity.exe -batchmode \
 
 - **不要带 `-quit`**。方法返回就退出会让域重载续跑来不及发生；入口检测到 `-quit` 会直接报错退出。
 - 结果看 `Logs/{buildId}/state.json` 与产物旁的 `manifest.json`。
+- 需要上传/发布时在请求 JSON 里加 `"upload": true` / `"publish": true`（环境需配置 `BundleUploadMode` / `BundleUploadTarget`）。
+- 回滚/发布指定历史版本：
+
+  ```bash
+  Unity.exe -batchmode \
+    -executeMethod FuFramework.Core.Editor.BuildEntry.PublishFromCommandLine \
+    -publishVersion 2026-12-06-150957867 -platform Android -environment test
+  ```
 
 ### 5.3 加一台服务器（B1）
 
@@ -172,6 +190,8 @@ Unity.exe -batchmode \
 > **完整构建已内置这三步**：窗口的完整构建与请求的 `hotfix` 步骤都会调用同一个方法。热更工具只在“只更新热更代码产物、不出包”时使用；单独点时使用当前工程宏，不会自动套用 `BuildModeConfig` 的 Debug/Release 设置。
 
 > 小游戏平台当前不在 `BuildBaseConfig` 中，窗口暂不提供微信/抖音入口；依赖检查与转换骨架保留在 `BuildProductHelper.MiniGame.cs`，SDK 接入后再补平台定义与窗口选项。
+>
+> `BuildPlatformDefinition.adapter` 是**预留字段**：用于区分同一 `BuildTarget` 下的不同打包方式（如 WebGL 对应普通网页 / 微信小游戏 / 抖音小游戏）。当前构建流程不读取它；接入小游戏转换后应让转换器按 `adapter` 选择实现。设计背景见 `Docs/构建打包工具链学习笔记/04-构建请求与数据模型.md` 的「平台定义与适配器」。
 
 ### 6.4 Debug/Release 完整链
 
@@ -194,16 +214,19 @@ Unity.exe -batchmode \
 
 > Android 默认产物形态为 APK；需要 AAB 时在构建窗口的「产物形态」里显式选择，或请求写 `"outputKind": "Aab"`。
 
-### 6.5 构建请求六步与产物
+### 6.5 构建请求管线与产物
 
 | 步骤 | 逻辑 | 产物 / 落点 |
 |---|---|---|
 | `prepare` | 校验平台 / 渠道 / 环境，应用变体宏，创建状态 | `Logs/{buildId}/state.json` |
 | `channelSdk` | 把渠道 `sdkPackages` 的 zip 解压到 `Assets/Plugins/Android/ChannelSDK/` | 包内 SDK 文件；构建结束回滚 |
+| `aot` | 检查 AOT 补充元数据；缺失或比当前代码旧时自动执行 `HybridCLR/Generate/All` | `HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` |
 | `hotfix` | 同 6.3 的热更链 | `Assets/Bundles/Code/Hotfix.dll.bytes`、`Assets/Bundles/AOTCode/*.bytes` |
-| `resource` | YooAsset 构建，按范围决定拷贝 | `Bundles/{BuildTarget}/DefaultPackage/{版本}`；`PkgAndRes` 同步 StreamingAssets；`ResOnly` 不拷贝；`EmptyPkg` 按哨兵 tag 拷贝空集；`PkgOnly` 构建后删除 CDN 版本目录 |
+| `resource` | YooAsset 构建，按范围决定拷贝；bundle 命名为 `BundleName_HashName`（内容寻址） | `Bundles/{BuildTarget}/DefaultPackage/{版本}`；`PkgAndRes` 同步 StreamingAssets；`ResOnly` 不拷贝；`EmptyPkg` 按哨兵 tag 拷贝空集；`PkgOnly` 构建后删除 CDN 版本目录 |
 | `player` | 应用渠道身份 → 烘焙 `EnvironmentConfig`（取请求 `environmentId`）→ 构建 Player → 恢复 default 身份 | `Builds/{PlatformId}/{Scope}/{Variant}/{包名}/{版本}/{时间戳}` + `.apk/.aab`，或 `/{productName}.exe`，或目录 |
 | `manifest` | 写产物清单 | 产物旁 `manifest.json`（`ResOnly` 写在资源目录内） |
+| `upload` | 请求 `upload=true` 时执行：上传资源目录的 bundle 与清单（不含指针）到环境配置的目标 | 目标目录（本地目录或外部命令） |
+| `publish` | 请求 `publish=true` 时执行：上传线上版本号指针 `DefaultPackage.version` | 目标目录的 `DefaultPackage.version` 与 `versions.json` |
 
 **窗口与请求文件的差异**
 
@@ -230,6 +253,8 @@ Build/
 ├── Orders/             # 构建请求、Runner、状态、产物清单、入口（BuildRequest/BuildRunner*/BuildState*/BuildManifest/BuildEntry）
 ├── ProductHelper/      # 构建管线（BuildProductHelper 及其 Player/Resource/Requests/Symbols 分部）
 ├── Window/             # 单窗口构建入口（BuildWindow 参数、摘要、持久化）
+├── Upload/             # 资源包上传 / 发布 / 回滚（BuildUploader）
+├── Aot/                # AOT 补充元数据检查与生成（BuildAotChecker）
 ├── Channel/            # 渠道身份、渠道 SDK 注入、SDK 数据模型
 ├── Config/             # BuildModeConfig、构建模式配置窗口、环境配置烘焙
 ├── Hotfix/             # 热更 DLL / AOT 元数据复制
@@ -256,6 +281,8 @@ Build/
 - **菜单 priority** 用 `FuMenuPriority.Build.cs` 的常量，不写数字。
 - **唯一入口**：`FuFramework/Build` 窗口与 JSON 请求共用 `BuildRunner`，不要再新增第三条构建管线。
 - **热更构建顺序**：DLL → 资源包 → Player，反了会出现“热更行为与代码不符”。
+- **AOT 补充元数据**：AOT 池只在 Player 构建后更新，而资源构建在 Player 之前；构建前会自动检查，缺失/过期时自动执行 `HybridCLR/Generate/All`（耗时几分钟），不需要手动跑。
+- **资源命名**：`FileNameStyle` 显式固定为 `BundleName_HashName`（不读本机 EditorPrefs），保证各机器/CI 构建一致，且新版本不覆盖旧 bundle 文件——这是回滚能成立的前提。
 - **签名密码**只存环境变量名（`FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`），不落仓库。
 
 ## 10. 验证
@@ -266,7 +293,7 @@ bash .claude/fu-unity-compile.sh          # .cs 改动后 0 错误
 
 出包后看：
 
-- `Logs/{buildId}/state.json`：六步状态；
+- `Logs/{buildId}/state.json`：各步骤状态；
 - 产物旁 `manifest.json`：版本、产物路径、资源信息；
 - 真机按 `.claude/skills/fu-device-build` 的流程安装并看日志。
 
