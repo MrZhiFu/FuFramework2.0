@@ -15,7 +15,7 @@
 | 04 构建请求 | 已落地：`BuildRequest`（含 `buildNumber` / `outputKind`）；渠道/环境实际字段见 04 文末 |
 | 05 四种范围 | 已落地：PkgOnly / PkgAndRes / ResOnly / EmptyPkg |
 | 06 变体与环境 | 已落地：变体 `dev` / `release`；环境 `test` / `pre` / `production`；B1 启动配置 |
-| 07 状态机/清单 | 已落地：`BuildRunner` 六步、`state.json`、`manifest.json` |
+| 07 状态机/清单 | 已落地：`BuildRunner` 管线（`prepare` → … → `manifest` → `upload` → `publish`）、`state.json`、`manifest.json` |
 | 08 渠道 | 已落地：渠道身份/图标/签名、渠道 SDK 注入/回滚/哈希锁定 |
 | 09 服务器/选服 | 已落地 **B1**：Luban `TbServer` + `EnvironmentConfig` + `ServerSelection`；无网关 |
 | 12 六步落地 | 1-3 完成，4 骨架，5 B1 完成，6 暂缓 |

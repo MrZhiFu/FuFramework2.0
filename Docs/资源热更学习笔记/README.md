@@ -49,7 +49,7 @@
 - 设计与学习：`Docs/构建打包工具链学习笔记/`（尤其 `10-上传与发布.md`、`05-四种构建范围` 系列）
 - 出包与裁剪：`Docs/打包与代码裁剪学习笔记/`
 - 功能索引：`.claude/memory/feature-map/build.md`、`launch.md`
-- 踩坑记录：`.claude/memory/traps-tooling.md`（EmptyPkg 404、`{0}` 替换等）、`.claude/memory/traps-build.md`（命名、AOT 池、上传发布）
+- 踩坑记录：`.claude/memory/traps-tooling.md`（EmptyPkg 404、`{0}` 替换等）、`.claude/memory/traps-build.md`（命名、AOT 补充元数据、上传发布）
 - 真机出包验证：`.claude/skills/fu-device-build/SKILL.md`
 
 ## 外部参考

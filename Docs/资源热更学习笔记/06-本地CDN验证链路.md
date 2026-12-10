@@ -1,7 +1,7 @@
 # 06 · 本地 CDN 验证链路
 
 > 本篇范围：在**不接真实 CDN**的情况下，用自己电脑模拟一台服务器，把"构建 → 上传 → 启动下载 → 热更成功"整条链跑通。
-> 对应工具：构建窗口的「上传与发布」（`BuildUploader`）、`Tools/HttpCDN/miniserve.exe`、`.claude/fu-empty-pkg-accept.sh`。
+> 对应工具：构建窗口的「上传与发布」（`BuildUploader`）、`Tools/HttpCDN/miniserve.exe`、`.claude/fu-empty-pkg-smoke-test.sh`。
 
 ---
 
@@ -77,9 +77,9 @@ adb shell pm clear <包名>          # 清数据：确保首启/从零下载
 adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 ```
 
-### 2.4 一键版：`fu-empty-pkg-accept.sh`
+### 2.4 一键版：`fu-empty-pkg-smoke-test.sh`
 
-`.claude/fu-empty-pkg-accept.sh` 把上述步骤串起来，并自动断言结果：
+`.claude/fu-empty-pkg-smoke-test.sh` 把上述步骤串起来，并自动断言结果：
 
 ```
 1. 取最新 EmptyPkg 产物（APK + 资源目录）

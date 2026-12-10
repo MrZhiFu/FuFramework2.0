@@ -10,7 +10,7 @@ using UnityEngine;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 单窗口构建入口：选好本次构建参数，拼成 <see cref="BuildRequest"/> 交给 <see cref="BuildRunner"/> 执行六步管线。
+	/// 单窗口构建入口：选好本次构建参数，拼成 <see cref="BuildRequest"/> 交给 <see cref="BuildRunner"/> 执行构建管线。
 	/// 旧平台菜单已移除；构建模式配置、构建基础配置、请求导入导出、热更工具全部收在本窗口。
 	/// </summary>
 	public sealed partial class BuildWindow : EditorWindow

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# fu-empty-pkg-accept.sh - EmptyPkg first-launch acceptance (one command).
+# fu-empty-pkg-smoke-test.sh - EmptyPkg first-launch acceptance (one command).
 #
 # 用途：取最新一次 EmptyPkg 构建产物（构建时需在构建窗口勾「上传+发布」，由构建系统完成
 #       CDN 上传与 RemoteUpdateConfig.json 生成）→ 起 miniserve → 安装 APK → 清数据 → 启动
 #       → 等 Hotfix 加载；任何一步失败即退出非 0。
 # 用法（项目根执行）：
-#   bash .claude/fu-empty-pkg-accept.sh
-#   bash .claude/fu-empty-pkg-accept.sh --serial 127.0.0.1:7555 --package com.xxx
+#   bash .claude/fu-empty-pkg-smoke-test.sh
+#   bash .claude/fu-empty-pkg-smoke-test.sh --serial 127.0.0.1:7555 --package com.xxx
 # 环境变量：
 #   EMPTY_PKG_ADB      adb 路径（默认自动探测 MuMu 自带 → PATH）
 #   EMPTY_PKG_PORT     CDN 端口（默认 8080）

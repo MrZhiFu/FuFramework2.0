@@ -7,7 +7,7 @@ namespace FuFramework.Core.Editor
 {
 	/// <summary>
 	/// 构建产品帮助类（编辑器构建的公共步骤）。
-	/// 完整六步由 <see cref="BuildRunner"/> 执行；本类提供：
+	/// 完整构建管线由 <see cref="BuildRunner"/> 执行；本类提供：
 	///     1. 模式设置应用 / 恢复（脚本宏、IL2CPP 编译配置、裁剪级别、Development）。
 	///     2. 热更产物准备与资源包 / Player 构建的公共能力。
 	/// 单窗口入口见 Build/Window/BuildWindow.cs；Player 产物见 BuildProductHelper.Player.cs；

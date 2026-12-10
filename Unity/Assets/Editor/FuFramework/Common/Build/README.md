@@ -51,7 +51,7 @@ BuildRunner 管线
 | `version` / `buildNumber` | 版本号 / versionCode；`buildNumber=0` 表示不自增、沿用构建前值 |
 | `outputKind` | `Apk` / `Aab` / `Exe` / `Directory`；为空时按平台定义默认（当前 Android 为 APK） |
 | `outputRoot` | 产物根目录（默认 `Builds`） |
-| `upload` | 构建后上传资源（bundle + 清单，不含版本指针）；需要在环境里配置 `BundleUploadMode` / `BundleUploadTarget` |
+| `upload` | 构建后上传资源（bundle + 清单，不含版本指针（线上版本号））；需要在环境里配置 `BundleUploadMode` / `BundleUploadTarget` |
 | `publish` | 上传后发布（更新线上版本号）；需要同时 `upload=true` |
 
 > AOT 补充元数据无需请求字段：构建前自动检查，缺失或过期时自动执行 `HybridCLR/Generate/All`。
