@@ -20,8 +20,8 @@ namespace FuFramework.Core.Editor
 		{
 			BuildRequest.SCOPE_PKG_ONLY,
 			BuildRequest.SCOPE_PKG_AND_RES,
-			BuildRequest.SCOPE_RES_ONLY,
 			BuildRequest.SCOPE_EMPTY_PKG,
+			BuildRequest.SCOPE_RES_ONLY,
 		};
 
 		/// <summary>
@@ -29,10 +29,10 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private static readonly string[] sr_scopeLabels =
 		{
-			"只出安装包(PkgOnly)",
-			"安装包+资源包(PkgAndRes)",
-			"只出资源包(ResOnly)",
-			"空安装包(EmptyPkg)",
+			"只出安装包(PkgOnly)---资源全部打进安装包，不保留 CDN 资源目录",
+			"安装包+资源包(PkgAndRes)---资源打进安装包，同时保留 CDN 资源目录",
+			"空安装包(EmptyPkg)---安装包不含任何资源包，资源全从 CDN 下载",
+			"只出资源包(ResOnly)---不出安装包，只产出 CDN 资源目录",
 		};
 
 		/// <summary>
