@@ -116,12 +116,13 @@ deadline=$((SECONDS + TIMEOUT))
 while [ "$SECONDS" -lt "$deadline" ]; do
 	sleep 2
 	LOG="$("$ADB" -s "$SERIAL" logcat -d 2>/dev/null || true)"
-	if printf '%s\n' "$LOG" | grep -q "$PATTERN_SUCCESS"; then
+	# here-string 判断：避免 `printf | grep -q` 在 pipefail 下把上游 SIGPIPE 误判为失败。
+	if grep -q "$PATTERN_SUCCESS" <<<"$LOG"; then
 		log "PASS: EmptyPkg first launch downloaded resources and loaded Hotfix"
 		printf '%s\n' "$LOG" | grep -E "GameSetting 配置|进入启动流程|StartDownload|补充 AOT 元数据|Hotfix 程序集加载完成|注册模块" | grep -vE "DebugLogHandler|UnityEngine.Logger|UnityEngine.Debug|FuLogger:|\.cs:" | head -12
 		exit 0
 	fi
-	if printf '%s\n' "$LOG" | grep -qE "$PATTERN_FAILURE"; then
+	if grep -qE "$PATTERN_FAILURE" <<<"$LOG"; then
 		log "FAIL: startup error found"
 		printf '%s\n' "$LOG" | grep -E "$PATTERN_FAILURE" | tail -3
 		exit 1

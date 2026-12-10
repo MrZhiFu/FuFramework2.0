@@ -500,7 +500,8 @@ namespace FuFramework.Core.Editor
 
 			var cdnRoot = env.CdnRoot;
 			if (!cdnRoot.EndsWith("/")) cdnRoot += "/";
-			var resUrl = $"{cdnRoot}{platform}/v{{0}}/";
+			// 运行期用 string.Format(ResDownloadUrl, "v{主.次}") 替换 {0}，所以这里只写 {0}，不写 v{0}。
+			var resUrl = $"{cdnRoot}{platform}/{{0}}/";
 
 			var record = new RemoteUpdateConfigRecord
 			{

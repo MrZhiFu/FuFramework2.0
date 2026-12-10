@@ -38,7 +38,7 @@
 构建结束后自动完成三件事：
 
 1. 资源复制到 `Tools/HttpCDN/CDN/Android/v1.0/`（白名单：bundle / 清单 / 清单哈希；**不删除旧文件**，回滚依赖旧文件）；
-2. 生成 `Tools/HttpCDN/CDN/Android/RemoteUpdateConfig.json`（内容来自环境配置的 4 个策略字段；`ResDownloadUrl` 自动为 `{CdnRoot}{平台}/v{0}/`）；
+2. 生成 `Tools/HttpCDN/CDN/Android/RemoteUpdateConfig.json`（内容来自环境配置的 4 个策略字段；`ResDownloadUrl` 自动为 `{CdnRoot}{平台}/{0}/`，运行期把 `{0}` 替换成 `v{主.次}`）；
 3. 上传 `DefaultPackage.version` 指针，切到本次资源版本。
 
 生成的配置（test 环境关闭更新提示）：
@@ -49,8 +49,8 @@
   "ShowUpdateTips": false,
   "UpdateAnnouncement": "",
   "AppDownloadUrl": "",
-  "ResDownloadUrl": "http://127.0.0.1:8080/CDN/Android/v{0}/",
-  "ResDownloadBackupUrl": "http://127.0.0.1:8080/CDN/Android/v{0}/"
+  "ResDownloadUrl": "http://127.0.0.1:8080/CDN/Android/{0}/",
+  "ResDownloadBackupUrl": "http://127.0.0.1:8080/CDN/Android/{0}/"
 }
 ```
 
