@@ -13,26 +13,31 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 档案编号（渠道通过 signingProfileId 引用）。
 		/// </summary>
+		[Tooltip("档案编号，填英文标识（如 default / huawei）；渠道通过它引用这套签名")]
 		[SerializeField] private string m_profileId = string.Empty;
 
 		/// <summary>
 		/// keystore 文件路径（相对 Unity 工程根）。
 		/// </summary>
+		[Tooltip("keystore 文件路径，填相对 Unity 工程根的路径（如 ../Tools/Keystore/user.keystore）")]
 		[SerializeField] private string m_keystorePath = string.Empty;
 
 		/// <summary>
 		/// 密钥别名。
 		/// </summary>
+		[Tooltip("密钥别名，填 keystore 里的 alias（如 fukey）")]
 		[SerializeField] private string m_keyalias = string.Empty;
 
 		/// <summary>
 		/// keystore 密码的环境变量名。
 		/// </summary>
+		[Tooltip("keystore 密码的环境变量名（如 FU_KEYSTORE_PASS）；密码不落盘")]
 		[SerializeField] private string m_keystorePassEnv = string.Empty;
 
 		/// <summary>
 		/// 密钥别名密码的环境变量名。
 		/// </summary>
+		[Tooltip("密钥别名密码的环境变量名（如 FU_KEYALIAS_PASS）；密码不落盘")]
 		[SerializeField] private string m_keyaliasPassEnv = string.Empty;
 
 		/// <summary>

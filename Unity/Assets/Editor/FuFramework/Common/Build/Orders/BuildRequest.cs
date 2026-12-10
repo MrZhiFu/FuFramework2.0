@@ -86,6 +86,18 @@ namespace FuFramework.Core.Editor
 		public string OutputRoot { get; set; } = "Builds";
 
 		/// <summary>
+		/// 构建后上传资源目录（bundle 与清单，不含 DefaultPackage.version 版本指针（线上版本号））。
+		/// </summary>
+		[JsonProperty("upload")]
+		public bool Upload { get; set; }
+
+		/// <summary>
+		/// 上传后发布：更新版本指针（线上版本号，即 DefaultPackage.version），把本次资源版本切为线上生效版本。
+		/// </summary>
+		[JsonProperty("publish")]
+		public bool Publish { get; set; }
+
+		/// <summary>
 		/// 从 JSON 文件读取构建请求。
 		/// </summary>
 		/// <param name="path">JSON 文件路径。</param>

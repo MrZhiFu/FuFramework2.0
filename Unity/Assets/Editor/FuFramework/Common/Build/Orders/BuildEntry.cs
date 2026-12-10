@@ -29,6 +29,21 @@ namespace FuFramework.Core.Editor
 		private const string QUIT_ARG = "-quit";
 
 		/// <summary>
+		/// 发布版本参数（回滚到指定资源版本）。
+		/// </summary>
+		private const string PUBLISH_VERSION_ARG = "-publishVersion";
+
+		/// <summary>
+		/// 平台参数。
+		/// </summary>
+		private const string PLATFORM_ARG = "-platform";
+
+		/// <summary>
+		/// 环境参数。
+		/// </summary>
+		private const string ENVIRONMENT_ARG = "-environment";
+
+		/// <summary>
 		/// 命令行入口：-executeMethod FuFramework.Core.Editor.BuildEntry.BuildFromCommandLine -buildRequest path。
 		/// </summary>
 		public static void BuildFromCommandLine()
@@ -77,6 +92,52 @@ namespace FuFramework.Core.Editor
 
 			var result = BuildRunner.Resume(buildId);
 			ExitIfBatchmode(result);
+		}
+
+		/// <summary>
+		/// 命令行入口：发布指定资源版本（回滚）。
+		/// 用法：-executeMethod FuFramework.Core.Editor.BuildEntry.PublishFromCommandLine -publishVersion 版本 -platform 平台 -environment 环境。
+		/// </summary>
+		public static void PublishFromCommandLine()
+		{
+			var version       = GetArgument(PUBLISH_VERSION_ARG);
+			var platformId    = GetArgument(PLATFORM_ARG);
+			var environmentId = GetArgument(ENVIRONMENT_ARG);
+			if (string.IsNullOrEmpty(version) || string.IsNullOrEmpty(platformId) || string.IsNullOrEmpty(environmentId))
+			{
+				FuLogger.LogError($"发布命令缺少参数：需要 {PUBLISH_VERSION_ARG} <版本> {PLATFORM_ARG} <平台> {ENVIRONMENT_ARG} <环境>。");
+				ExitIfBatchmode(EBuildRunResult.Failed);
+				return;
+			}
+
+			var catalog  = BuildBaseConfig.EnsureBaseConfig();
+			var platform = catalog.FindPlatform(platformId);
+			if (platform == null)
+			{
+				FuLogger.LogError($"构建数据中不存在平台：{platformId}");
+				ExitIfBatchmode(EBuildRunResult.Failed);
+				return;
+			}
+
+			var environment = catalog.FindEnvironment(environmentId);
+			if (environment == null)
+			{
+				FuLogger.LogError($"构建数据中不存在环境：{environmentId}");
+				ExitIfBatchmode(EBuildRunResult.Failed);
+				return;
+			}
+
+			var error = BuildUploader.PublishVersionById(environment, platform.PlatformId, version,
+				PlayerSettings.bundleVersion);
+			if (!string.IsNullOrEmpty(error))
+			{
+				FuLogger.LogError($"发布版本 {version} 失败：{error}");
+				ExitIfBatchmode(EBuildRunResult.Failed);
+				return;
+			}
+
+			FuLogger.LogInfo($"发布版本 {version} 完成（平台 {platform.PlatformId}，环境 {environment.EnvironmentId}）。");
+			ExitIfBatchmode(EBuildRunResult.Succeeded);
 		}
 
 		/// <summary>

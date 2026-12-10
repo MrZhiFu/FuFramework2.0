@@ -90,7 +90,9 @@ namespace FuFramework.Core.Editor
 				PackageVersion       = packageVersion,
 				EnableSharePackRule  = true,
 				VerifyBuildingResult = true,
-				FileNameStyle        = YooAsset.Editor.BundleBuilderSetting.GetPackageFileNameStyle(packageName, pipelineName),
+				// 内容寻址：文件名带 Hash，版本更新不会覆盖旧 bundle，旧版本文件保留即可回滚；
+				// 不读本机 EditorPrefs，保证各机器/CI 构建产物命名一致。
+				FileNameStyle        = YooAsset.EFileNameStyle.BundleName_HashName,
 				BundledCopyOption    = copyOption
 					?? YooAsset.Editor.BundleBuilderSetting.GetPackageBundledCopyOption(packageName, pipelineName),
 				BundledCopyParams    = bundledCopyParams

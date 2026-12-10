@@ -60,6 +60,7 @@ namespace FuFramework.Core.Editor
 			var window = GetWindow<BuildModeWindow>(false, "构建模式配置", true);
 			window.titleContent = new GUIContent("构建模式配置", "BuildModeConfig.asset");
 			window.minSize = new Vector2(640f, 720f);
+			window.position = new Rect(window.position.x, window.position.y, 1018f, 720f);
 			window.Show();
 		}
 

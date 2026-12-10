@@ -198,7 +198,19 @@ namespace FuFramework.Core.Editor
 					BuildStateStore.Save(state);
 				}
 
+				// 未勾选上传/发布时把对应步骤标 skipped，state.json 里能直观看到「本次不产这一步」。
+				if (!state.Request.Upload || !state.Request.Publish)
+				{
+					if (!state.Request.Upload) MarkSkipped(state, BuildStepNames.Upload);
+					if (!state.Request.Publish) MarkSkipped(state, BuildStepNames.Publish);
+					BuildStateStore.Save(state);
+				}
+
 				if (!RunStep(state, BuildStepNames.ChannelSdk, () => InjectChannelSdk(state)))
+					return EBuildRunResult.Failed;
+
+				// AOT 补充元数据步骤：热更步骤会复制这些文件；缺失或比当前代码旧时自动重新生成，避免资源包与主包不一致。
+				if (!RunStep(state, BuildStepNames.Aot, () => RunAotStep(target)))
 					return EBuildRunResult.Failed;
 
 				if (!RunStep(state, BuildStepNames.Hotfix, () =>
@@ -285,6 +297,15 @@ namespace FuFramework.Core.Editor
 					    BuildManifestWriter.Write(playerPath, state);
 					    return null;
 				    }))
+					return EBuildRunResult.Failed;
+
+				// 上传/发布在 manifest 之后执行：失败即构建失败，已产出的产物与状态保留，便于排查或手动补救。
+				if (state.Request.Upload &&
+				    !RunStep(state, BuildStepNames.Upload, () => RunUploadStep(state, platform.PlatformId)))
+					return EBuildRunResult.Failed;
+
+				if (state.Request.Publish &&
+				    !RunStep(state, BuildStepNames.Publish, () => RunPublishStep(state, platform.PlatformId)))
 					return EBuildRunResult.Failed;
 
 				state.MarkSucceeded();
@@ -446,6 +467,26 @@ namespace FuFramework.Core.Editor
 			if (string.IsNullOrEmpty(environment.CdnRoot))
 			{
 				error = $"环境 {environment.EnvironmentId} 缺少资源 CDN 根地址。";
+				return false;
+			}
+
+			// 发布隐含需要上传：发布只是在上传后把版本指针（线上版本号）切过去。
+			if (request.Publish && !request.Upload)
+			{
+				error = "publish 需要同时勾选 upload（发布是在上传之后更新版本指针，即线上版本号）。";
+				return false;
+			}
+
+			// PkgOnly 构建会删除资源目录，此时上传/发布必然失败，直接拦下。
+			if ((request.Upload || request.Publish) && IsScope(request.Scope, BuildRequest.SCOPE_PKG_ONLY))
+			{
+				error = "PkgOnly 会删除资源目录，不能同时上传/发布；请改选 PkgAndRes 或 ResOnly。";
+				return false;
+			}
+
+			if ((request.Upload || request.Publish) && environment.BundleUploadMode == EBundleUploadMode.None)
+			{
+				error = $"环境 {environment.EnvironmentId} 未配置上传方式（BundleUploadMode=None），请到构建基础配置中设置上传方式与目标。";
 				return false;
 			}
 

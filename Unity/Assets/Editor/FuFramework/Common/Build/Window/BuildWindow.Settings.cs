@@ -65,22 +65,49 @@ namespace FuFramework.Core.Editor
 			EditorGUILayout.Space(6f);
 			EditorGUILayout.LabelField("产物参数", EditorStyles.miniBoldLabel);
 
-			m_request.Version = EditorGUILayout.TextField(
-				new GUIContent("版本号", "留空沿用 PlayerSettings.bundleVersion"), m_request.Version);
+			m_request.Version = EditorGUILayout.TextField(new GUIContent("版本号", "留空沿用 PlayerSettings.bundleVersion"), m_request.Version);
 
 			EditorGUILayout.BeginHorizontal();
-			m_request.BuildNumber = Mathf.Max(0, EditorGUILayout.IntField(
-				new GUIContent("构建号", "0=不自增，沿用构建前的值。商店要求新包的versionCode必须比线上包大，否则无法上传/覆盖安装。"),
-				m_request.BuildNumber));
-			GUILayout.Label(m_request.BuildNumber > 0 ? "锁定" : $"自动（当前 {ResolveSummaryBuildNumber()}）",
-				EditorStyles.miniLabel, GUILayout.Width(140f));
+			m_request.BuildNumber = Mathf.Max(0, EditorGUILayout.IntField(new GUIContent("构建号", "0=不自增，沿用构建前的值。商店要求新包的 versionCode 必须比线上包大，否则无法上传/覆盖安装。"), m_request.BuildNumber));
+			GUILayout.Label(m_request.BuildNumber > 0 ? "锁定" : $"自动（当前 {ResolveSummaryBuildNumber()}）", EditorStyles.miniLabel, GUILayout.Width(140f));
 			EditorGUILayout.EndHorizontal();
 
 			DrawScopeField();
 			DrawOutputKindField();
-			m_request.OutputRoot = EditorGUILayout.TextField(
-				new GUIContent("输出根目录", "相对路径按Unity工程根路径解析，绝对路径原样使用，默认Builds。"),
-				m_request.OutputRoot);
+			m_request.OutputRoot = EditorGUILayout.TextField(new GUIContent("输出根目录", "相对路径按 Unity 工程根路径解析，绝对路径原样使用，默认 Builds。"), m_request.OutputRoot);
+
+			EditorGUILayout.Space(6f);
+			EditorGUILayout.LabelField("上传与发布", EditorStyles.miniBoldLabel);
+
+			// 当前环境未配置上传方式时直接禁用勾选，并在下方说明去哪配置，避免勾完构建才被拦下。
+			var environment      = CurrentEnvironment;
+			var uploadConfigured = environment != null && environment.BundleUploadMode != EBundleUploadMode.None;
+			if (!uploadConfigured)
+			{
+				// 环境未配置时强制取消勾选，避免残留状态导致构建被校验拦下。
+				m_request.Upload  = false;
+				m_request.Publish = false;
+			}
+
+			using (new EditorGUI.DisabledScope(!uploadConfigured))
+			{
+				m_request.Upload = EditorGUILayout.ToggleLeft(new GUIContent("构建后上传资源", "上传 bundle 与清单到环境配置的目标（不含版本指针（线上版本号） DefaultPackage.version）。"), m_request.Upload);
+			}
+
+			if (!uploadConfigured)
+			{
+				EditorGUILayout.HelpBox(
+					$"当前环境 {(environment != null ? environment.EnvironmentId : "(未选择)")} 未配置上传方式。" +
+					"请点下方「打开构建基础配置」，在环境里设置 Bundle Upload Mode 与 Bundle Upload Target。",
+					MessageType.Warning);
+			}
+
+			// 发布依赖上传：未勾上传时强制取消发布，避免留下非法组合。
+			if (!m_request.Upload) m_request.Publish = false;
+			using (new EditorGUI.DisabledScope(!m_request.Upload))
+			{
+				m_request.Publish = EditorGUILayout.ToggleLeft(new GUIContent("上传后发布（更新版本指针，即线上版本号）", "上传成功后把 DefaultPackage.version 切到本次资源版本。"), m_request.Publish);
+			}
 		}
 
 		/// <summary>
@@ -145,7 +172,7 @@ namespace FuFramework.Core.Editor
 				index             = 0;
 			}
 
-			var newIndex = EditorGUILayout.Popup("变体", index, labels);
+			var newIndex                             = EditorGUILayout.Popup("变体", index, labels);
 			if (newIndex != index) m_request.Variant = m_modeConfig.GetModeId(newIndex);
 		}
 
@@ -168,7 +195,7 @@ namespace FuFramework.Core.Editor
 			{
 				labels[i] = $"{environments[i].DisplayName}({environments[i].EnvironmentId})";
 				if (!string.Equals(environments[i].EnvironmentId, m_request.EnvironmentId,
-					    StringComparison.OrdinalIgnoreCase))
+				                   StringComparison.OrdinalIgnoreCase))
 					continue;
 				index = i;
 				found = true;
@@ -176,7 +203,7 @@ namespace FuFramework.Core.Editor
 
 			if (!found) m_request.EnvironmentId = environments[0].EnvironmentId;
 
-			var newIndex = EditorGUILayout.Popup("环境", index, labels);
+			var newIndex                                   = EditorGUILayout.Popup("环境", index, labels);
 			if (newIndex != index) m_request.EnvironmentId = environments[newIndex].EnvironmentId;
 		}
 
@@ -205,7 +232,7 @@ namespace FuFramework.Core.Editor
 
 			if (!found) m_request.ChannelId = m_channelOptions[0].ChannelId;
 
-			var newIndex = EditorGUILayout.Popup("渠道", index, labels);
+			var newIndex                               = EditorGUILayout.Popup("渠道", index, labels);
 			if (newIndex != index) m_request.ChannelId = m_channelOptions[newIndex].ChannelId;
 		}
 
@@ -251,7 +278,9 @@ namespace FuFramework.Core.Editor
 			if (target == BuildTarget.Android)
 			{
 				var index = string.Equals(m_request.OutputKind, nameof(EBuildOutputKind.Aab),
-					StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+				                          StringComparison.OrdinalIgnoreCase)
+					? 1
+					: 0;
 				var newIndex = EditorGUILayout.Popup("产物形态", index, sr_androidOutputLabels);
 				m_request.OutputKind = sr_androidOutputValues[newIndex];
 				return;
@@ -267,8 +296,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DrawSummary()
 		{
-			EditorGUILayout.Space(8f);
-			EditorGUILayout.Space(8f);
+			EditorGUILayout.Space(24f);
 			BuildEditorGui.DrawSectionHeader("本次构建摘要(只读)");
 
 			var mode      = m_modeConfig.FindMode(m_request.Variant);
@@ -283,9 +311,9 @@ namespace FuFramework.Core.Editor
 			{
 				EditorGUI.indentLevel++;
 				EditorGUILayout.LabelField("Development", mode.Development ? "开" : "关");
-				EditorGUILayout.LabelField("允许调试", mode.AllowDebugging ? "开" : "关");
+				EditorGUILayout.LabelField("允许调试",        mode.AllowDebugging ? "开" : "关");
 				EditorGUILayout.LabelField("IL2CPP 编译配置", mode.Il2CppCompiler.ToString());
-				EditorGUILayout.LabelField("托管裁剪", mode.ManagedStripping.ToString());
+				EditorGUILayout.LabelField("托管裁剪",        mode.ManagedStripping.ToString());
 				DrawWrappedField("额外宏", JoinSymbols(mode.ExtraDefineSymbols));
 				EditorGUI.indentLevel--;
 			}
@@ -293,34 +321,36 @@ namespace FuFramework.Core.Editor
 			EditorGUILayout.Space(6f);
 			var environment = CurrentEnvironment;
 			EditorGUILayout.LabelField("环境", environment == null
-				? "(未找到)"
-				: $"{environment.DisplayName}({environment.EnvironmentId})");
+				                           ? "(未找到)"
+				                           : $"{environment.DisplayName}({environment.EnvironmentId})");
 			if (environment != null)
 			{
 				EditorGUI.indentLevel++;
 				DrawWrappedField("CDN 根", string.IsNullOrEmpty(environment.CdnRoot) ? "(空)" : environment.CdnRoot);
-				DrawWrappedField("选服策略", SelectionPolicyText(environment.SelectionPolicy));
+				DrawWrappedField("选服策略",  SelectionPolicyText(environment.SelectionPolicy));
+				DrawWrappedField("上传方式",  UploadModeText(environment.BundleUploadMode));
+				DrawWrappedField("上传目标",  ResolveUploadTargetText(environment));
 				EditorGUI.indentLevel--;
 			}
 
 			EditorGUILayout.Space(6f);
 			var channel = CurrentChannel;
 			EditorGUILayout.LabelField("渠道", channel == null
-				? "(未找到)"
-				: $"{channel.ChannelId} - {channel.ChannelName}");
+				                           ? "(未找到)"
+				                           : $"{channel.ChannelId} - {channel.ChannelName}");
 			if (channel != null)
 			{
 				EditorGUI.indentLevel++;
 				DrawWrappedField("包名", string.IsNullOrEmpty(channel.ApplicationId)
-					? "(沿用 PlayerSettings)"
-					: channel.ApplicationId);
+					                 ? "(沿用 PlayerSettings)"
+					                 : channel.ApplicationId);
 				EditorGUI.indentLevel--;
 			}
 
 			EditorGUILayout.Space(6f);
 			DrawWrappedField("版本号", string.IsNullOrEmpty(m_request.Version)
-				? $"沿用 PlayerSettings({PlayerSettings.bundleVersion})"
-				: m_request.Version);
+				                 ? $"沿用 PlayerSettings({PlayerSettings.bundleVersion})"
+				                 : m_request.Version);
 			EditorGUILayout.LabelField("构建号", ResolveSummaryBuildNumber());
 			DrawWrappedField("预计输出", BuildExpectedOutputPreview());
 		}
@@ -385,10 +415,10 @@ namespace FuFramework.Core.Editor
 		/// <returns>预计输出目录文本。</returns>
 		private string BuildExpectedOutputPreview()
 		{
-			var root = string.IsNullOrEmpty(m_request.OutputRoot) ? "Builds" : m_request.OutputRoot;
+			var root     = string.IsNullOrEmpty(m_request.OutputRoot) ? "Builds" : m_request.OutputRoot;
 			var rootFull = Path.IsPathRooted(root) ? root : Path.Combine(BuildStateStore.ProjectRoot, root);
 
-			var platform = CurrentPlatform;
+			var platform   = CurrentPlatform;
 			var platformId = platform != null ? platform.PlatformId : m_request.Platform;
 
 			var channel = CurrentChannel;
@@ -398,7 +428,7 @@ namespace FuFramework.Core.Editor
 					? PlayerSettings.GetApplicationIdentifier(BuildPipeline.GetBuildTargetGroup(platform.BuildTarget))
 					: "-";
 
-			var version = string.IsNullOrEmpty(m_request.Version) ? PlayerSettings.bundleVersion : m_request.Version;
+			var version   = string.IsNullOrEmpty(m_request.Version) ? PlayerSettings.bundleVersion : m_request.Version;
 			var directory = Path.Combine(rootFull, platformId, m_request.Scope, m_request.Variant, applicationId, version);
 			return Path.Combine(directory, "（时间戳）");
 		}
@@ -448,7 +478,7 @@ namespace FuFramework.Core.Editor
 			var previous = GUI.enabled;
 			GUI.enabled = canSwitch;
 			if (GUILayout.Button("切换到目标平台", GUILayout.Width(140f),
-				    GUILayout.Height(EditorGUIUtility.singleLineHeight * 2f))) SwitchToTarget(target);
+			                     GUILayout.Height(EditorGUIUtility.singleLineHeight * 2f))) SwitchToTarget(target);
 			GUI.enabled = previous;
 			EditorGUILayout.EndHorizontal();
 		}
@@ -473,7 +503,7 @@ namespace FuFramework.Core.Editor
 
 			var isDev        = IsDev(m_request.Variant);
 			var isProduction = string.Equals(environment.EnvironmentId, "production", StringComparison.OrdinalIgnoreCase);
-			var isTest       = string.Equals(environment.EnvironmentId, "test", StringComparison.OrdinalIgnoreCase);
+			var isTest       = string.Equals(environment.EnvironmentId, "test",       StringComparison.OrdinalIgnoreCase);
 
 			if (isDev && isProduction)
 				EditorGUILayout.HelpBox("当前是开发版，但环境是 production，请确认。", MessageType.Warning);
@@ -519,6 +549,131 @@ namespace FuFramework.Core.Editor
 			}
 
 			return builder.Length == 0 ? "(无)" : builder.ToString();
+		}
+
+		/// <summary>
+		/// 把上传方式翻成中文说明。
+		/// </summary>
+		/// <param name="mode">上传方式。</param>
+		/// <returns>中文说明。</returns>
+		private static string UploadModeText(EBundleUploadMode mode)
+		{
+			switch (mode)
+			{
+				case EBundleUploadMode.LocalDirectory:
+					return "本地目录";
+				case EBundleUploadMode.ExternalCommand:
+					return "外部命令";
+				default:
+					return "未配置（不上传）";
+			}
+		}
+
+		/// <summary>
+		/// 解析并展示上传目标：本地模式显示实际目标目录，外部命令模式显示命令模板。
+		/// </summary>
+		/// <param name="environment">环境定义。</param>
+		/// <returns>上传目标文本。</returns>
+		private string ResolveUploadTargetText(BuildEnvironmentDefinition environment)
+		{
+			if (environment            == null) return "(未找到环境)";
+			if (environment.BundleUploadMode == EBundleUploadMode.None) return "(未配置)";
+			if (environment.BundleUploadMode == EBundleUploadMode.ExternalCommand)
+				return string.IsNullOrEmpty(environment.BundleUploadTarget) ? "(命令模板为空)" : environment.BundleUploadTarget;
+
+			var appVersion = string.IsNullOrEmpty(m_request.Version) ? PlayerSettings.bundleVersion : m_request.Version;
+			var platformId = CurrentPlatform != null ? CurrentPlatform.PlatformId : m_request.Platform;
+			var target     = BuildUploader.ResolveTargetDirectory(environment, platformId, appVersion);
+			return string.IsNullOrEmpty(target) ? "(目标目录解析失败，请检查上传目标)" : target;
+		}
+
+		/// <summary>
+		/// 绘制回滚面板：罗列本地历史资源版本，可发布所选版本更新线上版本号。
+		/// </summary>
+		private void DrawRollbackPanel()
+		{
+			BuildEditorGui.DrawSectionHeader("发布指定版本（回滚）");
+
+			var platform = CurrentPlatform;
+			if (platform == null)
+			{
+				EditorGUILayout.LabelField("(当前没有可用平台)");
+				return;
+			}
+
+			EnsureVersionOptions(platform.PlatformId);
+
+			EditorGUILayout.BeginHorizontal();
+			if (GUILayout.Button("刷新本地版本列表", GUILayout.Width(160f))) RefreshVersionOptions(platform.PlatformId);
+			EditorGUILayout.EndHorizontal();
+
+			if (m_versionOptions.Count == 0)
+			{
+				EditorGUILayout.LabelField("本地没有可发布的资源版本目录。");
+				return;
+			}
+
+			var labels = new string[m_versionOptions.Count];
+			for (var i = 0; i < labels.Length; i++)
+				labels[i] = $"{m_versionOptions[i].Version}（{m_versionOptions[i].Time:yyyy-MM-dd HH:mm:ss}）";
+
+			if (m_selectedVersionIndex >= m_versionOptions.Count) m_selectedVersionIndex = 0;
+			m_selectedVersionIndex = EditorGUILayout.Popup("资源版本", m_selectedVersionIndex, labels);
+
+			var environment = CurrentEnvironment;
+			var canPublish  = environment != null && environment.BundleUploadMode != EBundleUploadMode.None;
+			if (!canPublish) EditorGUILayout.HelpBox("当前环境未配置上传方式，无法发布。", MessageType.Warning);
+
+			using (new EditorGUI.DisabledScope(!canPublish))
+			{
+				if (GUILayout.Button("发布所选版本")) PublishSelectedVersion(platform, environment);
+			}
+		}
+
+		/// <summary>
+		/// 平台未变时复用缓存；平台变化时重新扫描本地版本。
+		/// </summary>
+		/// <param name="platformId">平台编号。</param>
+		private void EnsureVersionOptions(string platformId)
+		{
+			if (string.Equals(m_versionListPlatform, platformId, StringComparison.Ordinal)) return;
+			RefreshVersionOptions(platformId);
+		}
+
+		/// <summary>
+		/// 重新扫描当前平台的本地资源版本目录。
+		/// </summary>
+		/// <param name="platformId">平台编号。</param>
+		private void RefreshVersionOptions(string platformId)
+		{
+			m_versionOptions.Clear();
+			var versions = BuildUploader.ListLocalVersions(platformId);
+			for (var i = 0; i < versions.Count; i++) m_versionOptions.Add(versions[i]);
+			m_versionListPlatform = platformId;
+			if (m_selectedVersionIndex >= m_versionOptions.Count) m_selectedVersionIndex = 0;
+		}
+
+		/// <summary>
+		/// 发布回滚面板当前选中的版本，并用弹窗反馈结果。
+		/// </summary>
+		/// <param name="platform">平台定义。</param>
+		/// <param name="environment">环境定义。</param>
+		private void PublishSelectedVersion(BuildPlatformDefinition platform, BuildEnvironmentDefinition environment)
+		{
+			if (environment == null || m_versionOptions.Count == 0) return;
+
+			var entry      = m_versionOptions[m_selectedVersionIndex];
+			var appVersion = string.IsNullOrEmpty(m_request.Version) ? PlayerSettings.bundleVersion : m_request.Version;
+			var error      = BuildUploader.PublishVersionById(environment, platform.PlatformId, entry.Version, appVersion);
+			if (string.IsNullOrEmpty(error))
+			{
+				FuLogger.LogInfo($"已发布资源版本 {entry.Version}（平台 {platform.PlatformId}）。");
+				EditorUtility.DisplayDialog("发布完成", $"已发布资源版本 {entry.Version}。", "确定");
+				return;
+			}
+
+			FuLogger.LogError($"发布资源版本 {entry.Version} 失败：{error}");
+			EditorUtility.DisplayDialog("发布失败", error, "确定");
 		}
 	}
 }

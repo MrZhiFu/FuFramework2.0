@@ -56,6 +56,21 @@ namespace FuFramework.Core.Editor
 		private readonly List<BuildChannelDefinition> m_channelOptions = new();
 
 		/// <summary>
+		/// 本地可发布的资源版本缓存（按平台按需刷新，避免每帧扫描磁盘）。
+		/// </summary>
+		private readonly List<BuildUploader.BuildVersionEntry> m_versionOptions = new();
+
+		/// <summary>
+		/// 回滚面板当前选中的版本下标。
+		/// </summary>
+		private int m_selectedVersionIndex;
+
+		/// <summary>
+		/// 版本缓存对应的平台编号；与当前平台不一致时重新扫描。
+		/// </summary>
+		private string m_versionListPlatform;
+
+		/// <summary>
 		/// 当前选中的平台定义。
 		/// </summary>
 		private BuildPlatformDefinition CurrentPlatform =>
@@ -81,6 +96,7 @@ namespace FuFramework.Core.Editor
 		{
 			var window = GetWindow<BuildWindow>(false, "构建", true);
 			window.minSize = new Vector2(1000f, 800f);
+			window.position = new Rect(window.position.x, window.position.y, 1186f, 1040f);
 			window.Show();
 		}
 
@@ -153,6 +169,10 @@ namespace FuFramework.Core.Editor
 			EditorGUILayout.Space(8f);
 			DrawAuxButtons();
 
+			// 回滚：发布本地历史版本，独立于主构建流程。
+			EditorGUILayout.Space(8f);
+			DrawRollbackPanel();
+
 			// 排障工具放在窗口最底部，不参与主构建流程。
 			DrawHotfixTools();
 			EditorGUILayout.Space(8f);
@@ -220,13 +240,16 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void DrawAuxButtons()
 		{
+			// 配置入口按钮比普通按钮高一些，便于点击。
+			const float configButtonHeight = 30f;
+
 			var width = EditorGUIUtility.currentViewWidth;
 
-			// 窄窗口逐行铺满；其余宽度 3 + 2 两行。
+			// 窄窗口逐行铺满；其余宽度：配置入口一行、请求/日志一行。
 			if (width < 460f)
 			{
-				if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）")) BuildBaseConfigWindow.Open();
-				if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
+				if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）", GUILayout.Height(configButtonHeight))) BuildBaseConfigWindow.Open();
+				if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）", GUILayout.Height(configButtonHeight))) BuildModeWindow.Open();
 				if (GUILayout.Button("导入构建请求")) ImportRequestJson();
 				if (GUILayout.Button("导出构建请求")) ExportRequestJson();
 				if (GUILayout.Button("打开构建状态Logs目录")) RevealLogsDirectory();
@@ -234,12 +257,12 @@ namespace FuFramework.Core.Editor
 			}
 
 			EditorGUILayout.BeginHorizontal();
-			if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）")) BuildBaseConfigWindow.Open();
-			if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）")) BuildModeWindow.Open();
-			if (GUILayout.Button("导入构建请求")) ImportRequestJson();
+			if (GUILayout.Button("打开构建基础配置（BuildBaseConfig.asset）", GUILayout.Height(configButtonHeight))) BuildBaseConfigWindow.Open();
+			if (GUILayout.Button("打开构建模式配置（BuildModeConfig.asset）", GUILayout.Height(configButtonHeight))) BuildModeWindow.Open();
 			EditorGUILayout.EndHorizontal();
 
 			EditorGUILayout.BeginHorizontal();
+			if (GUILayout.Button("导入构建请求")) ImportRequestJson();
 			if (GUILayout.Button("导出构建请求")) ExportRequestJson();
 			if (GUILayout.Button("打开构建状态Logs目录")) RevealLogsDirectory();
 			EditorGUILayout.EndHorizontal();
@@ -295,6 +318,16 @@ namespace FuFramework.Core.Editor
 				m_errors.Add($"产物形态与平台不匹配：{m_request.OutputKind} / {platform.BuildTarget}。");
 			if (m_request.BuildNumber < 0) m_errors.Add($"构建号不能为负数：{m_request.BuildNumber}。");
 			if (string.IsNullOrEmpty(m_request.OutputRoot)) m_errors.Add("输出根目录不能为空。");
+
+			// 上传/发布的前置校验：与 BuildRunner.ValidateRequest 保持一致，避免绿色按钮放行后被管线拒绝。
+			if (m_request.Publish && !m_request.Upload)
+				m_errors.Add("「上传后发布」需要先勾选「构建后上传资源」。");
+			if ((m_request.Upload || m_request.Publish) &&
+			    string.Equals(m_request.Scope, BuildRequest.SCOPE_PKG_ONLY, StringComparison.OrdinalIgnoreCase))
+				m_errors.Add("PkgOnly 会删除资源目录，不能同时上传/发布。");
+			if ((m_request.Upload || m_request.Publish) && environment != null &&
+			    environment.BundleUploadMode == EBundleUploadMode.None)
+				m_errors.Add($"环境 {environment.EnvironmentId} 未配置上传方式（BundleUploadMode=None）。");
 		}
 
 		/// <summary>

@@ -34,6 +34,27 @@ namespace FuFramework.Core.Editor
 	}
 
 	/// <summary>
+	/// 上传方式：环境维度决定资源目录如何上传。
+	/// </summary>
+	public enum EBundleUploadMode
+	{
+		/// <summary>
+		/// 不上传（环境未配置上传通道）。
+		/// </summary>
+		None,
+
+		/// <summary>
+		/// 复制到本地目录（本地/挂载盘/网盘同步目录）。
+		/// </summary>
+		LocalDirectory,
+
+		/// <summary>
+		/// 执行外部命令（如 scp / rclone），命令模板里用占位符拼出具体参数。
+		/// </summary>
+		ExternalCommand,
+	}
+
+	/// <summary>
 	/// 环境定义：资源 CDN、选服策略等构建期环境信息。服务器列表由 Luban 的 TbServer 表维护。
 	/// </summary>
 	[Serializable]
@@ -42,22 +63,38 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 环境编号（test / pre / production）。
 		/// </summary>
+		[Tooltip("环境编号，填英文标识（如 test / pre / production）；构建时按它选环境")]
 		[SerializeField] private string m_environmentId = string.Empty;
 
 		/// <summary>
 		/// 环境显示名。
 		/// </summary>
+		[Tooltip("环境显示名，填中文名（如 测试环境），仅用于窗口展示")]
 		[SerializeField] private string m_displayName = string.Empty;
 
 		/// <summary>
 		/// 资源 CDN 根地址。
 		/// </summary>
+		[Tooltip("资源 CDN 根地址，填完整 URL 且以 / 结尾（如 http://127.0.0.1:8080/CDN/）")]
 		[SerializeField] private string m_cdnRoot = string.Empty;
 
 		/// <summary>
 		/// 选服策略。
 		/// </summary>
+		[Tooltip("选服策略，下拉选择：固定服务器，或运行期让玩家选")]
 		[SerializeField] private EBuildSelectionPolicy m_selectionPolicy;
+
+		/// <summary>
+		/// 上传方式：None 不上传 / LocalDirectory 复制到本地目录 / ExternalCommand 执行外部命令。
+		/// </summary>
+		[Tooltip("上传方式，下拉选择：不上传 / 本地目录 / 外部命令(远程CDN)")]
+		[SerializeField] private EBundleUploadMode m_bundleUploadMode;
+
+		/// <summary>
+		/// 上传目标：本地模式为目标目录路径；外部命令模式为命令模板（支持 {file}/{source}/{target}/{platform}/{version}/{app} 占位符）。
+		/// </summary>
+		[Tooltip("本地目录：填目标根目录（如 D:/cdn）；外部命令：填命令模板（如 ossutil cp \"{file}\" oss://bucket/CDN/{target}/）")]
+		[SerializeField] private string m_bundleUploadTarget = string.Empty;
 
 		/// <summary>
 		/// 创建一个空的环境定义（供 Unity 序列化使用）。
@@ -71,13 +108,19 @@ namespace FuFramework.Core.Editor
 		/// <param name="displayName">显示名。</param>
 		/// <param name="cdnRoot">CDN 根地址。</param>
 		/// <param name="selectionPolicy">选服策略。</param>
+		/// <param name="bundleUploadMode">上传方式（默认不上传）。</param>
+		/// <param name="bundleUploadTarget">上传目标（本地目录或外部命令模板，默认空）。</param>
 		public BuildEnvironmentDefinition(string environmentId, string displayName, string cdnRoot,
-		                                  EBuildSelectionPolicy selectionPolicy)
+		                                  EBuildSelectionPolicy selectionPolicy,
+		                                  EBundleUploadMode bundleUploadMode = EBundleUploadMode.None,
+		                                  string bundleUploadTarget = "")
 		{
 			m_environmentId   = environmentId;
 			m_displayName     = displayName;
 			m_cdnRoot         = cdnRoot;
 			m_selectionPolicy = selectionPolicy;
+			m_bundleUploadMode      = bundleUploadMode;
+			m_bundleUploadTarget    = bundleUploadTarget ?? string.Empty;
 		}
 
 		/// <summary>
@@ -99,6 +142,16 @@ namespace FuFramework.Core.Editor
 		/// 选服策略。
 		/// </summary>
 		public EBuildSelectionPolicy SelectionPolicy => m_selectionPolicy;
+
+		/// <summary>
+		/// 上传方式。
+		/// </summary>
+		public EBundleUploadMode BundleUploadMode => m_bundleUploadMode;
+
+		/// <summary>
+		/// 上传目标（本地目录或外部命令模板）。
+		/// </summary>
+		public string BundleUploadTarget => m_bundleUploadTarget;
 	}
 
 	/// <summary>
@@ -110,53 +163,63 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 渠道编号（全链路唯一）。
 		/// </summary>
+		[Tooltip("渠道编号，自动生成、全链路唯一；0 是 default 渠道（不能删除）")]
 		[SerializeField] private int m_channelId;
 
 		/// <summary>
 		/// 渠道名（允许重名）。
 		/// </summary>
+		[Tooltip("渠道名，填英文标识（如 default / huawei），允许重名，仅用于区分")]
 		[SerializeField] private string m_channelName = string.Empty;
 
 		/// <summary>
 		/// 包名；为空表示沿用 PlayerSettings。
 		/// </summary>
+		[Tooltip("Android 包名，填 com.xxx.yyy（如 com.example.game）；留空沿用 PlayerSettings")]
 		[SerializeField] private string m_applicationId = string.Empty;
 
 		/// <summary>
 		/// 应用名；为空表示沿用 PlayerSettings。
 		/// </summary>
+		[Tooltip("应用显示名，填游戏名（如 MyGame）；留空沿用 PlayerSettings")]
 		[SerializeField] private string m_productName = string.Empty;
 
 		/// <summary>
 		/// 图标资源路径；为空表示沿用 PlayerSettings。
 		/// </summary>
+		[Tooltip("渠道图标资源路径，填 Assets/... 下的图片路径（也可用上方图标选择器）；留空沿用 PlayerSettings")]
 		[SerializeField] private string m_iconPath = string.Empty;
 
 		/// <summary>
 		/// 签名配置编号。
 		/// </summary>
+		[Tooltip("签名档案，下拉选择已有档案；留空使用 default 渠道的签名档案")]
 		[SerializeField] private string m_signingProfileId = string.Empty;
 
 		/// <summary>
 		/// 渠道 SDK 压缩包清单（相对仓库根，绝对路径也支持）。
 		/// 逐个解压到 Assets/Plugins/Android/ChannelSDK/，同名文件后者覆盖前者。
 		/// </summary>
+		[Tooltip("渠道 SDK 压缩包清单，填相对仓库根的路径（如 Tools/ChannelSdk/TestSdk/huawei-test.zip），每行一个；构建时解压注入，结束自动回滚")]
 		[SerializeField] private List<string> m_sdkPackages = new();
 
 		/// <summary>
 		/// 与 m_sdkPackages 同序的期望 SHA-256（小写十六进制）；对应项为空表示该包未锁定。
 		/// 构建预检与注入前按此比对实际文件哈希，不符即失败。
 		/// </summary>
+		[Tooltip("与 SDK 清单同序的 SHA-256（十六进制），可用下方按钮自动计算；对应项留空表示不校验")]
 		[SerializeField] private List<string> m_sdkPackageHashes = new();
 
 		/// <summary>
 		/// 该渠道允许的平台编号。
 		/// </summary>
+		[Tooltip("勾选该渠道允许的平台；全不勾表示不限平台")]
 		[SerializeField] private List<string> m_validPlatforms = new();
 
 		/// <summary>
 		/// 该渠道显式附加的脚本宏（如 CHANNEL_HUAWEI），与变体宏合并后生效。
 		/// </summary>
+		[Tooltip("该渠道额外的脚本宏，填宏名（如 CHANNEL_HUAWEI），每行一个")]
 		[SerializeField] private List<string> m_defines = new();
 
 		/// <summary>
@@ -271,21 +334,25 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 平台编号（Android / iOS / WebGL 等）。
 		/// </summary>
+		[Tooltip("平台编号，填英文标识（如 Android / iOS / Windows）；构建时按它选平台")]
 		[SerializeField] private string m_platformId = string.Empty;
 
 		/// <summary>
 		/// Unity 构建目标。
 		/// </summary>
+		[Tooltip("Unity 构建目标，下拉选择要打包到的平台")]
 		[SerializeField] private BuildTarget m_buildTarget;
 
 		/// <summary>
 		/// 产物形态。
 		/// </summary>
+		[Tooltip("该平台默认产物形态，下拉选择 APK / AAB / Exe / 目录")]
 		[SerializeField] private EBuildOutputKind m_outputKind;
 
 		/// <summary>
 		/// 平台适配器名称（里程碑 1 仅记录）。
 		/// </summary>
+		[Tooltip("平台适配器标识（预留字段，当前构建流程不读取）：用于区分同一 BuildTarget 下的不同打包方式。典型场景：WebGL 目标可对应 WebGL（普通网页）、WeChat（微信小游戏）、Douyin（抖音小游戏），三者都走 BuildTarget.WebGL，但需要不同的小游戏转换流程；接入转换后按此字段选择适配器。")]
 		[SerializeField] private string m_adapter = string.Empty;
 
 		/// <summary>

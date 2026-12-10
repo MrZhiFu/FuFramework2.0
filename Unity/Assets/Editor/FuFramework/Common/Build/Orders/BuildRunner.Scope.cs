@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AOT.Framework.Core.Log;
 using UnityEditor;
 
 // ReSharper disable once CheckNamespace
@@ -141,6 +142,63 @@ namespace FuFramework.Core.Editor
 			if (string.Equals(outputKind, nameof(EBuildOutputKind.Exe), StringComparison.OrdinalIgnoreCase))
 				return Path.Combine(directory, $"{PlayerSettings.productName}.exe");
 			return directory;
+		}
+
+		/// <summary>
+		/// AOT 补充元数据步骤：新鲜时跳过；缺失或比当前代码旧时自动执行 HybridCLR/Generate/All 重新生成。
+		/// </summary>
+		/// <param name="target">目标平台。</param>
+		/// <returns>成功返回 null，失败返回错误信息。</returns>
+		private static string RunAotStep(BuildTarget target)
+		{
+			var check = BuildAotChecker.Check(target);
+			if (check == null) return null;
+
+			FuLogger.LogInfo($"AOT 补充元数据需要更新：{check}。开始自动重新生成……");
+			return BuildAotChecker.Generate(target);
+		}
+
+		/// <summary>
+		/// 上传步骤：把本次资源目录的 bundle 与清单上传到环境配置的目标。
+		/// </summary>
+		/// <param name="state">构建状态。</param>
+		/// <param name="platformId">平台编号。</param>
+		/// <returns>成功返回 null，失败返回错误信息。</returns>
+		private static string RunUploadStep(BuildState state, string platformId)
+		{
+			var environment = BuildBaseConfig.EnsureBaseConfig().FindEnvironment(state.Request.EnvironmentId);
+			if (environment == null) return $"构建数据中不存在环境：{state.Request.EnvironmentId}";
+			if (!state.Artifacts.TryGetValue("resourcePath", out var resourcePath) || string.IsNullOrEmpty(resourcePath))
+				return "缺少资源产物路径，无法上传";
+			return BuildUploader.UploadResourceDirectory(environment, platformId, ResolveAppVersion(state), resourcePath);
+		}
+
+		/// <summary>
+		/// 发布步骤：把本次资源目录的版本指针（线上版本号，即 DefaultPackage.version）上传到目标。
+		/// </summary>
+		/// <param name="state">构建状态。</param>
+		/// <param name="platformId">平台编号。</param>
+		/// <returns>成功返回 null，失败返回错误信息。</returns>
+		private static string RunPublishStep(BuildState state, string platformId)
+		{
+			var environment = BuildBaseConfig.EnsureBaseConfig().FindEnvironment(state.Request.EnvironmentId);
+			if (environment == null) return $"构建数据中不存在环境：{state.Request.EnvironmentId}";
+			if (!state.Artifacts.TryGetValue("resourcePath", out var resourcePath) || string.IsNullOrEmpty(resourcePath))
+				return "缺少资源产物路径，无法发布";
+			return BuildUploader.PublishVersion(environment, platformId, ResolveAppVersion(state), resourcePath);
+		}
+
+		/// <summary>
+		/// 解析本次用于上传/发布分目录的 App 版本号：优先构建快照，其次请求值，最后 PlayerSettings。
+		/// </summary>
+		/// <param name="state">构建状态。</param>
+		/// <returns>App 版本号。</returns>
+		private static string ResolveAppVersion(BuildState state)
+		{
+			if (state.Artifacts.TryGetValue("appVersion", out var appVersion) && !string.IsNullOrEmpty(appVersion))
+				return appVersion;
+			if (!string.IsNullOrEmpty(state.Request.Version)) return state.Request.Version;
+			return PlayerSettings.bundleVersion;
 		}
 	}
 }

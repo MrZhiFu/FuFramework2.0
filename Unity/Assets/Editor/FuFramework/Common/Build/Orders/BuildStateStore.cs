@@ -42,10 +42,13 @@ namespace FuFramework.Core.Editor
 				{
 					new() { Name = BuildStepNames.Prepare },
 					new() { Name = BuildStepNames.ChannelSdk },
+					new() { Name = BuildStepNames.Aot },
 					new() { Name = BuildStepNames.Hotfix },
 					new() { Name = BuildStepNames.Resource },
 					new() { Name = BuildStepNames.Player },
 					new() { Name = BuildStepNames.Manifest },
+					new() { Name = BuildStepNames.Upload },
+					new() { Name = BuildStepNames.Publish },
 				},
 			};
 			Save(state);

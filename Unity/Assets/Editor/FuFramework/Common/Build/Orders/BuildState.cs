@@ -21,6 +21,11 @@ namespace FuFramework.Core.Editor
 		public const string ChannelSdk = "channelSdk";
 
 		/// <summary>
+		/// 检查/重新生成 AOT 补充元数据：缺失或比当前代码旧时自动重新生成。
+		/// </summary>
+		public const string Aot = "aot";
+
+		/// <summary>
 		/// 编译热更 DLL 并复制产物。
 		/// </summary>
 		public const string Hotfix = "hotfix";
@@ -39,6 +44,16 @@ namespace FuFramework.Core.Editor
 		/// 写 manifest。
 		/// </summary>
 		public const string Manifest = "manifest";
+
+		/// <summary>
+		/// 上传资源目录（bundle 与清单，不含版本指针（线上版本号））。
+		/// </summary>
+		public const string Upload = "upload";
+
+		/// <summary>
+		/// 发布：上传版本指针（线上版本号，即更新 DefaultPackage.version）。
+		/// </summary>
+		public const string Publish = "publish";
 	}
 
 	/// <summary>

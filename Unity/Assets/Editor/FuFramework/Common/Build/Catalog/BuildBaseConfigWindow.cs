@@ -119,6 +119,7 @@ namespace FuFramework.Core.Editor
 			var window = GetWindow<BuildBaseConfigWindow>(false, "构建基础配置", true);
 			window.titleContent = new GUIContent("构建基础配置", "BuildBaseConfig.asset");
 			window.minSize = new Vector2(900f, 760f);
+			window.position = new Rect(window.position.x, window.position.y, 1164f, 1000f);
 			window.Show();
 		}
 
@@ -375,11 +376,72 @@ namespace FuFramework.Core.Editor
 				if (GUILayout.Button("删除", GUILayout.Width(60f))) m_deleteEnvironmentIndex = i;
 				EditorGUILayout.EndHorizontal();
 
-				EditorGUILayout.PropertyField(element, GUIContent.none, true);
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_environmentId"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_displayName"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_cdnRoot"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_selectionPolicy"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_bundleUploadMode"));
+				DrawUploadTargetField(element);
 				EditorGUILayout.EndVertical();
 			}
 
 			if (BuildEditorGui.DrawGreenButton("添加环境")) m_addEnvironment = true;
+		}
+
+		/// <summary>
+		/// 绘制上传目标输入框：为空时按上传方式叠加灰色示例占位，提示该填什么。
+		/// </summary>
+		/// <param name="element">环境序列化元素。</param>
+		private static void DrawUploadTargetField(SerializedProperty element)
+		{
+			var targetProperty = element.FindPropertyRelative("m_bundleUploadTarget");
+			var modeProperty   = element.FindPropertyRelative("m_bundleUploadMode");
+
+			var rect  = EditorGUILayout.GetControlRect();
+			var label = new GUIContent(targetProperty.displayName, targetProperty.tooltip);
+
+			EditorGUI.BeginChangeCheck();
+			var value = EditorGUI.TextField(rect, label, targetProperty.stringValue);
+			if (EditorGUI.EndChangeCheck()) targetProperty.stringValue = value;
+
+			// 有值或正在输入时不叠加占位，避免盖住光标与已输入文本。
+			if (!string.IsNullOrEmpty(targetProperty.stringValue) || EditorGUIUtility.editingTextField) return;
+
+			var placeholder   = UploadTargetPlaceholder((EBundleUploadMode)modeProperty.enumValueIndex);
+			var hintWidth     = Mathf.Max(0f, rect.width - EditorGUIUtility.labelWidth - 4f);
+			var hintRect      = new Rect(rect.x + EditorGUIUtility.labelWidth + 2f, rect.y, hintWidth, rect.height);
+			var previousColor = GUI.color;
+			GUI.color = new Color(1f, 1f, 1f, 0.45f);
+			GUI.Label(hintRect, placeholder, EditorStyles.label);
+			GUI.color = previousColor;
+
+			// 外部命令模式的占位符较多，放在字段下方用固定宽度展示，避免 tooltip 按屏幕宽度乱折行。
+			if ((EBundleUploadMode)modeProperty.enumValueIndex == EBundleUploadMode.ExternalCommand)
+			{
+				EditorGUILayout.HelpBox(
+					"占位符：{file} 单个文件路径；{source} 资源目录；{target} 平台/v主.次；" +
+					"{platform} 平台；{version} 完整 App 版本；{app} 主.次。\n" +
+					"示例：ossutil cp \"{file}\" oss://bucket/CDN/{target}/",
+					MessageType.None);
+			}
+		}
+
+		/// <summary>
+		/// 按上传方式返回上传目标的灰色示例文本。
+		/// </summary>
+		/// <param name="mode">上传方式。</param>
+		/// <returns>示例文本。</returns>
+		private static string UploadTargetPlaceholder(EBundleUploadMode mode)
+		{
+			switch (mode)
+			{
+				case EBundleUploadMode.LocalDirectory:
+					return "例如 D:/cdn 或 //nas/cdn";
+				case EBundleUploadMode.ExternalCommand:
+					return "例如 ossutil cp \"{file}\" oss://bucket/CDN/{target}/";
+				default:
+					return "（先选择上传方式）";
+			}
 		}
 
 		/// <summary>
@@ -531,7 +593,7 @@ namespace FuFramework.Core.Editor
 					if (pickedIcon != currentIcon)
 						iconProp.stringValue = pickedIcon == null ? string.Empty : AssetDatabase.GetAssetPath(pickedIcon);
 
-					EditorGUILayout.LabelField("Channel Id（只读）", id.intValue.ToString());
+					EditorGUILayout.LabelField(new GUIContent("Channel Id（只读）", "渠道编号，自动生成、全链路唯一；0 是 default 渠道（不能删除）"), id.intValue.ToString());
 					DrawChannelField(element, "m_channelName", "Channel Name");
 					DrawChannelField(element, "m_applicationId", "Application Id");
 					DrawChannelField(element, "m_productName", "Product Name");
@@ -572,7 +634,8 @@ namespace FuFramework.Core.Editor
 			var previousLabelWidth = EditorGUIUtility.labelWidth;
 			if (wideLabel) EditorGUIUtility.labelWidth = CHANNEL_HINT_LABEL_WIDTH;
 
-			EditorGUILayout.PropertyField(element.FindPropertyRelative(propertyName), new GUIContent(label), true);
+			var property = element.FindPropertyRelative(propertyName);
+			EditorGUILayout.PropertyField(property, new GUIContent(label, property.tooltip), true);
 
 			EditorGUIUtility.labelWidth = previousLabelWidth;
 		}
