@@ -35,11 +35,20 @@
 - 构建窗口：勾「构建后上传资源」+「上传后发布」，构建范围选 EmptyPkg；
 - 请求 JSON：`"upload": true, "publish": true`。
 
-构建结束后自动完成三件事：
+构建结束后自动完成四件事：
 
 1. 资源复制到 `Tools/HttpCDN/CDN/Android/v1.0/`（白名单：bundle / 清单 / 清单哈希；**不删除旧文件**，回滚依赖旧文件）；
 2. 生成 `Tools/HttpCDN/CDN/Android/RemoteUpdateConfig.json`（内容来自环境配置的 4 个策略字段；`ResDownloadUrl` 自动为 `{CdnRoot}{平台}/{0}/`，运行期把 `{0}` 替换成 `v{主.次}`）；
-3. 上传 `DefaultPackage.version` 指针，切到本次资源版本。
+3. 上传 `DefaultPackage.version` 指针，切到本次资源版本；
+4. 更新发布台账 `Tools/HttpCDN/CDN/Android/v1.0/versions.json`（仅「发布」时写，仅本地目录模式）。
+
+> **发布台账 `versions.json`**：记录每次切指针的资源版本、发布时间与 App 版本，例如：
+>
+> ```json
+> [{ "version": "2026-12-11-015329263", "publishedAt": "2026-12-11 01:57:52", "appVersion": "1.0.0" }]
+> ```
+>
+> 由 `PublishToLocalDirectory` 在拷完指针后调用 `WriteVersionHistory` 写入（`BuildUploader.cs:404-437`、`:687-716`）：同版本号重复发布覆盖原记录，新版本追加，历史保留；文件缺失或损坏按空表重建，写失败只打警告、不影响发布。**客户端不读它**，回滚也不读它（回滚按版本号去本地 `Bundles/...` 历史目录找），它是给人看的发布台账。外部命令上传模式只传指针文件，不会生成这个文件。
 
 生成的配置（test 环境关闭更新提示）：
 
@@ -121,6 +130,7 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 3. 验收脚本怎么判断"热更成功"？
 4. 为什么本地上传不删除旧 bundle 文件？
 5. 设备上资源没更新，除了 CDN 没发布，还有哪些可能？
+6. `versions.json` 是什么？什么时候生成、谁读它？
 
 ### 答案
 
@@ -129,3 +139,4 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 3. 轮询设备 `logcat`，命中 `Hotfix 程序集加载完成` 即 PASS；命中 `启动失败|启动流程异常` 或超时则 FAIL（并打印关键日志）。
 4. 新版本 bundle 是内容寻址命名（文件名带内容哈希），旧文件保留是回滚的前提；删除旧文件后，回滚切换指针会因引用的旧 bundle 缺失而校验失败。
 5. ①设备上有同版本缓存（`pm clear` 后重试）；②`DefaultPackage.version` 指针没改；③下载的语言 tag 与当前语种不匹配；④本地/远端清单不一致（清缓存后重下）。
+6. 发布台账：记录切指针的资源版本、发布时间、App 版本。**仅「发布」且仅本地目录模式**由 `WriteVersionHistory` 写入（`BuildUploader.cs:687-716`），同版本覆盖、新版本追加；客户端与回滚逻辑都不读它，是给人看的发布记录。外部命令模式不会生成。
