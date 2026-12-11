@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络模块 · 看图就懂</title>
+<style>
+  :root{
+    --bg:#f7f3ec;--card:#fffdf9;--ink:#23262d;--muted:#6b7280;--line:#e7e0d4;
+    --accent:#10b981;--accent2:#0ea5e9;
+    --num-bg:#ecfdf5;--num-ink:#047857;--num-line:#bbf7d0;
+    --radius:22px;--shadow:0 12px 34px rgba(35,38,45,.09);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--ink);background:radial-gradient(900px 420px at 12% -8%,#d1fae5,transparent 60%),radial-gradient(800px 420px at 92% 0%,#e0f2fe,transparent 55%),var(--bg);font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 20px 70px}
+  .hero{padding:18px 4px 8px}
+  .eyebrow{display:inline-block;margin:0 0 12px;padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;letter-spacing:.08em}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
+  .sub{font-size:clamp(15px,2.2vw,19px);color:var(--muted);margin:0 0 22px;max-width:780px}
+  .nav{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px}
+  .nav a{text-decoration:none;font-size:13px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(35,38,45,.04)}
+  .nav a:hover{transform:translateY(-1px);border-color:#d6cbb8}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .panel{background:var(--card);border:1px solid #efe8dc;border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(20px,3.5vw,32px);margin-top:24px}
+  .panel h2{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:clamp(21px,3vw,28px)}
+  .num{flex:0 0 auto;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--num-bg);color:var(--num-ink);font-size:15px;font-weight:800;border:1px solid var(--num-line)}
+  .lead{margin:0 0 20px;color:var(--muted);font-size:15px}
+  .oneliner{margin:20px 0 0;padding:14px 18px;border-radius:16px;background:#fff8e8;border:1px dashed #f0cf8a;font-size:clamp(15px,2vw,17px);font-weight:700}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .step{flex:1 1 130px;min-width:130px;background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:14px;text-align:center}
+  .step .ico{font-size:30px;line-height:1.2;display:block;margin-bottom:6px}
+  .step b{font-size:14px}
+  .step span{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .arrow{display:flex;align-items:center;justify-content:center;color:#b9ad99;font-weight:900;font-size:20px;flex:0 0 auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:16px}
+  .card .ico{font-size:28px;display:block;margin-bottom:6px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0;font-size:13px;color:var(--muted)}
+  .callout{margin-top:14px;padding:14px 16px;border-radius:14px;background:#eef7ff;border:1px solid #cfe6ff;font-size:14px}
+  .callout b{color:#1d4ed8}
+  .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .links a{display:block;text-decoration:none;background:#fbf8f2;border:1px solid #eee6d9;border-radius:12px;padding:11px 13px;font-size:13px}
+  .links a:hover{border-color:#d6cbb8;transform:translateY(-1px)}
+  .links b{display:block;font-size:14px;margin-bottom:2px}
+  footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.arrow{display:none}.step{flex:1 1 100%}}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">ELI5 · 看图就懂</p>
+    <h1>一条网络消息，怎么走完一生？</h1>
+    <p class="sub">信封、粘包、心跳、RPC、推送……用 6 张图串起整个网络模块。</p>
+    <nav class="nav">
+      <a href="#s1">01 消息一生</a>
+      <a href="#s2">02 粘包/半包</a>
+      <a href="#s3">03 频道核心</a>
+      <a href="#s4">04 RPC/推送</a>
+      <a href="#s5">05 双通道</a>
+      <a href="#s6">06 零反射装配</a>
+      <a href="#more">篇目</a>
+    </nav>
+    <p class="hint">本页负责建立直觉；严谨论证、源码行号、自测题见 <a href="README.md">Markdown 学习笔记</a>。</p>
+  </header>
+
+  <section class="panel" id="s1">
+    <h2><span class="num">01</span> 一条消息的一生 = 寄快递</h2>
+    <p class="lead">从业务层写信，到对端拆件派送。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">✍️</span><b>写信</b><span>业务调用 Call / Send</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📮</span><b>装信封</b><span>14 字节自定义包头 + 包体</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🧺</span><b>排队</b><span>FIFO 发送队列</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🚚</span><b>运输</b><span>TCP</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📬</span><b>拆件</b><span>粘包/半包处理</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📨</span><b>派送</b><span>RPC 回执 / Notify 推送</span></div>
+    </div>
+    <p class="oneliner">写信、装信封、排队、运输、拆件、派送。</p>
+  </section>
+
+  <section class="panel" id="s2">
+    <h2><span class="num">02</span> 粘包/半包 = 快递粘一起/拆一半</h2>
+    <p class="lead">TCP 是字节流，不保证“一次收一个完整包”。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🧲</span><h3>粘包</h3><p>多个包粘在一起到达；必须先量长度，再逐个拆。</p></div>
+      <div class="card"><span class="ico">✂️</span><h3>半包</h3><p>一个包只到了一半；先存着，等下一段到了再拼。</p></div>
+    </div>
+    <div class="callout">14 字节信封 + 长度前缀就是“尺子”；字段用大端字节序；不能靠换行分隔。</div>
+    <p class="oneliner">先量长度再拆件，不能靠换行猜。</p>
+  </section>
+
+  <section class="panel" id="s3">
+    <h2><span class="num">03</span> 频道核心 = 一条电话线 + 心跳</h2>
+    <p class="lead">一条连接、一颗心跳、两套状态机。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🔁</span><h3>发送 / 接收状态机</h3><p>Update 一镜到底：发送、接收、心跳、断线判定各就各位。</p></div>
+      <div class="card"><span class="ico">💓</span><h3>心跳保活</h3><p>定期敲门；超时没回应就判死，交给重连三件套。</p></div>
+      <div class="card"><span class="ico">🧵</span><h3>FIFO 队列</h3><p>发送按顺序排队；锁只守自己那一小块领地。</p></div>
+    </div>
+    <p class="oneliner">一条线、一颗心跳、两套状态机。</p>
+  </section>
+
+  <section class="panel" id="s4">
+    <h2><span class="num">04</span> RPC = 挂号信；Notify = 快递员上门</h2>
+    <p class="lead">一个要回执，一个是服务器主动送。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">📬</span><h3>RPC：请求-响应</h3><p>挂起表 + UniqueId 回执；超时/断线要终结；TryReply 与派发分流。</p></div>
+      <div class="card"><span class="ico">🛎️</span><h3>Notify：主动推送</h3><p><code>INotifyMessage</code> + <code>[NotifyMessageHandler]</code>；派发阀门缓冲四道保险。</p></div>
+    </div>
+    <p class="oneliner">你寄出的要等回执；服务器主动送上门的是 Notify。</p>
+  </section>
+
+  <section class="panel" id="s5">
+    <h2><span class="num">05</span> 双通道 = TCP 打电话 / HTTP 寄明信片</h2>
+    <p class="lead">登录和游戏内请求，走的是两条不同的路。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">📞</span><h3>TCP</h3><p>长连接、低延迟、有状态；游戏内实时请求走这里。</p></div>
+      <div class="card"><span class="ico">📮</span><h3>HTTP</h3><p>一次一结、无状态、易扩容；登录走 HTTP，避免为登录维护长连接。</p></div>
+    </div>
+    <p class="oneliner">登录寄明信片，游戏内打电话。</p>
+  </section>
+
+  <section class="panel" id="s6">
+    <h2><span class="num">06</span> 零反射装配 = 提前印好通讯录</h2>
+    <p class="lead">运行时只查表，不翻电话簿。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🗂️</span><h3>三张表</h3><p>消息注册 / 推送绑定 / MessageIds 语义常量，全部在生成期前移。</p></div>
+      <div class="card"><span class="ico">🏷️</span><h3>声明即生效</h3><p>加 <code>[NotifyMessageHandler]</code> → 重生成注册表；生成物 <code>MessageRegistry.gen.cs</code> 勿手改。</p></div>
+      <div class="card"><span class="ico">🛡️</span><h3>编译期守卫</h3><p>业务声明与绑定表不一致直接报错，过期不会静默上线。</p></div>
+    </div>
+    <p class="oneliner">通讯录提前印好，运行时只查表，不翻电话簿。</p>
+  </section>
+
+  <section class="panel" id="more">
+    <h2><span class="num">📚</span> 想深入？</h2>
+    <p class="lead">本页只负责建立直觉；严谨论证、源码行号、自测题都在 Markdown 系列。</p>
+    <div class="links">
+      <a href="README.md"><b>系列 README</b>篇目导航、学习路线、术语</a>
+      <a href="01-一条消息的一生.md"><b>01 · 一条消息的一生</b>全景数据流 + 频道</a>
+      <a href="02-Socket与TCP.md"><b>02 · Socket 与 TCP</b>粘包/半包、APM vs await</a>
+      <a href="03-包头包体与压缩.md"><b>03 · 包头包体与压缩</b>14 字节信封、大端</a>
+      <a href="04-频道核心.md"><b>04 · 频道核心</b>状态机、心跳、锁</a>
+      <a href="05-装配系统.md"><b>05 · 装配系统</b>零反射注册、三张表</a>
+      <a href="06-RPC与业务接入.md"><b>06 · RPC 与业务接入</b>挂起表、UniqueId、推送阀门</a>
+      <a href="07-断线自动重连.md"><b>07 · 断线自动重连</b>断线判定、重连三件套</a>
+      <a href="08-服务器时间同步.md"><b>08 · 服务器时间同步</b>双时间线、心跳校时</a>
+      <a href="09-HTTP与TCP分工.md"><b>09 · HTTP 与 TCP 分工</b>登录走 HTTP</a>
+      <a href="10-服务器主动推送.md"><b>10 · 服务器主动推送</b>Notify、派发阀门</a>
+    </div>
+  </section>
+
+  <footer>ELI5 图解版 · 详细内容见同目录 Markdown 系列</footer>
+</div>
+</body>
+</html>

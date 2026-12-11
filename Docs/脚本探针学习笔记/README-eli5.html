@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>脚本探针 · 看图就懂</title>
+<style>
+  :root{
+    --bg:#f7f3ec;--card:#fffdf9;--ink:#23262d;--muted:#6b7280;--line:#e7e0d4;
+    --accent:#8b5cf6;--accent2:#f59e0b;
+    --num-bg:#f5f3ff;--num-ink:#6d28d9;--num-line:#ddd6fe;
+    --radius:22px;--shadow:0 12px 34px rgba(35,38,45,.09);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--ink);background:radial-gradient(900px 420px at 12% -8%,#ede9fe,transparent 60%),radial-gradient(800px 420px at 92% 0%,#ffedd5,transparent 55%),var(--bg);font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 20px 70px}
+  .hero{padding:18px 4px 8px}
+  .eyebrow{display:inline-block;margin:0 0 12px;padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;letter-spacing:.08em}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
+  .sub{font-size:clamp(15px,2.2vw,19px);color:var(--muted);margin:0 0 22px;max-width:780px}
+  .nav{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px}
+  .nav a{text-decoration:none;font-size:13px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(35,38,45,.04)}
+  .nav a:hover{transform:translateY(-1px);border-color:#d6cbb8}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .panel{background:var(--card);border:1px solid #efe8dc;border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(20px,3.5vw,32px);margin-top:24px}
+  .panel h2{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:clamp(21px,3vw,28px)}
+  .num{flex:0 0 auto;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--num-bg);color:var(--num-ink);font-size:15px;font-weight:800;border:1px solid var(--num-line)}
+  .lead{margin:0 0 20px;color:var(--muted);font-size:15px}
+  .oneliner{margin:20px 0 0;padding:14px 18px;border-radius:16px;background:#fff8e8;border:1px dashed #f0cf8a;font-size:clamp(15px,2vw,17px);font-weight:700}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .step{flex:1 1 130px;min-width:130px;background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:14px;text-align:center}
+  .step .ico{font-size:30px;line-height:1.2;display:block;margin-bottom:6px}
+  .step b{font-size:14px}
+  .step span{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .arrow{display:flex;align-items:center;justify-content:center;color:#b9ad99;font-weight:900;font-size:20px;flex:0 0 auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:16px}
+  .card .ico{font-size:28px;display:block;margin-bottom:6px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0;font-size:13px;color:var(--muted)}
+  .callout{margin-top:14px;padding:14px 16px;border-radius:14px;background:#eef7ff;border:1px solid #cfe6ff;font-size:14px}
+  .callout b{color:#1d4ed8}
+  .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .links a{display:block;text-decoration:none;background:#fbf8f2;border:1px solid #eee6d9;border-radius:12px;padding:11px 13px;font-size:13px}
+  .links a:hover{border-color:#d6cbb8;transform:translateY(-1px)}
+  .links b{display:block;font-size:14px;margin-bottom:2px}
+  footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.arrow{display:none}.step{flex:1 1 100%}}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">ELI5 · 看图就懂</p>
+    <h1>真机脚本探针，是怎么跑起来的？</h1>
+    <p class="sub">在手机游戏里临时跑一段 C#，把结果带回来——用 6 张图看懂整条链路。</p>
+    <nav class="nav">
+      <a href="#s1">01 探针是什么</a>
+      <a href="#s2">02 一条探针的一生</a>
+      <a href="#s3">03 为什么上真机</a>
+      <a href="#s4">04 信封</a>
+      <a href="#s5">05 同步的代价</a>
+      <a href="#s6">06 CLI 认命令</a>
+      <a href="#more">篇目</a>
+    </nav>
+    <p class="hint">本页负责建立直觉；严谨论证、源码行号、自测题见 <a href="README.md">Markdown 学习笔记</a>。</p>
+  </header>
+
+  <section class="panel" id="s1">
+    <h2><span class="num">01</span> 探针 = 给运行中的游戏插一台检测仪</h2>
+    <p class="lead">不改代码、不出包、不重启。</p>
+    <div class="callout">
+      临时写一个 C# 类，提供<b>公开、静态、无参</b>的入口方法；PC 侧把它编译成 DLL 投递到手机，
+      设备侧加载并反射调用，结果以 JSON 回传。
+    </div>
+    <p class="oneliner">像给车插 OBD 检测仪：不用换零件，也能读到运行中的数据。</p>
+  </section>
+
+  <section class="panel" id="s2">
+    <h2><span class="num">02</span> 一条探针的一生</h2>
+    <p class="lead">命令出发，DLL 投递，设备执行，结果回传。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">⌨️</span><b>CLI 命令</b><span>run 探针.cs</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🔌</span><b>bridge</b><span>Unity 侧 TCP，6400 起</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🧑‍💻</span><b>Roslyn</b><span>C# 源码 → DLL</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📡</span><b>TCP 6500</b><span>投递到设备</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📦</span><b>Assembly.Load</b><span>设备侧加载 DLL</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🎯</span><b>反射 Invoke</b><span>执行入口方法</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🧾</span><b>JSON 回传</b><span>结果带回 PC</span></div>
+    </div>
+    <p class="oneliner">命令出发 → DLL 投递 → 设备执行 → 结果回传。</p>
+  </section>
+
+  <section class="panel" id="s3">
+    <h2><span class="num">03</span> 为什么不用编辑器 eval？</h2>
+    <p class="lead">编辑器是模拟考场，真机才是实战。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🖥️</span><h3>编辑器</h3><p>Mono + JIT、未裁剪、帧率是电脑的；模拟不出真机的 IL2CPP、代码裁剪与 HybridCLR 解释执行。</p></div>
+      <div class="card"><span class="ico">📱</span><h3>真机</h3><p>IL2CPP + 裁剪 + 真实帧率；探针代码在热更环境里执行，才能测到真实行为。</p></div>
+    </div>
+    <div class="callout">四条通道怎么选：编辑器 eval / 真机探针 / 日志 / 重新出包——按“能不能在真机复现”来挑。</div>
+    <p class="oneliner">电脑上能过，不代表手机上能过。</p>
+  </section>
+
+  <section class="panel" id="s4">
+    <h2><span class="num">04</span> 信封 = 4 字节大端长度 + JSON</h2>
+    <p class="lead">先告诉对方“这包多长”，再拆包裹。</p>
+    <div class="callout">
+      不能用换行分隔；长度前缀是 4 字节大端整数；单包上限 8MB；
+      请求/响应字段表见第 03 篇。
+    </div>
+    <p class="oneliner">先报长度，再拆包裹；不能靠猜。</p>
+  </section>
+
+  <section class="panel" id="s5">
+    <h2><span class="num">05</span> 同步的代价</h2>
+    <p class="lead">探针只能在主线程同步跑；想异步就别用自定义工具。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">⛔</span><h3>工具签名限制</h3><p>自定义工具必须 public static、同步、非泛型；返回 Task 或协程会被直接拒绝。</p></div>
+      <div class="card"><span class="ico">🧵</span><h3>主线程执行</h3><p>耗时会冻结编辑器；同进程自测还可能和 bridge 互等，形成死锁。</p></div>
+    </div>
+    <p class="oneliner">想“等一等再拿结果”，就别走自定义工具这条路。</p>
+  </section>
+
+  <section class="panel" id="s6">
+    <h2><span class="num">06</span> CLI 怎么认出新命令？</h2>
+    <p class="lead">挂上铭牌，CLI 才认得你。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🏷️</span><h3>注册标记</h3><p>加 <code>[UnityCliTool("name")]</code>；方法必须 public static、同步、非泛型。</p></div>
+      <div class="card"><span class="ico">🔤</span><h3>命名与保留名</h3><p>名字匹配 <code>[a-z][a-z0-9_]*</code>；不能与内置路由/保留名冲突，否则静默跳过。</p></div>
+    </div>
+    <p class="oneliner">铭牌、签名、名字三样都对，CLI 才会把命令交给你。</p>
+  </section>
+
+  <section class="panel" id="more">
+    <h2><span class="num">📚</span> 想深入？</h2>
+    <p class="lead">本页只负责建立直觉；严谨论证、源码行号、自测题都在 Markdown 系列。</p>
+    <div class="links">
+      <a href="README.md"><b>系列 README</b>篇目导航、学习路线、术语</a>
+      <a href="01-一条探针的一生.md"><b>01 · 一条探针的一生</b>全景数据流</a>
+      <a href="02-为什么需要真机探针.md"><b>02 · 为什么需要真机探针</b>编辑器 vs 真机、四条通道</a>
+      <a href="03-协议-长度前缀与信封.md"><b>03 · 协议：长度前缀与信封</b>4 字节大端、8MB</a>
+      <a href="04-PC侧-Roslyn编译.md"><b>04 · PC 侧：Roslyn 编译</b>源码变 DLL</a>
+      <a href="05-设备侧-加载与反射.md"><b>05 · 设备侧：加载与反射</b>Assembly.Load、Invoke</a>
+      <a href="06-同步的代价.md"><b>06 · 同步的代价</b>主线程、死锁、签名限制</a>
+      <a href="07-手写JSON序列化.md"><b>07 · 手写 JSON 序列化</b>没有 Newtonsoft 怎么办</a>
+      <a href="08-CLI是如何认出新命令的.md"><b>08 · CLI 认命令</b>UnityCliTool、四条硬约束</a>
+    </div>
+  </section>
+
+  <footer>ELI5 图解版 · 详细内容见同目录 Markdown 系列</footer>
+</div>
+</body>
+</html>

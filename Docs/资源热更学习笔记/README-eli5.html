@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资源热更 · 看图就懂</title>
+<style>
+  :root{
+    --bg:#f7f3ec;--card:#fffdf9;--ink:#23262d;--muted:#6b7280;--line:#e7e0d4;
+    --accent:#ec4899;--accent2:#f59e0b;
+    --num-bg:#fdf2f8;--num-ink:#be185d;--num-line:#fbcfe8;
+    --radius:22px;--shadow:0 12px 34px rgba(35,38,45,.09);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--ink);background:radial-gradient(900px 420px at 12% -8%,#fce7f3,transparent 60%),radial-gradient(800px 420px at 92% 0%,#ffedd5,transparent 55%),var(--bg);font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 20px 70px}
+  .hero{padding:18px 4px 8px}
+  .eyebrow{display:inline-block;margin:0 0 12px;padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;letter-spacing:.08em}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
+  .sub{font-size:clamp(15px,2.2vw,19px);color:var(--muted);margin:0 0 22px;max-width:780px}
+  .nav{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px}
+  .nav a{text-decoration:none;font-size:13px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(35,38,45,.04)}
+  .nav a:hover{transform:translateY(-1px);border-color:#d6cbb8}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .panel{background:var(--card);border:1px solid #efe8dc;border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(20px,3.5vw,32px);margin-top:24px}
+  .panel h2{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:clamp(21px,3vw,28px)}
+  .num{flex:0 0 auto;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--num-bg);color:var(--num-ink);font-size:15px;font-weight:800;border:1px solid var(--num-line)}
+  .lead{margin:0 0 20px;color:var(--muted);font-size:15px}
+  .oneliner{margin:20px 0 0;padding:14px 18px;border-radius:16px;background:#fff8e8;border:1px dashed #f0cf8a;font-size:clamp(15px,2vw,17px);font-weight:700}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .step{flex:1 1 130px;min-width:130px;background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:14px;text-align:center}
+  .step .ico{font-size:30px;line-height:1.2;display:block;margin-bottom:6px}
+  .step b{font-size:14px}
+  .step span{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .arrow{display:flex;align-items:center;justify-content:center;color:#b9ad99;font-weight:900;font-size:20px;flex:0 0 auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:16px}
+  .card .ico{font-size:28px;display:block;margin-bottom:6px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0;font-size:13px;color:var(--muted)}
+  .callout{margin-top:14px;padding:14px 16px;border-radius:14px;background:#eef7ff;border:1px solid #cfe6ff;font-size:14px}
+  .callout b{color:#1d4ed8}
+  .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .links a{display:block;text-decoration:none;background:#fbf8f2;border:1px solid #eee6d9;border-radius:12px;padding:11px 13px;font-size:13px}
+  .links a:hover{border-color:#d6cbb8;transform:translateY(-1px)}
+  .links b{display:block;font-size:14px;margin-bottom:2px}
+  footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.arrow{display:none}.step{flex:1 1 100%}}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">ELI5 · 看图就懂</p>
+    <h1>不重装 APK，怎么把新资源送到玩家手机？</h1>
+    <p class="sub">构建、CDN、版本指针、差量下载——用 6 张图看懂资源热更。</p>
+    <nav class="nav">
+      <a href="#s1">01 换配件</a>
+      <a href="#s2">02 资源的一生</a>
+      <a href="#s3">03 上传≠发布</a>
+      <a href="#s4">04 四种模式</a>
+      <a href="#s5">05 对账单</a>
+      <a href="#s6">06 本地 CDN</a>
+      <a href="#more">篇目</a>
+    </nav>
+    <p class="hint">本页负责建立直觉；严谨论证、源码行号、自测题见 <a href="README.md">Markdown 学习笔记</a>。</p>
+  </header>
+
+  <section class="panel" id="s1">
+    <h2><span class="num">01</span> 资源热更 = 换配件不换整机</h2>
+    <p class="lead">APK 不重装，只拉变化的 bundle。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">📱</span><h3>整包更新</h3><p>出新 APK → 上架商店 → 玩家重新下载安装，量级几十 MB。</p></div>
+      <div class="card"><span class="ico">🧩</span><h3>资源热更</h3><p>只传变化的部分 → 玩家下次启动自动拉取，量级几百 KB 的差量 bundle。</p></div>
+    </div>
+    <div class="callout">本项目 HybridCLR 热更 DLL 也打包在资源包里（<code>code</code> / <code>aotcode</code> bundle），所以“资源热更链”同时也是“代码热更链”。</div>
+    <p class="oneliner">不换整机，只换配件；代码热更也走同一套快递。</p>
+  </section>
+
+  <section class="panel" id="s2">
+    <h2><span class="num">02</span> 一条资源的一生</h2>
+    <p class="lead">构建、上传、换指针、启动、下载、加载。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">🧱</span><b>构建</b><span>Bundles/{平台}/DefaultPackage/{版本}/</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">☁️</span><b>上传 CDN</b><span>文件进仓库</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🚦</span><b>版本指针</b><span>DefaultPackage.version</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🚀</span><b>启动链</b><span>RemoteUpdateConfig → 版本 → 清单</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📥</span><b>差量下载</b><span>只补缺的 bundle，3 次重试</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📂</span><b>加载</b><span>加载 Hotfix / 资源</span></div>
+    </div>
+    <p class="oneliner">构建 → 上传 → 换指针 → 启动 → 下载 → 加载。</p>
+  </section>
+
+  <section class="panel" id="s3">
+    <h2><span class="num">03</span> 上传 ≠ 发布</h2>
+    <p class="lead">入库不等于开门；换指针才算发布。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">☁️</span><h3>上传</h3><p>把文件放进 CDN 仓库；玩家还看不到，启动仍拿旧版本。</p></div>
+      <div class="card"><span class="ico">🚦</span><h3>发布</h3><p>切换线上版本指针 <code>DefaultPackage.version</code>；玩家下次启动才会更新。</p></div>
+    </div>
+    <div class="callout">回滚 = 把指针换回旧版本；上传本身不影响线上。</div>
+    <p class="oneliner">先入库，再换门牌；门牌指针换了才算发布。</p>
+  </section>
+
+  <section class="panel" id="s4">
+    <h2><span class="num">04</span> 四种运行模式 = 四种水源</h2>
+    <p class="lead">同一套资源，可以从四个地方来。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🧪</span><h3>EditorSimulate</h3><p>编辑器模拟模式；资源加载约 1 帧，适合快速验证逻辑。</p></div>
+      <div class="card"><span class="ico">📦</span><h3>OfflinePlay</h3><p>只读 APK 内置的 StreamingAssets 资源，不联网。</p></div>
+      <div class="card"><span class="ico">🌐</span><h3>HostPlay</h3><p>从 CDN 下载到沙盒缓存；正式热更走这里。</p></div>
+      <div class="card"><span class="ico">🕸️</span><h3>WebPlay</h3><p>WebGL 运行模式，资源走浏览器缓存/网络。</p></div>
+    </div>
+    <p class="oneliner">四种水源：模拟、内置、CDN、Web。</p>
+  </section>
+
+  <section class="panel" id="s5">
+    <h2><span class="num">05</span> 清单/哈希 = 对账单</h2>
+    <p class="lead">先对账，再补缺；不整本重印。</p>
+    <div class="callout">
+      <code>DefaultPackage_{资源版本}.bytes</code> 记录每个 bundle 的文件名、哈希、大小；
+      客户端用它和本地账本比对，只下载缺的/变了的 bundle。配套 <code>.hash</code> 是清单自身的哈希。
+    </div>
+    <p class="oneliner">清单是账本，哈希是验章；差量更新 = 只补缺的页。</p>
+  </section>
+
+  <section class="panel" id="s6">
+    <h2><span class="num">06</span> 本地 CDN = 在电脑上搭假快递站</h2>
+    <p class="lead">先在本机把快递站搭起来，再让手机来取件。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🖥️</span><h3>miniserve</h3><p>在本机起一个静态文件服务器，充当 CDN。</p></div>
+      <div class="card"><span class="ico">🔁</span><h3>adb reverse</h3><p>把手机的请求转到电脑端口，让真机访问本机 CDN。</p></div>
+      <div class="card"><span class="ico">✅</span><h3>一键验收</h3><p>第 06 篇给出从“出资源”到“真机热更成功”的完整命令序列。</p></div>
+    </div>
+    <p class="oneliner">本地起个假快递站，手机照样能取件。</p>
+  </section>
+
+  <section class="panel" id="more">
+    <h2><span class="num">📚</span> 想深入？</h2>
+    <p class="lead">本页只负责建立直觉；严谨论证、源码行号、自测题都在 Markdown 系列。</p>
+    <div class="links">
+      <a href="README.md"><b>系列 README</b>篇目导航、学习路线、术语</a>
+      <a href="01-资源热更全景.md"><b>01 · 资源热更全景</b>从构建到设备的一生</a>
+      <a href="02-构建侧-资源目录怎么产出来.md"><b>02 · 构建侧</b>四种范围与产物目录</a>
+      <a href="03-运行期-启动链怎么拉资源.md"><b>03 · 运行期</b>启动链、差量下载、重试</a>
+      <a href="04-资源运行模式.md"><b>04 · 资源运行模式</b>EditorSimulate / Offline / Host / Web</a>
+      <a href="05-发布侧-上传与版本指针.md"><b>05 · 发布侧</b>上传与版本指针、回滚</a>
+      <a href="06-本地CDN验证链路.md"><b>06 · 本地 CDN 验证</b>miniserve + adb reverse</a>
+      <a href="07-常见疑问.md"><b>07 · 常见疑问</b>编辑器热更、上传不生效、强更</a>
+    </div>
+  </section>
+
+  <footer>ELI5 图解版 · 详细内容见同目录 Markdown 系列</footer>
+</div>
+</body>
+</html>

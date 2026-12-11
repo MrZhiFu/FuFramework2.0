@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>构建打包工具链 · 看图就懂</title>
+<style>
+  :root{
+    --bg:#f7f3ec;--card:#fffdf9;--ink:#23262d;--muted:#6b7280;--line:#e7e0d4;
+    --accent:#6366f1;--accent2:#06b6d4;
+    --num-bg:#eef2ff;--num-ink:#4338ca;--num-line:#c7d2fe;
+    --radius:22px;--shadow:0 12px 34px rgba(35,38,45,.09);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--ink);background:radial-gradient(900px 420px at 12% -8%,#e0e7ff,transparent 60%),radial-gradient(800px 420px at 92% 0%,#cffafe,transparent 55%),var(--bg);font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 20px 70px}
+  .hero{padding:18px 4px 8px}
+  .eyebrow{display:inline-block;margin:0 0 12px;padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;letter-spacing:.08em}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
+  .sub{font-size:clamp(15px,2.2vw,19px);color:var(--muted);margin:0 0 22px;max-width:780px}
+  .nav{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px}
+  .nav a{text-decoration:none;font-size:13px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(35,38,45,.04)}
+  .nav a:hover{transform:translateY(-1px);border-color:#d6cbb8}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .panel{background:var(--card);border:1px solid #efe8dc;border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(20px,3.5vw,32px);margin-top:24px}
+  .panel h2{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:clamp(21px,3vw,28px)}
+  .num{flex:0 0 auto;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--num-bg);color:var(--num-ink);font-size:15px;font-weight:800;border:1px solid var(--num-line)}
+  .lead{margin:0 0 20px;color:var(--muted);font-size:15px}
+  .oneliner{margin:20px 0 0;padding:14px 18px;border-radius:16px;background:#fff8e8;border:1px dashed #f0cf8a;font-size:clamp(15px,2vw,17px);font-weight:700}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .step{flex:1 1 130px;min-width:130px;background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:14px;text-align:center}
+  .step .ico{font-size:30px;line-height:1.2;display:block;margin-bottom:6px}
+  .step b{font-size:14px}
+  .step span{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .arrow{display:flex;align-items:center;justify-content:center;color:#b9ad99;font-weight:900;font-size:20px;flex:0 0 auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:16px}
+  .card .ico{font-size:28px;display:block;margin-bottom:6px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0;font-size:13px;color:var(--muted)}
+  .callout{margin-top:14px;padding:14px 16px;border-radius:14px;background:#eef7ff;border:1px solid #cfe6ff;font-size:14px}
+  .callout b{color:#1d4ed8}
+  .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .links a{display:block;text-decoration:none;background:#fbf8f2;border:1px solid #eee6d9;border-radius:12px;padding:11px 13px;font-size:13px}
+  .links a:hover{border-color:#d6cbb8;transform:translateY(-1px)}
+  .links b{display:block;font-size:14px;margin-bottom:2px}
+  footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.arrow{display:none}.step{flex:1 1 100%}}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">ELI5 · 看图就懂</p>
+    <h1>构建打包工具链，怎么把“出包”变成“下单”？</h1>
+    <p class="sub">一份构建请求，跑完整条流水线；用 6 张图建立整体心智。</p>
+    <nav class="nav">
+      <a href="#s1">01 构建请求</a>
+      <a href="#s2">02 流水线</a>
+      <a href="#s3">03 四种范围</a>
+      <a href="#s4">04 上传≠发布</a>
+      <a href="#s5">05 三张身份牌</a>
+      <a href="#s6">06 六步落地</a>
+      <a href="#more">篇目</a>
+    </nav>
+    <p class="hint">本页负责建立直觉；严谨论证、自测题见 <a href="README.md">Markdown 学习笔记</a>。另有深色版 <a href="eli5-一页看懂.html">eli5-一页看懂.html</a>。</p>
+  </header>
+
+  <section class="panel" id="s1">
+    <h2><span class="num">01</span> 手工出包 vs 一份构建请求</h2>
+    <p class="lead">把“点按钮”变成“填一张单”。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">📱</span><b>平台</b><span>Android / iOS / WebGL / 小游戏</span></div>
+      <div class="step"><span class="ico">📦</span><b>范围</b><span>包+资源 / 只出包 / 只出资源 / 空包</span></div>
+      <div class="step"><span class="ico">🎛️</span><b>变体</b><span>dev / release</span></div>
+      <div class="step"><span class="ico">🏪</span><b>渠道</b><span>华为 / OPPO / 应用宝 / 抖音</span></div>
+      <div class="step"><span class="ico">🌐</span><b>环境</b><span>test / pre / production</span></div>
+      <div class="step"><span class="ico">🔢</span><b>版本</b><span>buildNumber / 资源版本</span></div>
+    </div>
+    <div class="callout">这六项写进 <code>BuildRequest</code>，系统自动跑完，不再手工点菜单。</div>
+    <p class="oneliner">像点菜：平台、份量、口味、门店、套餐、桌号，一张单写清。</p>
+  </section>
+
+  <section class="panel" id="s2">
+    <h2><span class="num">02</span> 状态机 = 施工进度表</h2>
+    <p class="lead">每一步做到哪、产物在哪、最近错误是什么，都记下来。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">📝</span><b>prepare</b><span>准备请求与环境</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🧱</span><b>构建</b><span>代码 / 资源 / Player</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🧾</span><b>manifest</b><span>产物的“出生证明”</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">☁️</span><b>upload</b><span>放进 CDN 仓库</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🚀</span><b>publish</b><span>切换线上指针</span></div>
+    </div>
+    <div class="callout"><code>state.json</code> 记施工进度，<code>manifest.json</code> 记产物身份；失败可断点续跑。</div>
+    <p class="oneliner">像装修：每完成一道工序就在进度表上打勾，停电了下次接着干。</p>
+  </section>
+
+  <section class="panel" id="s3">
+    <h2><span class="num">03</span> 四种范围 = 四个便当盒</h2>
+    <p class="lead">先想清楚这次要交付什么，再按范围选盒子。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🍱</span><h3>PkgAndRes</h3><p>包 + 资源：新玩家下载 APK，老玩家也有资源可热更。</p></div>
+      <div class="card"><span class="ico">📦</span><h3>PkgOnly</h3><p>只出包：不产资源包，适合只改原生/宿主代码。</p></div>
+      <div class="card"><span class="ico">🧺</span><h3>ResOnly</h3><p>只出资源：只更新 CDN 资源，不重打 APK。</p></div>
+      <div class="card"><span class="ico">🕳️</span><h3>EmptyPkg</h3><p>空包：安装包不含资源，全部从 CDN 下载。</p></div>
+    </div>
+    <p class="oneliner">四个便当盒：全套、只要包、只要菜、空盒。</p>
+  </section>
+
+  <section class="panel" id="s4">
+    <h2><span class="num">04</span> 上传 ≠ 发布</h2>
+    <p class="lead">文件放进仓库，玩家还看不到；换指针才算发布。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">☁️</span><h3>上传</h3><p>把文件放进 CDN 仓库；玩家下次启动仍然拿旧版本。</p></div>
+      <div class="card"><span class="ico">🚦</span><h3>发布</h3><p>切换线上版本指针（<code>DefaultPackage.version</code>）；玩家下次启动才会更新。</p></div>
+    </div>
+    <div class="callout">回滚 = 把指针换回旧版本；上传本身不影响线上。</div>
+    <p class="oneliner">上传是入库，发布是开门营业；入库不等于开门。</p>
+  </section>
+
+  <section class="panel" id="s5">
+    <h2><span class="num">05</span> 三张身份牌：平台 / 渠道 / 环境</h2>
+    <p class="lead">三个词经常被混用，其实各管各的。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">📱</span><b>平台</b><span>跑在什么设备上</span></div>
+      <div class="step"><span class="ico">🏪</span><b>渠道</b><span>从哪个入口分发、带哪家 SDK</span></div>
+      <div class="step"><span class="ico">🌐</span><b>环境</b><span>服务器列表 + CDN + 配置 + 登录入口</span></div>
+    </div>
+    <div class="callout">环境用 <code>production</code>，变体用 <code>release</code>，避免同名：<code>environmentId=production</code> / <code>variant=release</code>。</div>
+    <p class="oneliner">平台是设备，渠道是入口，环境是一整套基础设施。</p>
+  </section>
+
+  <section class="panel" id="s6">
+    <h2><span class="num">06</span> 六步落地：先做什么</h2>
+    <p class="lead">先把请求、范围、状态机跑通，再接渠道、服务器、发布。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">1️⃣</span><b>请求</b><span>BuildRequest</span></div>
+      <div class="step"><span class="ico">2️⃣</span><b>范围</b><span>四种交付物</span></div>
+      <div class="step"><span class="ico">3️⃣</span><b>状态机</b><span>state / manifest</span></div>
+      <div class="step"><span class="ico">4️⃣</span><b>渠道</b><span>身份 / SDK</span></div>
+      <div class="step"><span class="ico">5️⃣</span><b>服务器</b><span>选服</span></div>
+      <div class="step"><span class="ico">6️⃣</span><b>发布</b><span>上传 / 指针</span></div>
+    </div>
+    <div class="callout">项目落地状态（2026-12-06）：1-3 完成，4 骨架，5 B1 完成，6 暂缓；细节见 README。</div>
+    <p class="oneliner">先跑通主链路，再逐层接外围；别一上来就做发布。</p>
+  </section>
+
+  <section class="panel" id="more">
+    <h2><span class="num">📚</span> 想深入？</h2>
+    <p class="lead">本页只负责建立直觉；严谨论证、源码行号、自测题都在 Markdown 系列。</p>
+    <div class="links">
+      <a href="README.md"><b>系列 README</b>定位、落地状态、术语表</a>
+      <a href="00-方案总览.md"><b>00 · 方案总览</b>请求 → 管线 → 状态 → 清单</a>
+      <a href="01-构建系统是什么.md"><b>01 · 构建系统是什么</b>输入 / 步骤 / 输出</a>
+      <a href="02-为什么需要构建系统.md"><b>02 · 为什么需要</b>手工出包在哪失控</a>
+      <a href="03-先把名词说清楚.md"><b>03 · 名词说清楚</b>平台/渠道/环境/服务器/网关</a>
+      <a href="04-构建请求与数据模型.md"><b>04 · 构建请求</b>BuildRequest 数据模型</a>
+      <a href="05-四种构建范围.md"><b>05 · 四种范围</b>PkgAndRes / PkgOnly / ResOnly / EmptyPkg</a>
+      <a href="06-变体与环境.md"><b>06 · 变体与环境</b>dev / release；test / pre / production</a>
+      <a href="07-状态机与产物清单.md"><b>07 · 状态机与清单</b>buildId / state / manifest</a>
+      <a href="08-渠道适配.md"><b>08 · 渠道适配</b>包名 / 签名 / 图标 / SDK</a>
+      <a href="09-服务器与运行期选服.md"><b>09 · 服务器与选服</b>TbServer / EnvironmentConfig</a>
+      <a href="10-上传与发布.md"><b>10 · 上传与发布</b>CDN 版本包与指针</a>
+      <a href="11-常见疑问.md"><b>11 · 常见疑问</b>网关 / 命名 / 首版选型</a>
+      <a href="12-六步落地顺序.md"><b>12 · 六步落地</b>先做什么、怎么验收</a>
+      <a href="13-外部参考与取舍.md"><b>13 · 外部参考</b>Unity / Addressables / GameCI / YooAsset</a>
+      <a href="eli5-一页看懂.html"><b>深色版图解</b>另一份 eli5-一页看懂.html</a>
+    </div>
+  </section>
+
+  <footer>ELI5 图解版 · 详细内容见同目录 Markdown 系列</footer>
+</div>
+</body>
+</html>

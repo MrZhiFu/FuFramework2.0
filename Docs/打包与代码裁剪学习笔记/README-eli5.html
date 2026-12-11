@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打包与代码裁剪 · 看图就懂</title>
+<style>
+  :root{
+    --bg:#f7f3ec;--card:#fffdf9;--ink:#23262d;--muted:#6b7280;--line:#e7e0d4;
+    --accent:#f59e0b;--accent2:#3b82f6;
+    --num-bg:#fff4dc;--num-ink:#9a5b00;--num-line:#f3d9a8;
+    --radius:22px;--shadow:0 12px 34px rgba(35,38,45,.09);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--ink);background:radial-gradient(900px 420px at 12% -8%,#ffe9c7,transparent 60%),radial-gradient(800px 420px at 92% 0%,#dbeafe,transparent 55%),var(--bg);font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 20px 70px}
+  .hero{padding:18px 4px 8px}
+  .eyebrow{display:inline-block;margin:0 0 12px;padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;letter-spacing:.08em}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
+  .sub{font-size:clamp(15px,2.2vw,19px);color:var(--muted);margin:0 0 22px;max-width:780px}
+  .nav{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px}
+  .nav a{text-decoration:none;font-size:13px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(35,38,45,.04)}
+  .nav a:hover{transform:translateY(-1px);border-color:#d6cbb8}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .panel{background:var(--card);border:1px solid #efe8dc;border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(20px,3.5vw,32px);margin-top:24px}
+  .panel h2{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:clamp(21px,3vw,28px)}
+  .num{flex:0 0 auto;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--num-bg);color:var(--num-ink);font-size:15px;font-weight:800;border:1px solid var(--num-line)}
+  .lead{margin:0 0 20px;color:var(--muted);font-size:15px}
+  .oneliner{margin:20px 0 0;padding:14px 18px;border-radius:16px;background:#fff8e8;border:1px dashed #f0cf8a;font-size:clamp(15px,2vw,17px);font-weight:700}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .step{flex:1 1 130px;min-width:130px;background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:14px;text-align:center}
+  .step .ico{font-size:30px;line-height:1.2;display:block;margin-bottom:6px}
+  .step b{font-size:14px}
+  .step span{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .arrow{display:flex;align-items:center;justify-content:center;color:#b9ad99;font-weight:900;font-size:20px;flex:0 0 auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:16px}
+  .card .ico{font-size:28px;display:block;margin-bottom:6px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0;font-size:13px;color:var(--muted)}
+  .callout{margin-top:14px;padding:14px 16px;border-radius:14px;background:#eef7ff;border:1px solid #cfe6ff;font-size:14px}
+  .callout b{color:#1d4ed8}
+  .badge{display:inline-block;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;margin:2px 6px 2px 0}
+  .badge.good{background:#ecfdf5;color:#047857;border:1px solid #bbf7d0}
+  .badge.bad{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .links a{display:block;text-decoration:none;background:#fbf8f2;border:1px solid #eee6d9;border-radius:12px;padding:11px 13px;font-size:13px}
+  .links a:hover{border-color:#d6cbb8;transform:translateY(-1px)}
+  .links b{display:block;font-size:14px;margin-bottom:2px}
+  footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.arrow{display:none}.step{flex:1 1 100%}}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">ELI5 · 看图就懂</p>
+    <h1>打包与代码裁剪，到底在管什么？</h1>
+    <p class="sub">三份编译产物、裁剪池、link.xml 和 APK 三层地基，用 5 张图串起来。</p>
+    <nav class="nav">
+      <a href="#s1">01 三份产物</a>
+      <a href="#s2">02 裁剪池</a>
+      <a href="#s3">03 两个开关</a>
+      <a href="#s4">04 两份名单</a>
+      <a href="#s5">05 APK 地基</a>
+      <a href="#more">篇目</a>
+    </nav>
+    <p class="hint">本页负责建立直觉；严谨论证、源码行号、自测题见 <a href="README.md">Markdown 学习笔记</a>。</p>
+  </header>
+
+  <section class="panel" id="s1">
+    <h2><span class="num">01</span> 三份编译产物 = 三个抽屉</h2>
+    <p class="lead">同一份代码，三套编译目标各留一份；它们互相不替代。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">🖥️</span><b>ScriptAssemblies</b><span>编辑器 Mono/JIT，含 Editor 程序集</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🎮</span><b>HotUpdateDlls</b><span>Player 规则，全部非 Editor 程序集</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🧺</span><b>裁剪池</b><span>打包裁剪后的 AOT 程序集池</span></div>
+    </div>
+    <div class="callout">编辑器留一份自己跑，HybridCLR 留一份算泛型，Unity 打包留一份补元数据。</div>
+    <p class="oneliner">一个代码库，三个抽屉；别把“编辑器能跑”当成“包里能跑”。</p>
+  </section>
+
+  <section class="panel" id="s2">
+    <h2><span class="num">02</span> 裁剪池 vs 生产单 = 仓库 vs 补货清单</h2>
+    <p class="lead">池子很大，清单很短；运行时只按清单补货。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🧺</span><h3>裁剪池</h3><p>构建中存在且裁剪幸存的 AOT dll（Android 56 个），是单次构建的快照。</p></div>
+      <div class="card"><span class="ico">📝</span><h3>生产单</h3><p><code>PatchedAOTAssemblyList</code>：Hotfix 实际用到的 AOT 泛型所在程序集（当前 11 个）。</p></div>
+    </div>
+    <div class="callout"><b>列表 ⊆ 池</b>：清单里的 dll 必然在池里；池里多出来的运行时不会加载，只占包体。</div>
+    <p class="oneliner">仓库很大，补货清单很短；只补清单上的，仓库其余的不进包。</p>
+  </section>
+
+  <section class="panel" id="s3">
+    <h2><span class="num">03</span> 两个开关 = 剪刀 + 打磨</h2>
+    <p class="lead">一个决定删多少代码，一个决定原生码怎么优化。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">✂️</span><h3>Managed Stripping Level</h3><p>剪刀：五档，决定删多少托管代码；调太狠可能把反射要用的代码删掉。</p></div>
+      <div class="card"><span class="ico">🪄</span><h3>IL2CPP Compiler Configuration</h3><p>打磨：Debug / Release / Master，决定优化程度、调试信息与包体大小。</p></div>
+    </div>
+    <p class="oneliner">剪刀决定留多少，打磨决定跑多快、包多大。</p>
+  </section>
+
+  <section class="panel" id="s4">
+    <h2><span class="num">04</span> 两份名单 = 保命名单 + 补货清单</h2>
+    <p class="lead">一个说“别删”，一个说“补哪些”。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🛡️</span><h3>link.xml（保留单）</h3><p>告诉裁剪器：这些类型/方法别删。防反射、序列化、第三方库被误裁。</p></div>
+      <div class="card"><span class="ico">📦</span><h3>AOTGenericReferences（生产单）</h3><p>告诉运行时：这些 AOT 元数据要补。不补会抛 <code>ExecutionEngineException: no ahead of time (AOT) code</code>。</p></div>
+    </div>
+    <p class="oneliner">link.xml 管“别删”，生产单管“补哪些”；两份名单各防一种崩溃。</p>
+  </section>
+
+  <section class="panel" id="s5">
+    <h2><span class="num">05</span> APK 三层地基 = 引擎 + 运行时 + 元数据</h2>
+    <p class="lead">安装包里最大的几个文件，对应三层地基。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">🧱</span><b>libunity.so</b><span>Unity 引擎本体：场景/渲染/输入</span></div>
+      <div class="arrow">+</div>
+      <div class="step"><span class="ico">⚙️</span><b>libil2cpp.so</b><span>IL2CPP 运行时 + AOT 代码 + 热更解释器</span></div>
+      <div class="arrow">+</div>
+      <div class="step"><span class="ico">🗂️</span><b>global-metadata.dat</b><span>类型/方法/字段/字符串元数据</span></div>
+    </div>
+    <div class="callout">IL2CPP 不是虚拟机；只有热更 DLL 由 HybridCLR 解释器执行。</div>
+    <p class="oneliner">引擎、运行时与你的原生码、类型信息——三层地基一起解释“包为什么大”。</p>
+  </section>
+
+  <section class="panel" id="more">
+    <h2><span class="num">📚</span> 想深入？</h2>
+    <p class="lead">本页只负责建立直觉；严谨论证、源码行号、自测题都在 Markdown 系列。</p>
+    <div class="links">
+      <a href="README.md"><b>系列 README</b>篇目导航、术语、操作入口</a>
+      <a href="01-三份编译产物目录.md"><b>01 · 三份编译产物目录</b>谁生成、谁清理、谁消费</a>
+      <a href="02-PlayerSettings裁剪与编译配置.md"><b>02 · 裁剪与编译配置</b>剥离五档、IL2CPP 三档</a>
+      <a href="03-link.xml与AOT泛型.md"><b>03 · link.xml 与 AOT 泛型</b>保留单 vs 生产单</a>
+      <a href="04-打包配置与排障.md"><b>04 · 打包配置与排障</b>配置项、实验、排障表</a>
+      <a href="05-IL2CPP产物与执行模型.md"><b>05 · APK 里的原生世界</b>三层地基与包体积</a>
+    </div>
+  </section>
+
+  <footer>ELI5 图解版 · 详细内容见同目录 Markdown 系列</footer>
+</div>
+</body>
+</html>
