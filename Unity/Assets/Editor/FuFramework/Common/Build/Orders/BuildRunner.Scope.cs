@@ -112,6 +112,11 @@ namespace FuFramework.Core.Editor
 			else
 			{
 				state.Artifacts["resourcePath"] = outputDirectory;
+				// ResOnly 缺省不更新本地首包（StreamingAssets 保持上一版），明确提示避免误以为已刷新。
+				if (isResOnly)
+				{
+					FuLogger.LogInfo($"ResOnly：本次只产出 CDN 资源目录 {outputDirectory}，未更新本地首包 StreamingAssets；下次出安装包时会自动刷新。");
+				}
 			}
 
 			return null;
