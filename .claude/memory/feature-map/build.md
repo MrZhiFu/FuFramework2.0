@@ -16,7 +16,7 @@
 | 小游戏骨架（依赖检查 + 转换待接入，暂无窗口入口） | `Build/ProductHelper/BuildProductHelper.MiniGame.cs` |
 | 一键热更产物（编译热更DLL→复制 Hotfix/AOT，不出包） | `BuildProductHelper.CompileAndCopyHotfix`（构建窗口最底部「热更工具（排障）」） |
 | 窗口/请求完整构建（AOT 检查→热更→资源包→Player→可选上传/发布） | `Build/Orders/BuildRunner.cs`（步骤 `prepare → channelSdk → aot → hotfix → resource → player → manifest → upload → publish`，upload/publish 按请求开关） |
-| 资源包上传 / 发布 / 回滚 | `Build/Upload/BuildUploader.cs`（本地目录 / 外部命令上传、发布线上版本号、按本地历史版本回滚、写 `versions.json`；发布时按环境配置生成并上传 `RemoteUpdateConfig.json`）；请求字段 `upload` / `publish`；窗口「上传与发布」区与回滚面板；CLI `BuildEntry.PublishFromCommandLine`（`-publishVersion` / `-platform` / `-environment`） |
+| 资源包上传 / 发布 / 回滚 | `Build/Upload/BuildUploader.cs`（本地目录 / 外部命令上传、发布线上版本号、按本地历史版本回滚、写 `versions.json`；发布时按环境配置生成并上传 `RemoteUpdateConfig.json`；回滚面板只列「已上传」版本——`ListUploadedVersions` 读 `Unity/Logs/*/state.json` 的 `upload` 步骤 = done，`BuildStateStore.LoadAll` 枚举状态）；请求字段 `upload` / `publish`；窗口「上传与发布」区与回滚面板；CLI `BuildEntry.PublishFromCommandLine`（`-publishVersion` / `-platform` / `-environment`） |
 | AOT 补充元数据自动检查/生成 | `Build/Aot/BuildAotChecker.cs`（池缺失或比 `link.xml` / `Scripts/AOT` 源码 / HybridCLRSettings 旧时执行 `HybridCLR/Generate/All`）；BuildRunner 的 `aot` 步骤 |
 | 资源包命名（内容寻址） | `BuildProductHelper.Resource.cs`：`FileNameStyle` 显式 `BundleName_HashName`（不读本机 EditorPrefs，保证多机/CI 一致） |
 | 资源包重建（YooAsset ScriptableBuildPipeline） | `BuildProductHelper.BuildResourceBundle`（窗口选择 ResOnly 或代码调用；沿用窗口持久化设置）；Runner 路径显式传 `EBundledCopyOption`（PkgOnly/PkgAndRes=ClearAndCopyAll、ResOnly=None），并同时显式 `ClearBuildCacheFiles=false`（保留历史版本目录与 `OutputCache`），PkgOnly 构建后删除 CDN 版本目录（保留 OutputCache）；EmptyPkg=ClearAndCopyByTags + BundledCopyParams="__EMPTY_PKG__"（哨兵 tag，任何收集组不得使用），保留 CDN 目录并写 resourcePath |

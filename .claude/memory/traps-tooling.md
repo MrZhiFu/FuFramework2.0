@@ -59,6 +59,7 @@
 | ResOnly 构建后 `StreamingAssets/yoo` 无改动、`channelSdk`/`player` 步骤显示 `skipped` | 预期行为：ResOnly 用 `EBundledCopyOption.None` 不写内置资源，两步标 skipped；manifest 写在 `Bundles/{平台}/DefaultPackage/{版本}` 内，`artifactPath` 指向该目录；manifest 的 `appVersion/buildNumber` 为空属预期（无 player） |
 | PkgOnly 构建后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失 | 预期：PkgOnly 出包后删除 CDN 版本目录、保留 `OutputCache`；要保留资源目录请用 PkgAndRes |
 | PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | 请求路径应显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）；YooAsset `TaskPrepare` 默认会删除整个 package 根目录。若仍消失，查 `BuildProductHelper.Resource.cs` 的条件与 `Bundles/.../OutputCache/buildInfo.log` 的 `Delete package root directory` |
+| 回滚面板「资源版本」下拉看不到某个本地版本 | 预期：只列构建状态里 `upload` 步骤 = done 的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json`）。未勾上传、`Logs` 被删或更早期无 upload 步骤记录的版本会被隐藏；确认当年构建勾了上传，或点「刷新本地版本列表」重扫（平台切换也会重扫） |
 | 请求 `buildNumber>0` 但构建在 player 前失败后，工程 versionCode 变成请求值 | 已修复：预写入时打 `buildNumberApplied` 标记；失败路径在 finally 还原原值。若复现，检查该分支 |
 | `eval_csharp` 里给 `EditorApplication.update` 挂回调报 CS0029 | 委托类型必须写 `UnityEditor.EditorApplication.CallbackFunction`，不能写 `System.Action` |
 | 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |

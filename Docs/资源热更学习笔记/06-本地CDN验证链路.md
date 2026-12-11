@@ -104,6 +104,24 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 
 它的价值是把"设备怎么知道 PC 的 127.0.0.1 就是服务器"这类手工环节固定下来，任何人都能一条命令复跑。
 
+### 2.5 回滚面板：本地版本列表从哪来
+
+构建窗口的「发布指定版本（回滚）」下拉里列的不是 CDN 上的版本，也不是 `versions.json` 里的发布记录，而是**本地构建目录 `Unity/Bundles/{平台}/DefaultPackage/` 下含 `DefaultPackage.version` 指针文件、且上传成功过的子目录**（`BuildUploader.ListLocalVersions` 取目录，`ListUploadedVersions` 再按上传状态过滤）：
+
+- 显示的版本号 = 指针文件内容（为空时回退目录名，所以可能出现「目录名 ≠ 下拉显示值」）；
+- 时间 = 目录最后写入时间；
+- 按时间倒序排列；
+- **只列上传成功过的版本**：扫描 `Unity/Logs/*/state.json`，要求 platform 匹配、`upload` 步骤 = `done`、`artifacts.resourceVersion` 命中（`BuildStateStore.LoadAll` + `BuildUploader.ListUploadedVersions`）。本地构建了但没勾上传的版本不会出现，避免把 CDN 上不存在的版本切为线上。
+
+两个时机细节：
+
+- 列表是**缓存的**（`EnsureVersionOptions`，`BuildWindow.Settings.cs:634-642`）：只在平台切换或手动点「刷新本地版本列表」时重扫；刚构建完的新版本，平台没变时要手动刷新才出现。
+- 选中发布走 `PublishVersionById`（`BuildUploader.cs:258`）：先按目录名匹配，匹配不到再按指针内容兜底，最终只把该目录的 `DefaultPackage.version` 切到 CDN（本地目录模式还会补一条 `versions.json` 记录）。
+
+与 `versions.json` 的区别：下拉列的是**本地构建过且至少上传成功过**的版本（没发布过也能选），`versions.json` 记的是**发布过**的版本。
+
+具体案例：当前 `Unity/Bundles/Android/DefaultPackage/` 下有 `2026-12-11-015329263/`、`2026-12-12-001759297/`、`OutputCache/`；前两个有指针文件，会出现在下拉里；`OutputCache` 没有指针文件，被排除。
+
 ---
 
 ## 三、失败排查
@@ -131,6 +149,7 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 4. 为什么本地上传不删除旧 bundle 文件？
 5. 设备上资源没更新，除了 CDN 没发布，还有哪些可能？
 6. `versions.json` 是什么？什么时候生成、谁读它？
+7. 回滚面板的「本地版本列表」扫的是哪个目录？为什么刚构建完的版本可能不在列表里？
 
 ### 答案
 
@@ -140,3 +159,4 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 4. 新版本 bundle 是内容寻址命名（文件名带内容哈希），旧文件保留是回滚的前提；删除旧文件后，回滚切换指针会因引用的旧 bundle 缺失而校验失败。
 5. ①设备上有同版本缓存（`pm clear` 后重试）；②`DefaultPackage.version` 指针没改；③下载的语言 tag 与当前语种不匹配；④本地/远端清单不一致（清缓存后重下）。
 6. 发布台账：记录切指针的资源版本、发布时间、App 版本。**仅「发布」且仅本地目录模式**由 `WriteVersionHistory` 写入（`BuildUploader.cs:687-716`），同版本覆盖、新版本追加；客户端与回滚逻辑都不读它，是给人看的发布记录。外部命令模式不会生成。
+7. 扫本地构建目录 `Unity/Bundles/{平台}/DefaultPackage/` 下含 `DefaultPackage.version` 的子目录（`BuildUploader.ListLocalVersions`），再按构建状态过滤：只有 `upload` 步骤 = `done` 的版本才会列出（`ListUploadedVersions`，读 `Unity/Logs/*/state.json`）。列表按平台缓存，只有切换平台或手动点「刷新本地版本列表」才重扫，所以刚构建完的版本需要手动刷新才出现。
