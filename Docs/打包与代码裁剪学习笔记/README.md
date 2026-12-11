@@ -18,6 +18,11 @@
 | [04 · 打包配置与排障](04-打包配置与排障.md) | 定案与速查 | HybridCLRSettings 配置项、14 包对照实验、排障表、遗留核查项 |
 | [05 · APK 里的原生世界](05-IL2CPP产物与执行模型.md) | IL2CPP 产物与执行模型 | libil2cpp.so / libunity.so / global-metadata、是否虚拟机、热更解释执行、Development 包体积实测 |
 
+> **延伸阅读**：05 篇的深入版已独立成系列——
+> [IL2CPP 与 HybridCLR 学习笔记](../IL2CPP与HybridCLR学习笔记/README.md)
+> （含 [ELI5 大图版](../IL2CPP与HybridCLR学习笔记/README-eli5.html)），
+> 覆盖 93.6MB 包体解剖、构建流水线、解释器五件套、AOT/热更边界与 DHE。
+
 ## 使用建议
 
 - **学习路线**：01（先建立"哪些目录装了什么、谁消费谁"的地图）→ 02（两个 Player Settings 开关各管什么）→ 03（两种名单各防哪种崩溃）→ 04（项目定案与排障表）→ 05（APK 里各文件是什么、包为什么大）。
