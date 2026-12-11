@@ -13,7 +13,7 @@
 - **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
 - **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player；AOT 补充元数据缺失或比当前代码旧时，构建前自动执行 `HybridCLR/Generate/All` 重新生成。
-- **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`），同时按环境配置生成并上传 `RemoteUpdateConfig.json`（强制更新 / 显示更新提示 / 公告 / App 下载地址）；可按本地历史资源版本回滚。
+- **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`），同时按环境配置生成并上传 `RemoteUpdateConfig.json`（强制更新 / 显示更新提示 / 公告 / App 下载地址）；可按本地历史资源版本回滚。回滚面板只列**上传成功过**的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json` 中 `upload` 步骤 = done），未勾上传的本地构建不会出现。
 - **内容寻址命名**：bundle 文件名带内容哈希（`BundleName_HashName`），新版本不覆盖旧文件，回滚才能成立。
 - **环境与选服（B1）**：构建期烘焙 CDN / 当前分类 / 选服策略；服务器列表由 Luban 表维护。
 
@@ -90,7 +90,7 @@ BuildRunner 管线
 3. 窗口把选择拼成 `BuildRequest` 交给 `BuildRunner`，产物、`state.json`、`manifest.json` 与请求文件一致；
 4. 窗口内的「打开构建基础配置（BuildBaseConfig.asset）」「打开构建模式配置（BuildModeConfig.asset）」维护 `BuildBaseConfig` / `BuildModeConfig`；
 5. 平台不匹配时，底部提示可直接「切换到目标平台」；
-6. 回滚：窗口底部「发布指定版本（回滚）」选本地历史资源版本并发布；
+6. 回滚：窗口底部「发布指定版本（回滚）」选本地历史资源版本并发布（只列上传成功过的版本；平台切换或点「刷新本地版本列表」时重扫）；
 7. 只更新热更产物或单独复制 DLL/AOT，用窗口最底部的「热更工具（排障）」。
 
 > 点击后“秒返回”是正常的：先改宏触发域重载，构建在重载后自动续跑。

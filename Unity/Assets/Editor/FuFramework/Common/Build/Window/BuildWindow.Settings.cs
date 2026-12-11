@@ -588,7 +588,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 绘制回滚面板：罗列本地历史资源版本，可发布所选版本更新线上版本号。
+		/// 绘制回滚面板：罗列本地已上传的历史资源版本，可发布所选版本更新线上版本号（未上传的版本不列出）。
 		/// </summary>
 		private void DrawRollbackPanel()
 		{
@@ -609,7 +609,7 @@ namespace FuFramework.Core.Editor
 
 			if (m_versionOptions.Count == 0)
 			{
-				EditorGUILayout.LabelField("本地没有可发布的资源版本目录。");
+				EditorGUILayout.LabelField("本地没有已上传、可发布的资源版本目录。");
 				return;
 			}
 
@@ -641,13 +641,13 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 重新扫描当前平台的本地资源版本目录。
+		/// 重新扫描当前平台的本地资源版本目录，只保留已上传（upload 步骤 = done）的版本。
 		/// </summary>
 		/// <param name="platformId">平台编号。</param>
 		private void RefreshVersionOptions(string platformId)
 		{
 			m_versionOptions.Clear();
-			var versions = BuildUploader.ListLocalVersions(platformId);
+			var versions = BuildUploader.ListUploadedVersions(platformId);
 			for (var i = 0; i < versions.Count; i++) m_versionOptions.Add(versions[i]);
 			m_versionListPlatform = platformId;
 			if (m_selectedVersionIndex >= m_versionOptions.Count) m_selectedVersionIndex = 0;

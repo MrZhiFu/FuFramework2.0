@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AOT.Framework.Core.Log;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -16,6 +17,11 @@ namespace FuFramework.Core.Editor
 		/// 状态文件名。
 		/// </summary>
 		private const string STATE_FILE_NAME = "state.json";
+
+		/// <summary>
+		/// 构建日志根目录名（工程根下的 Logs）。
+		/// </summary>
+		private const string LOGS_DIRECTORY_NAME = "Logs";
 
 		/// <summary>
 		/// Unity 工程根目录。
@@ -71,6 +77,36 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 枚举全部构建状态；单个状态文件缺失、读取或解析失败时跳过该条。
+		/// </summary>
+		/// <returns>构建状态列表；Logs 目录不存在时返回空列表。</returns>
+		public static List<BuildState> LoadAll()
+		{
+			var result   = new List<BuildState>();
+			var logsRoot = Path.Combine(ProjectRoot, LOGS_DIRECTORY_NAME);
+			if (!Directory.Exists(logsRoot)) return result;
+
+			var directories = Directory.GetDirectories(logsRoot);
+			for (var i = 0; i < directories.Length; i++)
+			{
+				var path = Path.Combine(directories[i], STATE_FILE_NAME);
+				if (!File.Exists(path)) continue;
+
+				try
+				{
+					var state = JsonConvert.DeserializeObject<BuildState>(File.ReadAllText(path));
+					if (state != null) result.Add(state);
+				}
+				catch (Exception e)
+				{
+					FuLogger.LogWarning($"读取构建状态失败，已跳过：{path}（{e.Message}）");
+				}
+			}
+
+			return result;
+		}
+
+		/// <summary>
 		/// 原子写入构建状态。
 		/// </summary>
 		/// <param name="state">构建状态。</param>
@@ -94,7 +130,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		/// <param name="buildId">构建编号。</param>
 		/// <returns>目录路径。</returns>
-		public static string BuildDirectory(string buildId) => Path.Combine(ProjectRoot, "Logs", buildId);
+		public static string BuildDirectory(string buildId) => Path.Combine(ProjectRoot, LOGS_DIRECTORY_NAME, buildId);
 
 		/// <summary>
 		/// state.json 路径。

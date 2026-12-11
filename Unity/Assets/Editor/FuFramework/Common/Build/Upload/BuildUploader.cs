@@ -327,6 +327,42 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 罗列本地已上传的资源版本：只保留存在「upload 步骤 = done」构建状态的版本，供回滚面板安全发布。
+		/// </summary>
+		/// <param name="platform">平台编号。</param>
+		/// <returns>已上传的版本条目列表，按目录最后写入时间倒序；没有匹配项时返回空列表。</returns>
+		public static List<BuildVersionEntry> ListUploadedVersions(string platform)
+		{
+			var versions = ListLocalVersions(platform);
+			if (versions.Count == 0) return versions;
+
+			// 先在构建状态里收集该平台上「上传成功过」的资源版本号，再过滤本地版本目录。
+			var uploaded = new HashSet<string>(StringComparer.Ordinal);
+			var states   = BuildStateStore.LoadAll();
+			for (var i = 0; i < states.Count; i++)
+			{
+				var state = states[i];
+				if (state.Request == null) continue;
+				if (!string.Equals(state.Request.Platform, platform, StringComparison.OrdinalIgnoreCase)) continue;
+
+				var uploadStep = state.FindStep(BuildStepNames.Upload);
+				if (uploadStep == null || uploadStep.Status != BuildStepStatus.Done) continue;
+
+				if (state.Artifacts == null) continue;
+				if (!state.Artifacts.TryGetValue("resourceVersion", out var version)) continue;
+				if (!string.IsNullOrEmpty(version)) uploaded.Add(version);
+			}
+
+			var result = new List<BuildVersionEntry>();
+			for (var i = 0; i < versions.Count; i++)
+			{
+				if (uploaded.Contains(versions[i].Version)) result.Add(versions[i]);
+			}
+
+			return result;
+		}
+
+		/// <summary>
 		/// 本地目录模式上传：创建目标目录后逐文件覆盖复制，不删除旧文件。
 		/// </summary>
 		/// <param name="env">构建环境定义。</param>
