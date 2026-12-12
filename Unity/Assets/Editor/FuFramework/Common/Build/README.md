@@ -62,6 +62,8 @@ BuildRunner 管线
 
 > **平台资源调参**：构建基础配置的每个平台带「下载并发 / 失败重试 / 异步系统时间切片」三项；构建时按**所选平台**烘焙进 `Resources/EnvironmentConfig`（随包），运行时 `GameSetting` 读取后交给 YooAsset。编辑器 Play 没有烘焙配置，回退默认 10/3/30。**改完必须重新出包才生效**；YooAsset 最小时间切片为 10ms。
 
+> **平台编号**：`PlatformId` 由 `BuildTarget` 自动派生（窗口只读），必须与运行时 `UtilityAOT.Application.PlatformName` 一致（Android/iOS/Windows/WebGL/MacOs）；产物目录 `Builds/{PlatformId}/...`、上传目录与 `RemoteUpdateConfig` 地址都按它拼。`Adapter` 仅 WebGL 目标在窗口显示，当前构建流程尚未读取。
+
 示例：
 
 ```json

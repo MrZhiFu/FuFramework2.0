@@ -388,9 +388,9 @@ namespace FuFramework.Core.Editor
 	public sealed class BuildPlatformDefinition
 	{
 		/// <summary>
-		/// 平台编号（Android / iOS / WebGL 等）。
+		/// 平台编号（由 Build Target 自动生成，与运行时 PlatformName 一致；窗口内只读）。
 		/// </summary>
-		[Tooltip("平台编号，填英文标识（如 Android / iOS / Windows）；构建时按它选平台")]
+		[Tooltip("平台编号由 Build Target 自动生成，必须与运行时 PlatformName 一致（Android/iOS/Windows/WebGL/MacOs），不可手改")]
 		[SerializeField] private string m_platformId = string.Empty;
 
 		/// <summary>

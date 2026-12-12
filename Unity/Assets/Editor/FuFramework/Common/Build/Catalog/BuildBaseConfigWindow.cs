@@ -348,7 +348,26 @@ namespace FuFramework.Core.Editor
 				if (GUILayout.Button("删除", GUILayout.Width(60f))) m_deletePlatformIndex = i;
 				EditorGUILayout.EndHorizontal();
 
-				EditorGUILayout.PropertyField(element, GUIContent.none, true);
+				var platformIdProperty = element.FindPropertyRelative("m_platformId");
+				EditorGUILayout.LabelField(new GUIContent("Platform Id", "平台编号由 Build Target 自动生成，必须与运行时 PlatformName 一致（Android/iOS/Windows/WebGL/MacOs），不可手改"), new GUIContent(platformIdProperty.stringValue));
+				if (!IsRuntimePlatformId(platformIdProperty.stringValue))
+					EditorGUILayout.HelpBox($"平台编号 {platformIdProperty.stringValue} 与运行时平台名不一致，构建出的包可能找不到 CDN 资源；重新切换 Build Target 可自动修正。", MessageType.Warning);
+
+				var buildTargetProperty = element.FindPropertyRelative("m_buildTarget");
+				EditorGUI.BeginChangeCheck();
+				EditorGUILayout.PropertyField(buildTargetProperty);
+				if (EditorGUI.EndChangeCheck())
+					platformIdProperty.stringValue = MakeUniquePlatformId(platforms, i, PlatformIdForTarget((BuildTarget)buildTargetProperty.intValue));
+
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_outputKind"));
+
+				// Adapter 用于区分同一 BuildTarget 下的不同打包方式（当前只有 WebGL 系：WebGL / 微信 / 抖音），仅 WebGL 目标显示。
+				if (element.FindPropertyRelative("m_buildTarget").intValue == (int)BuildTarget.WebGL)
+					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_adapter"));
+
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_downloadingMaxNum"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_failedTryAgainNum"));
+				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_asyncSystemMaxSlicePerFrame"));
 				EditorGUILayout.EndVertical();
 			}
 
@@ -459,8 +478,8 @@ namespace FuFramework.Core.Editor
 			platforms.InsertArrayElementAtIndex(platforms.arraySize);
 			var element = platforms.GetArrayElementAtIndex(platforms.arraySize - 1);
 			element.isExpanded = true;
-			element.FindPropertyRelative("m_platformId").stringValue = NextPlatformId(platforms);
 			element.FindPropertyRelative("m_buildTarget").intValue  = (int)BuildTarget.Android;
+			element.FindPropertyRelative("m_platformId").stringValue = MakeUniquePlatformId(platforms, platforms.arraySize - 1, PlatformIdForTarget(BuildTarget.Android));
 			element.FindPropertyRelative("m_outputKind").intValue   = (int)EBuildOutputKind.Apk;
 			element.FindPropertyRelative("m_adapter").stringValue   = string.Empty;
 		}
@@ -510,25 +529,61 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 生成不重复的平台编号。
+		/// 按 BuildTarget 生成与运行时 PlatformName 一致的平台编号（未知目标回退枚举名）。
+		/// </summary>
+		/// <param name="target">Unity 构建目标。</param>
+		/// <returns>平台编号。</returns>
+		private static string PlatformIdForTarget(BuildTarget target)
+		{
+			switch (target)
+			{
+				case BuildTarget.Android:            return "Android";
+				case BuildTarget.iOS:                return "iOS";
+				case BuildTarget.StandaloneWindows64: return "Windows";
+				case BuildTarget.StandaloneOSX:      return "MacOs";
+				case BuildTarget.WebGL:              return "WebGL";
+				default:                             return target.ToString();
+			}
+		}
+
+		/// <summary>
+		/// 判断平台编号是否与运行时 PlatformName 之一一致。
+		/// </summary>
+		/// <param name="platformId">平台编号。</param>
+		/// <returns>是否一致。</returns>
+		private static bool IsRuntimePlatformId(string platformId)
+		{
+			return string.Equals(platformId, "Android", StringComparison.Ordinal)
+			       || string.Equals(platformId, "iOS", StringComparison.Ordinal)
+			       || string.Equals(platformId, "Windows", StringComparison.Ordinal)
+			       || string.Equals(platformId, "WebGL", StringComparison.Ordinal)
+			       || string.Equals(platformId, "MacOs", StringComparison.Ordinal);
+		}
+
+		/// <summary>
+		/// 保证平台编号在同一列表内唯一；重名时追加数字后缀。
 		/// </summary>
 		/// <param name="platforms">平台数组属性。</param>
-		/// <returns>平台编号。</returns>
-		private static string NextPlatformId(SerializedProperty platforms)
+		/// <param name="selfIndex">当前平台元素下标（跳过自身）。</param>
+		/// <param name="baseId">基础编号。</param>
+		/// <returns>唯一的平台编号。</returns>
+		private static string MakeUniquePlatformId(SerializedProperty platforms, int selfIndex, string baseId)
 		{
-			var suffix = platforms.arraySize;
+			var candidate = baseId;
+			var suffix    = 2;
 			while (true)
 			{
-				var candidate = $"platform{suffix}";
-				var exists    = false;
+				var exists = false;
 				for (var i = 0; i < platforms.arraySize; i++)
 				{
+					if (i == selfIndex) continue;
 					if (platforms.GetArrayElementAtIndex(i).FindPropertyRelative("m_platformId").stringValue != candidate) continue;
 					exists = true;
 					break;
 				}
 
 				if (!exists) return candidate;
+				candidate = baseId + suffix;
 				suffix++;
 			}
 		}
