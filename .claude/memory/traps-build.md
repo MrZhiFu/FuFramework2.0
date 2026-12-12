@@ -40,6 +40,7 @@
 | PkgOnly 出包后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失，或 PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | PkgOnly 删 CDN 版本目录、保留 `OutputCache` 属预期（要留目录用 PkgAndRes）；请求路径需显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）——YooAsset `TaskPrepare` 默认删整个 package 根目录；仍消失时查 `BuildProductHelper.Resource.cs` 的条件与 `OutputCache/buildInfo.log` 的 `Delete package root directory` |
 | 回滚面板「资源版本」下拉看不到某个本地版本 | 预期：只列构建状态里 `upload` 步骤 = done 的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json`）。未勾上传、`Logs` 被删或更早期无 upload 步骤记录的版本会被隐藏；确认当年构建勾了上传，或点「刷新本地版本列表」重扫（平台切换也会重扫） |
 | 改了构建基础配置里的下载并发/重试/时间切片，编辑器里行为没变 | 预期：这三项按**平台**在出包时烘焙进 `EnvironmentConfig`，编辑器 Play（无烘焙配置）用默认 10/3/30。验证真机需重新出包；改完窗口记得保存 BuildBaseConfig |
+| 手改平台编号 / 新增同 BuildTarget 平台（微信/抖音）后 CDN 资源 404 | `PlatformId` 由 `BuildTarget` 自动派生且窗口只读，必须等于运行时 `UtilityAOT.Application.PlatformName`（Android/iOS/Windows/WebGL/MacOs）；产物目录、上传目录、`RemoteUpdateConfig` 地址都按它拼。做多小游戏平台前必须先扩展运行时 PlatformName，再改「BuildTarget + Adapter」派生规则 |
 | PkgAndRes 选了「部分首包」后，首包 bundle 数不是预期的子集（0 个或多出很多） | 首包标签必须与 YooAsset **收集组 AssetTags** 完全一致（区分大小写，分号分隔）；`ClearAndCopyByTags` 是 bundle 级命中，未打 tag 的 bundle 不会拷。先在 Bundle Collector 给目标组打 tag（如 `core`），再在窗口/请求填同一串；选了「部分」但标签为空会在窗口校验与资源步骤双重报错 |
 | 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |
 | 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |
