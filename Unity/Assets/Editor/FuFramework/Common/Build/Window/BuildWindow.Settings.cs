@@ -36,6 +36,15 @@ namespace FuFramework.Core.Editor
 		};
 
 		/// <summary>
+		/// 首包内容下拉的标签（PkgAndRes 专用）：全量 / 按标签部分。
+		/// </summary>
+		private static readonly string[] sr_firstPackageLabels =
+		{
+			"全量（全部资源进首包）",
+			"部分（按标签，其余走 CDN 热更）",
+		};
+
+		/// <summary>
 		/// Android 产物形态下拉的内部值。
 		/// </summary>
 		private static readonly string[] sr_androidOutputValues =
@@ -265,6 +274,31 @@ namespace FuFramework.Core.Editor
 
 			var newIndex = EditorGUILayout.Popup("构建范围", index, sr_scopeLabels);
 			m_request.Scope = sr_scopeValues[newIndex];
+
+			// 首包内容：只有 PkgAndRes（HostPlay）支持「按标签只内置部分资源」，其余走 CDN 热更。
+			if (string.Equals(m_request.Scope, BuildRequest.SCOPE_PKG_AND_RES, StringComparison.OrdinalIgnoreCase))
+			{
+				var partialIndex = m_request.FirstPackagePartial ? 1 : 0;
+				partialIndex = EditorGUILayout.Popup("首包内容", partialIndex, sr_firstPackageLabels);
+				m_request.FirstPackagePartial = partialIndex == 1;
+
+				if (m_request.FirstPackagePartial)
+				{
+					m_request.FirstPackageTags = EditorGUILayout.TextField(
+						new GUIContent("首包标签", "分号分隔的 YooAsset 收集组 tag（如 core）；未内置的资源运行时从 CDN 热更。选了「部分」必须至少填一个标签。"),
+						m_request.FirstPackageTags ?? string.Empty);
+				}
+				else
+				{
+					m_request.FirstPackageTags = string.Empty;
+				}
+			}
+			else
+			{
+				// 切到其他范围时清空，避免残留值触发校验失败。
+				m_request.FirstPackagePartial = false;
+				m_request.FirstPackageTags    = string.Empty;
+			}
 		}
 
 		/// <summary>

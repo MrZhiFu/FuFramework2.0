@@ -26,6 +26,26 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 规范化首包标签串：逗号/中文逗号统一为分号，去掉空白项；没有有效标签时返回 null。
+		/// </summary>
+		/// <param name="value">原始标签串。</param>
+		/// <returns>分号分隔的标签串；空输入或无有效项时返回 null。</returns>
+		private static string NormalizeTags(string value)
+		{
+			if (string.IsNullOrEmpty(value)) return null;
+
+			var parts = value.Replace('，', ';').Replace(',', ';').Split(';');
+			var tags  = new List<string>();
+			for (var i = 0; i < parts.Length; i++)
+			{
+				var tag = parts[i].Trim();
+				if (tag.Length > 0) tags.Add(tag);
+			}
+
+			return tags.Count == 0 ? null : string.Join(";", tags);
+		}
+
+		/// <summary>
 		/// 把步骤标记为不适用（本次构建范围不产出该步骤）；已完成的步骤不改写。
 		/// </summary>
 		/// <param name="state">构建状态。</param>
@@ -85,6 +105,17 @@ namespace FuFramework.Core.Editor
 		/// <returns>成功返回 null，失败返回错误信息。</returns>
 		private static string BuildResourceStep(BuildState state, bool isResOnly, bool isPkgOnly, bool isEmptyPkg)
 		{
+			// 部分首包：只有 PkgAndRes（内置部分资源 + HostPlay 热更）支持按标签裁剪首包。
+			var isPkgAndRes  = IsScope(state.Request?.Scope, BuildRequest.SCOPE_PKG_AND_RES);
+			var wantsPartial = isPkgAndRes && state.Request != null && state.Request.FirstPackagePartial;
+			if (!isPkgAndRes && state.Request != null &&
+			    (state.Request.FirstPackagePartial || !string.IsNullOrEmpty(state.Request.FirstPackageTags)))
+				return "首包内容只支持 PkgAndRes；其他范围缺的资源无法热更或首包为空，请改选 PkgAndRes。";
+
+			var firstPackageTags = wantsPartial ? NormalizeTags(state.Request.FirstPackageTags) : null;
+			if (wantsPartial && string.IsNullOrEmpty(firstPackageTags))
+				return "PkgAndRes 选择了「部分首包」，但首包标签为空；请填写收集组 tag（分号分隔，如 core）。";
+
 			// ClearAndCopyByTags 会清空首包目录、拷版本/清单/hash，只拷命中 tag 的 bundle。
 			// 哨兵 tag 无任何收集组使用，因此不会拷入 bundle，随后生成的 BuiltinCatalog.Entries 为空。
 			// 严禁把 __EMPTY_PKG__ 用作任何收集组的 tag，否则空包会重新带上资源。
@@ -92,11 +123,16 @@ namespace FuFramework.Core.Editor
 				? YooAsset.Editor.EBundledCopyOption.None
 				: isEmptyPkg
 					? YooAsset.Editor.EBundledCopyOption.ClearAndCopyByTags
-					: YooAsset.Editor.EBundledCopyOption.ClearAndCopyAll;
-			var copyParams = isEmptyPkg ? EMPTY_PKG_BUNDLE_TAG : null;
+					: string.IsNullOrEmpty(firstPackageTags)
+						? YooAsset.Editor.EBundledCopyOption.ClearAndCopyAll
+						: YooAsset.Editor.EBundledCopyOption.ClearAndCopyByTags;
+			var copyParams = isEmptyPkg ? EMPTY_PKG_BUNDLE_TAG : firstPackageTags;
 			var succeeded = BuildProductHelper.BuildResourceBundleWithVersion(out var version,
 				out var outputDirectory, copyOption, copyParams);
 			if (!succeeded) return "资源包构建失败";
+
+			if (!string.IsNullOrEmpty(firstPackageTags))
+				FuLogger.LogInfo($"PkgAndRes 部分首包：只内置标签 {firstPackageTags} 命中的 bundle，其余资源由 CDN 热更。");
 
 			state.Artifacts["resourceVersion"] = version;
 			if (isPkgOnly)

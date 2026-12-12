@@ -42,6 +42,20 @@ namespace FuFramework.Core.Editor
 		public string Scope { get; set; } = SCOPE_PKG_ONLY;
 
 		/// <summary>
+		/// 首包是否只内置部分资源：仅 PkgAndRes 生效。
+		/// false = 全量首包（默认）；true = 按 <see cref="FirstPackageTags"/> 只内置命中标签的 bundle，其余资源运行时从 CDN 热更。
+		/// </summary>
+		[JsonProperty("firstPackagePartial")]
+		public bool FirstPackagePartial { get; set; }
+
+		/// <summary>
+		/// 首包标签（分号分隔的 YooAsset 收集组 tag，如 core）：仅 PkgAndRes 且 <see cref="FirstPackagePartial"/> = true 时生效。
+		/// 部分首包必须至少填一个标签，否则构建失败。
+		/// </summary>
+		[JsonProperty("firstPackageTags")]
+		public string FirstPackageTags { get; set; } = string.Empty;
+
+		/// <summary>
 		/// 构建模式 ID（内置 dev / release；可在构建模式配置窗口添加自定义模式）。
 		/// </summary>
 		[JsonProperty("variant")]

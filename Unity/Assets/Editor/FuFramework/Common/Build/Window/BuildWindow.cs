@@ -328,6 +328,14 @@ namespace FuFramework.Core.Editor
 			if ((m_request.Upload || m_request.Publish) && environment != null &&
 			    environment.BundleUploadMode == EBundleUploadMode.None)
 				m_errors.Add($"环境 {environment.EnvironmentId} 未配置上传方式（BundleUploadMode=None）。");
+
+			// 首包内容：只有 PkgAndRes 支持「部分首包」；选部分必须填标签，避免误出空首包。
+			var isPkgAndRes = string.Equals(m_request.Scope, BuildRequest.SCOPE_PKG_AND_RES, StringComparison.OrdinalIgnoreCase);
+			if (!isPkgAndRes && (m_request.FirstPackagePartial || !string.IsNullOrEmpty(m_request.FirstPackageTags)))
+				m_errors.Add("首包内容（全量/部分）只支持 PkgAndRes。");
+			else if (isPkgAndRes && m_request.FirstPackagePartial &&
+			         string.IsNullOrWhiteSpace(m_request.FirstPackageTags))
+				m_errors.Add("PkgAndRes 选择了「部分首包」，请填写首包标签（分号分隔，如 core）。");
 		}
 
 		/// <summary>

@@ -10,7 +10,7 @@
 
 - **两种入口**：单窗口构建（日常）与 JSON 构建请求（CI / 自动化）。
 - **平台 × 模式**：Android / iOS / Windows / WebGL；Debug / Release 两套构建模式配置。
-- **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。运行模式：PkgAndRes 注入 `BUILD_SCOPE_PKG_AND_RES` → 设备 `HostPlayMode`（内置基线 + CDN 差量热更）；EmptyPkg 注入 `BUILD_SCOPE_EMPTY_PKG` → `HostPlayMode`；PkgOnly 无宏 → `OfflinePlayMode`。HostPlay 启动先请求 `RemoteUpdateConfig.json`，断网会弹重试/退出，纯离线只能用 PkgOnly。
+- **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。PkgAndRes 还可选**首包内容**：全量（默认）/ 按标签部分（`firstPackagePartial=true` + `firstPackageTags`，只内置命中 tag 的 bundle，其余走 CDN 热更）。运行模式：PkgAndRes 注入 `BUILD_SCOPE_PKG_AND_RES` → 设备 `HostPlayMode`（内置基线 + CDN 差量热更）；EmptyPkg 注入 `BUILD_SCOPE_EMPTY_PKG` → `HostPlayMode`；PkgOnly 无宏 → `OfflinePlayMode`。HostPlay 启动先请求 `RemoteUpdateConfig.json`，断网会弹重试/退出，纯离线只能用 PkgOnly。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
 - **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player；AOT 补充元数据缺失或比当前代码旧时，构建前自动执行 `HybridCLR/Generate/All` 重新生成。
 - **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`），同时按环境配置生成并上传 `RemoteUpdateConfig.json`（强制更新 / 显示更新提示 / 公告 / App 下载地址）；可按本地历史资源版本回滚。回滚面板只列**上传成功过**的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json` 中 `upload` 步骤 = done），未勾上传的本地构建不会出现。
@@ -45,6 +45,8 @@ BuildRunner 管线
 |---|---|
 | `platform` | `Android` / `iOS` / `Windows` / `WebGL` |
 | `scope` | `PkgOnly` / `PkgAndRes` / `ResOnly` / `EmptyPkg` |
+| `firstPackagePartial` | 仅 `PkgAndRes`：`true` = 首包只内置部分资源（配合 `firstPackageTags`），其余运行时从 CDN 热更；默认 `false` = 全量首包 |
+| `firstPackageTags` | `firstPackagePartial=true` 时必填：分号分隔的 YooAsset 收集组 tag（如 `core`）；空则构建失败 |
 | `variant` | 构建模式 ID：内置 `dev` / `release`，可在「构建模式配置」窗口添加自定义模式 |
 | `channelId` | 渠道编号（`0` 为 default） |
 | `environmentId` | 环境：`test` / `pre` / `production`；决定烘焙的服务器分类与 CDN |
@@ -222,7 +224,7 @@ Unity.exe -batchmode \
 | `channelSdk` | 把渠道 `sdkPackages` 的 zip 解压到 `Assets/Plugins/Android/ChannelSDK/` | 包内 SDK 文件；构建结束回滚 |
 | `aot` | 检查 AOT 补充元数据；缺失或比当前代码旧时自动执行 `HybridCLR/Generate/All` | `HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` |
 | `hotfix` | 同 6.3 的热更链 | `Assets/Bundles/Code/Hotfix.dll.bytes`、`Assets/Bundles/AOTCode/*.bytes` |
-| `resource` | YooAsset 构建，按范围决定拷贝；bundle 命名为 `BundleName_HashName`（内容寻址） | `Bundles/{BuildTarget}/DefaultPackage/{版本}`；`PkgAndRes` 同步 StreamingAssets；`ResOnly` 不拷贝；`EmptyPkg` 按哨兵 tag 拷贝空集；`PkgOnly` 构建后删除 CDN 版本目录 |
+| `resource` | YooAsset 构建，按范围决定拷贝；bundle 命名为 `BundleName_HashName`（内容寻址） | `Bundles/{BuildTarget}/DefaultPackage/{版本}`；`PkgAndRes` 同步 StreamingAssets（全量，或按 `firstPackageTags` 只拷命中 bundle）；`ResOnly` 不拷贝；`EmptyPkg` 按哨兵 tag 拷贝空集；`PkgOnly` 构建后删除 CDN 版本目录 |
 | `player` | 应用渠道身份 → 烘焙 `EnvironmentConfig`（取请求 `environmentId`）→ 构建 Player → 恢复 default 身份 | `Builds/{PlatformId}/{Scope}/{Variant}/{包名}/{版本}/{时间戳}` + `.apk/.aab`，或 `/{productName}.exe`，或目录 |
 | `manifest` | 写产物清单 | 产物旁 `manifest.json`（`ResOnly` 写在资源目录内） |
 | `upload` | 请求 `upload=true` 时执行：上传资源目录的 bundle 与清单（不含指针）到环境配置的目标 | 目标目录（本地目录或外部命令） |
