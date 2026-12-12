@@ -27,7 +27,7 @@
 | `traps-config.md` | 配置表 / Luban | 诊断表：表生成了但没类、手写文件消失、改模板无效、脚本乱码、缺列中止、服务端集合异常 |
 | `traps-l10n.md` | 本地化 | 诊断表：AOT 文案串行、同名枚举冲突、启动语言不一致、文案空白、不刷新、输入被清空 |
 | `traps-tooling.md` | 工具链（Editor/CLI/探针） | 诊断表：网络异常逃逸（`Task.Wait` 抛 `AggregateException`）、`SocketException` 消息 NUL 尾巴、真机连 localhost（含 EmptyPkg 联调）、自定义 Inspector 下新字段不显示、CLI 端口回退、`execute_menu_item` 重发导致重复构建、`delayCall`/`update` 回调、Input System 重启警告、插件 defineConstraints、EditorWindow 窄宽度布局、Ensure 资产重建、MonoScript 过期导入（`GetClass()` 返回 null）、SRDebugger 忽略 EventSystem 警告（有意补丁，升级勿恢复）、hideFlags、OpenFolder、EditorWindow 同名成员 CS0114 与字符串误当样式名 |
-| `traps-build.md` | 构建/打包/渠道 | 诊断表：bundle 命名内容寻址（否则覆盖旧文件、回滚失效）、AOT 补充元数据池与裁剪池（含 HybridCLR 长任务勿经 CLI）、上传白名单与发布指针、Debug/Release 两阶段构建与续跑、渠道身份/签名/SDK/图标/宏、EmptyPkg、PkgAndRes/EmptyPkg 走 HostPlay 断网不可启动、部分首包标签须与收集组 AssetTags 一致、YooAssetSettings 脚本引用丢失（`m_Script: 0`）、versionCode 锁定与还原、CDN 版本目录语义、回滚面板只列已上传版本、下拉标签与值数组必须同序 |
+| `traps-build.md` | 构建/打包/渠道 | 诊断表：bundle 命名内容寻址（否则覆盖旧文件、回滚失效）、AOT 补充元数据池与裁剪池（含 HybridCLR 长任务勿经 CLI）、上传白名单与发布指针、Debug/Release 两阶段构建与续跑、渠道身份/签名/SDK/图标/宏、EmptyPkg、PkgAndRes/EmptyPkg 走 HostPlay 断网不可启动、部分首包标签须与收集组 AssetTags 一致、资源包名常量与收集器 PackageName 一致性、YooAssetSettings 脚本引用丢失（`m_Script: 0`）、versionCode 锁定与还原、CDN 版本目录语义、回滚面板只列已上传版本、下拉标签与值数组必须同序 |
 
 ## 其他索引
 
