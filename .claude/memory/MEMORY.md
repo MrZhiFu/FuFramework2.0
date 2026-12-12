@@ -26,8 +26,8 @@
 | `traps-network.md` | 网络 / 协议 | 诊断表：消息没进注册表、导出器没重建、脚本不退出、推送不触发、重连丢推送、ID 对不上 |
 | `traps-config.md` | 配置表 / Luban | 诊断表：表生成了但没类、手写文件消失、改模板无效、脚本乱码、缺列中止、服务端集合异常 |
 | `traps-l10n.md` | 本地化 | 诊断表：AOT 文案串行、同名枚举冲突、启动语言不一致、文案空白、不刷新、输入被清空 |
-| `traps-tooling.md` | 工具链 | 诊断表：控制台二次读取为空、Play 阻断、探针轮询空转、模拟模式无时序、改名字段丢失、末尾无换行 diff（约定是保留换行）、网络异常逃逸（`Task.Wait` 抛 `AggregateException`）、`SocketException` 消息 NUL 尾巴、工具名不被 CLI 识别、真机连 localhost 连不上本机服务器、自定义 Inspector 下新字段不显示、EnvironmentConfig 残留覆盖编辑器分类、Pending 原设置备份、工程根目录写法、git 残留锁、EditorWindow 窄宽度布局、EditorWindow 同名成员 CS0114 与字符串误当样式名、回滚面板只列已上传版本 |
-| `traps-build.md` | 构建系统 | 诊断表：bundle 命名必须内容寻址（否则覆盖旧文件、回滚失效）、AOT 补充元数据池只有 Player 构建后更新（构建前自动检查生成）、上传白名单、发布指针语义与更新配置生成、上传目录不得清空、外部命令上传文件名、环境未配置上传方式被拦下、下拉标签与值数组必须同序 |
+| `traps-tooling.md` | 工具链（Editor/CLI/探针） | 诊断表：网络异常逃逸（`Task.Wait` 抛 `AggregateException`）、`SocketException` 消息 NUL 尾巴、真机连 localhost（含 EmptyPkg 联调）、自定义 Inspector 下新字段不显示、CLI 端口回退、`execute_menu_item` 重发导致重复构建、`delayCall`/`update` 回调、Input System 重启警告、插件 defineConstraints、EditorWindow 窄宽度布局、Ensure 资产重建、hideFlags、OpenFolder、EditorWindow 同名成员 CS0114 与字符串误当样式名 |
+| `traps-build.md` | 构建/打包/渠道 | 诊断表：bundle 命名内容寻址（否则覆盖旧文件、回滚失效）、AOT 补充元数据池与裁剪池（含 HybridCLR 长任务勿经 CLI）、上传白名单与发布指针、Debug/Release 两阶段构建与续跑、渠道身份/签名/SDK/图标/宏、EmptyPkg、versionCode 锁定与还原、CDN 版本目录语义、回滚面板只列已上传版本、下拉标签与值数组必须同序 |
 
 ## 其他索引
 

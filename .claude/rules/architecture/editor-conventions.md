@@ -5,7 +5,7 @@ paths:
 
 # Editor 代码约定
 
-编辑器扩展代码集中在 `Unity/Assets/Editor/`（`Unity.Editor` 程序集），四条硬惯例。目录地图与菜单分组见 `Unity/Assets/Editor/README.md`。
+编辑器扩展代码集中在 `Unity/Assets/Editor/`（`Unity.Editor` 程序集），以下硬惯例。目录地图与菜单分组见 `Unity/Assets/Editor/README.md`。
 
 ## 菜单 priority 用 FuMenuPriority 常量
 
@@ -32,6 +32,12 @@ using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;
 - **全部可编辑成员**：`[SerializeField]`、public 字段、`[SerializeReference]` 都要核对窗口的 `FindProperty` / 绘制入口；新增 SO 字段必须同步窗口，缺失要么补绘制，要么注释说明「有意隐藏/只读」。
 - **截图**：窗口截图 + 逐区块核对；可编辑字段不能变灰，只读 / 调试窗口按设计核对并在报告说明。
 - **证据入报告**：截图路径与状态说明。
+
+## 编辑窗口的保存与脏状态
+
+- **内存副本编辑**：编辑窗口直接改真实 SO 时，任何全局 `AssetDatabase.SaveAssets()`（构建、启动、Ctrl+S）都会把未保存修改一并落盘。必须 `Instantiate` 内存副本编辑，保存时 `CopySerialized(副本, 真实资产)`；副本设 `name = asset.name`，否则会把 `(Clone)` 写进资产名。
+- **脏状态用快照比较**：不用一次性 `m_dirty = true`；每次变化后用 `EditorJsonUtility.ToJson` 与打开/保存时的快照比较，并监听 `Undo.undoRedoPerformed`，撤销回旧值也要刷新脏状态。
+- **关闭弹框先判编译状态**：`OnDestroy` 里弹模态框前必须判断 `EditorApplication.isCompiling || EditorApplication.isUpdating` 并直接返回；这类模态框会阻塞主循环与 CLI，无法自动化点击。
 
 ## 新调试面板继承 DebugWindowBase + 登记 HotfixReflection
 
