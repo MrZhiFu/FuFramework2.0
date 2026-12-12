@@ -51,6 +51,11 @@ namespace FuFramework.Core.Editor
 		private readonly List<string> m_errors = new();
 
 		/// <summary>
+		/// 收集器包名配置错误缓存；窗口获得焦点或重新加载资产时刷新（不逐帧加载资产）。
+		/// </summary>
+		private string m_packageConfigError;
+
+		/// <summary>
 		/// 当前平台下可选的渠道（按 ValidPlatforms 过滤）。
 		/// </summary>
 		private readonly List<BuildChannelDefinition> m_channelOptions = new();
@@ -123,6 +128,7 @@ namespace FuFramework.Core.Editor
 		private void OnFocus()
 		{
 			if (m_baseConfig == null || m_modeConfig == null) ReloadAssets();
+			else RefreshPackageConfigError();
 		}
 
 		/// <summary>
@@ -132,6 +138,15 @@ namespace FuFramework.Core.Editor
 		{
 			m_baseConfig = BuildBaseConfig.EnsureBaseConfig();
 			m_modeConfig = BuildModeConfig.EnsureModeConfig();
+			RefreshPackageConfigError();
+		}
+
+		/// <summary>
+		/// 刷新收集器包名一致性校验结果；只在加载资产/窗口获得焦点时调用，避免逐帧加载资产。
+		/// </summary>
+		private void RefreshPackageConfigError()
+		{
+			m_packageConfigError = BuildProductHelper.TryValidatePackageConfiguration(out var error) ? null : error;
 		}
 
 		/// <summary>
@@ -312,8 +327,12 @@ namespace FuFramework.Core.Editor
 				m_errors.Add($"环境 {environment.EnvironmentId} 缺少资源 CDN 根地址。");
 
 			if (!IsValidScope(m_request.Scope)) m_errors.Add($"构建范围不合法：{m_request.Scope}。");
-			if (!IsDev(m_request.Variant) && !IsRelease(m_request.Variant))
-				m_errors.Add($"变体不合法：{m_request.Variant}（仅 dev / release）。");
+			if (m_modeConfig == null || m_modeConfig.FindMode(m_request.Variant) == null)
+				m_errors.Add($"构建模式不存在：{m_request.Variant}（请在构建模式配置中检查）。");
+
+			// 环境编号重复时按编号查找只会命中第一个，构建请求指向不确定。
+			if (environment != null && CountEnvironments(environment.EnvironmentId) > 1)
+				m_errors.Add($"环境编号 {environment.EnvironmentId} 重复，请在构建基础配置中改为唯一编号。");
 			if (platform != null && !IsOutputKindAllowed(platform.BuildTarget, m_request.OutputKind))
 				m_errors.Add($"产物形态与平台不匹配：{m_request.OutputKind} / {platform.BuildTarget}。");
 			if (m_request.BuildNumber < 0) m_errors.Add($"构建号不能为负数：{m_request.BuildNumber}。");
@@ -328,6 +347,10 @@ namespace FuFramework.Core.Editor
 			if ((m_request.Upload || m_request.Publish) && environment != null &&
 			    environment.BundleUploadMode == EBundleUploadMode.None)
 				m_errors.Add($"环境 {environment.EnvironmentId} 未配置上传方式（BundleUploadMode=None）。");
+			if ((m_request.Upload || m_request.Publish) && environment != null &&
+			    environment.BundleUploadMode != EBundleUploadMode.None &&
+			    string.IsNullOrWhiteSpace(environment.BundleUploadTarget))
+				m_errors.Add($"环境 {environment.EnvironmentId} 的上传目标为空，请到构建基础配置中填写。");
 
 			// 首包内容：只有 PkgAndRes 支持「部分首包」；选部分必须填标签，避免误出空首包。
 			var isPkgAndRes = string.Equals(m_request.Scope, BuildRequest.SCOPE_PKG_AND_RES, StringComparison.OrdinalIgnoreCase);
@@ -336,6 +359,25 @@ namespace FuFramework.Core.Editor
 			else if (isPkgAndRes && m_request.FirstPackagePartial &&
 			         string.IsNullOrWhiteSpace(m_request.FirstPackageTags))
 				m_errors.Add("PkgAndRes 选择了「部分首包」，请填写首包标签（分号分隔，如 core）。");
+
+			if (!string.IsNullOrEmpty(m_packageConfigError)) m_errors.Add(m_packageConfigError);
+		}
+
+		/// <summary>
+		/// 统计指定环境编号在构建数据中出现的次数。
+		/// </summary>
+		/// <param name="environmentId">环境编号。</param>
+		/// <returns>出现次数。</returns>
+		private int CountEnvironments(string environmentId)
+		{
+			var count = 0;
+			var list  = m_baseConfig.Environments;
+			for (var i = 0; i < list.Count; i++)
+			{
+				if (string.Equals(list[i].EnvironmentId, environmentId, StringComparison.Ordinal)) count++;
+			}
+
+			return count;
 		}
 
 		/// <summary>

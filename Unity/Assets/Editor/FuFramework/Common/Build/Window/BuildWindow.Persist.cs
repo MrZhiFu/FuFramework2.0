@@ -78,7 +78,12 @@ namespace FuFramework.Core.Editor
 				m_request.Platform = platform.PlatformId;
 			}
 
-			if (m_modeConfig.FindMode(m_request.Variant) == null) m_request.Variant = BuildModeConfig.MODE_DEV;
+			if (m_modeConfig.FindMode(m_request.Variant) == null)
+			{
+				if (!string.IsNullOrEmpty(m_request.Variant))
+					FuLogger.LogWarning($"上次选择的构建模式 {m_request.Variant} 已不存在，已回退到 {BuildModeConfig.MODE_DEV}。");
+				m_request.Variant = BuildModeConfig.MODE_DEV;
+			}
 
 			if (m_baseConfig.FindEnvironment(m_request.EnvironmentId) == null)
 				m_request.EnvironmentId = DefaultEnvironmentId();

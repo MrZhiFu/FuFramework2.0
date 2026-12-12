@@ -88,17 +88,19 @@ namespace FuFramework.Core.Editor
 			EditorGUILayout.Space(6f);
 			EditorGUILayout.LabelField("上传与发布", EditorStyles.miniBoldLabel);
 
-			// 当前环境未配置上传方式时直接禁用勾选，并在下方说明去哪配置，避免勾完构建才被拦下。
+			// 当前环境未配置上传方式 / 当前范围不允许上传时直接禁用勾选，避免勾完构建才被拦下。
 			var environment      = CurrentEnvironment;
 			var uploadConfigured = environment != null && environment.BundleUploadMode != EBundleUploadMode.None;
-			if (!uploadConfigured)
+			var isPkgOnly        = string.Equals(m_request.Scope, BuildRequest.SCOPE_PKG_ONLY, StringComparison.OrdinalIgnoreCase);
+			var uploadAllowed    = uploadConfigured && !isPkgOnly;
+			if (!uploadAllowed)
 			{
-				// 环境未配置时强制取消勾选，避免残留状态导致构建被校验拦下。
+				// 强制取消勾选，避免残留状态导致构建被校验拦下。
 				m_request.Upload  = false;
 				m_request.Publish = false;
 			}
 
-			using (new EditorGUI.DisabledScope(!uploadConfigured))
+			using (new EditorGUI.DisabledScope(!uploadAllowed))
 			{
 				m_request.Upload = EditorGUILayout.ToggleLeft(new GUIContent("构建后上传资源", "上传 bundle 与清单到环境配置的目标（不含版本指针（线上版本号） DefaultPackage.version）。"), m_request.Upload);
 			}
@@ -109,6 +111,10 @@ namespace FuFramework.Core.Editor
 					$"当前环境 {(environment != null ? environment.EnvironmentId : "(未选择)")} 未配置上传方式。" +
 					"请点下方「打开构建基础配置」，在环境里设置 Bundle Upload Mode 与 Bundle Upload Target。",
 					MessageType.Warning);
+			}
+			else if (isPkgOnly)
+			{
+				EditorGUILayout.HelpBox("PkgOnly 会删除 CDN 资源目录，不能上传/发布；需要上传请选 PkgAndRes 或 ResOnly。", MessageType.Warning);
 			}
 
 			// 发布依赖上传：未勾上传时强制取消发布，避免留下非法组合。
@@ -455,6 +461,13 @@ namespace FuFramework.Core.Editor
 			var platform   = CurrentPlatform;
 			var platformId = platform != null ? platform.PlatformId : m_request.Platform;
 
+			// ResOnly 不出 Player，产物是资源目录（Bundles/{BuildTarget}/DefaultPackage/{版本}）。
+			if (string.Equals(m_request.Scope, BuildRequest.SCOPE_RES_ONLY, StringComparison.OrdinalIgnoreCase))
+			{
+				var buildTargetName = platform != null ? platform.BuildTarget.ToString() : m_request.Platform;
+				return Path.Combine(BuildStateStore.ProjectRoot, "Bundles", buildTargetName, "DefaultPackage", "（时间戳）");
+			}
+
 			var channel = CurrentChannel;
 			var applicationId = channel != null && !string.IsNullOrEmpty(channel.ApplicationId)
 				? channel.ApplicationId
@@ -543,6 +556,8 @@ namespace FuFramework.Core.Editor
 				EditorGUILayout.HelpBox("当前是开发版，但环境是 production，请确认。", MessageType.Warning);
 			else if (!isDev && isTest)
 				EditorGUILayout.HelpBox("当前是正式版，但环境是 test，请确认。", MessageType.Warning);
+			else if (!IsDev(m_request.Variant) && !IsRelease(m_request.Variant) && isProduction)
+				EditorGUILayout.HelpBox($"当前是自定义模式（{m_request.Variant}），但环境是 production，请确认。", MessageType.Warning);
 		}
 
 		/// <summary>

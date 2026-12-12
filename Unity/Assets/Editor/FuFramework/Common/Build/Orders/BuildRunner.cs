@@ -490,6 +490,13 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
+			if ((request.Upload || request.Publish) && environment.BundleUploadMode != EBundleUploadMode.None &&
+			    string.IsNullOrWhiteSpace(environment.BundleUploadTarget))
+			{
+				error = $"环境 {environment.EnvironmentId} 的上传目标为空，请到构建基础配置中设置 BundleUploadTarget。";
+				return false;
+			}
+
 			// 包名一致性：收集器必须包含运行时/构建统一使用的包名，避免包名多处维护后断链。
 			if (!BuildProductHelper.TryValidatePackageConfiguration(out error)) return false;
 

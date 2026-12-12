@@ -354,10 +354,16 @@ namespace FuFramework.Core.Editor
 					EditorGUILayout.HelpBox($"平台编号 {platformIdProperty.stringValue} 与运行时平台名不一致，构建出的包可能找不到 CDN 资源；重新切换 Build Target 可自动修正。", MessageType.Warning);
 
 				var buildTargetProperty = element.FindPropertyRelative("m_buildTarget");
+				var previousPlatformId  = platformIdProperty.stringValue;
 				EditorGUI.BeginChangeCheck();
 				EditorGUILayout.PropertyField(buildTargetProperty);
 				if (EditorGUI.EndChangeCheck())
-					platformIdProperty.stringValue = MakeUniquePlatformId(platforms, i, PlatformIdForTarget((BuildTarget)buildTargetProperty.intValue));
+				{
+					var newPlatformId = MakeUniquePlatformId(platforms, i, PlatformIdForTarget((BuildTarget)buildTargetProperty.intValue));
+					platformIdProperty.stringValue = newPlatformId;
+					if (!string.Equals(previousPlatformId, newPlatformId, StringComparison.Ordinal))
+						ReplaceChannelPlatformReference(previousPlatformId, newPlatformId);
+				}
 
 				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_outputKind"));
 
@@ -396,6 +402,9 @@ namespace FuFramework.Core.Editor
 				EditorGUILayout.LabelField($"环境 {i} - {name}", EditorStyles.boldLabel);
 				if (GUILayout.Button("删除", GUILayout.Width(60f))) m_deleteEnvironmentIndex = i;
 				EditorGUILayout.EndHorizontal();
+
+				if (IsDuplicateEnvironmentId(environments, i, id))
+					EditorGUILayout.HelpBox($"环境编号 {id} 与其他环境重复；构建请求按编号查找只会命中第一个。", MessageType.Warning);
 
 				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_environmentId"));
 				EditorGUILayout.PropertyField(element.FindPropertyRelative("m_displayName"));
@@ -482,6 +491,9 @@ namespace FuFramework.Core.Editor
 			element.FindPropertyRelative("m_platformId").stringValue = MakeUniquePlatformId(platforms, platforms.arraySize - 1, PlatformIdForTarget(BuildTarget.Android));
 			element.FindPropertyRelative("m_outputKind").intValue   = (int)EBuildOutputKind.Apk;
 			element.FindPropertyRelative("m_adapter").stringValue   = string.Empty;
+			element.FindPropertyRelative("m_downloadingMaxNum").intValue = GameSetting.DEFAULT_DOWNLOADING_MAX_NUM;
+			element.FindPropertyRelative("m_failedTryAgainNum").intValue = GameSetting.DEFAULT_FAILED_TRY_AGAIN_NUM;
+			element.FindPropertyRelative("m_asyncSystemMaxSlicePerFrame").intValue = GameSetting.DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME;
 		}
 
 		/// <summary>
@@ -492,6 +504,13 @@ namespace FuFramework.Core.Editor
 		{
 			var platforms = m_serializedBaseConfig.FindProperty("m_platforms");
 			if (index < 0 || index >= platforms.arraySize) return;
+
+			var platformId = platforms.GetArrayElementAtIndex(index).FindPropertyRelative("m_platformId").stringValue;
+			var referenced = CountChannelPlatformReferences(platformId);
+			var message = referenced > 0
+				? $"平台 {platformId} 仍被 {referenced} 个渠道的 Valid Platforms 引用，删除后这些引用会变成无效编号。确定删除？"
+				: $"确定删除平台 {platformId}？";
+			if (!EditorUtility.DisplayDialog("删除平台", message, "删除", "取消")) return;
 
 			// 引用类型元素第一次删除只会置空，需再删一次才真正移除。
 			var sizeBefore = platforms.arraySize;
@@ -512,6 +531,12 @@ namespace FuFramework.Core.Editor
 			element.FindPropertyRelative("m_displayName").stringValue     = "新环境";
 			element.FindPropertyRelative("m_cdnRoot").stringValue         = string.Empty;
 			element.FindPropertyRelative("m_selectionPolicy").intValue    = (int)EBuildSelectionPolicy.Fixed;
+			element.FindPropertyRelative("m_bundleUploadMode").intValue   = (int)EBundleUploadMode.None;
+			element.FindPropertyRelative("m_bundleUploadTarget").stringValue = string.Empty;
+			element.FindPropertyRelative("m_forceUpdate").boolValue       = false;
+			element.FindPropertyRelative("m_showUpdateTips").boolValue    = true;
+			element.FindPropertyRelative("m_updateAnnouncement").stringValue = string.Empty;
+			element.FindPropertyRelative("m_appDownloadUrl").stringValue  = string.Empty;
 		}
 
 		/// <summary>
@@ -586,6 +611,73 @@ namespace FuFramework.Core.Editor
 				candidate = baseId + suffix;
 				suffix++;
 			}
+		}
+
+		/// <summary>
+		/// 判断环境编号是否与前面的环境重复。
+		/// </summary>
+		/// <param name="environments">环境数组属性。</param>
+		/// <param name="index">当前环境下标。</param>
+		/// <param name="id">环境编号。</param>
+		/// <returns>是否与前项重复。</returns>
+		private static bool IsDuplicateEnvironmentId(SerializedProperty environments, int index, string id)
+		{
+			if (string.IsNullOrEmpty(id)) return false;
+			for (var i = 0; i < index; i++)
+			{
+				if (string.Equals(environments.GetArrayElementAtIndex(i).FindPropertyRelative("m_environmentId").stringValue, id,
+				                  StringComparison.Ordinal))
+					return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>
+		/// 把渠道 Valid Platforms 里的旧平台编号替换为新编号；新编号已存在时删除旧项，避免重复。
+		/// </summary>
+		/// <param name="oldId">旧平台编号。</param>
+		/// <param name="newId">新平台编号。</param>
+		private void ReplaceChannelPlatformReference(string oldId, string newId)
+		{
+			if (string.IsNullOrEmpty(oldId) || string.Equals(oldId, newId, StringComparison.Ordinal)) return;
+
+			var channels = m_serializedBaseConfig.FindProperty("m_channels");
+			for (var i = 0; i < channels.arraySize; i++)
+			{
+				var valid  = channels.GetArrayElementAtIndex(i).FindPropertyRelative("m_validPlatforms");
+				var hasNew = ListContains(valid, newId);
+				for (var j = valid.arraySize - 1; j >= 0; j--)
+				{
+					if (!string.Equals(valid.GetArrayElementAtIndex(j).stringValue, oldId, StringComparison.Ordinal)) continue;
+					if (hasNew)
+					{
+						valid.DeleteArrayElementAtIndex(j);
+					}
+					else
+					{
+						valid.GetArrayElementAtIndex(j).stringValue = newId;
+						hasNew = true;
+					}
+				}
+			}
+		}
+
+		/// <summary>
+		/// 统计渠道 Valid Platforms 中引用指定平台编号的渠道数。
+		/// </summary>
+		/// <param name="platformId">平台编号。</param>
+		/// <returns>引用渠道数。</returns>
+		private int CountChannelPlatformReferences(string platformId)
+		{
+			var count    = 0;
+			var channels = m_serializedBaseConfig.FindProperty("m_channels");
+			for (var i = 0; i < channels.arraySize; i++)
+			{
+				if (ListContains(channels.GetArrayElementAtIndex(i).FindPropertyRelative("m_validPlatforms"), platformId)) count++;
+			}
+
+			return count;
 		}
 
 		/// <summary>
