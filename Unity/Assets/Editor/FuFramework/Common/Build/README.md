@@ -135,6 +135,10 @@ Unity.exe -batchmode \
   `-publishStatus` 可选 `release / gray / disabled`；灰度参数只在 `gray` 时生效，比例 0 表示停止灰度。
 
 - Jenkins 模板见仓库根 `Jenkinsfile`（参数化平台/范围/环境/上传/发布，归档 `state.json` 与 `manifest.json`）。
+- **Jenkins 资源加密凭据**：在 Jenkins → Manage Jenkins → Credentials → System → Global credentials 新增 **Secret text**：
+  - ID：`fu-resource-encryption-key`（或改 Job 参数 `RESOURCE_ENCRYPTION_CREDENTIAL_ID`）；
+  - Secret：与本机 `FU_RESOURCE_ENCRYPTION_KEY` 相同的 Base64 32 字节值。
+  `Jenkinsfile` 通过 `withCredentials` 把它注入 `FU_RESOURCE_ENCRYPTION_KEY`，构建日志会掩码；不要写进 Jenkinsfile 或仓库。未启用加密的 Job 可把该参数留空。**需要 Jenkins 安装 Credentials Binding 插件**（`withCredentials`）。
 - 发布后冒烟：`Tools/BuildSmoke/verify-release.ps1 -ConfigUrl <RemoteUpdateConfig URL> -AppVersion 1.0`。
 
 ### 5.3 加一台服务器（B1）
