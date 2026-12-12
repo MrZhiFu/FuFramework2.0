@@ -12,6 +12,7 @@ using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
 using Hotfix.Framework.Scene;
+using Hotfix.Framework.Guide;
 using Hotfix.Game.Manager_ToDelete;
 using Hotfix.Game.Network;
 
@@ -112,6 +113,11 @@ namespace Hotfix.Game.UI
 
 			// 打开主界面
 			await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
+
+			// 主界面打开后再启动新手引导：EnterGame 阶段登录界面尚未交互，
+			// 提前启动会把引导播在登录界面上（引导已完成的版本由 GuideModule 内部跳过）。
+			if (GameSetting.Instance.OpenGuide)
+				ModuleManager.GetModule<GuideModule>().StartFirstGuide();
 		}
 
 		/// <summary>

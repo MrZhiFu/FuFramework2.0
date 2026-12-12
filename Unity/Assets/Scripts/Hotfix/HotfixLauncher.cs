@@ -207,7 +207,7 @@ namespace Hotfix
 		}
 
 		/// <summary>
-		/// 进入游戏：打开登录界面，关闭启动界面，启动新手引导
+		/// 进入游戏：打开登录界面，关闭启动界面
 		/// </summary>
 		private static void EnterGame(ILaunchView launchView)
 		{
@@ -220,12 +220,9 @@ namespace Hotfix
 			// 卸载Launcher界面资源包, 防止Launcher包常驻内存
 			UIPackage.RemovePackage("UI/Launcher");
 
-			// 引导
+			// 引导执行器：此处只注入，不启动；新手引导在主界面打开后由登录成功路径触发
 			if (GameSetting.Instance.OpenGuide)
-			{
 				ModuleManager.GetModule<GuideModule>().GuideAction = new GuideActionImpl();
-				ModuleManager.GetModule<GuideModule>().StartFirstGuide();
-			}
 		}
 
 		/// <summary>
