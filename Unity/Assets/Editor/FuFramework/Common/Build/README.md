@@ -134,7 +134,7 @@ Unity.exe -batchmode \
 
   `-publishStatus` 可选 `release / gray / disabled`；灰度参数只在 `gray` 时生效，比例 0 表示停止灰度。
 
-- Jenkins 模板见仓库根 `Jenkinsfile`（参数化平台/范围/环境/上传/发布，归档 `state.json` 与 `manifest.json`）。
+- Jenkins 模板见仓库根 `Jenkinsfile`（参数化平台/范围/环境/上传/发布，归档 `state.json` 与 `manifest.json`）；完整接入步骤、凭据与排障见 `Docs/Jenkins接入指南.md`。
 - **Jenkins 资源加密凭据**：在 Jenkins → Manage Jenkins → Credentials → System → Global credentials 新增 **Secret text**：
   - ID：`fu-resource-encryption-key`（或改 Job 参数 `RESOURCE_ENCRYPTION_CREDENTIAL_ID`）；
   - Secret：与本机 `FU_RESOURCE_ENCRYPTION_KEY` 相同的 Base64 32 字节值。
