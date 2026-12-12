@@ -22,6 +22,12 @@ namespace FuFramework.Core.Editor
 		internal const string EMPTY_PKG_DEFINE = "BUILD_SCOPE_EMPTY_PKG";
 
 		/// <summary>
+		/// PkgAndRes 包 + 资源脚本宏：内置首包作为基线，启动时检查 CDN 版本并热更。
+		/// 属于受管宏，构建结束随变体设置还原，不会残留到后续包。
+		/// </summary>
+		internal const string PKG_AND_RES_DEFINE = "BUILD_SCOPE_PKG_AND_RES";
+
+		/// <summary>
 		/// 受管脚本宏集合：构建时先全部移除，再追加当前模式宏。
 		/// 含全部日志宏、网络请求/响应日志宏、SRDebugger 宏与环境宏；其余宏（如 ENABLE_UI_FAIRYGUI、MOREMOUNTAINS_*）保留不动。
 		/// </summary>

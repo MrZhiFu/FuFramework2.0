@@ -67,7 +67,8 @@ namespace AOT.Framework.ModuleSetting.Runtime
 
 		/// <summary>
 		/// 资源运行模式覆盖（特殊调试用）。
-		/// <see cref="EPlayMode.None"/> 表示按平台自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、其余 OfflinePlayMode（读 StreamingAssets）。
+		/// <see cref="EPlayMode.None"/> 表示按平台自动选择：编辑器 EditorSimulate、WebGL WebPlayMode；
+		/// EmptyPkg / PkgAndRes 构建（范围宏）走 HostPlayMode，其余 OfflinePlayMode（读 StreamingAssets）。
 		/// </summary>
 		[SerializeField] private EPlayMode m_playModeOverride = EPlayMode.None;
 
@@ -199,8 +200,9 @@ namespace AOT.Framework.ModuleSetting.Runtime
 				return EPlayMode.EditorSimulateMode;
 #elif UNITY_WEBGL
 				return EPlayMode.WebPlayMode;
-#elif BUILD_SCOPE_EMPTY_PKG
-				// EmptyPkg 空包：内置目录没有 bundle，必须从 CDN 联机更新，资源全部走 Sandbox。
+#elif BUILD_SCOPE_EMPTY_PKG || BUILD_SCOPE_PKG_AND_RES
+				// EmptyPkg 空包没有内置 bundle，只能联机；PkgAndRes 以内置首包为基线并检查 CDN 热更。
+				// 两者都走 HostPlayMode：启动先请求 RemoteUpdateConfig，再按版本指针拉差量。
 				return EPlayMode.HostPlayMode;
 #else
 				// 与项目既有出包方式一致：设备读 StreamingAssets 内置资源（构建资源包时已拷入），不依赖 CDN。

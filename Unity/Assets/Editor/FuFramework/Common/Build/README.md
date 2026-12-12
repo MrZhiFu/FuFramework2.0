@@ -10,7 +10,7 @@
 
 - **两种入口**：单窗口构建（日常）与 JSON 构建请求（CI / 自动化）。
 - **平台 × 模式**：Android / iOS / Windows / WebGL；Debug / Release 两套构建模式配置。
-- **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。
+- **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。运行模式：PkgAndRes 注入 `BUILD_SCOPE_PKG_AND_RES` → 设备 `HostPlayMode`（内置基线 + CDN 差量热更）；EmptyPkg 注入 `BUILD_SCOPE_EMPTY_PKG` → `HostPlayMode`；PkgOnly 无宏 → `OfflinePlayMode`。HostPlay 启动先请求 `RemoteUpdateConfig.json`，断网会弹重试/退出，纯离线只能用 PkgOnly。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
 - **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player；AOT 补充元数据缺失或比当前代码旧时，构建前自动执行 `HybridCLR/Generate/All` 重新生成。
 - **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`），同时按环境配置生成并上传 `RemoteUpdateConfig.json`（强制更新 / 显示更新提示 / 公告 / App 下载地址）；可按本地历史资源版本回滚。回滚面板只列**上传成功过**的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json` 中 `upload` 步骤 = done），未勾上传的本地构建不会出现。

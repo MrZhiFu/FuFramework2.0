@@ -70,6 +70,8 @@ namespace FuFramework.Core.Editor
 			}
 
 			if (IsScope(scope, BuildRequest.SCOPE_EMPTY_PKG)) result.Add(BuildProductHelper.EMPTY_PKG_DEFINE);
+			// PkgAndRes 内置完整首包同时接 CDN 热更：注入宏让 GameSetting 在设备上走 HostPlay。
+			if (IsScope(scope, BuildRequest.SCOPE_PKG_AND_RES)) result.Add(BuildProductHelper.PKG_AND_RES_DEFINE);
 			return result;
 		}
 
