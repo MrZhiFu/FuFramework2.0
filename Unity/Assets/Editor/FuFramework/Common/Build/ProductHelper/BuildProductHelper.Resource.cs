@@ -1,6 +1,7 @@
 using System;
 using UnityEditor;
 using AOT.Framework.Core.Log;
+using AOT.Framework.ModuleSetting.Runtime;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
@@ -10,6 +11,49 @@ namespace FuFramework.Core.Editor
 	/// </summary>
 	public static partial class BuildProductHelper
 	{
+		/// <summary>
+		/// 资源收集器配置路径（YooAsset 包定义的唯一来源）。
+		/// </summary>
+		private const string COLLECTOR_SETTING_PATH = "Assets/AssetBundleCollectorSetting.asset";
+
+		/// <summary>
+		/// 校验资源收集器包含运行时/构建统一使用的包名；构建只处理这一个包，多出的包不会被构建。
+		/// </summary>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否通过。</returns>
+		internal static bool TryValidatePackageConfiguration(out string error)
+		{
+			error = null;
+
+			var setting = AssetDatabase.LoadAssetAtPath<YooAsset.Editor.BundleCollectorSetting>(COLLECTOR_SETTING_PATH);
+			if (setting == null)
+			{
+				error = $"找不到资源收集器配置：{COLLECTOR_SETTING_PATH}";
+				return false;
+			}
+
+			var found = false;
+			for (var i = 0; i < setting.Packages.Count; i++)
+			{
+				var package = setting.Packages[i];
+				if (package == null) continue;
+				if (!string.Equals(package.PackageName, GameSetting.DEFAULT_PACKAGE_NAME, StringComparison.Ordinal)) continue;
+				found = true;
+				break;
+			}
+
+			if (!found)
+			{
+				error = $"资源收集器缺少包 {GameSetting.DEFAULT_PACKAGE_NAME}；运行时、构建、上传/回滚统一使用该包名，请在 Bundle Collector 中补上。";
+				return false;
+			}
+
+			if (setting.Packages.Count > 1)
+				FuLogger.LogWarning($"资源收集器包含 {setting.Packages.Count} 个包，但当前构建/运行时只处理 {GameSetting.DEFAULT_PACKAGE_NAME}，其他包不会被构建。");
+
+			return true;
+		}
+
 		/// <summary>
 		/// 重建 YooAsset 资源包（DefaultPackage，ScriptableBuildPipeline）。
 		/// 参数复用 Bundle Builder 窗口的持久化设置（BundleBuilderSetting）；版本号自动取时间戳（精确到毫秒，避免同一分钟内重复构建撞同一版本目录）。
@@ -75,7 +119,7 @@ namespace FuFramework.Core.Editor
 		                                                 out string outputDirectory)
 		{
 			outputDirectory = string.Empty;
-			var packageName  = "DefaultPackage";
+			var packageName  = GameSetting.DEFAULT_PACKAGE_NAME;
 			var pipelineName = YooAsset.Editor.BundleBuilderSetting.GetPackageBuildPipeline(packageName);
 			var buildTarget  = EditorUserBuildSettings.activeBuildTarget;
 

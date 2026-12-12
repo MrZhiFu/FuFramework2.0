@@ -58,6 +58,8 @@ BuildRunner 管线
 
 > AOT 补充元数据无需请求字段：构建前自动检查，缺失或过期时自动执行 `HybridCLR/Generate/All`。
 
+> **资源包名（不变量）**：唯一来源是 `GameSetting.DEFAULT_PACKAGE_NAME`（AOT 常量，Inspector 序列化字段已移除），构建、上传/回滚、运行期共用。构建前会校验 YooAsset 收集器里存在该包；收集器有多个包时只构建这一个并打警告。改包名必须同步收集器并重新生成首包/CDN（旧 `{包名}.version` 指针文件不兼容）。
+
 示例：
 
 ```json

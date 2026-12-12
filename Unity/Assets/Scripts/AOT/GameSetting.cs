@@ -73,9 +73,10 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		[SerializeField] private EPlayMode m_playModeOverride = EPlayMode.None;
 
 		/// <summary>
-		/// 默认资源包名称。
+		/// 唯一资源包名：运行时、构建、上传/回滚共用这一处，禁止另写字面量。
+		/// 原先的序列化字段已移除，避免 Inspector/场景值同构建侧包名不一致。
 		/// </summary>
-		[SerializeField] private string m_defaultPackageName = "DefaultPackage";
+		public const string DEFAULT_PACKAGE_NAME = "DefaultPackage";
 
 		/// <summary>
 		/// 资源下载最大并发数量。
@@ -213,9 +214,9 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		}
 
 		/// <summary>
-		/// 默认资源包名称。
+		/// 资源包名称（固定值，不再支持 Inspector 修改）。
 		/// </summary>
-		public string DefaultPackageName => m_defaultPackageName;
+		public string DefaultPackageName => DEFAULT_PACKAGE_NAME;
 
 		/// <summary>
 		/// 资源下载最大并发数量。

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using AOT.Framework.Core.Log;
+using AOT.Framework.ModuleSetting.Runtime;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -17,14 +18,14 @@ namespace FuFramework.Core.Editor
 	public static class BuildUploader
 	{
 		/// <summary>
-		/// 版本指针（线上版本号）文件名（内容=当前生效资源版本号）。
+		/// 资源包名（唯一，运行时/构建/上传共用）。
 		/// </summary>
-		private const string VERSION_POINTER_FILE = "DefaultPackage.version";
+		private const string PACKAGE_NAME = GameSetting.DEFAULT_PACKAGE_NAME;
 
 		/// <summary>
-		/// 资源包目录名（与 YooAsset 包名一致）。
+		/// 版本指针（线上版本号）文件名（内容=当前生效资源版本号）。
 		/// </summary>
-		private const string PACKAGE_NAME = "DefaultPackage";
+		private const string VERSION_POINTER_FILE = PACKAGE_NAME + ".version";
 
 		/// <summary>
 		/// 资源产物根目录（相对 Unity 工程根）。
@@ -39,12 +40,12 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// 清单文件匹配模式。
 		/// </summary>
-		private const string MANIFEST_PATTERN = "DefaultPackage_*.bytes";
+		private const string MANIFEST_PATTERN = PACKAGE_NAME + "_*.bytes";
 
 		/// <summary>
 		/// 清单哈希文件匹配模式。
 		/// </summary>
-		private const string MANIFEST_HASH_PATTERN = "DefaultPackage_*.hash";
+		private const string MANIFEST_HASH_PATTERN = PACKAGE_NAME + "_*.hash";
 
 		/// <summary>
 		/// 发布记录文件名。
@@ -233,8 +234,8 @@ namespace FuFramework.Core.Editor
 			var resourceVersion = File.ReadAllText(pointerPath).Trim();
 			if (string.IsNullOrEmpty(resourceVersion)) return $"版本指针（线上版本号）文件内容为空：{pointerPath}";
 
-			var manifestPath = Path.Combine(versionDirToPublish, $"DefaultPackage_{resourceVersion}.bytes");
-			var hashPath     = Path.Combine(versionDirToPublish, $"DefaultPackage_{resourceVersion}.hash");
+			var manifestPath = Path.Combine(versionDirToPublish, $"{PACKAGE_NAME}_{resourceVersion}.bytes");
+			var hashPath     = Path.Combine(versionDirToPublish, $"{PACKAGE_NAME}_{resourceVersion}.hash");
 			if (!File.Exists(manifestPath)) return $"版本不一致：缺少清单 {manifestPath}";
 			if (!File.Exists(hashPath)) return $"版本不一致：缺少清单哈希 {hashPath}";
 

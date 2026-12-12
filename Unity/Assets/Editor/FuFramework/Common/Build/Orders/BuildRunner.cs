@@ -490,6 +490,9 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
+			// 包名一致性：收集器必须包含运行时/构建统一使用的包名，避免包名多处维护后断链。
+			if (!BuildProductHelper.TryValidatePackageConfiguration(out error)) return false;
+
 			return true;
 		}
 

@@ -29,7 +29,6 @@ namespace AOT.Framework.ModuleSetting.Editor
 
 
 		private SerializedProperty m_playModeOverride;            // 资源运行模式覆盖（None 表示按平台自动选择）
-		private SerializedProperty m_defaultPackageName;          // 默认资源包名称
 		private SerializedProperty m_downloadingMaxNum;           // 下载最大并发数量
 		private SerializedProperty m_failedTryAgainNum;           // 下载失败重试次数
 		private SerializedProperty m_asyncSystemMaxSlicePerFrame; // 异步系统每帧最大时间切片（毫秒）
@@ -46,7 +45,6 @@ namespace AOT.Framework.ModuleSetting.Editor
 			m_neverSleep                  = serializedObject.FindProperty("m_neverSleep");
 			m_openGuide                   = serializedObject.FindProperty("m_openGuide");
 			m_playModeOverride            = serializedObject.FindProperty("m_playModeOverride");
-			m_defaultPackageName          = serializedObject.FindProperty("m_defaultPackageName");
 			m_downloadingMaxNum           = serializedObject.FindProperty("m_downloadingMaxNum");
 			m_failedTryAgainNum           = serializedObject.FindProperty("m_failedTryAgainNum");
 			m_asyncSystemMaxSlicePerFrame = serializedObject.FindProperty("m_asyncSystemMaxSlicePerFrame");
@@ -84,7 +82,6 @@ namespace AOT.Framework.ModuleSetting.Editor
 			EditorGUILayout.Space(20);
 			EditorGUILayout.LabelField("资源系统配置", EditorStyles.boldLabel);
 			EditorGUILayout.PropertyField(m_playModeOverride,            new GUIContent("资源运行模式覆盖", "None（默认）表示自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、PkgAndRes / EmptyPkg HostPlay、PkgOnly OfflinePlay。"));
-			EditorGUILayout.PropertyField(m_defaultPackageName,          new GUIContent("默认资源包名称"));
 			EditorGUILayout.PropertyField(m_downloadingMaxNum,           new GUIContent("下载最大并发数量"));
 			EditorGUILayout.PropertyField(m_failedTryAgainNum,           new GUIContent("下载失败重试次数"));
 			EditorGUILayout.PropertyField(m_asyncSystemMaxSlicePerFrame, new GUIContent("异步系统每帧最大时间切片（毫秒）"));
