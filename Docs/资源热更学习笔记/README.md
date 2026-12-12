@@ -37,7 +37,7 @@
 
 - **资源包**：YooAsset 的 `DefaultPackage`，由若干 bundle + 清单 + 版本文件组成。
 - **CDN 目录**：构建产出的、准备上传到服务器的那个版本目录，形如 `Bundles/Android/DefaultPackage/{版本号}/`。
-- **首包（内置包）**：随 APK 打进 `Assets/StreamingAssets/yoo/DefaultPackage/` 的那一份，供 `OfflinePlayMode` 读取。
+- **首包（内置包）**：随 APK 打进 `Assets/StreamingAssets/yoo/DefaultPackage/` 的那一份；`PkgOnly` 包由 `OfflinePlayMode` 直接读取，`PkgAndRes` / `EmptyPkg` 由 `HostPlayMode` 当本地基线。
 - **版本指针（线上版本号）**：CDN 上的 `DefaultPackage.version` 文件，内容就是当前线上资源版本号；换它 = 发布。
 - **清单（Manifest）**：`DefaultPackage_{资源版本}.bytes`，记录每个 bundle 的文件名、哈希、大小，客户端用它和本地账本比对出差量；配套 `.hash` 是清单自身的哈希。
 - **HostPlay**：YooAsset 的联机模式，资源从 CDN 下载到沙盒缓存；**OfflinePlay**：只读 APK 内置资源。
