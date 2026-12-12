@@ -38,6 +38,7 @@
 | ResOnly 构建后 `StreamingAssets/yoo` 无改动、`channelSdk`/`player` 步骤显示 `skipped` | 预期行为：ResOnly 用 `EBundledCopyOption.None` 不写内置资源，两步标 skipped；manifest 写在 `Bundles/{平台}/DefaultPackage/{版本}` 内，`artifactPath` 指向该目录；manifest 的 `appVersion/buildNumber` 为空属预期（无 player） |
 | PkgOnly 出包后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失，或 PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | PkgOnly 删 CDN 版本目录、保留 `OutputCache` 属预期（要留目录用 PkgAndRes）；请求路径需显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）——YooAsset `TaskPrepare` 默认删整个 package 根目录；仍消失时查 `BuildProductHelper.Resource.cs` 的条件与 `OutputCache/buildInfo.log` 的 `Delete package root directory` |
 | 回滚面板「资源版本」下拉看不到某个本地版本 | 预期：只列构建状态里 `upload` 步骤 = done 的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json`）。未勾上传、`Logs` 被删或更早期无 upload 步骤记录的版本会被隐藏；确认当年构建勾了上传，或点「刷新本地版本列表」重扫（平台切换也会重扫） |
+| PkgAndRes 选了「部分首包」后，首包 bundle 数不是预期的子集（0 个或多出很多） | 首包标签必须与 YooAsset **收集组 AssetTags** 完全一致（区分大小写，分号分隔）；`ClearAndCopyByTags` 是 bundle 级命中，未打 tag 的 bundle 不会拷。先在 Bundle Collector 给目标组打 tag（如 `core`），再在窗口/请求填同一串；选了「部分」但标签为空会在窗口校验与资源步骤双重报错 |
 | 注入渠道 SDK 后 `Assets/Plugins/Android/ChannelSDK/` 或 `Unity/Logs/channel-sdk-active.json` 残留 | 三道防线：构建 `finally`、`EditorApplication.quitting`、`[InitializeOnLoadMethod]` 启动清理；启动清理会写一条 warning。强杀后下次启动自动清 |
 | 渠道 `m_sdkPackages` 写了相对路径却找不到 zip | 路径相对**仓库根**（`Application.dataPath` 上推两级），不是 Unity 工程根 |
 | 渠道 SDK 残留被提交进 git | `Unity/.gitignore` 忽略 `Assets/Plugins/Android/ChannelSDK/` 与 `.meta`；根 `.gitignore` 只放行 `Tools/ChannelSdk/README.md` 与 `TestSdk/` |
