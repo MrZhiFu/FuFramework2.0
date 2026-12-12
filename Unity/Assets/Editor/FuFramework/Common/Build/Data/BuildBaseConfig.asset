@@ -20,6 +20,7 @@ MonoBehaviour:
     m_downloadingMaxNum: 10
     m_failedTryAgainNum: 3
     m_asyncSystemMaxSlicePerFrame: 30
+    m_encryptResources: 0
   - m_platformId: iOS
     m_buildTarget: 9
     m_outputKind: 3
@@ -27,6 +28,7 @@ MonoBehaviour:
     m_downloadingMaxNum: 10
     m_failedTryAgainNum: 3
     m_asyncSystemMaxSlicePerFrame: 30
+    m_encryptResources: 0
   - m_platformId: Windows
     m_buildTarget: 19
     m_outputKind: 2
@@ -34,6 +36,7 @@ MonoBehaviour:
     m_downloadingMaxNum: 10
     m_failedTryAgainNum: 3
     m_asyncSystemMaxSlicePerFrame: 30
+    m_encryptResources: 0
   - m_platformId: WebGL
     m_buildTarget: 20
     m_outputKind: 3
@@ -41,6 +44,7 @@ MonoBehaviour:
     m_downloadingMaxNum: 4
     m_failedTryAgainNum: 3
     m_asyncSystemMaxSlicePerFrame: 12
+    m_encryptResources: 0
   m_channels:
   - m_channelId: 0
     m_channelName: default
@@ -88,6 +92,8 @@ MonoBehaviour:
     m_showUpdateTips: 0
     m_updateAnnouncement: 
     m_appDownloadUrl: 
+    m_resDownloadBackupCdnRoot: 
+    m_bundlePurgeCommand: 
   - m_environmentId: pre
     m_displayName: "\u9884\u53D1\u5E03\u73AF\u5883"
     m_cdnRoot: https://cdn.pre.fu/
@@ -98,6 +104,8 @@ MonoBehaviour:
     m_showUpdateTips: 1
     m_updateAnnouncement: 
     m_appDownloadUrl: 
+    m_resDownloadBackupCdnRoot: 
+    m_bundlePurgeCommand: 
   - m_environmentId: production
     m_displayName: "\u6B63\u5F0F\u73AF\u5883"
     m_cdnRoot: https://cdn.production.fu/
@@ -108,3 +116,6 @@ MonoBehaviour:
     m_showUpdateTips: 1
     m_updateAnnouncement: 
     m_appDownloadUrl: 
+    m_resDownloadBackupCdnRoot: 
+    m_bundlePurgeCommand: 
+  m_resourceEncryptionKeyEnv: FU_RESOURCE_ENCRYPTION_KEY

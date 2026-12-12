@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
+using AOT.Launch.Encryption;
 using UnityEditor;
 using UnityEngine;
 
@@ -46,6 +47,17 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private List<BuildEnvironmentDefinition> m_environments = new();
 
 		/// <summary>
+		/// 资源加密密钥的环境变量名（密钥值不写入资产）。
+		/// </summary>
+		public const string DEFAULT_RESOURCE_ENCRYPTION_KEY_ENV = "FU_RESOURCE_ENCRYPTION_KEY";
+
+		/// <summary>
+		/// 资源加密密钥的环境变量名（密钥值放构建机/CI 环境变量，不写入资产）。
+		/// </summary>
+		[Tooltip("资源加密密钥的环境变量名；密钥值放在构建机/CI 环境变量里，不写入资产。默认 FU_RESOURCE_ENCRYPTION_KEY")]
+		[SerializeField] private string m_resourceEncryptionKeyEnv = DEFAULT_RESOURCE_ENCRYPTION_KEY_ENV;
+
+		/// <summary>
 		/// 平台列表。
 		/// </summary>
 		public IReadOnlyList<BuildPlatformDefinition> Platforms => m_platforms;
@@ -64,6 +76,43 @@ namespace FuFramework.Core.Editor
 		/// 环境列表。
 		/// </summary>
 		public IReadOnlyList<BuildEnvironmentDefinition> Environments => m_environments;
+
+		/// <summary>
+		/// 资源加密密钥的环境变量名；未配置时回退默认值。
+		/// </summary>
+		public string ResourceEncryptionKeyEnv =>
+			string.IsNullOrEmpty(m_resourceEncryptionKeyEnv) ? DEFAULT_RESOURCE_ENCRYPTION_KEY_ENV : m_resourceEncryptionKeyEnv;
+
+		/// <summary>
+		/// 从环境变量读取并校验资源加密密钥。
+		/// </summary>
+		/// <param name="key">解析出的 32 字节密钥。</param>
+		/// <param name="keyBase64">环境变量中的 Base64 原文，供烘焙进启动配置。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否读取成功。</returns>
+		public bool TryGetResourceEncryptionKey(out byte[] key, out string keyBase64, out string error)
+		{
+			key       = null;
+			keyBase64 = null;
+			error     = null;
+
+			var envName = ResourceEncryptionKeyEnv;
+			var value   = System.Environment.GetEnvironmentVariable(envName);
+			if (string.IsNullOrEmpty(value))
+			{
+				error = $"环境变量 {envName} 未设置或为空（密钥值放在构建机/CI 环境变量，不写入资产）。";
+				return false;
+			}
+
+			if (!ResourceEncryption.TryParseKey(value, out key, out error))
+			{
+				error = $"环境变量 {envName} 的值无效：{error}";
+				return false;
+			}
+
+			keyBase64 = value;
+			return true;
+		}
 
 		/// <summary>
 		/// 构建数据脚本路径（相对 Unity 工程根），用于创建资产前确认资源库已识别脚本。
@@ -122,6 +171,7 @@ namespace FuFramework.Core.Editor
 		private static BuildBaseConfig CreateDefaultBaseConfig()
 		{
 			var catalog = CreateInstance<BuildBaseConfig>();
+			catalog.m_resourceEncryptionKeyEnv = DEFAULT_RESOURCE_ENCRYPTION_KEY_ENV;
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Android", BuildTarget.Android, EBuildOutputKind.Apk, "Android"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("iOS", BuildTarget.iOS, EBuildOutputKind.Directory, "iOS"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Windows", BuildTarget.StandaloneWindows64, EBuildOutputKind.Exe, "Windows"));

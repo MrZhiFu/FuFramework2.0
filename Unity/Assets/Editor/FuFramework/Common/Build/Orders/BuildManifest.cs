@@ -1,8 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using AOT.Framework.Core.Log;
 using Newtonsoft.Json;
 using UnityEditor;
@@ -11,6 +9,24 @@ using UnityEngine;
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
 {
+	/// <summary>
+	/// 资源包体积条目（按体积倒序取前 N）。
+	/// </summary>
+	public sealed class BuildManifestBundleSize
+	{
+		/// <summary>
+		/// 资源包文件名。
+		/// </summary>
+		[JsonProperty("name")]
+		public string Name { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 文件字节数。
+		/// </summary>
+		[JsonProperty("size")]
+		public long Size { get; set; }
+	}
+
 	/// <summary>
 	/// 产物出生证明：记录构建编号、git 提交、渠道/环境、资源版本、产物哈希与体积。
 	/// </summary>
@@ -167,6 +183,18 @@ namespace FuFramework.Core.Editor
 		public int ResourceFileCount { get; set; }
 
 		/// <summary>
+		/// 构建耗时（毫秒，从 prepare 开始到写 manifest）。
+		/// </summary>
+		[JsonProperty("durationMs")]
+		public long DurationMs { get; set; }
+
+		/// <summary>
+		/// 体积最大的资源包（最多 20 个）。
+		/// </summary>
+		[JsonProperty("topBundles")]
+		public BuildManifestBundleSize[] TopBundles { get; set; } = Array.Empty<BuildManifestBundleSize>();
+
+		/// <summary>
 		/// 构建时间。
 		/// </summary>
 		[JsonProperty("builtAt")]
@@ -219,7 +247,9 @@ namespace FuFramework.Core.Editor
 
 			var resourcePath = ReadArtifact(state, "resourcePath");
 			GetDirectoryStats(resourcePath, out var resourceFileCount, out var resourceSize);
-			var isResOnly = string.Equals(state.Request.Scope, BuildRequest.SCOPE_RES_ONLY, StringComparison.OrdinalIgnoreCase);
+			var topBundles = GetTopBundles(resourcePath);
+			var isResOnly  = string.Equals(state.Request.Scope, BuildRequest.SCOPE_RES_ONLY, StringComparison.OrdinalIgnoreCase);
+			var durationMs = GetDurationMs(state.StartedAt);
 
 			var manifest = new BuildManifest
 			{
@@ -243,12 +273,14 @@ namespace FuFramework.Core.Editor
 				BuildNumber     = isResOnly ? string.Empty : (state.Artifacts.TryGetValue("buildNumber", out var buildNumber) ? buildNumber : GetBuildNumber()),
 				ResourceVersion = state.Artifacts.TryGetValue("resourceVersion", out var resourceVersion) ? resourceVersion : string.Empty,
 				ArtifactPath    = artifactPath,
-				ArtifactSha256  = File.Exists(artifactPath) ? GetSha256(artifactPath) : string.Empty,
+				ArtifactSha256  = File.Exists(artifactPath) ? BuildHashUtility.GetSha256(artifactPath) : string.Empty,
 				ArtifactSize    = File.Exists(artifactPath) ? new FileInfo(artifactPath).Length : 0,
 				ResourcePath      = resourcePath,
 				ResourceSize      = resourceSize,
 				ResourceFileCount = resourceFileCount,
-				BuiltAt         = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+				DurationMs        = durationMs,
+				TopBundles        = topBundles,
+				BuiltAt           = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
 			};
 
 			File.WriteAllText(Path.Combine(directory, "manifest.json"),
@@ -326,6 +358,54 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
+		/// 计算从构建开始到现在经过的毫秒数；开始时间解析失败时返回 0。
+		/// </summary>
+		/// <param name="startedAt">开始时间字符串。</param>
+		/// <returns>耗时毫秒。</returns>
+		private static long GetDurationMs(string startedAt)
+		{
+			if (string.IsNullOrEmpty(startedAt)) return 0;
+			if (!DateTime.TryParse(startedAt, out var started)) return 0;
+			var elapsed = (DateTime.Now - started).TotalMilliseconds;
+			return elapsed < 0 ? 0 : (long)elapsed;
+		}
+
+		/// <summary>
+		/// 取资源目录下体积最大的前 20 个 bundle。
+		/// </summary>
+		/// <param name="resourcePath">资源目录。</param>
+		/// <returns>体积条目数组。</returns>
+		private static BuildManifestBundleSize[] GetTopBundles(string resourcePath)
+		{
+			if (string.IsNullOrEmpty(resourcePath) || !Directory.Exists(resourcePath))
+				return Array.Empty<BuildManifestBundleSize>();
+
+			try
+			{
+				var files = Directory.GetFiles(resourcePath, "*.bundle", SearchOption.TopDirectoryOnly);
+				if (files.Length == 0) return Array.Empty<BuildManifestBundleSize>();
+
+				var infos = new FileInfo[files.Length];
+				for (var i = 0; i < files.Length; i++) infos[i] = new FileInfo(files[i]);
+				Array.Sort(infos, (left, right) => right.Length.CompareTo(left.Length));
+
+				var count  = Math.Min(20, infos.Length);
+				var result = new BuildManifestBundleSize[count];
+				for (var i = 0; i < count; i++)
+				{
+					result[i] = new BuildManifestBundleSize { Name = infos[i].Name, Size = infos[i].Length };
+				}
+
+				return result;
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogWarning($"统计 bundle 体积失败，按空处理：{resourcePath}（{e.Message}）");
+				return Array.Empty<BuildManifestBundleSize>();
+			}
+		}
+
+		/// <summary>
 		/// 当前平台的构建号。
 		/// </summary>
 		/// <returns>构建号字符串。</returns>
@@ -338,23 +418,5 @@ namespace FuFramework.Core.Editor
 			return string.Empty;
 		}
 
-		/// <summary>
-		/// 计算文件 SHA256。
-		/// </summary>
-		/// <param name="path">文件路径。</param>
-		/// <returns>十六进制哈希。</returns>
-		private static string GetSha256(string path)
-		{
-			using var stream = File.OpenRead(path);
-			using var sha    = SHA256.Create();
-			var bytes = sha.ComputeHash(stream);
-			var builder = new StringBuilder(bytes.Length * 2);
-			for (var i = 0; i < bytes.Length; i++)
-			{
-				builder.Append(bytes[i].ToString("x2"));
-			}
-
-			return builder.ToString();
-		}
 	}
 }

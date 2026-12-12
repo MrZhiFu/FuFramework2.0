@@ -112,6 +112,31 @@ namespace FuFramework.Core.Editor
 		public bool Publish { get; set; }
 
 		/// <summary>
+		/// 发布状态（release / gray / disabled）；默认 release。
+		/// release 切主指针；gray 只写灰度配置、不动主指针；disabled 只记录。
+		/// </summary>
+		[JsonProperty("publishStatus")]
+		public string PublishStatus { get; set; } = "release";
+
+		/// <summary>
+		/// 灰度比例（0-100）；仅 publishStatus=gray 生效，0 表示对非白名单设备停止灰度（白名单仍生效）。
+		/// </summary>
+		[JsonProperty("grayRatio")]
+		public int GrayRatio { get; set; }
+
+		/// <summary>
+		/// 灰度分桶盐值；灰度比例大于 0 时必填，灰度周期内不变。
+		/// </summary>
+		[JsonProperty("graySalt")]
+		public string GraySalt { get; set; } = string.Empty;
+
+		/// <summary>
+		/// 灰度白名单（设备 ID，分号/逗号分隔）；命中后无视比例直接走灰度。
+		/// </summary>
+		[JsonProperty("grayWhitelist")]
+		public string GrayWhitelist { get; set; } = string.Empty;
+
+		/// <summary>
 		/// 从 JSON 文件读取构建请求。
 		/// </summary>
 		/// <param name="path">JSON 文件路径。</param>

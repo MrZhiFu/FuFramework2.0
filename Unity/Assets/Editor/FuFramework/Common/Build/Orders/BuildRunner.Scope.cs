@@ -12,7 +12,7 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// EmptyPkg 空包的哨兵 tag：项目内任何收集组都不得使用，否则空包会重新带上资源。
 		/// </summary>
-		private const string EMPTY_PKG_BUNDLE_TAG = "__EMPTY_PKG__";
+		private const string EMPTY_PKG_BUNDLE_TAG = BuildProductHelper.EMPTY_PKG_BUNDLE_TAG;
 
 		/// <summary>
 		/// 判断请求范围是否等于期望值（大小写不敏感）。
@@ -103,7 +103,8 @@ namespace FuFramework.Core.Editor
 		/// <param name="isPkgOnly">是否只出包。</param>
 		/// <param name="isEmptyPkg">是否 EmptyPkg 空包。</param>
 		/// <returns>成功返回 null，失败返回错误信息。</returns>
-		private static string BuildResourceStep(BuildState state, bool isResOnly, bool isPkgOnly, bool isEmptyPkg)
+		private static string BuildResourceStep(BuildState state, BuildPlatformDefinition platform,
+		                                        bool isResOnly, bool isPkgOnly, bool isEmptyPkg)
 		{
 			// 部分首包：只有 PkgAndRes（内置部分资源 + HostPlay 热更）支持按标签裁剪首包。
 			var isPkgAndRes  = IsScope(state.Request?.Scope, BuildRequest.SCOPE_PKG_AND_RES);
@@ -115,6 +116,12 @@ namespace FuFramework.Core.Editor
 			var firstPackageTags = wantsPartial ? NormalizeTags(state.Request.FirstPackageTags) : null;
 			if (wantsPartial && string.IsNullOrEmpty(firstPackageTags))
 				return "PkgAndRes 选择了「部分首包」，但首包标签为空；请填写收集组 tag（分号分隔，如 core）。";
+
+			// 标签拼写错误会让首包实际为空；打空包前也要确认哨兵标签没被收集器占用。
+			if (wantsPartial && !BuildProductHelper.TryValidateFirstPackageTags(firstPackageTags, out var tagError))
+				return tagError;
+			if (isEmptyPkg && !BuildProductHelper.TryValidateEmptyPkgSentinel(out var sentinelError))
+				return sentinelError;
 
 			// ClearAndCopyByTags 会清空首包目录、拷版本/清单/hash，只拷命中 tag 的 bundle。
 			// 哨兵 tag 无任何收集组使用，因此不会拷入 bundle，随后生成的 BuiltinCatalog.Entries 为空。
@@ -128,7 +135,7 @@ namespace FuFramework.Core.Editor
 						: YooAsset.Editor.EBundledCopyOption.ClearAndCopyByTags;
 			var copyParams = isEmptyPkg ? EMPTY_PKG_BUNDLE_TAG : firstPackageTags;
 			var succeeded = BuildProductHelper.BuildResourceBundleWithVersion(out var version,
-				out var outputDirectory, copyOption, copyParams);
+				out var outputDirectory, copyOption, copyParams, platform.EncryptResources);
 			if (!succeeded) return "资源包构建失败";
 
 			if (!string.IsNullOrEmpty(firstPackageTags))
@@ -228,7 +235,8 @@ namespace FuFramework.Core.Editor
 			if (environment == null) return $"构建数据中不存在环境：{state.Request.EnvironmentId}";
 			if (!state.Artifacts.TryGetValue("resourcePath", out var resourcePath) || string.IsNullOrEmpty(resourcePath))
 				return "缺少资源产物路径，无法发布";
-			return BuildUploader.PublishVersion(environment, platformId, ResolveAppVersion(state), resourcePath);
+			return BuildUploader.PublishVersion(environment, platformId, ResolveAppVersion(state), resourcePath,
+				state.Request.PublishStatus, state.Request.GrayRatio, state.Request.GraySalt, state.Request.GrayWhitelist);
 		}
 
 		/// <summary>

@@ -12,6 +12,14 @@ namespace FuFramework.Core.Editor
 	public sealed partial class BuildWindow
 	{
 		/// <summary>
+		/// 回滚面板灰度参数键。
+		/// </summary>
+		private const string ROLLBACK_GRAY_RATIO_KEY     = "FuFramework.Build.Window.RollbackGrayRatio";
+		private const string ROLLBACK_GRAY_SALT_KEY      = "FuFramework.Build.Window.RollbackGraySalt";
+		private const string ROLLBACK_GRAY_WHITELIST_KEY = "FuFramework.Build.Window.RollbackGrayWhitelist";
+		private const string ROLLBACK_GRAY_ENV_KEY       = "FuFramework.Build.Window.RollbackGrayEnvironment";
+
+		/// <summary>
 		/// 从 EditorPrefs 读取上次选择；JSON 解析失败或数据失效时回退默认值并夹紧。
 		/// </summary>
 		private void LoadRequest()
@@ -32,6 +40,18 @@ namespace FuFramework.Core.Editor
 
 			m_request = request ?? CreateDefaultRequest();
 			ClampRequest();
+
+			m_rollbackGrayEnvironment = EditorPrefs.GetString(ROLLBACK_GRAY_ENV_KEY, string.Empty);
+			m_rollbackGrayRatio       = EditorPrefs.GetInt(ROLLBACK_GRAY_RATIO_KEY, 0);
+			m_rollbackGraySalt        = EditorPrefs.GetString(ROLLBACK_GRAY_SALT_KEY, string.Empty);
+			m_rollbackGrayWhitelist   = EditorPrefs.GetString(ROLLBACK_GRAY_WHITELIST_KEY, string.Empty);
+			if (!string.Equals(m_rollbackGrayEnvironment, m_request.EnvironmentId, StringComparison.Ordinal))
+			{
+				m_rollbackGrayEnvironment = m_request.EnvironmentId;
+				m_rollbackGrayRatio       = 0;
+				m_rollbackGraySalt        = string.Empty;
+				m_rollbackGrayWhitelist   = string.Empty;
+			}
 		}
 
 		/// <summary>
@@ -39,6 +59,10 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void SaveRequest()
 		{
+			EditorPrefs.SetInt(ROLLBACK_GRAY_RATIO_KEY, m_rollbackGrayRatio);
+			EditorPrefs.SetString(ROLLBACK_GRAY_SALT_KEY, m_rollbackGraySalt ?? string.Empty);
+			EditorPrefs.SetString(ROLLBACK_GRAY_WHITELIST_KEY, m_rollbackGrayWhitelist ?? string.Empty);
+			EditorPrefs.SetString(ROLLBACK_GRAY_ENV_KEY, m_rollbackGrayEnvironment ?? string.Empty);
 			if (m_request == null) return;
 			EditorPrefs.SetString(REQUEST_PREFS_KEY, m_request.ToJson());
 		}

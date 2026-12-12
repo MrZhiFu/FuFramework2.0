@@ -145,14 +145,42 @@ namespace AOT.Launch
 				if (!initSucceeded)
 					return $"{LaunchLocalization.GetL10nText(LaunchL10nKey.aot_init_res_package)}：{FormatError(LaunchAssetHelper.LastError)}";
 
-				// 获取版本号（有上限重试）
-				var packageVersion = await RequestVersionWithRetryAsync(cancellationToken);
-				if (string.IsNullOrEmpty(packageVersion))
-					return $"{LaunchLocalization.GetL10nText(LaunchL10nKey.aot_get_res_version)}：{FormatError(LaunchAssetHelper.LastError)}";
+				// 灰度：配置带 GrayResVersion 时先试灰度版本；灰度清单失败则回退正式版本。
+				string grayVersion = null;
+				string grayReason  = null;
+				if (updateConfig != null)
+					grayVersion = GrayReleaseSelector.Select(updateConfig, LaunchStableId.Get(), out grayReason);
 
-				// 更新资源清单（有上限重试）
-				if (!await UpdateManifestWithRetryAsync(packageVersion, cancellationToken))
-					return $"{LaunchLocalization.GetL10nText(LaunchL10nKey.aot_update_res_manifest)}：{FormatError(LaunchAssetHelper.LastError)}";
+				string packageVersion = null;
+				if (!string.IsNullOrEmpty(grayVersion))
+				{
+					FuLogger.LogInfo($"[灰度] 命中：{grayVersion}（{grayReason}）");
+					packageVersion = grayVersion;
+					if (!await UpdateManifestWithRetryAsync(packageVersion, cancellationToken))
+					{
+						FuLogger.LogWarning($"[灰度] 清单加载失败，回退正式版本：{LaunchAssetHelper.LastError}");
+						packageVersion = null;
+					}
+				}
+				else if (updateConfig != null)
+				{
+					FuLogger.LogInfo($"[灰度] 未命中（{grayReason}）");
+				}
+
+				if (string.IsNullOrEmpty(packageVersion))
+				{
+					// 获取版本号（有上限重试）
+					packageVersion = await RequestVersionWithRetryAsync(cancellationToken);
+					if (string.IsNullOrEmpty(packageVersion))
+						return $"{LaunchLocalization.GetL10nText(LaunchL10nKey.aot_get_res_version)}：{FormatError(LaunchAssetHelper.LastError)}";
+
+					// 更新资源清单（有上限重试）
+					if (!await UpdateManifestWithRetryAsync(packageVersion, cancellationToken))
+						return $"{LaunchLocalization.GetL10nText(LaunchL10nKey.aot_update_res_manifest)}：{FormatError(LaunchAssetHelper.LastError)}";
+				}
+
+				if (updateConfig != null)
+					FuLogger.LogInfo($"[灰度] 资源版本确认：{packageVersion}");
 
 				// 联机模式：创建下载器并下载（编辑器/离线跳过）
 				if (playMode is not (EPlayMode.EditorSimulateMode or EPlayMode.OfflinePlayMode))

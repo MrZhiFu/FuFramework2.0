@@ -5,6 +5,7 @@ using UnityEngine;
 using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
+using AOT.Launch.Encryption;
 
 // ReSharper disable once CheckNamespace
 namespace AOT.Launch
@@ -74,6 +75,15 @@ namespace AOT.Launch
 			s_downloadingMaxNum = GameSetting.Instance.DownloadingMaxNum;
 			s_failedTryAgainNum = GameSetting.Instance.FailedTryAgainNum;
 
+			// 加密配置在构建期已校验；运行期再校验一次，避免坏配置进入文件系统后才报「清单解析失败」。
+			if (GameSetting.Instance.ResourceEncryptionAlgorithm != EResourceEncryptionAlgorithm.Disabled &&
+			    !ResourceEncryption.TryParseKey(GameSetting.Instance.ResourceEncryptionKey, out _, out var encryptionError))
+			{
+				LastError = encryptionError;
+				FuLogger.LogError($"资源加密配置无效：{encryptionError}");
+				return false;
+			}
+
 			// 初始化 YooAsset 与默认资源包。
 			if (!s_yooAssetInitialized)
 			{
@@ -137,6 +147,7 @@ namespace AOT.Launch
 				case EPlayMode.OfflinePlayMode:
 				{
 					var fs = FileSystemParameters.CreateDefaultBuiltinFileSystemParameters();
+					ApplyDecryptors(fs, false);
 					return DefaultPackage.InitializePackageAsync(new OfflinePlayModeOptions { BuiltinFileSystemParameters = fs });
 				}
 
@@ -146,6 +157,8 @@ namespace AOT.Launch
 					IRemoteService remote    = new RemoteServices(url, backupUrl);
 					var            cacheFs   = FileSystemParameters.CreateDefaultSandboxFileSystemParameters(remote);
 					var            buildInFs = FileSystemParameters.CreateDefaultBuiltinFileSystemParameters();
+					ApplyDecryptors(buildInFs, false);
+					ApplyDecryptors(cacheFs, false);
 					return DefaultPackage.InitializePackageAsync(new HostPlayModeOptions { BuiltinFileSystemParameters = buildInFs, CacheFileSystemParameters = cacheFs });
 				}
 
@@ -176,10 +189,39 @@ namespace AOT.Launch
 					// 非 WebGL 平台回退默认 Web 服务器文件系统
 					webFs = FileSystemParameters.CreateDefaultWebServerFileSystemParameters();
 #endif
+					ApplyDecryptors(webFs, true);
 					return DefaultPackage.InitializePackageAsync(new WebPlayModeOptions { WebServerFileSystemParameters = webFs });
 				}
 				case EPlayMode.CustomPlayMode:
 				default: return null;
+			}
+		}
+
+		/// <summary>
+		/// 按构建期烘焙的加密配置给文件系统挂解密器；未启用加密时不做任何事。
+		/// </summary>
+		/// <param name="fs">文件系统参数。</param>
+		/// <param name="web">是否 Web 文件系统（用内存解密器，其余用流式解密器）。</param>
+		private static void ApplyDecryptors(FileSystemParameters fs, bool web)
+		{
+			var algorithm = GameSetting.Instance.ResourceEncryptionAlgorithm;
+			if (algorithm == EResourceEncryptionAlgorithm.Disabled) return;
+			if (!ResourceEncryption.TryParseKey(GameSetting.Instance.ResourceEncryptionKey, out var key, out var error))
+			{
+				FuLogger.LogError($"资源解密器挂载失败：{error}");
+				return;
+			}
+
+			fs.AddParameter(EFileSystemParameter.ManifestDecryptor, new ResourceManifestDecryptor(key, algorithm));
+			if (web)
+			{
+				fs.AddParameter(EFileSystemParameter.AssetBundleDecryptor, new ResourceBundleMemoryDecryptor(key, algorithm));
+				fs.AddParameter(EFileSystemParameter.RawBundleDecryptor, new ResourceBundleMemoryDecryptor(key, algorithm));
+			}
+			else
+			{
+				fs.AddParameter(EFileSystemParameter.AssetBundleDecryptor, new ResourceBundleStreamDecryptor(key, algorithm));
+				fs.AddParameter(EFileSystemParameter.RawBundleDecryptor, new ResourceBundleStreamDecryptor(key, algorithm));
 			}
 		}
 

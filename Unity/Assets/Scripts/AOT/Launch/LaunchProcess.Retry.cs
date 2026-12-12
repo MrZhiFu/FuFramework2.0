@@ -61,7 +61,8 @@ namespace AOT.Launch
 				return null;
 			}
 
-			var configUrl = $"{rootUrl}{UtilityAOT.Application.PlatformName}/{REMOTE_UPDATE_CONFIG_NAME}";
+			// 追加时间戳：灰度比例/白名单调整后需要立即生效，避免 CDN 返回缓存的旧配置。
+			var configUrl = $"{rootUrl}{UtilityAOT.Application.PlatformName}/{REMOTE_UPDATE_CONFIG_NAME}?t={System.DateTime.UtcNow.Ticks}";
 			for (var attempt = 1; attempt <= MAX_STEP_ATTEMPTS; attempt++)
 			{
 				cancellationToken.ThrowIfCancellationRequested();

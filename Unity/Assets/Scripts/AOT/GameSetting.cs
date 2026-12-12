@@ -1,5 +1,6 @@
 using System;
 using AOT.Framework.Core.Log;
+using AOT.Launch.Encryption;
 using UnityEngine;
 using YooAsset;
 
@@ -227,6 +228,18 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// </summary>
 		public int AsyncSystemMaxSlicePerFrame =>
 			m_environmentConfig != null ? m_environmentConfig.AsyncSystemMaxSlicePerFrame : DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME;
+
+		/// <summary>
+		/// 资源加密算法（构建期按平台烘焙；编辑器 Play 未烘焙时为 Disabled）。
+		/// </summary>
+		public EResourceEncryptionAlgorithm ResourceEncryptionAlgorithm =>
+			m_environmentConfig != null ? m_environmentConfig.ResourceEncryptionAlgorithm : EResourceEncryptionAlgorithm.Disabled;
+
+		/// <summary>
+		/// 资源加密密钥（Base64，构建期烘焙；编辑器 Play 未烘焙时为空）。
+		/// </summary>
+		public string ResourceEncryptionKey =>
+			m_environmentConfig != null ? m_environmentConfig.ResourceEncryptionKey : string.Empty;
 
 		/// <summary>
 		/// 资源 CDN 根地址（来自启动期环境配置；编辑器 Play 未生成时为空串）。

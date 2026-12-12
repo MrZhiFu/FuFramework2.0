@@ -44,6 +44,26 @@ namespace FuFramework.Core.Editor
 		private const string ENVIRONMENT_ARG = "-environment";
 
 		/// <summary>
+		/// 发布状态参数（release / gray / disabled，默认 release）。
+		/// </summary>
+		private const string PUBLISH_STATUS_ARG = "-publishStatus";
+
+		/// <summary>
+		/// 灰度比例参数（0-100）。
+		/// </summary>
+		private const string GRAY_RATIO_ARG = "-grayRatio";
+
+		/// <summary>
+		/// 灰度盐值参数。
+		/// </summary>
+		private const string GRAY_SALT_ARG = "-graySalt";
+
+		/// <summary>
+		/// 灰度白名单参数（分号/逗号分隔）。
+		/// </summary>
+		private const string GRAY_WHITELIST_ARG = "-grayWhitelist";
+
+		/// <summary>
 		/// 命令行入口：-executeMethod FuFramework.Core.Editor.BuildEntry.BuildFromCommandLine -buildRequest path。
 		/// </summary>
 		public static void BuildFromCommandLine()
@@ -127,8 +147,28 @@ namespace FuFramework.Core.Editor
 				return;
 			}
 
+			var publishStatus = GetArgument(PUBLISH_STATUS_ARG);
+			if (string.IsNullOrEmpty(publishStatus)) publishStatus = BuildUploader.PUBLISH_STATUS_RELEASE;
+			if (!BuildUploader.IsValidPublishStatus(publishStatus))
+			{
+				FuLogger.LogError($"发布状态 {publishStatus} 无效（支持 release / gray / disabled）。");
+				ExitIfBatchmode(EBuildRunResult.Failed);
+				return;
+			}
+
+			var grayRatioText = GetArgument(GRAY_RATIO_ARG);
+			var grayRatio     = 0;
+			if (!string.IsNullOrEmpty(grayRatioText) && !int.TryParse(grayRatioText, out grayRatio))
+			{
+				FuLogger.LogError($"灰度比例不是整数：{grayRatioText}");
+				ExitIfBatchmode(EBuildRunResult.Failed);
+				return;
+			}
+
+			var graySalt      = GetArgument(GRAY_SALT_ARG) ?? string.Empty;
+			var grayWhitelist = GetArgument(GRAY_WHITELIST_ARG) ?? string.Empty;
 			var error = BuildUploader.PublishVersionById(environment, platform.PlatformId, version,
-				PlayerSettings.bundleVersion);
+				PlayerSettings.bundleVersion, publishStatus, grayRatio, graySalt, grayWhitelist);
 			if (!string.IsNullOrEmpty(error))
 			{
 				FuLogger.LogError($"发布版本 {version} 失败：{error}");
@@ -136,7 +176,7 @@ namespace FuFramework.Core.Editor
 				return;
 			}
 
-			FuLogger.LogInfo($"发布版本 {version} 完成（平台 {platform.PlatformId}，环境 {environment.EnvironmentId}）。");
+			FuLogger.LogInfo($"发布版本 {version} 完成（平台 {platform.PlatformId}，环境 {environment.EnvironmentId}，状态 {publishStatus}，灰度比例 {grayRatio}）。");
 			ExitIfBatchmode(EBuildRunResult.Succeeded);
 		}
 

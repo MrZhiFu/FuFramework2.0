@@ -13,7 +13,10 @@
 - **范围可选**：PkgOnly（只出包）、PkgAndRes（包 + 资源）、ResOnly（只出资源）、EmptyPkg（空包，资源从 CDN 拉）。PkgAndRes 还可选**首包内容**：全量（默认）/ 按标签部分（`firstPackagePartial=true` + `firstPackageTags`，只内置命中 tag 的 bundle，其余走 CDN 热更）。运行模式：PkgAndRes 注入 `BUILD_SCOPE_PKG_AND_RES` → 设备 `HostPlayMode`（内置基线 + CDN 差量热更）；EmptyPkg 注入 `BUILD_SCOPE_EMPTY_PKG` → `HostPlayMode`；PkgOnly 无宏 → `OfflinePlayMode`。HostPlay 启动先请求 `RemoteUpdateConfig.json`，断网会弹重试/退出，纯离线只能用 PkgOnly。
 - **渠道支持**：包名 / 应用名 / 图标 / 签名、渠道 SDK 注入与回滚、SDK 哈希锁定。
 - **热更链**：编译热更 DLL → 复制 AOT 元数据 → 重建资源包 → Player；AOT 补充元数据缺失或比当前代码旧时，构建前自动执行 `HybridCLR/Generate/All` 重新生成。
-- **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`），同时按环境配置生成并上传 `RemoteUpdateConfig.json`（强制更新 / 显示更新提示 / 公告 / App 下载地址）；可按本地历史资源版本回滚。回滚面板只列**上传成功过**的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json` 中 `upload` 步骤 = done），未勾上传的本地构建不会出现。
+- **上传 / 发布 / 回滚**：资源目录上传到环境配置的目标（本地目录或外部命令）；发布 = 更新线上版本号（`DefaultPackage.version`），同时按环境配置生成并上传 `RemoteUpdateConfig.json`（强制更新 / 显示更新提示 / 公告 / App 下载地址 / 独立备用地址）；可按本地历史资源版本回滚。回滚面板只列**上传成功过**的版本（`ListUploadedVersions` 读 `Unity/Logs/*/state.json` 中 `upload` 步骤 = done），未勾上传的本地构建不会出现；CLI 回滚同样校验上传记录。
+- **发布治理**：本地目录模式上传后**回读校验**（文件数量、长度、清单/哈希 SHA-256）；发布先写 `versions.json` 再切指针，记录与线上保持一致；发布记录带状态 `release / gray / disabled`；外部命令模式可配置发布后 CDN 清理命令。
+- **灰度发布**：`release` 切主指针；`gray` **只写 `RemoteUpdateConfig` 的 `GrayResVersion / GrayRatio / GraySalt / GrayWhitelist`，不动主指针**；`disabled` 只记录。客户端白名单优先、否则按稳定 Hash 落桶；比例 0 对普通设备急停（白名单测试设备仍可进入灰度），转正 = 用 `release` 发布同版本。灰度只对会请求 `RemoteUpdateConfig` 的资源模式（PkgAndRes / EmptyPkg / WebPlay）生效。
+- **资源加密**：可按平台开启 YooAsset 资源包与清单加密；密钥值放在构建机/CI 环境变量（默认 `FU_RESOURCE_ENCRYPTION_KEY`，Base64 32 字节），`BuildBaseConfig` 只存环境变量名。非 WebGL 用 AES-CBC，WebGL 自动回退纯托管异或流（混淆级，全平台可解密）。
 - **内容寻址命名**：bundle 文件名带内容哈希（`BundleName_HashName`），新版本不覆盖旧文件，回滚才能成立。
 - **环境与选服（B1）**：构建期烘焙 CDN / 当前分类 / 选服策略；服务器列表由 Luban 表维护。
 
@@ -63,6 +66,8 @@ BuildRunner 管线
 > **资源包名（不变量）**：唯一来源是 `GameSetting.DEFAULT_PACKAGE_NAME`（AOT 常量，Inspector 序列化字段已移除），构建、上传/回滚、运行期共用。构建前会校验 YooAsset 收集器里存在该包；收集器有多个包时只构建这一个并打警告。改包名必须同步收集器并重新生成首包/CDN（旧 `{包名}.version` 指针文件不兼容）。
 
 > **平台资源调参**：构建基础配置的每个平台带「下载并发 / 失败重试 / 异步系统时间切片」三项；构建时按**所选平台**烘焙进 `Resources/EnvironmentConfig`（随包），运行时 `GameSetting` 读取后交给 YooAsset。编辑器 Play 没有烘焙配置，回退默认 10/3/30。**改完必须重新出包才生效**；YooAsset 最小时间切片为 10ms。
+
+> **资源加密**：每个平台可勾选「资源加密」；密钥值放在构建机/CI 环境变量（默认 `FU_RESOURCE_ENCRYPTION_KEY`，Base64 的 32 字节，如 `openssl rand -base64 32`），构建基础配置只保存环境变量名，窗口只显示「已设置/无效」状态，不显示密钥。构建请求路径自己构造 `ScriptableBuildParameters`，会显式设置 `BundleEncryptor / ManifestEncryptor`；运行期 `LaunchAssetHelper` 按烘焙算法注入 `ManifestDecryptor / AssetBundleDecryptor`。WebGL 无 BCL AES，自动使用异或流。加密会改变包格式，**旧包/旧资源不兼容，必须重新出包并重新上传整套资源**；密钥变更同理。
 
 > **平台编号**：`PlatformId` 由 `BuildTarget` 自动派生（窗口只读），必须与运行时 `UtilityAOT.Application.PlatformName` 一致（Android/iOS/Windows/WebGL/MacOs）；产物目录 `Builds/{PlatformId}/...`、上传目录与 `RemoteUpdateConfig` 地址都按它拼。`Adapter` 仅 WebGL 目标在窗口显示，当前构建流程尚未读取。
 
@@ -118,13 +123,19 @@ Unity.exe -batchmode \
 - **不要带 `-quit`**。方法返回就退出会让域重载续跑来不及发生；入口检测到 `-quit` 会直接报错退出。
 - 结果看 `Logs/{buildId}/state.json` 与产物旁的 `manifest.json`。
 - 需要上传/发布时在请求 JSON 里加 `"upload": true` / `"publish": true`（环境需配置 `BundleUploadMode` / `BundleUploadTarget`）。
-- 回滚/发布指定历史版本：
+- 回滚/发布指定历史版本（`-publishStatus` 可选 release / gray / disabled，默认 release）：
 
   ```bash
   Unity.exe -batchmode \
     -executeMethod FuFramework.Core.Editor.BuildEntry.PublishFromCommandLine \
-    -publishVersion 2026-12-06-150957867 -platform Android -environment test
+    -publishVersion 2026-12-06-150957867 -platform Android -environment test \
+    -publishStatus gray -grayRatio 10 -graySalt ui-risk-2026-12 -grayWhitelist "dev-device-1;dev-device-2"
   ```
+
+  `-publishStatus` 可选 `release / gray / disabled`；灰度参数只在 `gray` 时生效，比例 0 表示停止灰度。
+
+- Jenkins 模板见仓库根 `Jenkinsfile`（参数化平台/范围/环境/上传/发布，归档 `state.json` 与 `manifest.json`）。
+- 发布后冒烟：`Tools/BuildSmoke/verify-release.ps1 -ConfigUrl <RemoteUpdateConfig URL> -AppVersion 1.0`。
 
 ### 5.3 加一台服务器（B1）
 

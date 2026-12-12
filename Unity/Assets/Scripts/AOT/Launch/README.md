@@ -109,6 +109,10 @@ Launcher.Start()
 | `AppDownloadUrl` | `string` | App 下载地址 |
 | `ResDownloadUrl` | `string` | 资源下载地址，支持 `{0}` 版本号占位符 |
 | `ResDownloadBackupUrl` | `string` | 资源下载备用地址 |
+| `GrayResVersion` | `string` | 灰度资源版本号；为空不开启灰度 |
+| `GrayRatio` | `int` | 灰度比例 0-100；0 表示停止灰度 |
+| `GraySalt` | `string` | 灰度分桶盐值；灰度周期内不变 |
+| `GrayWhitelist` | `string[]` | 灰度白名单（设备 ID）；命中后无视比例 |
 
 ## 6. Launch 与 Hotfix 的桥接
 

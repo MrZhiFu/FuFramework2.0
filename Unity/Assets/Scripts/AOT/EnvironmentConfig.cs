@@ -1,3 +1,4 @@
+using AOT.Launch.Encryption;
 using UnityEngine;
 
 // ReSharper disable once CheckNamespace
@@ -57,6 +58,16 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		[SerializeField] private int m_asyncSystemMaxSlicePerFrame = GameSetting.DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME;
 
 		/// <summary>
+		/// 资源加密算法（构建期按平台烘焙）。
+		/// </summary>
+		[SerializeField] private EResourceEncryptionAlgorithm m_resourceEncryptionAlgorithm;
+
+		/// <summary>
+		/// 资源加密密钥（Base64，构建期烘焙；随客户端下发，属混淆级防护）。
+		/// </summary>
+		[SerializeField] private string m_resourceEncryptionKey = string.Empty;
+
+		/// <summary>
 		/// 资源 CDN 根地址。
 		/// </summary>
 		public string CdnRoot => m_cdnRoot;
@@ -87,6 +98,16 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public int AsyncSystemMaxSlicePerFrame => m_asyncSystemMaxSlicePerFrame;
 
 		/// <summary>
+		/// 资源加密算法。
+		/// </summary>
+		public EResourceEncryptionAlgorithm ResourceEncryptionAlgorithm => m_resourceEncryptionAlgorithm;
+
+		/// <summary>
+		/// 资源加密密钥（Base64）。
+		/// </summary>
+		public string ResourceEncryptionKey => m_resourceEncryptionKey;
+
+		/// <summary>
 		/// 构建期写入当前环境配置。
 		/// </summary>
 		/// <param name="cdnRoot">资源 CDN 根地址。</param>
@@ -95,8 +116,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// <param name="downloadingMaxNum">资源下载最大并发数量。</param>
 		/// <param name="failedTryAgainNum">资源下载失败重试次数。</param>
 		/// <param name="asyncSystemMaxSlicePerFrame">异步系统每帧最大时间切片（毫秒）。</param>
+		/// <param name="resourceEncryptionAlgorithm">资源加密算法。</param>
+		/// <param name="resourceEncryptionKey">资源加密密钥（Base64）。</param>
 		public void Configure(string cdnRoot, string activeCategory, EBuildSelectionPolicy selectionPolicy,
-		                      int downloadingMaxNum, int failedTryAgainNum, int asyncSystemMaxSlicePerFrame)
+		                      int downloadingMaxNum, int failedTryAgainNum, int asyncSystemMaxSlicePerFrame,
+		                      EResourceEncryptionAlgorithm resourceEncryptionAlgorithm, string resourceEncryptionKey)
 		{
 			m_cdnRoot                       = cdnRoot ?? string.Empty;
 			m_activeCategory                = activeCategory ?? string.Empty;
@@ -104,6 +128,8 @@ namespace AOT.Framework.ModuleSetting.Runtime
 			m_downloadingMaxNum             = downloadingMaxNum;
 			m_failedTryAgainNum             = failedTryAgainNum;
 			m_asyncSystemMaxSlicePerFrame   = asyncSystemMaxSlicePerFrame;
+			m_resourceEncryptionAlgorithm   = resourceEncryptionAlgorithm;
+			m_resourceEncryptionKey         = resourceEncryptionKey ?? string.Empty;
 		}
 	}
 }

@@ -1,5 +1,6 @@
 using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
+using AOT.Launch.Encryption;
 using UnityEditor;
 using UnityEngine;
 
@@ -56,6 +57,24 @@ namespace FuFramework.Core.Editor
 			var failedTryAgainNum = Mathf.Max(0, platform.FailedTryAgainNum);
 			var maxTimeSlice      = Mathf.Max(10, platform.AsyncSystemMaxSlicePerFrame);
 
+			// 资源加密：WebGL 没有可用的 BCL AES，自动回退到纯托管异或流；其他平台用 AES。
+			var encryptionAlgorithm = EResourceEncryptionAlgorithm.Disabled;
+			var encryptionKey       = string.Empty;
+			if (platform.EncryptResources)
+			{
+				var baseConfig = BuildBaseConfig.EnsureBaseConfig();
+				if (!baseConfig.TryGetResourceEncryptionKey(out _, out var keyBase64, out var keyError))
+				{
+					error = $"平台 {platform.PlatformId} 已启用资源加密，但{keyError}";
+					return false;
+				}
+
+				encryptionAlgorithm = platform.BuildTarget == BuildTarget.WebGL
+					? EResourceEncryptionAlgorithm.XorStream
+					: EResourceEncryptionAlgorithm.AesCbc;
+				encryptionKey = keyBase64;
+			}
+
 			EnsureFolder();
 			var config = AssetDatabase.LoadAssetAtPath<EnvironmentConfig>(CONFIG_ASSET_PATH);
 			if (config == null)
@@ -65,10 +84,10 @@ namespace FuFramework.Core.Editor
 			}
 
 			config.Configure(environment.CdnRoot, environment.EnvironmentId, environment.SelectionPolicy,
-				downloadingMaxNum, failedTryAgainNum, maxTimeSlice);
+				downloadingMaxNum, failedTryAgainNum, maxTimeSlice, encryptionAlgorithm, encryptionKey);
 			EditorUtility.SetDirty(config);
 			AssetDatabase.SaveAssets();
-			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，平台={platform.PlatformId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}，并发={downloadingMaxNum}，重试={failedTryAgainNum}，切片={maxTimeSlice}ms");
+			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，平台={platform.PlatformId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}，并发={downloadingMaxNum}，重试={failedTryAgainNum}，切片={maxTimeSlice}ms，加密={encryptionAlgorithm}");
 			return true;
 		}
 

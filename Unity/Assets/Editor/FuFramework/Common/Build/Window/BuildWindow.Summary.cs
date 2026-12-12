@@ -1,0 +1,73 @@
+using UnityEditor;
+
+// ReSharper disable once CheckNamespace
+namespace FuFramework.Core.Editor
+{
+	public sealed partial class BuildWindow
+	{
+		/// <summary>
+		/// 绘制只读摘要：模式设置、环境、渠道、范围与平台一致性。
+		/// </summary>
+		private void DrawSummary()
+		{
+			EditorGUILayout.Space(24f);
+			BuildEditorGui.DrawSectionHeader("本次构建摘要(只读)");
+
+			var mode      = m_modeConfig.FindMode(m_request.Variant);
+			var modeLabel = m_modeConfig.GetModeDisplayName(m_request.Variant);
+
+			EditorGUILayout.LabelField("构建模式", modeLabel);
+			if (mode == null)
+			{
+				EditorGUILayout.HelpBox("当前模式的构建模式配置缺失，请到构建模式配置窗口检查。", MessageType.Warning);
+			}
+			else
+			{
+				EditorGUI.indentLevel++;
+				EditorGUILayout.LabelField("Development", mode.Development ? "开" : "关");
+				EditorGUILayout.LabelField("允许调试",        mode.AllowDebugging ? "开" : "关");
+				EditorGUILayout.LabelField("IL2CPP 编译配置", mode.Il2CppCompiler.ToString());
+				EditorGUILayout.LabelField("托管裁剪",        mode.ManagedStripping.ToString());
+				DrawWrappedField("额外宏", JoinSymbols(mode.ExtraDefineSymbols));
+				EditorGUI.indentLevel--;
+			}
+
+			EditorGUILayout.Space(6f);
+			var environment = CurrentEnvironment;
+			EditorGUILayout.LabelField("环境", environment == null
+				                           ? "(未找到)"
+				                           : $"{environment.DisplayName}({environment.EnvironmentId})");
+			if (environment != null)
+			{
+				EditorGUI.indentLevel++;
+				DrawWrappedField("CDN 根", string.IsNullOrEmpty(environment.CdnRoot) ? "(空)" : environment.CdnRoot);
+				DrawWrappedField("选服策略",  SelectionPolicyText(environment.SelectionPolicy));
+				DrawWrappedField("上传方式",  UploadModeText(environment.BundleUploadMode));
+				DrawWrappedField("上传目标",  ResolveUploadTargetText(environment));
+				EditorGUI.indentLevel--;
+			}
+
+			EditorGUILayout.Space(6f);
+			var channel = CurrentChannel;
+			EditorGUILayout.LabelField("渠道", channel == null
+				                           ? "(未找到)"
+				                           : $"{channel.ChannelId} - {channel.ChannelName}");
+			if (channel != null)
+			{
+				EditorGUI.indentLevel++;
+				DrawWrappedField("包名", string.IsNullOrEmpty(channel.ApplicationId)
+					                 ? "(沿用 PlayerSettings)"
+					                 : channel.ApplicationId);
+				EditorGUI.indentLevel--;
+			}
+
+			EditorGUILayout.Space(6f);
+			DrawWrappedField("版本号", string.IsNullOrEmpty(m_request.Version)
+				                 ? $"沿用 PlayerSettings({PlayerSettings.bundleVersion})"
+				                 : m_request.Version);
+			EditorGUILayout.LabelField("构建号", ResolveSummaryBuildNumber());
+			DrawWrappedField("预计输出", BuildExpectedOutputPreview());
+		}
+
+	}
+}
