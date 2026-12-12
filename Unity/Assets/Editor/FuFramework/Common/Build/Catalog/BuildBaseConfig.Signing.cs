@@ -31,13 +31,13 @@ namespace FuFramework.Core.Editor
 		/// <summary>
 		/// keystore 密码的环境变量名。
 		/// </summary>
-		[Tooltip("keystore 密码的环境变量名（如 FU_KEYSTORE_PASS）；密码不落盘")]
+		[Tooltip("keystore 密码的环境变量名（如 FU_KEYSTORE_PASS）；密码为了安全不入库，只在本电脑的环境变量命中，打开电脑的环境变量可修改")]
 		[SerializeField] private string m_keystorePassEnv = string.Empty;
 
 		/// <summary>
 		/// 密钥别名密码的环境变量名。
 		/// </summary>
-		[Tooltip("密钥别名密码的环境变量名（如 FU_KEYALIAS_PASS）；密码不落盘")]
+		[Tooltip("密钥别名密码的环境变量名（如 FU_KEYALIAS_PASS）；密码为了安全不入库，只在本电脑的环境变量命中，打开电脑的环境变量可修改")] 
 		[SerializeField] private string m_keyaliasPassEnv = string.Empty;
 
 		/// <summary>
@@ -53,8 +53,7 @@ namespace FuFramework.Core.Editor
 		/// <param name="keyalias">密钥别名。</param>
 		/// <param name="keystorePassEnv">keystore 密码环境变量名。</param>
 		/// <param name="keyaliasPassEnv">密钥别名密码环境变量名。</param>
-		public BuildSigningProfileDefinition(string profileId, string keystorePath, string keyalias,
-		                                      string keystorePassEnv, string keyaliasPassEnv)
+		public BuildSigningProfileDefinition(string profileId, string keystorePath, string keyalias, string keystorePassEnv, string keyaliasPassEnv)
 		{
 			m_profileId       = profileId;
 			m_keystorePath    = keystorePath;
