@@ -261,7 +261,7 @@ namespace FuFramework.Core.Editor
 					    // 生成启动期环境配置（CDN + 当前分类 + 策略）；player 构建完成后删除，避免污染后续编辑器 Play。
 					    var environment = catalog.FindEnvironment(state.Request.EnvironmentId);
 					    if (environment == null) return $"构建数据中不存在环境：{state.Request.EnvironmentId}";
-					    if (!BuildEnvironmentConfigWriter.TryWrite(environment, out var environmentError)) return environmentError;
+					    if (!BuildEnvironmentConfigWriter.TryWrite(environment, platform, out var environmentError)) return environmentError;
 
 					    var buildPath = BuildPlayerPath(state.Request, platform, applicationId, outputKind);
 					    var succeeded = false;

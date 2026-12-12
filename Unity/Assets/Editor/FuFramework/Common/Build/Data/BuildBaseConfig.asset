@@ -17,18 +17,30 @@ MonoBehaviour:
     m_buildTarget: 13
     m_outputKind: 0
     m_adapter: Android
+    m_downloadingMaxNum: 10
+    m_failedTryAgainNum: 3
+    m_asyncSystemMaxSlicePerFrame: 30
   - m_platformId: iOS
     m_buildTarget: 9
     m_outputKind: 3
     m_adapter: iOS
+    m_downloadingMaxNum: 10
+    m_failedTryAgainNum: 3
+    m_asyncSystemMaxSlicePerFrame: 30
   - m_platformId: Windows
     m_buildTarget: 19
     m_outputKind: 2
     m_adapter: Windows
+    m_downloadingMaxNum: 10
+    m_failedTryAgainNum: 3
+    m_asyncSystemMaxSlicePerFrame: 30
   - m_platformId: WebGL
     m_buildTarget: 20
     m_outputKind: 3
     m_adapter: WebGL
+    m_downloadingMaxNum: 4
+    m_failedTryAgainNum: 3
+    m_asyncSystemMaxSlicePerFrame: 12
   m_channels:
   - m_channelId: 0
     m_channelName: default

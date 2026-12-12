@@ -27,14 +27,21 @@ namespace FuFramework.Core.Editor
 		/// 写入启动期环境配置；已存在则覆盖。
 		/// </summary>
 		/// <param name="environment">本次构建的环境定义。</param>
+		/// <param name="platform">本次构建的平台定义（按平台烘焙资源下载参数）。</param>
 		/// <param name="error">失败原因。</param>
 		/// <returns>是否成功。</returns>
-		public static bool TryWrite(BuildEnvironmentDefinition environment, out string error)
+		public static bool TryWrite(BuildEnvironmentDefinition environment, BuildPlatformDefinition platform, out string error)
 		{
 			error = null;
 			if (environment == null)
 			{
 				error = "环境定义为空，无法生成启动期环境配置。";
+				return false;
+			}
+
+			if (platform == null)
+			{
+				error = "平台定义为空，无法生成启动期环境配置。";
 				return false;
 			}
 
@@ -44,6 +51,11 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
+			// 夹紧到合法范围：YooAsset 最小时间切片为 10ms，并发/重试不允许负数
+			var downloadingMaxNum = Mathf.Max(1, platform.DownloadingMaxNum);
+			var failedTryAgainNum = Mathf.Max(0, platform.FailedTryAgainNum);
+			var maxTimeSlice      = Mathf.Max(10, platform.AsyncSystemMaxSlicePerFrame);
+
 			EnsureFolder();
 			var config = AssetDatabase.LoadAssetAtPath<EnvironmentConfig>(CONFIG_ASSET_PATH);
 			if (config == null)
@@ -52,10 +64,11 @@ namespace FuFramework.Core.Editor
 				AssetDatabase.CreateAsset(config, CONFIG_ASSET_PATH);
 			}
 
-			config.Configure(environment.CdnRoot, environment.EnvironmentId, environment.SelectionPolicy);
+			config.Configure(environment.CdnRoot, environment.EnvironmentId, environment.SelectionPolicy,
+				downloadingMaxNum, failedTryAgainNum, maxTimeSlice);
 			EditorUtility.SetDirty(config);
 			AssetDatabase.SaveAssets();
-			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}");
+			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，平台={platform.PlatformId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}，并发={downloadingMaxNum}，重试={failedTryAgainNum}，切片={maxTimeSlice}ms");
 			return true;
 		}
 

@@ -42,6 +42,21 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		[SerializeField] private EBuildSelectionPolicy m_selectionPolicy;
 
 		/// <summary>
+		/// 资源下载最大并发数量（构建期按平台烘焙）。
+		/// </summary>
+		[SerializeField] private int m_downloadingMaxNum = GameSetting.DEFAULT_DOWNLOADING_MAX_NUM;
+
+		/// <summary>
+		/// 资源下载失败重试次数（构建期按平台烘焙）。
+		/// </summary>
+		[SerializeField] private int m_failedTryAgainNum = GameSetting.DEFAULT_FAILED_TRY_AGAIN_NUM;
+
+		/// <summary>
+		/// YooAsset 异步系统每帧最大时间切片（毫秒，构建期按平台烘焙）。
+		/// </summary>
+		[SerializeField] private int m_asyncSystemMaxSlicePerFrame = GameSetting.DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME;
+
+		/// <summary>
 		/// 资源 CDN 根地址。
 		/// </summary>
 		public string CdnRoot => m_cdnRoot;
@@ -57,16 +72,38 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public EBuildSelectionPolicy SelectionPolicy => m_selectionPolicy;
 
 		/// <summary>
+		/// 资源下载最大并发数量。
+		/// </summary>
+		public int DownloadingMaxNum => m_downloadingMaxNum;
+
+		/// <summary>
+		/// 资源下载失败重试次数。
+		/// </summary>
+		public int FailedTryAgainNum => m_failedTryAgainNum;
+
+		/// <summary>
+		/// YooAsset 异步系统每帧最大时间切片（毫秒）。
+		/// </summary>
+		public int AsyncSystemMaxSlicePerFrame => m_asyncSystemMaxSlicePerFrame;
+
+		/// <summary>
 		/// 构建期写入当前环境配置。
 		/// </summary>
 		/// <param name="cdnRoot">资源 CDN 根地址。</param>
 		/// <param name="activeCategory">当前服务器分类。</param>
 		/// <param name="selectionPolicy">选服策略。</param>
-		public void Configure(string cdnRoot, string activeCategory, EBuildSelectionPolicy selectionPolicy)
+		/// <param name="downloadingMaxNum">资源下载最大并发数量。</param>
+		/// <param name="failedTryAgainNum">资源下载失败重试次数。</param>
+		/// <param name="asyncSystemMaxSlicePerFrame">异步系统每帧最大时间切片（毫秒）。</param>
+		public void Configure(string cdnRoot, string activeCategory, EBuildSelectionPolicy selectionPolicy,
+		                      int downloadingMaxNum, int failedTryAgainNum, int asyncSystemMaxSlicePerFrame)
 		{
-			m_cdnRoot         = cdnRoot ?? string.Empty;
-			m_activeCategory  = activeCategory ?? string.Empty;
-			m_selectionPolicy = selectionPolicy;
+			m_cdnRoot                       = cdnRoot ?? string.Empty;
+			m_activeCategory                = activeCategory ?? string.Empty;
+			m_selectionPolicy               = selectionPolicy;
+			m_downloadingMaxNum             = downloadingMaxNum;
+			m_failedTryAgainNum             = failedTryAgainNum;
+			m_asyncSystemMaxSlicePerFrame   = asyncSystemMaxSlicePerFrame;
 		}
 	}
 }

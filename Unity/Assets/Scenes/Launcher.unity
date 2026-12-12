@@ -174,9 +174,6 @@ MonoBehaviour:
   m_neverSleep: 1
   m_openGuide: 1
   m_playModeOverride: 0
-  m_downloadingMaxNum: 10
-  m_failedTryAgainNum: 3
-  m_asyncSystemMaxSlicePerFrame: 30
   m_enableAutoSave: 1
   m_autoSaveInterval: 300
   m_enableEncrypt: 0

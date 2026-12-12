@@ -79,19 +79,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public const string DEFAULT_PACKAGE_NAME = "DefaultPackage";
 
 		/// <summary>
-		/// 资源下载最大并发数量。
+		/// 下载并发/重试/时间切片的默认值：真机使用构建期按平台烘焙的配置，编辑器 Play 回退到这些值。
 		/// </summary>
-		[SerializeField] private int m_downloadingMaxNum = 10;
-
-		/// <summary>
-		/// 资源下载失败重试次数。
-		/// </summary>
-		[SerializeField] private int m_failedTryAgainNum = 3;
-
-		/// <summary>
-		/// YooAsset 异步系统每帧最大时间切片（毫秒）。
-		/// </summary>
-		[SerializeField] private int m_asyncSystemMaxSlicePerFrame = 30;
+		public const int DEFAULT_DOWNLOADING_MAX_NUM               = 10;
+		public const int DEFAULT_FAILED_TRY_AGAIN_NUM              = 3;
+		public const int DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME  = 30;
 
 		#endregion
 
@@ -219,19 +211,22 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public string DefaultPackageName => DEFAULT_PACKAGE_NAME;
 
 		/// <summary>
-		/// 资源下载最大并发数量。
+		/// 资源下载最大并发数量（构建期按平台烘焙；编辑器 Play 无烘焙配置时用默认值）。
 		/// </summary>
-		public int DownloadingMaxNum => m_downloadingMaxNum;
+		public int DownloadingMaxNum =>
+			m_environmentConfig != null ? m_environmentConfig.DownloadingMaxNum : DEFAULT_DOWNLOADING_MAX_NUM;
 
 		/// <summary>
-		/// 资源下载失败重试次数。
+		/// 资源下载失败重试次数（构建期按平台烘焙；编辑器 Play 无烘焙配置时用默认值）。
 		/// </summary>
-		public int FailedTryAgainNum => m_failedTryAgainNum;
+		public int FailedTryAgainNum =>
+			m_environmentConfig != null ? m_environmentConfig.FailedTryAgainNum : DEFAULT_FAILED_TRY_AGAIN_NUM;
 
 		/// <summary>
-		/// YooAsset 异步系统每帧最大时间切片（毫秒）。
+		/// YooAsset 异步系统每帧最大时间切片（毫秒，构建期按平台烘焙；编辑器 Play 用默认值）。
 		/// </summary>
-		public int AsyncSystemMaxSlicePerFrame => m_asyncSystemMaxSlicePerFrame;
+		public int AsyncSystemMaxSlicePerFrame =>
+			m_environmentConfig != null ? m_environmentConfig.AsyncSystemMaxSlicePerFrame : DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME;
 
 		/// <summary>
 		/// 资源 CDN 根地址（来自启动期环境配置；编辑器 Play 未生成时为空串）。
@@ -321,7 +316,7 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// </summary>
 		private void LoadConfig()
 		{
-			m_environmentConfig = Resources.Load<EnvironmentConfig>("EnvironmentConfig/EnvironmentConfig");
+			m_environmentConfig = Resources.Load<EnvironmentConfig>("EnvironmentConfig/" + nameof(EnvironmentConfig));
 			if (m_environmentConfig != null)
 			{
 				FuLogger.LogInfo($"GameSetting 环境配置：分类={m_environmentConfig.ActiveCategory}，CDN={m_environmentConfig.CdnRoot}，策略={m_environmentConfig.SelectionPolicy}");

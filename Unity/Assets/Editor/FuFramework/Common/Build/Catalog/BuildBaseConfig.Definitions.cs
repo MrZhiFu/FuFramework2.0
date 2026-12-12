@@ -412,6 +412,27 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private string m_adapter = string.Empty;
 
 		/// <summary>
+		/// 资源下载最大并发数量（构建期按平台烘焙进启动配置）。
+		/// </summary>
+		[Tooltip("资源下载最大并发数量（>=1）；构建时按所选平台烘焙进StreamingAssets中的启动配置(EnvironmentConfig)。建议：Android/iOS 8~10，Windows 10~16，WebGL/微信/抖音 3~6")]
+		[Min(1)]
+		[SerializeField] private int m_downloadingMaxNum = GameSetting.DEFAULT_DOWNLOADING_MAX_NUM;
+
+		/// <summary>
+		/// 资源下载失败重试次数（构建期按平台烘焙进启动配置）。
+		/// </summary>
+		[Tooltip("资源下载失败重试次数（>=0）；构建时按所选平台烘焙进StreamingAssets中的启动配置(EnvironmentConfig)。建议：各平台 3（弱网小游戏可 3~5，不宜过高）")]
+		[Min(0)]
+		[SerializeField] private int m_failedTryAgainNum = GameSetting.DEFAULT_FAILED_TRY_AGAIN_NUM;
+
+		/// <summary>
+		/// YooAsset 异步系统每帧最大时间切片（毫秒，构建期按平台烘焙进启动配置）。
+		/// </summary>
+		[Tooltip("异步系统每帧最大时间切片（毫秒，>=10；YooAsset 最小切片为 10ms）；构建时按所选平台烘焙进StreamingAssets中的启动配置(EnvironmentConfig)。建议：Android/iOS 16~30，Windows 30~50，WebGL/微信/抖音 10~16")]
+		[Min(10)]
+		[SerializeField] private int m_asyncSystemMaxSlicePerFrame = GameSetting.DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME;
+
+		/// <summary>
 		/// 创建一个空的平台定义（供 Unity 序列化使用）。
 		/// </summary>
 		public BuildPlatformDefinition() { }
@@ -450,5 +471,20 @@ namespace FuFramework.Core.Editor
 		/// 适配器名称。
 		/// </summary>
 		public string Adapter => m_adapter;
+
+		/// <summary>
+		/// 资源下载最大并发数量。
+		/// </summary>
+		public int DownloadingMaxNum => m_downloadingMaxNum;
+
+		/// <summary>
+		/// 资源下载失败重试次数。
+		/// </summary>
+		public int FailedTryAgainNum => m_failedTryAgainNum;
+
+		/// <summary>
+		/// YooAsset 异步系统每帧最大时间切片（毫秒）。
+		/// </summary>
+		public int AsyncSystemMaxSlicePerFrame => m_asyncSystemMaxSlicePerFrame;
 	}
 }

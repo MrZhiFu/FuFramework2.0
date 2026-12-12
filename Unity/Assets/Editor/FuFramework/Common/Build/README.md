@@ -60,6 +60,8 @@ BuildRunner 管线
 
 > **资源包名（不变量）**：唯一来源是 `GameSetting.DEFAULT_PACKAGE_NAME`（AOT 常量，Inspector 序列化字段已移除），构建、上传/回滚、运行期共用。构建前会校验 YooAsset 收集器里存在该包；收集器有多个包时只构建这一个并打警告。改包名必须同步收集器并重新生成首包/CDN（旧 `{包名}.version` 指针文件不兼容）。
 
+> **平台资源调参**：构建基础配置的每个平台带「下载并发 / 失败重试 / 异步系统时间切片」三项；构建时按**所选平台**烘焙进 `Resources/EnvironmentConfig`（随包），运行时 `GameSetting` 读取后交给 YooAsset。编辑器 Play 没有烘焙配置，回退默认 10/3/30。**改完必须重新出包才生效**；YooAsset 最小时间切片为 10ms。
+
 示例：
 
 ```json
