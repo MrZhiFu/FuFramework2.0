@@ -87,6 +87,8 @@
 | 界面截图只拍了默认态，改动相关的边界问题没发现 | 边界态必须能触发本次改动（如列表空数据、长文本溢出、被改语言、禁用/错误态），不能随便选一个；真机适配、安全区、输入相关改动按 `rules/tooling/unity-cli.md`「界面截图验收」的最低设备矩阵用 `adb exec-out screencap`，不能只用编辑器截图 |
 | 改了渠道的 CDN 子目录但资源下载地址没变 | 本项目不消费渠道级 CDN 子目录，资源 CDN 按环境 `CdnRoot` 统一；原 `cdnSubdir` 字段已从 `BuildChannelDefinition` 移除 |
 | 修改渠道 `Channel Id` 后，历史构建请求/清单找不到渠道 | `Channel Id` 是请求、state、manifest 的唯一锚点；编辑器窗口已改为只读，新建渠道自动分配 ID，禁止在界面改 |
+| 编辑窗口子类编译报 CS0114，提示其 `SaveChanges`/`DiscardChanges` 隐藏继承成员 | Unity 2022.3 起 `EditorWindow` 自带 public virtual 的 `SaveChanges()`/`DiscardChanges()`（供未保存变更机制调用，`hasUnsavedChanges` 默认为 false 不会触发）。子类同名私有方法**加 `new` 有意遮蔽**，或改名；不要 `override`——会接入 Unity 的保存确认流程 |
+| 自绘窗口打开后控制台每次重绘都刷「Unable to find style '0'/'1' in skin」 | 字符串实参落到了 GUIStyle 位置：字符串被隐式转成样式名去皮肤查找。典型：`EditorGUILayout.LabelField(GUIContent, string)` 没有“值文本”重载，第二个字符串被当样式名；要显示值必须包成 `new GUIContent(value)` |
 
 ## 构建模式配置（无需手改，由 `BuildModeConfig` 统一应用与还原）
 

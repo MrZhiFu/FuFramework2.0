@@ -184,10 +184,11 @@ namespace FuFramework.Core.Editor
 			EditorGUILayout.EndHorizontal();
 		}
 
+		// Unity 2022.3 起 EditorWindow 自带 public virtual 的 SaveChanges()，这里有意用 new 遮蔽，不参与其未保存变更机制。
 		/// <summary>
 		/// 把当前修改写入磁盘并刷新快照。
 		/// </summary>
-		private void SaveChanges()
+		private new void SaveChanges()
 		{
 			if (m_asset == null || !AssetDatabase.Contains(m_asset))
 			{
@@ -203,10 +204,11 @@ namespace FuFramework.Core.Editor
 			m_dirty    = false;
 		}
 
+		// 同上，EditorWindow 自带 public virtual 的 DiscardChanges()，这里有意用 new 遮蔽。
 		/// <summary>
 		/// 放弃未保存的修改，把资产恢复到最近一次加载或保存时的状态。
 		/// </summary>
-		private void DiscardChanges()
+		private new void DiscardChanges()
 		{
 			if (!string.IsNullOrEmpty(m_snapshot)) EditorJsonUtility.FromJsonOverwrite(m_snapshot, m_modeConfig);
 			m_serializedModeConfig.Update();
