@@ -83,7 +83,7 @@ namespace AOT.Framework.ModuleSetting.Editor
 			// 资源系统配置
 			EditorGUILayout.Space(20);
 			EditorGUILayout.LabelField("资源系统配置", EditorStyles.boldLabel);
-			EditorGUILayout.PropertyField(m_playModeOverride,            new GUIContent("资源运行模式覆盖", "None（默认）表示按平台自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、其余 HostPlay。"));
+			EditorGUILayout.PropertyField(m_playModeOverride,            new GUIContent("资源运行模式覆盖", "None（默认）表示自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、PkgAndRes / EmptyPkg HostPlay、PkgOnly OfflinePlay。"));
 			EditorGUILayout.PropertyField(m_defaultPackageName,          new GUIContent("默认资源包名称"));
 			EditorGUILayout.PropertyField(m_downloadingMaxNum,           new GUIContent("下载最大并发数量"));
 			EditorGUILayout.PropertyField(m_failedTryAgainNum,           new GUIContent("下载失败重试次数"));
