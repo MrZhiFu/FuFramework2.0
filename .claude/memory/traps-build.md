@@ -56,3 +56,17 @@
 | 改了渠道的 CDN 子目录但资源下载地址没变 | 本项目不消费渠道级 CDN 子目录，资源 CDN 按环境 `CdnRoot` 统一；原 `cdnSubdir` 字段已从 `BuildChannelDefinition` 移除 |
 | 修改渠道 `Channel Id` 后，历史构建请求/清单找不到渠道 | `Channel Id` 是请求、state、manifest 的唯一锚点；编辑器窗口已改为只读，新建渠道自动分配 ID，禁止在界面改 |
 | 每次 Play 的 EditorSimulate 构建报「The referenced script ... is missing」并回退默认配置 | `Assets/Resources/YooAssetSettings.asset` 的 `m_Script` 被清成了 `{fileID: 0}`（历史上曾被提交成 0）。恢复为 `{fileID: 11500000, guid: 5bd1afdce9715f84eb4cbc901922afc2, type: 3}`——GUID 以 `Packages/com.tuyoogame.yooasset/Runtime/Settings/YooAssetSettings.cs.meta` 实况为准（当前 3.0.5 为该值）；验收看 Editor.log 出现 `YooAssetSettings loaded successfully.` |
+| 在 YooAsset Bundle Builder 窗口选了 Bundle/Manifest Encryptor，构建出来的资源仍是明文 | 加密器选择存在 `BundleBuilderSetting`（EditorPrefs），只有 Bundle Builder 窗口自己的构建路径会读取；本项目 `BuildProductHelper.Resource.cs` 自己构造 `ScriptableBuildParameters`，必须显式给 `BundleEncryptor / ManifestEncryptor` 赋值。当前由构建基础配置的平台「资源加密」开关 + AES/XOR 加密器实现，不要依赖窗口里的 EditorPrefs 选择 |
+| WebGL 包开启资源加密后加载失败 / `Aes.Create()` 返回 null 或抛 `PlatformNotSupportedException` | WebGL 没有可用的 BCL AES。构建期按 `BuildTarget.WebGL` 自动切到纯托管 `XorStream`，运行期按烘焙算法解密；不要在 WebGL 上强行用 AES。XOR 属混淆级，不是密码学安全 |
+| 改了资源加密密钥 / 开关后，旧包能启动但资源 404、清单解析失败 | 加密改变包格式与清单文件名内容，旧包与旧资源不兼容。必须同一轮重新出包 + 重新上传整套资源；密钥变更也会使旧资源无法解密 |
+| 资源加密构建报「环境变量 FU_RESOURCE_ENCRYPTION_KEY 未设置或为空」 | 密钥值只放构建机/CI 环境变量，`BuildBaseConfig` 只存变量名；User 级设置后需重启 Unity（或当前会话用进程级变量兜底），CI 用 Secret 注入。窗口只显示已设置/无效，不显示密钥 |
+| 首包标签拼写错误，构建“成功”但首包实际 0 个 bundle | 现在资源步骤会拿标签与 `AssetBundleCollectorSetting` 的实际 `AssetTags` 比对，不存在即失败；但仍要保证标签区分大小写、与收集组完全一致 |
+| CLI 回滚把指针切到了 CDN 上不存在的版本 | `PublishVersionById` 现在校验 `ListUploadedVersions`（`Unity/Logs/*/state.json` 的 upload=done）；没上传记录会拒绝。CI 临时工作区没有历史 Logs 时，回滚需在保留 Logs 的机器上执行 |
+| 发布成功但 `versions.json` 没记录 / 记录与线上不一致 | 发布改为先写记录再切指针，指针切换失败会恢复旧记录；记录写入失败会让发布失败。外部命令模式没有本地 `versions.json`，发布状态只在本地目录模式可见 |
+| 上传日志成功但 CDN 目标缺文件 | 本地目录模式上传后会回读校验（数量、长度、清单/哈希 SHA-256）；外部命令模式无法回读，以命令退出码为准，需要更强校验时在外部命令后自行校验或改用本地挂载目录 |
+| 切换环境后备用下载地址仍指向主地址 | `RemoteUpdateConfig.json` 的 `ResDownloadBackupUrl` 现在取环境的 `m_resDownloadBackupCdnRoot`；为空才回落到主地址。填了独立备用根地址后需重新发布才会更新配置 |
+| 选了 gray 发布，结果全量玩家都更新了 | 旧实现 gray 仍会切主指针。现在 gray 只写 `RemoteUpdateConfig` 的 `GrayResVersion/GrayRatio/GraySalt/GrayWhitelist`，不动 `DefaultPackage.version`；转正必须用 `release` 发布同版本，急停把 `GrayRatio` 改成 0（白名单设备仍可进入灰度） |
+| 灰度比例改了，客户端还是旧比例 | `RemoteUpdateConfig.json` 客户端请求已追加 `?t=<ticks>`；若自有 CDN 忽略 query，仍需对配置文件设短缓存或发布后刷新 |
+| 同一设备一会灰度一会正式 / 灰度名单用户被随机分走 | 分流是 `Hash(salt + SystemInfo.deviceUniqueIdentifier) % 10000`，salt 在灰度周期内不能改；白名单优先于比例。重装/系统变更可能导致设备 ID 变化，需要稳定身份时改用账号 ID |
+| PkgOnly 包收不到灰度 | 预期：PkgOnly/Offline 不请求 `RemoteUpdateConfig.json`，灰度只对 PkgAndRes / EmptyPkg / WebPlay 生效 |
+| 灰度清单缺失或损坏导致启动失败 | 客户端会先尝试灰度清单，失败自动回退正式版本并记录日志；灰度清单成功后下载失败仍按现有重试/退出处理，不混用两版本缓存 |
