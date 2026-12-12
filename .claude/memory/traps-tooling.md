@@ -26,6 +26,8 @@
 | 点“打开某目录”后资源管理器只把文件夹选中（蓝色高亮），没有进入 | `EditorUtility.RevealInFinder(path)` 的语义是**在父目录中定位**目标，传文件夹也只选中它；要直接进入文件夹用 `OpenFolder.Open(path)`（`Common/Misc/OpenFolder.cs`，内部按平台调 `Explorer.exe` / `open`） |
 | 编辑窗口子类编译报 CS0114，提示其 `SaveChanges`/`DiscardChanges` 隐藏继承成员 | Unity 2022.3 起 `EditorWindow` 自带 public virtual 的 `SaveChanges()`/`DiscardChanges()`（供未保存变更机制调用，`hasUnsavedChanges` 默认为 false 不会触发）。子类同名私有方法**加 `new` 有意遮蔽**，或改名；不要 `override`——会接入 Unity 的保存确认流程 |
 | 自绘窗口打开后控制台每次重绘都刷「Unable to find style '0'/'1' in skin」 | 字符串实参落到了 GUIStyle 位置：字符串被隐式转成样式名去皮肤查找。典型：`EditorGUILayout.LabelField(GUIContent, string)` 没有“值文本”重载，第二个字符串被当样式名；要显示值必须包成 `new GUIContent(value)` |
+| 资产文件在、`AssetDatabase.LoadAssetAtPath` 却返回 null；或脚本的 `MonoScript.GetClass()` 返回 null | 脚本/包的导入结果过期（常见于包更新后未重启编辑器；Editor.log 会打 `Importer(...) generated inconsistent result`）。先 `AssetDatabase.ImportAsset("Packages/<包>/…/Xxx.cs", ImportAssetOptions.ForceUpdate)` 重导入脚本，再重导入引用它的资产。典型：包内 internal 脚本过期时，引用它的设置资产会绑不上 |
+| 每次 Play 刷 `[SRDebugger] No EventSystem found in scene` | 本项目是 FGUI 项目、场景中没有 UGUI EventSystem，SRDebugger 触发器（TapAndHold，UGUI 按钮）依赖它自动创建。本仓库**有意删除了上游 `SRDebugger/Scripts/Internal/Util.cs` 的这条 LogWarning**（保留自动创建逻辑）；升级 SRDebugger 时不要恢复，否则每次 Play 又刷屏 |
 
 ## 构建模式配置
 

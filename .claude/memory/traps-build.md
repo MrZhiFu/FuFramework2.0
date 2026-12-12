@@ -50,3 +50,4 @@
 | 菜单构建中途编辑器被杀掉后，脚本宏 / IL2CPP / Development 永久停留在构建时的值 | 续跑路径不能在构建前清 EditorPrefs 原设置备份：只清 SessionState，构建结束 `finally` 恢复设置后再清 prefs（与请求路径一致）。否则下次启动没有备份可恢复 |
 | 改了渠道的 CDN 子目录但资源下载地址没变 | 本项目不消费渠道级 CDN 子目录，资源 CDN 按环境 `CdnRoot` 统一；原 `cdnSubdir` 字段已从 `BuildChannelDefinition` 移除 |
 | 修改渠道 `Channel Id` 后，历史构建请求/清单找不到渠道 | `Channel Id` 是请求、state、manifest 的唯一锚点；编辑器窗口已改为只读，新建渠道自动分配 ID，禁止在界面改 |
+| 每次 Play 的 EditorSimulate 构建报「The referenced script ... is missing」并回退默认配置 | `Assets/Resources/YooAssetSettings.asset` 的 `m_Script` 被清成了 `{fileID: 0}`（历史上曾被提交成 0）。恢复为 `{fileID: 11500000, guid: 5bd1afdce9715f84eb4cbc901922afc2, type: 3}`——GUID 以 `Packages/com.tuyoogame.yooasset/Runtime/Settings/YooAssetSettings.cs.meta` 实况为准（当前 3.0.5 为该值）；验收看 Editor.log 出现 `YooAssetSettings loaded successfully.` |

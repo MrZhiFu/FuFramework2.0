@@ -63,8 +63,8 @@ namespace SRDebugger.Internal
                 return false;
             }
 
-            Debug.LogWarning("[SRDebugger] No EventSystem found in scene - creating a default one. Disable this behaviour in Window -> SRDebugger -> Settings Window -> Advanced)");
-
+            // 本项目是 FGUI 项目、场景中本就没有 UGUI EventSystem，有意依赖这里自动创建（TapAndHold 触发器需要）。
+            // 移除上游每次 Play 都打的警告，避免 Console 噪声。
             CreateDefaultEventSystem();
             return true;
         }
