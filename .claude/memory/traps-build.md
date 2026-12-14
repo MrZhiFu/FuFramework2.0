@@ -59,6 +59,7 @@
 | 在 YooAsset Bundle Builder 窗口选了 Bundle/Manifest Encryptor，构建出来的资源仍是明文 | 加密器选择存在 `BundleBuilderSetting`（EditorPrefs），只有 Bundle Builder 窗口自己的构建路径会读取；本项目 `BuildProductHelper.Resource.cs` 自己构造 `ScriptableBuildParameters`，必须显式给 `BundleEncryptor / ManifestEncryptor` 赋值。当前由构建基础配置的平台「资源加密」开关 + AES/XOR 加密器实现，不要依赖窗口里的 EditorPrefs 选择 |
 | WebGL 包开启资源加密后加载失败 / `Aes.Create()` 返回 null 或抛 `PlatformNotSupportedException` | WebGL 没有可用的 BCL AES。构建期按 `BuildTarget.WebGL` 自动切到纯托管 `XorStream`，运行期按烘焙算法解密；不要在 WebGL 上强行用 AES。XOR 属混淆级，不是密码学安全 |
 | 改了资源加密密钥 / 开关后，旧包能启动但资源 404、清单解析失败 | 加密改变包格式与清单文件名内容，旧包与旧资源不兼容。必须同一轮重新出包 + 重新上传整套资源；密钥变更也会使旧资源无法解密 |
+| 改了存档加密密钥/开关后旧存档全部被判损坏（隔离为 `.corrupt`） | 存档加密密钥在构建期通过平台开关 `EncryptSaves` + 环境变量 `FU_SAVE_ENCRYPTION_KEY` 烘焙进 `EnvironmentConfig`；旧密文只能用旧密钥解密，换密钥等于重置旧存档。密钥放构建机/CI 环境变量，`BuildBaseConfig` 只存变量名 |
 | 资源加密构建报「环境变量 FU_RESOURCE_ENCRYPTION_KEY 未设置或为空」 | 密钥值只放构建机/CI 环境变量，`BuildBaseConfig` 只存变量名；User 级设置后需重启 Unity（或当前会话用进程级变量兜底），CI 用 Secret 注入。窗口只显示已设置/无效，不显示密钥 |
 | 首包标签拼写错误，构建“成功”但首包实际 0 个 bundle | 现在资源步骤会拿标签与 `AssetBundleCollectorSetting` 的实际 `AssetTags` 比对，不存在即失败；但仍要保证标签区分大小写、与收集组完全一致 |
 | CLI 回滚把指针切到了 CDN 上不存在的版本 | `PublishVersionById` 现在校验 `ListUploadedVersions`（`Unity/Logs/*/state.json` 的 upload=done）；没上传记录会拒绝。CI 临时工作区没有历史 Logs 时，回滚需在保留 Logs 的机器上执行 |

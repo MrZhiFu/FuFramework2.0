@@ -52,8 +52,8 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 
 继承 `ModuleBase` 并实现 `ICancelAsync`，负责服务创建与触发落盘：
 
-- `OnInit()`：读 `GameSetting` 的 `EnableAutoSave / AutoSaveInterval / EnableEncrypt / EncryptKey`，创建 `SaveFileStore` 与 `SaveService`
-- `OnUpdate()`：距上次自动保存达到间隔且存在脏键时 `FlushDirtyAsync(Token).Forget()`
+- `OnInit()`：从 `GameSetting.Instance.EnvironmentConfig?.SaveEncryptionKey` 读取构建期烘焙的存档加密密钥（为空不加密），创建 `SaveFileStore` 与 `SaveService`；`GameSetting` 本身不再存放任何存档配置
+- `OnUpdate()`：距上次自动保存达到 `AUTO_SAVE_INTERVAL_SECONDS`（`SaveModule.Const.cs`，60 秒）且存在脏键时 `FlushDirtyAsync(Token).Forget()`
 - `OnApplicationPause(true)`：`SaveSyncAll()` 同步兜底
 - `OnDispose()`：取消在途自动保存、保留排水快照、`SaveSyncAll()`
 - `CancelAsync()`：等待在途异步写盘结束（`WaitIdleAsync`）后再同步落盘剩余脏数据；可重入
@@ -79,6 +79,7 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 ### 4.3 SaveFileStore
 
 - 构造时接收根路径、加密开关与密钥（主线程传入，后台线程只读）；`enableEncrypt = true` 且密钥为空时抛 `ArgumentException`
+- 加密配置来自构建期：平台开关 `BuildPlatformDefinition.EncryptSaves` + 环境变量 `FU_SAVE_ENCRYPTION_KEY`，构建时烘焙进临时 `EnvironmentConfig.SaveEncryptionKey`（为空不加密）；编辑器 Play 未烘焙时不加密
 - `Read(key, slotId, out header, out payload, out status)`：头/长度/CRC/解密校验；失败自动回退 `.bak`、隔离坏档
 - `Write(key, slotId, payload)`：可选 AES 加密 → 组头与 CRC → 原子写（`.tmp` + `Flush(true)` + `File.Replace` / 降级改名）
 - `Exists(key, slotId)`；键与槽标识字符校验（字母/数字/下划线）
@@ -149,6 +150,7 @@ Save/
 
 - **Hotfix.Framework.Core**：`ModuleBase`、`ModuleManager`、`Utility`（CRC32 / AES）
 - **AOT.Framework.Core.Log**：`FuLogger`（仅主线程调用）
+- **AOT.Framework.ModuleSetting.Runtime**：`GameSetting.EnvironmentConfig`（构建期烘焙的存档加密密钥）
 - **Cysharp.Threading.Tasks**：`UniTask`、`UniTask.RunOnThreadPool`
 - **ProtoBuffer.Runtime**：protobuf-net 序列化
 - **UnityEngine**：`Application.persistentDataPath`（仅主线程构造路径）
@@ -166,7 +168,7 @@ Save/
 2. **不要绕过 `SaveBinding` / `SaveService` 直接写文件**：写盘顺序、脏标记与回滚依赖服务内部序号和提交锁
 3. **主档损坏回退后不要直接写默认值**：Model 收到 `Corrupt` 应跳过回写（见 `PlayerModel` / `InventoryModel` 的 `m_loadFailed` 守卫）
 4. **没有迁移链**：格式版本不匹配按损坏处理；schema 演进依赖 protobuf 字段增删与并行字段策略
-5. **加密配置自洽**：`EnableEncrypt` 为 true 时密钥不能为空；更换密钥需自行处理旧档（旧密文会判为无法解密）
+5. **加密配置由构建期注入**：在构建基础配置中勾选平台的「是否对本地存档加密」，并在构建机/CI 设置环境变量 `FU_SAVE_ENCRYPTION_KEY`（`BuildBaseConfig` 只存变量名，构建时烘焙进临时 `EnvironmentConfig`）；密钥随客户端下发，属于混淆级防护，启用后必须保持稳定——更换密钥会导致旧档无法解密而被判损坏
 
 ## 10. 学习资料
 

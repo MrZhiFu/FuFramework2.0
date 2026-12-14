@@ -56,19 +56,25 @@ CRC 用项目已有的 `Utility.Verifier.GetCrc32(byte[])` 计算（内部每次
 - 读取顺序是"先校验完整性，再解密"——密文先过 CRC，可以在解密前拒掉损坏文件，避免解密异常/浪费；
 - 写入时先加密得到 `stored`，再对 `stored` 算 CRC 组头。
 
-### 2.6 AES 加密：可选、由 GameSetting 控制
+### 2.6 AES 加密：可选、由构建期配置注入
 
-`SaveModule.OnInit` 读 `GameSetting.EnableEncrypt / EncryptKey` 传给 `SaveFileStore`：
+密钥不放在 `GameSetting`/场景里，而是构建期注入：在构建基础配置中勾选平台的「是否对本地存档加密」，构建机/CI 设置环境变量 `FU_SAVE_ENCRYPTION_KEY`；`BuildBaseConfig` 只保存**环境变量名**，构建时读取密钥并烘焙进临时生成的 `EnvironmentConfig`（随包，player 构建完成后临时资产会被删除）。
+
+`SaveModule.OnInit` 从烘焙后的 `EnvironmentConfig` 读密钥并传给 `SaveFileStore`：
 
 ```csharp
+var setting = GameSetting.Instance;
+var saveEncryptKey = setting.EnvironmentConfig != null ? setting.EnvironmentConfig.SaveEncryptionKey : string.Empty;
 var rootPath = Path.Combine(Application.persistentDataPath, DIR_SAVE);
-m_store = new SaveFileStore(rootPath, setting.EnableEncrypt, setting.EncryptKey);
+m_store = new SaveFileStore(rootPath, !string.IsNullOrEmpty(saveEncryptKey), saveEncryptKey);
 ```
 
 - 加密算法复用 `Utility.Encryption.Aes`（AES-CBC + PKCS7；密钥经 `Rfc2898DeriveBytes` 10000 轮 SHA256 派生，单条缓存加锁保护）；
 - 构造时校验：`enableEncrypt = true` 且密钥为空直接抛 `ArgumentException`，避免"以为加密了其实写明文"；
 - 读取加密档时只看"密钥是否非空"（不看当前写入开关），方便关闭加密后仍能读旧密文；
-- 密钥为空或解错 → `TryReadFile` 返回 false → 走回退/损坏处理，不会崩。
+- 密钥为空或解错 → `TryReadFile` 返回 false → 走回退/损坏处理，不会崩；
+- 编辑器 Play 没有烘焙 `EnvironmentConfig` 时密钥为空 = 不加密；加密逻辑自测可直接给 `SaveFileStore` 传测试密钥；
+- 密钥随客户端下发，逆向 APK 仍可能提取，属于**混淆级防护**（防随手改档，不防有心破解）；启用后密钥必须保持稳定，换密钥会导致旧密文无法解密、旧档被判损坏。
 
 ---
 

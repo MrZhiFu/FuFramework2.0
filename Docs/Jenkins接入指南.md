@@ -19,7 +19,7 @@ Jenkins Job（Pipeline from SCM，Script Path=Jenkinsfile）
 1. Jenkins 安装 **Pipeline**、**Credentials Binding**、**Timestamps** 插件；
 2. Agent 安装 Unity `2022.3.33f1c1`，设置 `UNITY_PATH`；
 3. Android 构建设置 `JAVA_HOME`、`ANDROID_HOME`（见第 1 节）；
-4. 创建资源加密凭据（见第 3 节，启用加密时必需）；
+4. 创建资源/存档加密凭据（见第 3 节，启用对应加密时必需）；
 5. 确认构建环境（`BuildBaseConfig.asset` 的 `Environment`）已配置 CDN、上传方式与目标。
 
 ## 1. 前置条件
@@ -99,7 +99,23 @@ Manage Jenkins → Credentials → System → Global credentials → Add Credent
 - 未创建凭据但参数非空：Job 会在构建前报找不到凭据；
 - 换密钥：更新 Jenkins 凭据 + 构建机环境变量，然后**重新出包并重新上传整套资源**。
 
-### 3.2 Android 签名密码（Android 构建必需）
+### 3.2 存档加密密钥（启用存档加密时必需）
+
+构建基础配置中勾选了平台的「是否对本地存档加密」时，需要 Secret text 凭据：
+
+| 字段 | 值 |
+|---|---|
+| Kind | **Secret text** |
+| ID | `fu-save-encryption-key`（或自定义，改 Job 参数 `SAVE_ENCRYPTION_CREDENTIAL_ID`） |
+| Secret | 随机强密钥（与 `FU_SAVE_ENCRYPTION_KEY` 相同，不要与资源加密密钥复用） |
+
+`Jenkinsfile` 通过 `withCredentials` 注入 `FU_SAVE_ENCRYPTION_KEY`。注意：
+
+- 未启用存档加密的 Job：把 `SAVE_ENCRYPTION_CREDENTIAL_ID` 留空（默认就是空，不会注入）；
+- 已启用但未填凭据：构建前校验会报 `平台 X 已启用存档加密，但环境变量 FU_SAVE_ENCRYPTION_KEY 未设置或为空`；
+- 密钥随客户端下发（混淆级防护），启用后必须保持稳定；换密钥会导致旧存档无法解密。
+
+### 3.3 Android 签名密码（Android 构建必需）
 
 `BuildRunner` 从环境变量读取：
 
@@ -113,7 +129,7 @@ FU_KEYALIAS_PASS
 1. 在 Jenkins Agent 的服务账户环境变量里设置（简单，但明文在机器上）；
 2. 扩展 `Jenkinsfile`，用 `withCredentials` 注入（推荐，见附录 A）。
 
-### 3.3 其他凭据
+### 3.4 其他凭据
 
 | 凭据 | 用途 |
 |---|---|
@@ -139,7 +155,8 @@ FU_KEYALIAS_PASS
 | `PUBLISH_STATUS` | `publishStatus` | `release` 切主指针 / `gray` 只写灰度配置 / `disabled` 记录并禁止再次发布 |
 | `FIRST_PACKAGE_PARTIAL` | `firstPackagePartial` | 仅 `PkgAndRes`：部分首包 |
 | `FIRST_PACKAGE_TAGS` | `firstPackageTags` | 分号分隔的收集组 tag，如 `core` |
-| `RESOURCE_ENCRYPTION_CREDENTIAL_ID` | — | Jenkins Secret text ID；留空则不注入加密密钥 |
+| `RESOURCE_ENCRYPTION_CREDENTIAL_ID` | — | Jenkins Secret text ID（资源加密密钥）；留空则不注入 |
+| `SAVE_ENCRYPTION_CREDENTIAL_ID` | — | Jenkins Secret text ID（存档加密密钥）；留空则不注入 |
 
 > 当前模板**未暴露** `grayRatio / graySalt / grayWhitelist`。需要 CI 灰度时，按附录 B 增加三个参数并把它们写进请求 JSON；否则 `PUBLISH_STATUS=gray` 会以 `grayRatio=0` 发布，普通玩家不会进入灰度。
 
@@ -236,8 +253,9 @@ powershell -ExecutionPolicy Bypass -File Tools/BuildSmoke/verify-release.ps1 `
 
 | 现象 | 先查 |
 |---|---|
-| Job 找不到凭据 | Credentials Binding 插件是否安装；ID 是否与 `RESOURCE_ENCRYPTION_CREDENTIAL_ID` 一致 |
+| Job 找不到凭据 | Credentials Binding 插件是否安装；ID 是否与 `RESOURCE_ENCRYPTION_CREDENTIAL_ID` / `SAVE_ENCRYPTION_CREDENTIAL_ID` 一致 |
 | 构建报 `环境变量 FU_RESOURCE_ENCRYPTION_KEY 未设置或为空` | Job 参数是否留空、凭据是否存在；Agent 服务账户是否能读到变量 |
+| 构建报 `环境变量 FU_SAVE_ENCRYPTION_KEY 未设置或为空` | 平台是否勾选存档加密；`SAVE_ENCRYPTION_CREDENTIAL_ID` 是否填写且凭据存在 |
 | 构建卡在 `Detecting Android SDK` | Agent 是否设置 `JAVA_HOME`/`ANDROID_HOME`；`SDKMANAGER_OPTS` 超时设置 |
 | Unity 启动即退出/只跑了 prepare | 是否误加了 `-quit`；去掉后重试 |
 | 构建成功但没有产物 | 检查 `state.json` 的 `player`/`manifest` 步骤；`Builds` 路径是否被清理 |
@@ -252,7 +270,7 @@ powershell -ExecutionPolicy Bypass -File Tools/BuildSmoke/verify-release.ps1 `
 - [ ] `UNITY_PATH` 指向 Unity.exe
 - [ ] `JAVA_HOME` / `ANDROID_HOME` 对 Jenkins 服务账户可见
 - [ ] Credentials Binding 插件已安装
-- [ ] 资源加密 Secret text 已创建（启用加密时）
+- [ ] 资源加密 / 存档加密 Secret text 已创建（启用对应加密时）
 - [ ] Android 签名密码环境变量或凭据已配置
 - [ ] `BuildBaseConfig.asset` 的环境 CDN/上传方式/目标已配置
 - [ ] Jenkinsfile 的 `PLATFORM=Windows` 能正确映射为 `StandaloneWindows64`

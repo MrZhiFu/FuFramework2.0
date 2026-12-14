@@ -17,6 +17,7 @@
 - **发布治理**：本地目录模式上传后**回读校验**（文件数量、长度、清单/哈希 SHA-256）；发布先写 `versions.json` 再切指针，记录与线上保持一致；发布记录带状态 `release / gray / disabled`；外部命令模式可配置发布后 CDN 清理命令。
 - **灰度发布**：`release` 切主指针；`gray` **只写 `RemoteUpdateConfig` 的 `GrayResVersion / GrayRatio / GraySalt / GrayWhitelist`，不动主指针**；`disabled` 只记录。客户端白名单优先、否则按稳定 Hash 落桶；比例 0 对普通设备急停（白名单测试设备仍可进入灰度），转正 = 用 `release` 发布同版本。灰度只对会请求 `RemoteUpdateConfig` 的资源模式（PkgAndRes / EmptyPkg / WebPlay）生效。
 - **资源加密**：可按平台开启 YooAsset 资源包与清单加密；密钥值放在构建机/CI 环境变量（默认 `FU_RESOURCE_ENCRYPTION_KEY`，Base64 32 字节），`BuildBaseConfig` 只存环境变量名。非 WebGL 用 AES-CBC，WebGL 自动回退纯托管异或流（混淆级，全平台可解密）。
+- **存档加密**：可按平台开启本地存档（`LocalData/*.data`）加密；密钥值放在构建机/CI 环境变量（默认 `FU_SAVE_ENCRYPTION_KEY`），`BuildBaseConfig` 只存环境变量名，构建时烘焙进临时 `EnvironmentConfig.SaveEncryptionKey`；`GameSetting`/场景不保存存档配置。密钥随客户端下发（混淆级）；启用后必须保持稳定，换密钥旧档无法解密。
 - **内容寻址命名**：bundle 文件名带内容哈希（`BundleName_HashName`），新版本不覆盖旧文件，回滚才能成立。
 - **环境与选服（B1）**：构建期烘焙 CDN / 当前分类 / 选服策略；服务器列表由 Luban 表维护。
 
@@ -66,6 +67,8 @@ BuildRunner 管线
 > **资源包名（不变量）**：唯一来源是 `GameSetting.DEFAULT_PACKAGE_NAME`（AOT 常量，Inspector 序列化字段已移除），构建、上传/回滚、运行期共用。构建前会校验 YooAsset 收集器里存在该包；收集器有多个包时只构建这一个并打警告。改包名必须同步收集器并重新生成首包/CDN（旧 `{包名}.version` 指针文件不兼容）。
 
 > **平台资源调参**：构建基础配置的每个平台带「下载并发 / 失败重试 / 异步系统时间切片」三项；构建时按**所选平台**烘焙进 `Resources/EnvironmentConfig`（随包），运行时 `GameSetting` 读取后交给 YooAsset。编辑器 Play 没有烘焙配置，回退默认 10/3/30。**改完必须重新出包才生效**；YooAsset 最小时间切片为 10ms。
+
+> **存档加密**：每个平台可勾选「是否对本地存档加密」（`BuildPlatformDefinition.EncryptSaves`）；密钥值放在构建机/CI 环境变量（默认 `FU_SAVE_ENCRYPTION_KEY`），`BuildBaseConfig` 只保存环境变量名，窗口只显示「已设置/未设置」状态，不显示密钥。构建时 `BuildEnvironmentConfigWriter` 把密钥烘焙进临时 `Resources/EnvironmentConfig`（player 后删除）；运行期 `SaveModule.OnInit` 读 `EnvironmentConfig.SaveEncryptionKey`，非空才加密；Editor Play 无烘焙时不加密。密钥随客户端下发，属于混淆级防护；**启用后需保持稳定，换密钥会使旧存档无法解密**（判损坏并隔离）。
 
 > **资源加密**：每个平台可勾选「资源加密」；密钥值放在构建机/CI 环境变量（默认 `FU_RESOURCE_ENCRYPTION_KEY`，Base64 的 32 字节，如 `openssl rand -base64 32`），构建基础配置只保存环境变量名，窗口只显示「已设置/无效」状态，不显示密钥。构建请求路径自己构造 `ScriptableBuildParameters`，会显式设置 `BundleEncryptor / ManifestEncryptor`；运行期 `LaunchAssetHelper` 按烘焙算法注入 `ManifestDecryptor / AssetBundleDecryptor`。WebGL 无 BCL AES，自动使用异或流。加密会改变包格式，**旧包/旧资源不兼容，必须重新出包并重新上传整套资源**；密钥变更同理。
 
@@ -135,6 +138,7 @@ Unity.exe -batchmode \
   `-publishStatus` 可选 `release / gray / disabled`；灰度参数只在 `gray` 时生效，比例 0 表示停止灰度。
 
 - Jenkins 模板见仓库根 `Jenkinsfile`（参数化平台/范围/环境/上传/发布，归档 `state.json` 与 `manifest.json`）；完整接入步骤、凭据与排障见 `Docs/Jenkins接入指南.md`。
+- **Jenkins 存档加密凭据（启用存档加密时）**：新增 Secret text 凭据 ID `fu-save-encryption-key`，Secret 为随机强密钥；Job 参数 `SAVE_ENCRYPTION_CREDENTIAL_ID` 填该 ID，`Jenkinsfile` 通过 `withCredentials` 注入 `FU_SAVE_ENCRYPTION_KEY`（不启用时留空）。
 - **Jenkins 资源加密凭据**：在 Jenkins → Manage Jenkins → Credentials → System → Global credentials 新增 **Secret text**：
   - ID：`fu-resource-encryption-key`（或改 Job 参数 `RESOURCE_ENCRYPTION_CREDENTIAL_ID`）；
   - Secret：与本机 `FU_RESOURCE_ENCRYPTION_KEY` 相同的 Base64 32 字节值。
