@@ -1,18 +1,18 @@
 ---
-name: fu-device-build
-description: 热更代码改动后出 Development 包、部署到真机/模拟器验证的流程：判断要不要重跑 HybridCLR 生成 → 复制热更 DLL → 重建资源包 → 打 APK → 装机验证。当需要在设备（而非编辑器）上验证刚改的热更逻辑时使用。触发词：真机验证、热更出包、装机、Development 包、构建窗口热更工具、设备上试一下。
+name: fu-build-debug
+description: 打 Debug/开发版（Development）包：构建窗口选开发版、判断要不要重跑 HybridCLR 生成、热更 DLL → 资源包 → APK 顺序与门禁、构建排障。真机验证 / 探针 / 性能分析前需要 Development 包时使用。触发词：开发版包、Debug 包、Development 包、热更出包、装机包、构建窗口热更工具、出个包装到设备上。
 ---
 
-# 热更改动 → 真机验证
+# 打 Debug / 开发版（Development）包
 
-热更 DLL 是**单独复制进 `Assets/Bundles/Code/`** 再由 YooAsset 分发的，和 APK 打包是两条独立链路。顺序错了、前置没检查，症状都很像"代码没生效"。
+对应 `BuildModeConfig` 的 **Debug 模式**（构建请求变体 ID `dev`）。热更 DLL 是**单独复制进 `Assets/Bundles/Code/`** 再由 YooAsset 分发的，和 APK 打包是两条独立链路。顺序错了、前置没检查，症状都很像"代码没生效"。
 
 ## 适用
 
-- 改了 `Assets/Scripts/Hotfix/**`，要在设备上验证
-- 需要在设备上跑探针（`fu-device-probe`）
+- 改了 `Assets/Scripts/Hotfix/**`，要出一个装到设备验证的包
+- 真机探针（`fu-device-probe`）、性能分析（`fu-perf-analyzer`）前需要 Development 包
 
-**不适用**：纯 Editor 改动、纯资源改动（不走热更链路）。
+**不适用**：正式包 / 上传 / 发布 → `fu-build-release`；装包后的验证 → `fu-device-verify`。
 
 ## 前置检查（两条，任一不满足先修）
 
@@ -23,6 +23,12 @@ Tools/UnityCli/unity-cli.exe system ping
 # ② 编译干净
 bash .claude/fu-unity-compile.sh
 ```
+
+## 配置注意
+
+- **构建模式（Debug 模式：Development/AllowDebugging、宏、IL2CPP、裁剪）**：构建窗口底部「打开构建模式配置」→ `BuildModeConfigWindow`；改动后必须重新出包。
+- **平台/环境/渠道定义**：构建窗口底部「打开构建基础配置」→ `BuildBaseConfigWindow`；字段语义见 `Unity/Assets/Editor/FuFramework/Common/Build/README.md`。**不要手改 PlayerSettings**（`ProjectSettingEditor` 启动会重置）。
+- 平台与当前 `activeBuildTarget` 不一致 → 窗口底部点「切换到目标平台」。
 
 ## 第 0 步：判断要不要重跑 `HybridCLR/Generate/All`
 
@@ -103,23 +109,7 @@ find Unity/Assets/StreamingAssets -name "*.bundle" -newermt "-30 minutes" | wc -
 
 **门禁**：`Unity/Builds/Android/PkgAndRes/Dev/<包名>/<版本>/*.apk`（正式版为 `.../Release/...`）出现新时间戳的文件。
 
-## 第 4 步：装机验证
-
-```bash
-adb -s <serial> install -r <apk>
-adb -s <serial> shell "monkey -p <包名> -c android.intent.category.LAUNCHER 1"
-
-# 探针服务是否起来（设备端 6500 = 0x1964）
-adb -s <serial> shell "grep -c ':1964 ' /proc/net/tcp"
-
-# 端到端
-bash .claude/fu-device-probe.sh check
-```
-
-**启动画面右下角应有 "Development Build" 水印**——没有水印说明构建没带 Development 标志（见故障对照）。
-**热更日志核对**：`补充 AOT 元数据` 的条数应与 `PatchedAOTAssemblyList` 一致，末尾有 `Hotfix 程序集加载完成`。
-
-**探针 check 通过 ≠ 业务正确**，还要看 logcat 的实际错误。
+出完包后装机和验证走 `fu-device-verify`。
 
 ## 故障对照
 
@@ -128,20 +118,19 @@ bash .claude/fu-device-probe.sh check
 | `CopyHotfixCode` 报热更DLL源目录/文件不存在 | 取源是 `HybridCLRData/HotUpdateDlls/{平台}`，未跑 Compile（或平台子目录缺失） | 跑构建窗口最底部「热更工具（排障）」→「更新热更代码产物 -> Bundle目录」或 `HybridCLR/Compile/*` |
 | 打 Player 包报 `CS0234 命名空间不存在` | 命名空间整目录在 `#if` 里，文件顶部 `using` 在 `#if` 外 | 引用改成 `#if` 块内全限定名 |
 | 打包报 `MethodBridge.cpp DEVELOPMENT flag ... inconsistent` | 改了 Development 开关没重跑生成 | `HybridCLR/Generate/All` |
-| 启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem` | IL2CPP 裁剪掉反射创建的类型 | `HybridCLR/Generate/All` 刷新保留清单 |
+| 启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem` | IL2CPP 裁剪掉反射创建的类型 | `HybridCLR/Generate/All` 刷新保留清单；仍崩把类型手补进 `Assets/link.xml` |
 | `Assembly.Load` 抛 `TypeLoadException: Could not load type '...'` | 该 AOT 类型只被热更引用、没被保留 | 同上；确认 `link.xml` 含该类型 |
 | 改了代码但设备上行为没变 | ①顺序反了（bundle 比 DLL 旧）②包不是 Development ③装的还是旧包 | 逐条核门禁 |
 | 设备探针 6500 端口不起 / 启动画面无 Development Build 水印 | API 构建只传了 `BuildOptions.None`，没有 Development 标志（`EditorUserBuildSettings.development` 不会自动转换） | 用构建窗口（`FuFramework/Build`）选「开发版」；`BuildProductHelper` 已自动转换，手写构建脚本时须显式传 `BuildOptions.Development` |
 | 构建菜单点击后立刻返回、似乎没反应 | 改脚本宏触发域重载，构建被设计为"重载后续跑" | 正常现象；看 `Editor.log` 与 `Builds/<平台>/<模式>/` 产物 |
 | 编辑器卡在 "Checking prerequisites (busy for …)"、CPU 空转 | 经 CLI 驱动 `HybridCLR/Generate/AOTDlls`/`Generate/All` 导致主线程死锁 | 强杀编辑器；这类任务**只在编辑器菜单手动跑**，不要经 CLI 等待响应 |
 
-## 四条铁律
+## 三条铁律
 
 1. **顺序**：DLL → 资源包 → APK，每步用 MD5/时间戳核过再进下一步
 2. **长任务不等待**：`Generate/All`、打包一律后台 + 轮询产物，不要等 CLI 响应
 3. **不随意强杀编辑器**：强杀会留下 bridge 孤儿 socket 等残留；仅在 `Generate/All` 已死锁、CLI 全部超时且无法恢复时强杀，随后重启编辑器并清理残留
-4. **验证落到设备**：设备端 `6500` 监听 + `device-probe check` + logcat，三者都看
 
 ## 环境状态提醒
 
-出包前确认这几项没有被临时改动残留：`EditorUserBuildSettings.development`、Android Managed Stripping Level、签名密钥守卫。改动过就还原，别让临时状态混进正式包。
+出包前确认这几项没有被临时改动残留：`EditorUserBuildSettings.development`、Android Managed Stripping Level、签名密钥守卫。改动过就还原，别让临时状态混进后面的构建。

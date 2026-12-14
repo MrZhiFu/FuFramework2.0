@@ -322,12 +322,14 @@ bash .claude/fu-unity-compile.sh          # .cs 改动后 0 错误
 
 - `Logs/{buildId}/state.json`：各步骤状态；
 - 产物旁 `manifest.json`：版本、产物路径、资源信息；
-- 真机按 `.claude/skills/fu-device-build` 的流程安装并看日志。
+- 真机按 `.claude/skills/fu-device-verify` 的流程安装并看日志。
 
 ## 11. 相关文档
 
 - `Unity/Assets/Editor/README.md`：Editor 目录总览；
 - `.claude/memory/feature-map/build.md`：功能 → 路径索引；
 - `Docs/打包与代码裁剪学习笔记/`：裁剪、清单、APK 结构；
-- `.claude/skills/fu-device-build/SKILL.md`：真机/模拟器出包验证；
+- `.claude/skills/fu-build-debug/SKILL.md`：Debug/开发版出包；
+- `.claude/skills/fu-device-verify/SKILL.md`：真机/模拟器装机验证；
+- `.claude/skills/fu-build-release/SKILL.md`：正式包构建与发布（窗口/CLI/Jenkins）；
 - `.claude/plans/2026-12-06-build-roadmap.md`、`2026-12-06-runtime-server-selection-design.md`：构建里程碑与 B1 记录。

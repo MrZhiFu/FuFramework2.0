@@ -37,7 +37,9 @@
 | 出包与裁剪知识文档 | `Docs/打包与代码裁剪学习笔记/` |
 | 构建系统设计与学习文档 | `Docs/构建打包工具链学习笔记/` |
 | Build 工具目录说明 | `Unity/Assets/Editor/FuFramework/Common/Build/README.md` |
-| 真机/模拟器出包验证流程 | `.claude/skills/fu-device-build/SKILL.md` |
+| Debug/开发版出包流程 | `.claude/skills/fu-build-debug/SKILL.md` |
+| 真机/模拟器装机验证流程 | `.claude/skills/fu-device-verify/SKILL.md` |
+| 正式包构建发布流程（窗口/CLI/Jenkins） | `.claude/skills/fu-build-release/SKILL.md` |
 | 设备探针（进程内跑 C# 探针） | `.claude/fu-device-probe.sh`、`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/` |
 | 渠道身份（包名/应用名/Android+iOS 图标/Android 签名）应用与恢复 | `Build/Channel/BuildChannelIdentity.cs`；启动与构建结束恢复 default 渠道 |
 | 渠道/签名档案编辑窗口 | `Build/Catalog/BuildBaseConfigWindow.cs`（构建窗口按钮打开；含 SDK 哈希一键重算、平台白名单勾选） |

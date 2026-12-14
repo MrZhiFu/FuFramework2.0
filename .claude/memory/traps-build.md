@@ -17,7 +17,7 @@
 | `CopyHotfixCode` 报热更DLL源目录/文件不存在 | 取源是 `HybridCLRData/HotUpdateDlls/{当前平台}`：先跑构建窗口底部「热更工具（排障）」的「更新热更代码产物 -> Bundle目录」（内部 CompileDll）或 `HybridCLR/Compile/*`。编辑器可编译（`Library/ScriptAssemblies` 新鲜）**不等于**该目录新鲜——两条链路不同 |
 | 设备启动崩 `Default constructor not found for type YooAsset.BuiltinFileSystem`（反射构造被裁），或 `Assembly.Load` 抛 `TypeLoadException` | Managed 裁剪砍掉"热更 TypeRef 表里没有的类型"。正式解法：重跑 `HybridCLR/Generate/All` + 把反射创建的类型**手补进 `Assets/link.xml`**（生成器只收集热更直接引用面，YooAsset 内部工厂、编译器优化掉的调用都收集不到，10 包对照实验已实证 Low 下必崩、补名单后消失）。Stripping=Disabled 可整体绕开——仅限临时验证包，正式包不要关 |
 | 真机/模拟器启动崩 `il2cpp::os::CpuInfo::Create()`（native SIGABRT/CpuInfo） | **Debug 编译 + 模拟器 x86 转译 arm64 的组合问题，非业务代码**。换 Master/Release 编译（正式包配置）即消失；真机 arm64 原生无此问题。排查时先看 IL2CPP 编译等级 |
-| 热更代码改了、包也重装了，设备上行为没变 | 出包顺序反了：资源包早于 `Hotfix.dll.bytes` 复制 → 包里是旧 DLL。见 `skills/fu-device-build` |
+| 热更代码改了、包也重装了，设备上行为没变 | 出包顺序反了：资源包早于 `Hotfix.dll.bytes` 复制 → 包里是旧 DLL。见 `skills/fu-build-debug` |
 | 打不出可调试包（裁剪/资源模式不对） | 用构建窗口（`FuFramework/Build`）选择「开发版」：模式设置由 `BuildModeConfig` 自动应用并在构建后还原，资源模式按构建范围宏自动（编辑器 EditorSimulate；PkgAndRes / EmptyPkg → HostPlay；PkgOnly → OfflinePlay；WebGL → WebPlay）；手改 PlayerSettings 的临时补丁已废弃 |
 | PkgAndRes / EmptyPkg 包断网启动失败、一直弹「重试/退出」 | 预期：两者走 HostPlay，启动第一步就要请求 `RemoteUpdateConfig.json`，失败没有回退内置资源的兜底；纯离线只能用 PkgOnly。PkgAndRes 只是首启下载量小（内置首包为基线、只下差量），并非离线包 |
 | 打 Android 包弹 "Active Input Handling is set to Both" 模态框并卡死编辑器（CLI 全超时）；或改了 `activeInputHandler` 后脚本 define 未变、行为照旧 | 模态框阻塞主循环，脚本无法关闭只能人工点一次；Both 在 Android 不受支持——本项输入链路只用旧版 Input（FGUI 未启用 FAIRYGUI_INPUT_SYSTEM、SRDebugger 读 `Input.*`），`activeInputHandler` 应为 0（Input Manager Old），`ProjectSettingEditor` 启动强制 + `BuildProductHelper` 构建前预检；该设置**不触发即时重编译**，define 切换要等下一次脚本编译或重启（验证前强制 `CompilationPipeline.RequestScriptCompilation()`） |

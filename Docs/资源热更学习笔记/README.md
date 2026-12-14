@@ -51,7 +51,7 @@
 - 出包与裁剪：`Docs/打包与代码裁剪学习笔记/`
 - 功能索引：`.claude/memory/feature-map/build.md`、`launch.md`
 - 踩坑记录：`.claude/memory/traps-tooling.md`（EmptyPkg 404、`{0}` 替换等）、`.claude/memory/traps-build.md`（命名、AOT 补充元数据、上传发布）
-- 真机出包验证：`.claude/skills/fu-device-build/SKILL.md`
+- 出包与验证：开发版出包 `.claude/skills/fu-build-debug/SKILL.md`、真机验证 `.claude/skills/fu-device-verify/SKILL.md`、正式构建发布 `.claude/skills/fu-build-release/SKILL.md`
 
 ## 外部参考
 

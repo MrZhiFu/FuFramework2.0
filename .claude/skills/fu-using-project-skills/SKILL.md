@@ -55,7 +55,9 @@ CLAUDE.md 或 rules 说"不要做 X"而技能说"总是做 X"时，听用户的�
 | FairyGUI 界面与插件 | `fu-fgui-edit` |
 | 需要驱动 Unity Editor | `fu-unity-cli-usage` |
 | 真机（Android）上跑 C# 探针 | `fu-device-probe` |
-| 改完热更代码要出包到设备验证 | `fu-device-build` |
+| 出 Debug / 开发版（Development）包 | `fu-build-debug` |
+| 装机到真机/模拟器验证（包已打出） | `fu-device-verify` |
+| 正式包构建 / 上传 / 发布 / 灰度 / 回滚 / Jenkins | `fu-build-release` |
 | 性能排查（掉帧/卡顿/发热/GPU/draw call） | `fu-perf-analyzer` |
 | 配置表（Luban） | `fu-config-edit` |
 | 提交前同步文档与知识 | `fu-doc-sync` |

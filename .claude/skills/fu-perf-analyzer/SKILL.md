@@ -32,7 +32,7 @@ description: 性能问题排查与瓶颈定位：掉帧/卡顿/发热/GPU 负载
 - 探针**只能同步**（`PROBE_ASYNC_UNSUPPORTED`，不能 await 跨帧让帧）——长时间循环会卡住游戏，循环必须自己限次（四条硬限制见 `fu-device-probe`）。
 - 真机数值写回文件供 diff，不依赖控制台。
 
-适用：真机帧率、真机内存、设备差异。前提：Development 包已打出（见 `fu-device-build`）。
+适用：真机帧率、真机内存、设备差异。前提：Development 包已打出（见 `fu-build-debug`）。
 
 ## adb 层（不改代码的整机观测）
 

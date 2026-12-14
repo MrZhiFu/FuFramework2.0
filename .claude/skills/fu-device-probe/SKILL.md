@@ -21,6 +21,8 @@ description: 在 Android 真机/模拟器里运行中的游戏进程内执行 C#
 2. 装的是 **Development 构建**（正式包不含探针服务，设计如此）
 3. 游戏在前台运行
 
+设备上没装 Development 包、装的是 Release 包，或刚改了热更代码要重新出包 → 先走 `fu-build-debug`。
+
 ## 用法
 
 ```bash
