@@ -9,8 +9,8 @@ namespace AOT.Framework.ModuleSetting.Runtime
 {
 	/// <summary>
 	/// 游戏全局配置（单例，挂载首个初始化场景并 DontDestroyOnLoad）：游戏基本设置（帧率/速度/后台运行/
-	/// 禁止休眠）、资源系统配置（YooAsset 运行模式/下载参数）、本地存储配置（自动保存/加密）；
-	/// 启动期环境配置（CDN/当前分类/策略）从 Resources 下的 <see cref="EnvironmentConfig"/> 读取，
+	/// 禁止休眠）、资源系统配置（YooAsset 运行模式/下载参数）；
+	/// 启动期环境配置（CDN/当前分类/策略/下载调参/资源与存档加密）从 Resources 下的 <see cref="EnvironmentConfig"/> 读取，
 	/// 服务器列表由 Hotfix 的 TbServer 表按分类提供；
 	/// 并提供游戏暂停/恢复/速度重置。
 	/// </summary>
@@ -85,30 +85,6 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public const int DEFAULT_DOWNLOADING_MAX_NUM               = 10;
 		public const int DEFAULT_FAILED_TRY_AGAIN_NUM              = 3;
 		public const int DEFAULT_ASYNC_SYSTEM_MAX_SLICE_PER_FRAME  = 30;
-
-		#endregion
-
-		#region 本地数据存储系统配置
-
-		/// <summary>
-		/// 是否启用自动保存。
-		/// </summary>
-		[SerializeField] private bool m_enableAutoSave = true;
-
-		/// <summary>
-		/// 自动保存间隔（秒）。
-		/// </summary>
-		[SerializeField] private float m_autoSaveInterval = 300f;
-
-		/// <summary>
-		/// 是否启用加密。
-		/// </summary>
-		[SerializeField] private bool m_enableEncrypt = false;
-
-		/// <summary>
-		/// 加密密钥。
-		/// </summary>
-		[SerializeField] private string m_encryptKey = "FuFrameworkStorageKey";
 
 		#endregion
 
@@ -275,30 +251,6 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public EBuildSelectionPolicy BakedSelectionPolicy => m_environmentConfig != null
 			? m_environmentConfig.SelectionPolicy
 			: EBuildSelectionPolicy.Fixed;
-
-		#endregion
-
-		#region 本地数据存储系统配置属性
-
-		/// <summary>
-		/// 是否启用自动保存。
-		/// </summary>
-		public bool EnableAutoSave => m_enableAutoSave;
-
-		/// <summary>
-		/// 自动保存间隔（秒）。
-		/// </summary>
-		public float AutoSaveInterval => m_autoSaveInterval;
-
-		/// <summary>
-		/// 是否启用加密。
-		/// </summary>
-		public bool EnableEncrypt => m_enableEncrypt;
-
-		/// <summary>
-		/// 加密密钥。
-		/// </summary>
-		public string EncryptKey => m_encryptKey;
 
 		#endregion
 

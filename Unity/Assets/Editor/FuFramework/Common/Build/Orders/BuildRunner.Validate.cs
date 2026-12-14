@@ -106,6 +106,13 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
+			if (platform.EncryptSaves &&
+			    !catalog.TryGetSaveEncryptionKey(out _, out var saveEncryptionKeyError))
+			{
+				error = $"平台 {platform.PlatformId} 已启用存档加密，但{saveEncryptionKeyError}";
+				return false;
+			}
+
 			if (request.Publish && !BuildUploader.IsValidPublishStatus(request.PublishStatus))
 			{
 				error = $"发布状态 {request.PublishStatus} 无效（支持 release / gray / disabled）。";

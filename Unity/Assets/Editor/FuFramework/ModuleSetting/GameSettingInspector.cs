@@ -29,10 +29,6 @@ namespace AOT.Framework.ModuleSetting.Editor
 
 
 		private SerializedProperty m_playModeOverride;            // 资源运行模式覆盖（None 表示按平台自动选择）
-		private SerializedProperty m_enableAutoSave;              // 是否自动保存
-		private SerializedProperty m_autoSaveInterval;            // 自动保存间隔（秒）
-		private SerializedProperty m_enableEncrypt;               // 是否加密
-		private SerializedProperty m_encryptKey;                  // 加密密钥
 
 		private void OnEnable()
 		{
@@ -42,10 +38,6 @@ namespace AOT.Framework.ModuleSetting.Editor
 			m_neverSleep                  = serializedObject.FindProperty("m_neverSleep");
 			m_openGuide                   = serializedObject.FindProperty("m_openGuide");
 			m_playModeOverride            = serializedObject.FindProperty("m_playModeOverride");
-			m_enableAutoSave              = serializedObject.FindProperty("m_enableAutoSave");
-			m_autoSaveInterval            = serializedObject.FindProperty("m_autoSaveInterval");
-			m_enableEncrypt               = serializedObject.FindProperty("m_enableEncrypt");
-			m_encryptKey                  = serializedObject.FindProperty("m_encryptKey");
 		}
 
 		public override void OnInspectorGUI()
@@ -76,14 +68,6 @@ namespace AOT.Framework.ModuleSetting.Editor
 			EditorGUILayout.Space(20);
 			EditorGUILayout.LabelField("资源系统配置", EditorStyles.boldLabel);
 			EditorGUILayout.PropertyField(m_playModeOverride,            new GUIContent("资源运行模式覆盖", "None（默认）表示自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、PkgAndRes / EmptyPkg HostPlay、PkgOnly OfflinePlay。"));
-
-			// 本地数据存储系统配置
-			EditorGUILayout.Space(20);
-			EditorGUILayout.LabelField("本地数据存储系统配置", EditorStyles.boldLabel);
-			EditorGUILayout.PropertyField(m_enableAutoSave,   new GUIContent("是否自动保存"));
-			EditorGUILayout.PropertyField(m_autoSaveInterval, new GUIContent("自动保存间隔（秒）"));
-			EditorGUILayout.PropertyField(m_enableEncrypt,    new GUIContent("是否加密"));
-			EditorGUILayout.PropertyField(m_encryptKey,       new GUIContent("加密密钥"));
 
 			// 服务器配置：分类选择只影响编辑器 Play；真机分类由构建请求烘焙
 			EditorGUILayout.Space(20);

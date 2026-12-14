@@ -57,12 +57,13 @@ namespace FuFramework.Core.Editor
 			var failedTryAgainNum = Mathf.Max(0, platform.FailedTryAgainNum);
 			var maxTimeSlice      = Mathf.Max(10, platform.AsyncSystemMaxSlicePerFrame);
 
+			var baseConfig = BuildBaseConfig.EnsureBaseConfig();
+
 			// 资源加密：WebGL 没有可用的 BCL AES，自动回退到纯托管异或流；其他平台用 AES。
 			var encryptionAlgorithm = EResourceEncryptionAlgorithm.Disabled;
 			var encryptionKey       = string.Empty;
 			if (platform.EncryptResources)
 			{
-				var baseConfig = BuildBaseConfig.EnsureBaseConfig();
 				if (!baseConfig.TryGetResourceEncryptionKey(out _, out var keyBase64, out var keyError))
 				{
 					error = $"平台 {platform.PlatformId} 已启用资源加密，但{keyError}";
@@ -75,6 +76,17 @@ namespace FuFramework.Core.Editor
 				encryptionKey = keyBase64;
 			}
 
+			// 本地存档加密：平台启用后从环境变量读取密钥并烘焙进启动配置。
+			var saveEncryptionKey = string.Empty;
+			if (platform.EncryptSaves)
+			{
+				if (!baseConfig.TryGetSaveEncryptionKey(out saveEncryptionKey, out var saveKeyError))
+				{
+					error = $"平台 {platform.PlatformId} 已启用存档加密，但{saveKeyError}";
+					return false;
+				}
+			}
+
 			EnsureFolder();
 			var config = AssetDatabase.LoadAssetAtPath<EnvironmentConfig>(CONFIG_ASSET_PATH);
 			if (config == null)
@@ -84,10 +96,10 @@ namespace FuFramework.Core.Editor
 			}
 
 			config.Configure(environment.CdnRoot, environment.EnvironmentId, environment.SelectionPolicy,
-				downloadingMaxNum, failedTryAgainNum, maxTimeSlice, encryptionAlgorithm, encryptionKey);
+				downloadingMaxNum, failedTryAgainNum, maxTimeSlice, encryptionAlgorithm, encryptionKey, saveEncryptionKey);
 			EditorUtility.SetDirty(config);
 			AssetDatabase.SaveAssets();
-			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，平台={platform.PlatformId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}，并发={downloadingMaxNum}，重试={failedTryAgainNum}，切片={maxTimeSlice}ms，加密={encryptionAlgorithm}");
+			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，平台={platform.PlatformId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}，并发={downloadingMaxNum}，重试={failedTryAgainNum}，切片={maxTimeSlice}ms，加密={encryptionAlgorithm}，存档加密={(!string.IsNullOrEmpty(saveEncryptionKey) ? "启用" : "未启用")}");
 			return true;
 		}
 

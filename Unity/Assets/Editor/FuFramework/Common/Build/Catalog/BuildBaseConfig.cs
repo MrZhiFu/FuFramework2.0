@@ -58,6 +58,17 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private string m_resourceEncryptionKeyEnv = DEFAULT_RESOURCE_ENCRYPTION_KEY_ENV;
 
 		/// <summary>
+		/// 本地存档加密密钥的环境变量名（密钥值不写入资产）。
+		/// </summary>
+		public const string DEFAULT_SAVE_ENCRYPTION_KEY_ENV = "FU_SAVE_ENCRYPTION_KEY";
+
+		/// <summary>
+		/// 本地存档加密密钥的环境变量名（密钥值放构建机/CI 环境变量，不写入资产）。
+		/// </summary>
+		[Tooltip("本地存档加密密钥的环境变量名；密钥值放在构建机/CI 环境变量里，不写入资产。默认 FU_SAVE_ENCRYPTION_KEY")]
+		[SerializeField] private string m_saveEncryptionKeyEnv = DEFAULT_SAVE_ENCRYPTION_KEY_ENV;
+
+		/// <summary>
 		/// 平台列表。
 		/// </summary>
 		public IReadOnlyList<BuildPlatformDefinition> Platforms => m_platforms;
@@ -82,6 +93,35 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		public string ResourceEncryptionKeyEnv =>
 			string.IsNullOrEmpty(m_resourceEncryptionKeyEnv) ? DEFAULT_RESOURCE_ENCRYPTION_KEY_ENV : m_resourceEncryptionKeyEnv;
+
+		/// <summary>
+		/// 本地存档加密密钥的环境变量名；未配置时回退默认值。
+		/// </summary>
+		public string SaveEncryptionKeyEnv =>
+			string.IsNullOrEmpty(m_saveEncryptionKeyEnv) ? DEFAULT_SAVE_ENCRYPTION_KEY_ENV : m_saveEncryptionKeyEnv;
+
+		/// <summary>
+		/// 从环境变量读取本地存档加密密钥（非空即可；密钥随客户端下发，属混淆级防护）。
+		/// </summary>
+		/// <param name="key">环境变量中的密钥文本，供烘焙进启动配置。</param>
+		/// <param name="error">失败原因。</param>
+		/// <returns>是否读取成功。</returns>
+		public bool TryGetSaveEncryptionKey(out string key, out string error)
+		{
+			key   = null;
+			error = null;
+
+			var envName = SaveEncryptionKeyEnv;
+			var value   = System.Environment.GetEnvironmentVariable(envName);
+			if (string.IsNullOrWhiteSpace(value))
+			{
+				error = $"环境变量 {envName} 未设置或为空（密钥值放在构建机/CI 环境变量，不写入资产）。";
+				return false;
+			}
+
+			key = value;
+			return true;
+		}
 
 		/// <summary>
 		/// 从环境变量读取并校验资源加密密钥。
@@ -172,6 +212,7 @@ namespace FuFramework.Core.Editor
 		{
 			var catalog = CreateInstance<BuildBaseConfig>();
 			catalog.m_resourceEncryptionKeyEnv = DEFAULT_RESOURCE_ENCRYPTION_KEY_ENV;
+			catalog.m_saveEncryptionKeyEnv     = DEFAULT_SAVE_ENCRYPTION_KEY_ENV;
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Android", BuildTarget.Android, EBuildOutputKind.Apk, "Android"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("iOS", BuildTarget.iOS, EBuildOutputKind.Directory, "iOS"));
 			catalog.m_platforms.Add(new BuildPlatformDefinition("Windows", BuildTarget.StandaloneWindows64, EBuildOutputKind.Exe, "Windows"));

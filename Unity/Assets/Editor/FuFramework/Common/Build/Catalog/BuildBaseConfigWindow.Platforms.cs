@@ -58,6 +58,7 @@ namespace FuFramework.Core.Editor
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_failedTryAgainNum"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_asyncSystemMaxSlicePerFrame"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_encryptResources"));
+					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_encryptSaves"));
 				}
 
 				EditorGUILayout.EndVertical();
@@ -68,6 +69,8 @@ namespace FuFramework.Core.Editor
 			// 资源加密属于平台构建配置的一部分：放进「平台」折叠区，随平台一起收起。
 			EditorGUILayout.Space(10f);
 			DrawResourceEncryption();
+			EditorGUILayout.Space(10f);
+			DrawSaveEncryption();
 		}
 
 		/// <summary>
@@ -110,6 +113,45 @@ namespace FuFramework.Core.Editor
 			else
 			{
 				EditorGUILayout.HelpBox($"环境变量 {envName} 已设置且有效（密钥值不在窗口显示）。密钥随客户端下发，属于混淆级防护。", MessageType.Info);
+			}
+		}
+
+		/// <summary>
+		/// 绘制本地存档加密配置：密钥由所有启用存档加密的平台共用（环境变量读取，不写入资产）。
+		/// </summary>
+		private void DrawSaveEncryption()
+		{
+			EditorGUILayout.LabelField("存档加密", EditorStyles.boldLabel);
+			var envProperty = m_serializedBaseConfig.FindProperty("m_saveEncryptionKeyEnv");
+			if (envProperty != null && string.IsNullOrEmpty(envProperty.stringValue))
+				envProperty.stringValue = BuildBaseConfig.DEFAULT_SAVE_ENCRYPTION_KEY_ENV;
+			if (envProperty != null)
+				EditorGUILayout.PropertyField(envProperty, new GUIContent("存档加密密钥环境变量", envProperty.tooltip));
+
+			var anyEncrypt = false;
+			var platforms   = m_serializedBaseConfig.FindProperty("m_platforms");
+			for (var i = 0; i < platforms.arraySize; i++)
+			{
+				var encrypt = platforms.GetArrayElementAtIndex(i).FindPropertyRelative("m_encryptSaves");
+				if (encrypt != null && encrypt.boolValue) anyEncrypt = true;
+			}
+
+			if (!anyEncrypt)
+			{
+				EditorGUILayout.HelpBox("当前没有平台启用存档加密。启用后密钥从环境变量读取，不写入资产。", MessageType.Info);
+				return;
+			}
+
+			var envName = envProperty == null ? string.Empty : envProperty.stringValue;
+			if (string.IsNullOrEmpty(envName)) envName = BuildBaseConfig.DEFAULT_SAVE_ENCRYPTION_KEY_ENV;
+			var value = System.Environment.GetEnvironmentVariable(envName);
+			if (string.IsNullOrWhiteSpace(value))
+			{
+				EditorGUILayout.HelpBox($"已启用存档加密，但环境变量 {envName} 未设置。请在构建机/CI 设置该环境变量（建议使用足够长的随机密钥）。", MessageType.Warning);
+			}
+			else
+			{
+				EditorGUILayout.HelpBox($"环境变量 {envName} 已设置（密钥值不在窗口显示）。密钥随客户端下发，属于混淆级防护；启用后需保持稳定，换密钥会导致旧档无法解密。", MessageType.Info);
 			}
 		}
 

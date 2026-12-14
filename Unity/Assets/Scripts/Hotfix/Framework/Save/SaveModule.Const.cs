@@ -30,5 +30,10 @@ namespace Hotfix.Framework.Save
 		/// 损坏文件隔离后缀。
 		/// </summary>
 		public const string CORRUPT_SUFFIX = ".corrupt";
+
+		/// <summary>
+		/// 自动保存间隔（秒）：存在脏数据时按这个间隔异步落盘。
+		/// </summary>
+		public const float AUTO_SAVE_INTERVAL_SECONDS = 60f;
 	}
 }

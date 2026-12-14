@@ -26,16 +26,6 @@ namespace Hotfix.Framework.Save
 		private SaveFileStore m_store;
 
 		/// <summary>
-		/// 是否启用自动保存。
-		/// </summary>
-		private bool m_enableAutoSave;
-
-		/// <summary>
-		/// 自动保存间隔（秒）。
-		/// </summary>
-		private float m_autoSaveInterval;
-
-		/// <summary>
 		/// 上一次自动保存时的真实时间。
 		/// </summary>
 		private float m_lastAutoSaveTime;
@@ -63,12 +53,11 @@ namespace Hotfix.Framework.Save
 		{
 			m_issuer.Recreate();
 
-			var setting = GameSetting.Instance;
-			m_enableAutoSave   = setting.EnableAutoSave;
-			m_autoSaveInterval = setting.AutoSaveInterval;
+			var setting        = GameSetting.Instance;
+			var saveEncryptKey = setting.EnvironmentConfig != null ? setting.EnvironmentConfig.SaveEncryptionKey : string.Empty;
 
 			var rootPath = Path.Combine(Application.persistentDataPath, DIR_SAVE);
-			m_store    = new SaveFileStore(rootPath, setting.EnableEncrypt, setting.EncryptKey);
+			m_store    = new SaveFileStore(rootPath, !string.IsNullOrEmpty(saveEncryptKey), saveEncryptKey);
 			m_service  = new SaveService(m_store);
 			m_drainingService = null; // 新一轮生命周期：清掉上一轮遗留的排水快照
 			m_lastAutoSaveTime = Time.realtimeSinceStartup;
@@ -83,11 +72,10 @@ namespace Hotfix.Framework.Save
 		/// <param name="unscaledDeltaTime">无缩放的帧间隔时间。</param>
 		protected internal override void OnUpdate(float deltaTime, float unscaledDeltaTime)
 		{
-			if (!m_enableAutoSave || m_autoSaveInterval <= 0f) return;
 			if (m_service == null || m_service.DirtyCount == 0) return;
 
 			var now = Time.realtimeSinceStartup;
-			if (now - m_lastAutoSaveTime < m_autoSaveInterval) return;
+			if (now - m_lastAutoSaveTime < AUTO_SAVE_INTERVAL_SECONDS) return;
 			m_lastAutoSaveTime = now;
 			m_service.FlushDirtyAsync(m_issuer.Token).Forget();
 		}

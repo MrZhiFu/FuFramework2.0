@@ -43,6 +43,9 @@ namespace FuFramework.Core.Editor
 			if (platform != null && platform.EncryptResources &&
 			    !m_baseConfig.TryGetResourceEncryptionKey(out _, out _, out var encryptionError))
 				m_errors.Add($"平台 {platform.PlatformId} 已启用资源加密，但{encryptionError}");
+			if (platform != null && platform.EncryptSaves &&
+			    !m_baseConfig.TryGetSaveEncryptionKey(out _, out var saveEncryptionError))
+				m_errors.Add($"平台 {platform.PlatformId} 已启用存档加密，但{saveEncryptionError}");
 			if (platform != null && !IsOutputKindAllowed(platform.BuildTarget, m_request.OutputKind))
 				m_errors.Add($"产物形态与平台不匹配：{m_request.OutputKind} / {platform.BuildTarget}。");
 			if (m_request.BuildNumber < 0) m_errors.Add($"构建号不能为负数：{m_request.BuildNumber}。");

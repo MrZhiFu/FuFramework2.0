@@ -64,6 +64,12 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private bool m_encryptResources;
 
 		/// <summary>
+		/// 是否对本地存档加密（构建期按平台烘焙存档加密密钥；密钥从环境变量读取）。
+		/// </summary>
+		[Tooltip("是否对本地存档（LocalData/*.data）加密；密钥在「存档加密」区配置，从构建机/CI 环境变量读取，不写入资产")]
+		[SerializeField] private bool m_encryptSaves;
+
+		/// <summary>
 		/// 创建一个空的平台定义（供 Unity 序列化使用）。
 		/// </summary>
 		public BuildPlatformDefinition() { }
@@ -122,6 +128,11 @@ namespace FuFramework.Core.Editor
 		/// 是否对资源包与资源清单加密。
 		/// </summary>
 		public bool EncryptResources => m_encryptResources;
+
+		/// <summary>
+		/// 是否对本地存档加密。
+		/// </summary>
+		public bool EncryptSaves => m_encryptSaves;
 	}
 
 }

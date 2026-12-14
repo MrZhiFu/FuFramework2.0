@@ -22,7 +22,7 @@ namespace AOT.Framework.ModuleSetting.Runtime
 
 	/// <summary>
 	/// 启动期环境配置（构建期生成，AOT 在 YooAsset 初始化前经 Resources 加载）：
-	/// 资源 CDN 根地址、当前服务器分类、选服策略。
+	/// 资源 CDN 根地址、当前服务器分类、选服策略、下载调参、资源/存档加密配置。
 	/// 服务器列表在 Hotfix 的 TbServer 表中，按当前分类过滤。
 	/// </summary>
 	public sealed class EnvironmentConfig : ScriptableObject
@@ -68,6 +68,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		[SerializeField] private string m_resourceEncryptionKey = string.Empty;
 
 		/// <summary>
+		/// 本地存档加密密钥（构建期烘焙；为空表示不加密；随客户端下发，属混淆级防护）。
+		/// </summary>
+		[SerializeField] private string m_saveEncryptionKey = string.Empty;
+
+		/// <summary>
 		/// 资源 CDN 根地址。
 		/// </summary>
 		public string CdnRoot => m_cdnRoot;
@@ -108,6 +113,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public string ResourceEncryptionKey => m_resourceEncryptionKey;
 
 		/// <summary>
+		/// 本地存档加密密钥；为空表示不加密。
+		/// </summary>
+		public string SaveEncryptionKey => m_saveEncryptionKey;
+
+		/// <summary>
 		/// 构建期写入当前环境配置。
 		/// </summary>
 		/// <param name="cdnRoot">资源 CDN 根地址。</param>
@@ -118,9 +128,11 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		/// <param name="asyncSystemMaxSlicePerFrame">异步系统每帧最大时间切片（毫秒）。</param>
 		/// <param name="resourceEncryptionAlgorithm">资源加密算法。</param>
 		/// <param name="resourceEncryptionKey">资源加密密钥（Base64）。</param>
+		/// <param name="saveEncryptionKey">本地存档加密密钥；为空表示不加密。</param>
 		public void Configure(string cdnRoot, string activeCategory, EBuildSelectionPolicy selectionPolicy,
 		                      int downloadingMaxNum, int failedTryAgainNum, int asyncSystemMaxSlicePerFrame,
-		                      EResourceEncryptionAlgorithm resourceEncryptionAlgorithm, string resourceEncryptionKey)
+		                      EResourceEncryptionAlgorithm resourceEncryptionAlgorithm, string resourceEncryptionKey,
+		                      string saveEncryptionKey)
 		{
 			m_cdnRoot                       = cdnRoot ?? string.Empty;
 			m_activeCategory                = activeCategory ?? string.Empty;
@@ -130,6 +142,7 @@ namespace AOT.Framework.ModuleSetting.Runtime
 			m_asyncSystemMaxSlicePerFrame   = asyncSystemMaxSlicePerFrame;
 			m_resourceEncryptionAlgorithm   = resourceEncryptionAlgorithm;
 			m_resourceEncryptionKey         = resourceEncryptionKey ?? string.Empty;
+			m_saveEncryptionKey             = saveEncryptionKey ?? string.Empty;
 		}
 	}
 }
