@@ -133,6 +133,10 @@ namespace Hotfix.Framework.Sound
 			m_loadingSoundList.Clear();
 			m_loadingToReleaseSet.Clear();
 			m_audioMixer = null;
+
+			// 组销毁后释放持久化实现（由 Game 层注入，所有权随模块销毁归还）
+			m_persistence?.Dispose();
+			m_persistence = null;
 			// 此处**不得**清空 m_ownedSoundParams / m_ownedSoundParams3D：
 			// 在途 PlaySound 被取消后，其 catch 依赖这两个集合判定「参数是否由模块创建」才会回收，
 			// 若在排水（CancelAllAsync → CancelAsync）之前置空，这些播放参数将永不回池，

@@ -129,7 +129,7 @@ namespace Hotfix.Framework.Localization
 						}
 
 						// 3. 表就绪后才持久化 + 广播（TableManager 订阅者此时重译拿到的已是新表）
-						ApplyLanguageChange(oldLanguage, language);
+						await ApplyLanguageChangeAsync(oldLanguage, language, linkedCts.Token);
 						return true;
 					}
 					catch (OperationCanceledException)

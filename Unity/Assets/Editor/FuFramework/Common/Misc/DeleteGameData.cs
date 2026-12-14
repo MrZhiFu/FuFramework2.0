@@ -19,7 +19,8 @@ namespace FuFramework.Core.Editor
 		[MenuItem("FuFramework/删除本地游戏数据", false, FuMenuPriority.TOOL_DELETE_GAME_DATA)]
 		public static void DeleteGameDataMenu()
 		{
-			var dataPath = Path.Combine(Application.persistentDataPath, "GameData");
+			// 目录名与 Hotfix 侧 SaveModule.DIR_SAVE 保持一致（Editor 程序集不引用 Hotfix，无法直接复用该常量）
+			var dataPath = Path.Combine(Application.persistentDataPath, "LocalData");
 
 			if (Directory.Exists(dataPath))
 			{

@@ -6,7 +6,6 @@ using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
 using AOT.Launch.Localization;
 using Hotfix.Framework.Event;
-using Hotfix.Framework.Storage;
 using Hotfix.Game.Config;
 using Hotfix.Framework.Config;
 using ELanguage = Hotfix.Game.Config.ELanguage;
@@ -15,7 +14,7 @@ namespace Hotfix.Framework.Localization
 {
 	/// <summary>
 	/// 本地化管理模块（生命周期与内部实现分部）。
-	///     当前语言的读取/设置/持久化（经 StorageModule）、语言变更事件广播（经 EventModule）、
+	///     当前语言的读取/设置/保存（经注入的 ILocalizationPersistence）、语言变更事件广播（经 EventModule）、
 	///     取词实现（当前语种表 → 英语兜底表二段查询，英语表懒加载）。
 	///     公共 API 见 LocalizationModule.API.cs。
 	/// </summary>
@@ -27,14 +26,14 @@ namespace Hotfix.Framework.Localization
 		private EventModule m_eventModule;
 
 		/// <summary>
-		/// 数据保存模块
-		/// </summary>
-		private StorageModule m_storageModule;
-
-		/// <summary>
 		/// 当前使用的语言
 		/// </summary>
 		private ELanguage m_language;
+
+		/// <summary>
+		/// 语言保存实现（由游戏层在模块初始化后、配置表加载前经 SetPersistence 注入；null = 尚未注入）
+		/// </summary>
+		private ILocalizationPersistence m_persistence;
 
 		/// <summary>
 		/// 取消栅栏：内部 CTS + 在途计数 + 全部完成信号。每次 OnInit 重建（新生命周期 = 新 Token）。
@@ -92,18 +91,10 @@ namespace Hotfix.Framework.Localization
 			m_tbEnglishFallback = null;
 			m_englishLoadTcs    = null;
 
-			m_eventModule   = ModuleManager.GetModule<EventModule>();
-			m_storageModule = ModuleManager.GetModule<StorageModule>();
+			m_eventModule = ModuleManager.GetModule<EventModule>();
 
-			// 数据保存模块缺失（模块注册顺序调整/初始化失败）时退化为系统语言，不能直接解引用（否则 NRE 中断本模块初始化）
-			if (m_storageModule == null)
-			{
-				FuLogger.LogError("初始化失败，数据保存模块未找到，语言设置将无法读取与保存!");
-				m_language = FromSystemLanguage();
-				return;
-			}
-
-			var value = m_storageModule.GetString("Language");
+			// 读不到已保存的语言偏好时退化为系统语言
+			var value = PlayerPrefs.GetString(LaunchLocalization.LANGUAGE_PREF_KEY, string.Empty);
 			if (value.IsNotNullOrWhiteSpace() && Enum.TryParse(value, true, out ELanguage result))
 				m_language = result;
 			else
@@ -129,6 +120,27 @@ namespace Hotfix.Framework.Localization
 			m_tbLocalization    = null;
 			m_tbEnglishFallback = null;
 			m_englishLoadTcs    = null;
+
+			// 语言保存实现随生命周期终结，下次启动由游戏层重新注入
+			m_persistence?.Dispose();
+			m_persistence = null;
+		}
+
+		/// <summary>
+		/// 注入语言保存实现并加载已保存语言。
+		/// 须在本模块初始化之后、配置表加载之前调用，加载到的语言在此刻生效（表按新语言读取）。
+		/// </summary>
+		/// <param name="persistence">语言保存实现</param>
+		public void SetPersistence(ILocalizationPersistence persistence)
+		{
+			m_persistence = persistence;
+			var saved = m_persistence?.Load();
+			if (string.IsNullOrEmpty(saved)) return;
+			if (Enum.TryParse<ELanguage>(saved, true, out var language))
+			{
+				m_language = language;
+				PlayerPrefs.SetString(LaunchLocalization.LANGUAGE_PREF_KEY, language.ToString());
+			}
 		}
 
 		/// <summary>
@@ -207,17 +219,17 @@ namespace Hotfix.Framework.Localization
 		}
 
 		/// <summary>
-		/// 语言切换落地三步：存档 + 同步 PlayerPrefs 偏好 + 广播语言切换事件。
-		/// 供 Language setter（同步切换）与 SetLanguageAsync（异步切换就绪后）共用；调用前 m_language 须已更新。
+		/// 语言切换落地三步：标记保存实现脏数据 + 同步 PlayerPrefs 偏好 + 广播语言切换事件，最后 best-effort 落盘。
+		/// 供 SetLanguageAsync（异步切换就绪后）调用；调用前 m_language 须已更新。
+		/// 落盘失败/取消不视为切换失败：语言已提交到内存与 PlayerPrefs，后续自动保存/退出会重试，避免表已切而偏好未切的不一致。
 		/// </summary>
-		private void ApplyLanguageChange(ELanguage oldLanguage, ELanguage newLanguage)
+		/// <param name="oldLanguage">切换前的语言。</param>
+		/// <param name="newLanguage">切换后的语言。</param>
+		/// <param name="token">取消令牌（由调用方透传，模块销毁/调用方取消时中止落盘）。</param>
+		private async UniTask ApplyLanguageChangeAsync(ELanguage oldLanguage, ELanguage newLanguage, CancellationToken token)
 		{
-			// 保存设置（数据保存模块缺失时跳过保存，语言切换本身仍生效）
-			if (m_storageModule != null)
-			{
-				m_storageModule.SetString("Language", newLanguage.ToString());
-				m_storageModule.Save();
-			}
+			// 先标记保存实现需要写入新语言（未注入时跳过，语言切换本身仍生效）
+			m_persistence?.MarkDirty(newLanguage.ToString());
 
 			// 同步语言偏好到 PlayerPrefs：下次启动 AOT 阶段（LaunchLocalization）从 PlayerPrefs 读取，
 			// 两阶段偏好不同源会导致 AOT 界面文本语言与本侧不一致
@@ -227,6 +239,23 @@ namespace Hotfix.Framework.Localization
 			// 发送本地化语言改变事件（订阅者如 TableManager 在事件回调中重译全表）
 			var languageChangeEventArgs = LanguageChangeEventArgs.Create(oldLanguage, newLanguage);
 			m_eventModule.Broadcast(languageChangeEventArgs);
+
+			// 最后 best-effort 落盘：内存/偏好/事件已提交，落盘失败或取消不得向上抛以免调用方回滚 m_language
+			if (m_persistence != null)
+			{
+				try
+				{
+					await m_persistence.FlushAsync(token);
+				}
+				catch (OperationCanceledException)
+				{
+					// 取消不视为切换失败：语言已提交，后续自动保存/退出会重试
+				}
+				catch (Exception e)
+				{
+					FuLogger.LogWarning($"[Localization] 语言设置落盘失败: {e.Message}");
+				}
+			}
 		}
 
 		/// <summary>

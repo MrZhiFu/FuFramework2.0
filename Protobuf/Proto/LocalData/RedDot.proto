@@ -1,0 +1,9 @@
+syntax = "proto3";
+package RedDot;
+option module = 12;
+
+// 红点已读存档
+message RedDotSave
+{
+  repeated int32 ReadKeys = 1; // 已读枚举值列表
+}

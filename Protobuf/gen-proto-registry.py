@@ -10,9 +10,9 @@ gen-proto-registry.py
     Unity/Assets/Scripts/Hotfix/Framework/Network/Register/AutoGen/MessageRegistry.gen.cs
 
 扫描来源：
-    1. <Unity>/Assets/Scripts/Hotfix/Game/AutoGen/Proto/*.cs
+    1. <Unity>/Assets/Scripts/Hotfix/Game/AutoGen/Proto/Network/*.cs
        -> [MessageId(MessageIds.<模块>.<消息>)] + 类名
-       （标识符经同目录 MessageIds.gen.cs 查表还原数值；查表失败报错中止）
+       （标识符经 AutoGen/MessageIds/MessageIds.gen.cs 查表还原数值；查表失败报错中止）
     2. <Unity>/Assets/Scripts/Hotfix/**/*.cs
        -> [NotifyMessageHandler(typeof(消息类型), nameof(方法名))]（用户推送处理方法）
           连同**所在类型**与方法可见性一起解析，产出**静态捕获宿主的直接委托**：
@@ -64,7 +64,8 @@ REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 
 UNITY_ROOT = os.path.join(REPO_ROOT, "Unity")
 HOTFIX_ROOT = os.path.join(UNITY_ROOT, "Assets", "Scripts", "Hotfix")
-PROTO_DIR = os.path.join(HOTFIX_ROOT, "Game", "AutoGen", "Proto")
+PROTO_DIR = os.path.join(HOTFIX_ROOT, "Game", "AutoGen", "Proto", "Network")
+MESSAGE_IDS_PATH = os.path.join(HOTFIX_ROOT, "Game", "AutoGen", "MessageIds", "MessageIds.gen.cs")
 OUTPUT_PATH = os.path.join(
     HOTFIX_ROOT, "Framework", "Network", "Register", "AutoGen", "MessageRegistry.gen.cs"
 )
@@ -98,9 +99,9 @@ def load_message_ids():
 
     常量行格式：public const int ReqUserLogin = ((int)MessageModule.User << 16) + 10; // 19660810
     数值取自行尾注释（导出器保证与算式一致）。注意必须用 read_text——read_code 会剥注释。
-    文件位于导出目录的平行 MessageIds/ 子目录（与协议类导出物分离）。
+    文件位于 AutoGen/MessageIds/ 子目录（与协议类导出物分离）。
     """
-    path = os.path.join(os.path.dirname(PROTO_DIR), "MessageIds", "MessageIds.gen.cs")
+    path = MESSAGE_IDS_PATH
     if not os.path.isfile(path):
         raise SystemExit(
             "[错误] 未找到 MessageIds.gen.cs：%s —— 请先跑 Proto2CsExport-All.bat ci" % path

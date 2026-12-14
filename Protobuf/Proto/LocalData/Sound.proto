@@ -1,0 +1,17 @@
+syntax = "proto3";
+package Sound;
+option module = 11;
+
+// 音效存档
+message SoundSave
+{
+  repeated SoundGroupSetting Groups = 1; // 音效组设置
+}
+
+// 音效组设置
+message SoundGroupSetting
+{
+  int32 GroupId = 1; // 音效组 ID
+  float Volume = 2;  // 音量
+  bool Mute = 3;     // 是否静音
+}

@@ -23,7 +23,7 @@ set "TOOLDIR=%~dp0..\Tools\ProtoExport\bin\Debug\net8.0"
 
 echo [1/3] Exporting protos for CLIENT: protoc to Unity hotfix C# ...
 pushd "%TOOLDIR%"
-call dotnet ProtoExport.dll --mode unity --inputPath ./../../../../../Protobuf/Proto --outputPath ./../../../../../Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto --namespaceName Hotfix.Game.Proto --isGenerateErrorCode true
+call dotnet ProtoExport.dll --mode unity --inputPath ./../../../../../Protobuf/Proto/Network --outputPath ./../../../../../Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/Network --namespaceName Hotfix.Game.Proto --isGenerateErrorCode true
 set "ERR=%errorlevel%"
 popd
 if not "%ERR%"=="0" goto :failed
@@ -31,7 +31,7 @@ if not "%ERR%"=="0" goto :failed
 echo.
 echo [2/3] Exporting protos for SERVER: protoc to server C# ...
 pushd "%TOOLDIR%"
-call dotnet ProtoExport.dll --mode server --inputPath ./../../../../../Protobuf/Proto --outputPath ./../../../../../Server/FuFramework.Proto/Proto --namespaceName FuFramework.Proto.Proto --isGenerateErrorCode true
+call dotnet ProtoExport.dll --mode server --inputPath ./../../../../../Protobuf/Proto/Network --outputPath ./../../../../../Server/FuFramework.Proto/Proto --namespaceName FuFramework.Proto.Proto --isGenerateErrorCode true
 set "ERR=%errorlevel%"
 popd
 if not "%ERR%"=="0" goto :failed

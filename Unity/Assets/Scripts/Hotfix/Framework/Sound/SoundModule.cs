@@ -82,6 +82,11 @@ namespace Hotfix.Framework.Sound
 		private AudioListener m_audioListener;
 
 		/// <summary>
+		/// 音效设置持久化实现；由 Game 层在模块注册后经 SetPersistence 注入。
+		/// </summary>
+		private ISoundPersistence m_persistence;
+
+		/// <summary>
 		/// 获取声音组数量。
 		/// </summary>
 		public int SoundGroupCount => m_soundGroupDict.Count;
@@ -168,10 +173,24 @@ namespace Hotfix.Framework.Sound
 			UnityEngine.Object.DontDestroyOnLoad(soundGroupGo);
 
 			var soundGroup = soundGroupGo.GetOrAddComponent<SoundGroup>();
-			soundGroup.Init(row);
+			soundGroup.Init(row, m_persistence);
 			if (m_audioMixer != null) soundGroup.ApplyAudioMixer(m_audioMixer);
 			m_soundGroupDict.Add(groupName, soundGroup);
 			return true;
+		}
+
+		/// <summary>
+		/// 注入音效设置持久化实现，并把已保存的音量/静音应用到已有音效组（不写盘）。
+		/// </summary>
+		/// <param name="persistence">音效设置持久化实现。</param>
+		public void SetPersistence(ISoundPersistence persistence)
+		{
+			m_persistence = persistence;
+			foreach (var (_, soundGroup) in m_soundGroupDict)
+			{
+				if (soundGroup == null) continue; // Unity teardown 时组对象可能已销毁
+				soundGroup.SetPersistence(m_persistence);
+			}
 		}
 
 		#endregion

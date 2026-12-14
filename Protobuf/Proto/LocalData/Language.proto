@@ -1,0 +1,9 @@
+syntax = "proto3";
+package Language;
+option module = 10;
+
+// 语言存档
+message LanguageSave
+{
+  string Language = 1; // 当前语言标识
+}

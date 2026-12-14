@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.Audio;
 using Hotfix.Framework.Core;
-using Hotfix.Framework.Storage;
 using System.Collections.Generic;
 using SoundGroupCfg = Hotfix.Game.Config.SoundGroup;
 
@@ -10,14 +9,19 @@ namespace Hotfix.Framework.Sound
 	public partial class SoundModule
 	{
 		/// <summary>
-		/// 声音组：管理组内声音代理的播放/停止/暂停/恢复，提供组级静音与音量设置（持久化经 StorageModule）。
+		/// 声音组：管理组内声音代理的播放/停止/暂停/恢复，提供组级静音与音量设置（玩家设置经 ISoundPersistence 持久化）。
 		/// </summary>
 		public class SoundGroup : MonoBehaviour
 		{
 			/// <summary>
-			/// 声音组设置存储键前缀。
+			/// 音效组 ID（持久化键，取自配置表 groupInfo.Id）。
 			/// </summary>
-			private const string STORAGE_KEY_PREFIX = "SoundGroup";
+			private int m_groupId;
+
+			/// <summary>
+			/// 音效设置持久化实现；null 表示尚未注入，降级为不持久化（仅保留内存中的组值）。
+			/// </summary>
+			private ISoundPersistence m_persistence;
 
 			/// <summary>
 			/// 声音播放代理列表
@@ -94,11 +98,14 @@ namespace Hotfix.Framework.Sound
 			/// 初始化声音组的新实例。
 			/// </summary>
 			/// <param name="groupInfo">声音组信息。</param>
-			public void Init(SoundGroupCfg groupInfo)
+			/// <param name="persistence">音效设置持久化实现；可为 null（尚未注入，不持久化）。</param>
+			public void Init(SoundGroupCfg groupInfo, ISoundPersistence persistence)
 			{
 				groupInfo.NotNull(nameof(groupInfo));
 				Name                          = groupInfo.Id.ToString();
 				AllowBeReplacedBySamePriority = groupInfo.AllowBeReplacedBySamePriority;
+				m_groupId                     = (int)groupInfo.Id;
+				m_persistence                 = persistence;
 
 				// 还原玩家存储的设置；未存储过（首次启动/新增组）时回退配置表默认值。
 				// 直接赋字段不走 setter：还原不应触发存储回写（无谓标脏）。
@@ -145,15 +152,37 @@ namespace Hotfix.Framework.Sound
 			}
 
 			/// <summary>
+			/// 注入音效设置持久化实现，并立即把已保存的音量/静音应用到本组（不写盘）。
+			/// </summary>
+			/// <param name="persistence">音效设置持久化实现；可为 null。</param>
+			public void SetPersistence(ISoundPersistence persistence)
+			{
+				m_persistence = persistence;
+				ApplyPersistence();
+			}
+
+			/// <summary>
+			/// 从持久化实现重新读取本组音量与静音并应用到已有代理（直接赋字段，不触发写盘）。
+			/// </summary>
+			public void ApplyPersistence()
+			{
+				m_volume = m_persistence?.GetVolume(m_groupId, m_volume) ?? m_volume;
+				m_mute   = m_persistence?.GetMute(m_groupId, m_mute) ?? m_mute;
+				foreach (var soundAgent in m_soundAgents)
+				{
+					if (soundAgent == null) continue; // Unity teardown 时 agent 组件可能已销毁
+					soundAgent.RefreshVolume();
+					soundAgent.RefreshMute();
+				}
+			}
+
+			/// <summary>
 			/// 读取玩家存储的音量设置，未存储过时返回默认值。
 			/// </summary>
 			/// <param name="defaultValue">配置表默认音量。</param>
 			/// <returns>玩家存储的音量，无存储时为配置表默认值。</returns>
 			private float LoadVolumeSetting(float defaultValue)
-			{
-				var storage = ModuleManager.GetModule<StorageModule>();
-				return storage != null ? storage.GetFloat(GetVolumeKey(), defaultValue: defaultValue) : defaultValue;
-			}
+				=> m_persistence?.GetVolume(m_groupId, defaultValue) ?? defaultValue;
 
 			/// <summary>
 			/// 读取玩家存储的静音设置，未存储过时返回默认值。
@@ -161,42 +190,23 @@ namespace Hotfix.Framework.Sound
 			/// <param name="defaultValue">配置表默认静音。</param>
 			/// <returns>玩家存储的静音，无存储时为配置表默认值。</returns>
 			private bool LoadMuteSetting(bool defaultValue)
-			{
-				var storage = ModuleManager.GetModule<StorageModule>();
-				return storage != null ? storage.GetBool(GetMuteKey(), defaultValue: defaultValue) : defaultValue;
-			}
+				=> m_persistence?.GetMute(m_groupId, defaultValue) ?? defaultValue;
 
 			/// <summary>
-			/// 保存音量设置到本地（仅标脏，落盘由 StorageModule 自动保存与释放时 SaveAll 兜底）。
+			/// 保存音量设置（仅标脏，立即写盘由持久化实现统一处理）。
 			/// </summary>
 			private void SaveVolumeSetting()
 			{
-				var storage = ModuleManager.GetModule<StorageModule>();
-				if (storage == null) return; // 存储模块缺失：降级为不持久化（同 LocalizationModule 策略）
-				storage.SetFloat(GetVolumeKey(), m_volume);
+				m_persistence?.SetVolume(m_groupId, m_volume); // 持久化缺失：降级为不持久化
 			}
 
 			/// <summary>
-			/// 保存静音设置到本地（仅标脏，落盘由 StorageModule 自动保存与释放时 SaveAll 兜底）。
+			/// 保存静音设置（仅标脏，立即写盘由持久化实现统一处理）。
 			/// </summary>
 			private void SaveMuteSetting()
 			{
-				var storage = ModuleManager.GetModule<StorageModule>();
-				if (storage == null) return; // 存储模块缺失：降级为不持久化（同 LocalizationModule 策略）
-				storage.SetBool(GetMuteKey(), m_mute);
+				m_persistence?.SetMute(m_groupId, m_mute); // 持久化缺失：降级为不持久化
 			}
-
-			/// <summary>
-			/// 获取音量设置的存储键。
-			/// </summary>
-			/// <returns>音量设置存储键。</returns>
-			private string GetVolumeKey() => $"{STORAGE_KEY_PREFIX}_{Name}_Volume";
-
-			/// <summary>
-			/// 获取静音设置的存储键。
-			/// </summary>
-			/// <returns>静音设置存储键。</returns>
-			private string GetMuteKey() => $"{STORAGE_KEY_PREFIX}_{Name}_Mute";
 
 			/// <summary>
 			/// 增加声音代理辅助器。

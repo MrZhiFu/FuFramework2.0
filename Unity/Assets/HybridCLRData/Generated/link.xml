@@ -10,6 +10,8 @@
     <type fullname="AOT.Framework.Core.Utility.UtilityAOT/Json" preserve="all" />
     <type fullname="AOT.Framework.Core.Utility.UtilityAOT/Path" preserve="all" />
     <type fullname="AOT.Framework.Extension.TypeEx" preserve="all" />
+    <type fullname="AOT.Framework.ModuleSetting.Runtime.EBuildSelectionPolicy" preserve="all" />
+    <type fullname="AOT.Framework.ModuleSetting.Runtime.EnvironmentConfig" preserve="all" />
     <type fullname="AOT.Framework.ModuleSetting.Runtime.GameSetting" preserve="all" />
     <type fullname="AOT.Launch.ILaunchView" preserve="all" />
     <type fullname="AOT.Launch.LaunchProcess" preserve="all" />
@@ -48,6 +50,8 @@
     <type fullname="FairyGUI.Transition" preserve="all" />
     <type fullname="FairyGUI.UIContentScaler" preserve="all" />
     <type fullname="FairyGUI.UIObjectFactory" preserve="all" />
+    <type fullname="FairyGUI.UIObjectFactory/GComponentCreator" preserve="all" />
+    <type fullname="FairyGUI.UIObjectFactory/GLoaderCreator" preserve="all" />
     <type fullname="FairyGUI.UIPackage" preserve="all" />
     <type fullname="FairyGUI.UIPackage/LoadResourceAsync" preserve="all" />
     <type fullname="FairyGUI.Utils.XML" preserve="all" />
@@ -67,10 +71,7 @@
     <type fullname="Luban.StringUtil" preserve="all" />
   </assembly>
   <assembly fullname="Newtonsoft.Json">
-    <type fullname="Newtonsoft.Json.Formatting" preserve="all" />
-    <type fullname="Newtonsoft.Json.JsonConvert" preserve="all" />
     <type fullname="Newtonsoft.Json.JsonIgnoreAttribute" preserve="all" />
-    <type fullname="Newtonsoft.Json.JsonPropertyAttribute" preserve="all" />
     <type fullname="Newtonsoft.Json.Linq.Extensions" preserve="all" />
     <type fullname="Newtonsoft.Json.Linq.JObject" preserve="all" />
     <type fullname="Newtonsoft.Json.Linq.JToken" preserve="all" />
@@ -80,6 +81,8 @@
     <type fullname="ProtoBuf.ProtoContractAttribute" preserve="all" />
     <type fullname="ProtoBuf.ProtoMapAttribute" preserve="all" />
     <type fullname="ProtoBuf.ProtoMemberAttribute" preserve="all" />
+    <type fullname="ProtoBuf.Serializer" preserve="all" />
+    <type fullname="ProtoBuf.Serializer/NonGeneric" preserve="all" />
     <type fullname="ProtoBuf.SerializerHelper" preserve="all" />
   </assembly>
   <assembly fullname="System">
@@ -88,8 +91,6 @@
     <type fullname="System.Collections.Generic.LinkedList`1" preserve="all" />
     <type fullname="System.Collections.Generic.LinkedList`1/Enumerator" preserve="all" />
     <type fullname="System.Collections.Generic.Queue`1" preserve="all" />
-    <type fullname="System.Collections.Generic.SortedDictionary`2" preserve="all" />
-    <type fullname="System.Collections.Generic.SortedDictionary`2/Enumerator" preserve="all" />
     <type fullname="System.Collections.Generic.Stack`1" preserve="all" />
     <type fullname="System.ComponentModel.EditorBrowsableAttribute" preserve="all" />
     <type fullname="System.ComponentModel.EditorBrowsableState" preserve="all" />
@@ -116,6 +117,7 @@
     <type fullname="System.Text.RegularExpressions.Match" preserve="all" />
     <type fullname="System.Text.RegularExpressions.Regex" preserve="all" />
     <type fullname="System.Uri" preserve="all" />
+    <type fullname="System.UriKind" preserve="all" />
   </assembly>
   <assembly fullname="System.Core">
     <type fullname="System.Collections.Generic.HashSet`1" preserve="all" />
@@ -156,6 +158,7 @@
   </assembly>
   <assembly fullname="UnityEngine.AudioModule">
     <type fullname="UnityEngine.Audio.AudioMixer" preserve="all" />
+    <type fullname="UnityEngine.Audio.AudioMixerGroup" preserve="all" />
     <type fullname="UnityEngine.AudioClip" preserve="all" />
     <type fullname="UnityEngine.AudioListener" preserve="all" />
     <type fullname="UnityEngine.AudioRolloffMode" preserve="all" />
@@ -295,7 +298,6 @@
     <type fullname="System.Collections.Generic.Dictionary`2/ValueCollection/Enumerator" preserve="all" />
     <type fullname="System.Collections.Generic.EqualityComparer`1" preserve="all" />
     <type fullname="System.Collections.Generic.ICollection`1" preserve="all" />
-    <type fullname="System.Collections.Generic.IComparer`1" preserve="all" />
     <type fullname="System.Collections.Generic.IDictionary`2" preserve="all" />
     <type fullname="System.Collections.Generic.IEnumerable`1" preserve="all" />
     <type fullname="System.Collections.Generic.IEnumerator`1" preserve="all" />
@@ -356,7 +358,6 @@
     <type fullname="System.IO.FileStream" preserve="all" />
     <type fullname="System.IO.MemoryStream" preserve="all" />
     <type fullname="System.IO.Path" preserve="all" />
-    <type fullname="System.IO.SearchOption" preserve="all" />
     <type fullname="System.IO.SeekOrigin" preserve="all" />
     <type fullname="System.IO.Stream" preserve="all" />
     <type fullname="System.IProgress`1" preserve="all" />
@@ -376,6 +377,7 @@
     <type fullname="System.ObjectDisposedException" preserve="all" />
     <type fullname="System.OperationCanceledException" preserve="all" />
     <type fullname="System.ParamArrayAttribute" preserve="all" />
+    <type fullname="System.PlatformNotSupportedException" preserve="all" />
     <type fullname="System.Predicate`1" preserve="all" />
     <type fullname="System.Random" preserve="all" />
     <type fullname="System.ReadOnlyMemory`1" preserve="all" />
@@ -436,6 +438,7 @@
     <type fullname="System.StringSplitOptions" preserve="all" />
     <type fullname="System.Text.Encoding" preserve="all" />
     <type fullname="System.Text.StringBuilder" preserve="all" />
+    <type fullname="System.ThreadStaticAttribute" preserve="all" />
     <type fullname="System.Threading.CancellationToken" preserve="all" />
     <type fullname="System.Threading.CancellationTokenRegistration" preserve="all" />
     <type fullname="System.Threading.CancellationTokenSource" preserve="all" />
@@ -447,6 +450,7 @@
     <type fullname="System.Threading.Tasks.ValueTask" preserve="all" />
     <type fullname="System.Threading.Tasks.ValueTask`1" preserve="all" />
     <type fullname="System.Threading.Thread" preserve="all" />
+    <type fullname="System.Threading.Volatile" preserve="all" />
     <type fullname="System.TimeSpan" preserve="all" />
     <type fullname="System.TimeZoneInfo" preserve="all" />
     <type fullname="System.TimeoutException" preserve="all" />

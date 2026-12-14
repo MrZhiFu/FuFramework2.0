@@ -1,0 +1,18 @@
+syntax = "proto3";
+package Inventory;
+option module = 8;
+
+// 背包存档
+message InventorySave
+{
+  repeated ItemSave Items = 1; // 物品列表
+  int32 Capacity = 2;          // 容量
+}
+
+// 物品
+message ItemSave
+{
+  int32 ItemId = 1; // 物品 ID
+  int32 Count = 2;  // 数量
+  int32 Level = 3;  // 等级
+}

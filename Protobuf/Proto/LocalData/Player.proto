@@ -1,0 +1,13 @@
+syntax = "proto3";
+package Player;
+option module = 9;
+
+// 玩家存档
+message PlayerSave
+{
+  int64 RoleId = 1;                  // 角色 ID
+  string Name = 2;                   // 角色名
+  int32 Level = 3;                   // 等级
+  int64 Gold = 4;                    // 金币
+  InventorySave Inventory = 5;       // 背包存档（跨文件组合）
+}

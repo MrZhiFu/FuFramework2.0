@@ -19,12 +19,13 @@ using Hotfix.Framework.Event;
 using Hotfix.Framework.FSM;
 using Hotfix.Framework.UI;
 using Hotfix.Framework.Procedure;
+using Hotfix.Game.Save;
 using Hotfix.Game.Network;
 using Hotfix.Framework.ObjectPool;
 using Hotfix.Framework.Localization;
 using Hotfix.Framework.Model;
 using Hotfix.Framework.Scene;
-using Hotfix.Framework.Storage;
+using Hotfix.Framework.Save;
 using Hotfix.Framework.Sound;
 using Hotfix.Framework.Web;
 using Hotfix.Framework.Download;
@@ -119,7 +120,7 @@ namespace Hotfix
 		}
 
 		/// <summary>
-		/// 注册基础模块（配置表加载前，不依赖配置数据）。
+		/// 注册基础模块（配置表加载前，不依赖配置表数据）。
 		/// </summary>
 		private static void RegisterBaseModules()
 		{
@@ -131,8 +132,15 @@ namespace Hotfix
 			ModuleManager.RegisterModule<TimerModule>();
 			ModuleManager.RegisterModule<AssetModule>();
 			ModuleManager.RegisterModule<UIModule>();
-			ModuleManager.RegisterModule<StorageModule>();
+			ModuleManager.RegisterModule<SaveModule>();
 			ModuleManager.RegisterModule<LocalizationModule>();
+
+			// 注入本地化存档实现（须在 InitDependenciesAsync 加载配置表之前完成）
+			var saveService = ModuleManager.GetModule<SaveModule>()?.Service;
+			if (saveService != null)
+			{
+				ModuleManager.GetModule<LocalizationModule>()?.SetPersistence(new LanguagePersistence(saveService));
+			}
 		}
 
 		/// <summary>
@@ -140,11 +148,21 @@ namespace Hotfix
 		/// </summary>
 		private static void RegisterFeatureModules()
 		{
+			var saveService = ModuleManager.GetModule<SaveModule>()?.Service;
+
 			ModuleManager.RegisterModule<RedDotModule>();
+			if (saveService != null)
+			{
+				ModuleManager.GetModule<RedDotModule>()?.SetPersistence(new RedDotPersistence(saveService));
+			}
 			ModuleManager.RegisterModule<GuideModule>();
 			ModuleManager.RegisterModule<ModelModule>();
 			ModuleManager.RegisterModule<SceneModule>();
 			ModuleManager.RegisterModule<SoundModule>();
+			if (saveService != null)
+			{
+				ModuleManager.GetModule<SoundModule>()?.SetPersistence(new SoundPersistence(saveService));
+			}
 			ModuleManager.RegisterModule<EntityModule>();
 			ModuleManager.RegisterModule<DownloadModule>();
 			ModuleManager.RegisterModule<WebModule>();

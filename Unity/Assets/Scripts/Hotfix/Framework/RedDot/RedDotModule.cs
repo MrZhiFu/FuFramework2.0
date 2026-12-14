@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
 using Hotfix.Framework.Config;
-using Hotfix.Framework.Storage;
 using Hotfix.Game.Config;
 using AOT.Framework.Core.Log;
 
@@ -12,7 +11,7 @@ namespace Hotfix.Framework.RedDot
 {
 	/// <summary>
 	/// 红点管理模块：树形层级（LogicType Any/Sum 聚合）+ 业务注册计算函数 OnUpdate 批处理重算 + 每帧统一广播，
-	/// 结构由 Luban 配置表 TbRedDot 初始化，支持 SyncDynamicNode 动态子节点与静态红点已读持久化（StorageModule）。
+	/// 结构由 Luban 配置表 TbRedDot 初始化，支持 SyncDynamicNode 动态子节点与静态红点已读持久化（IRedDotPersistence）。
 	/// 动态红点不持久化：节点生命周期随数据列表增删，数据下次登录从服务器重拉，已读状态应由服务端维护。
 	/// 使用流程：配置表定义红点树 → UI 建 CompRedDot 绑定枚举 → 业务 Register 注册计算函数 →
 	/// 业务触发事件 → OnUpdate 重算广播 → CompRedDot 监听刷新。
@@ -61,6 +60,11 @@ namespace Hotfix.Framework.RedDot
 		/// 已读静态节点 Key 集合(存为 ERedDotKey 的 int 值)
 		/// </summary>
 		private readonly HashSet<int> m_readSet = new();
+
+		/// <summary>
+		/// 红点已读持久化实现。
+		/// </summary>
+		private IRedDotPersistence m_persistence;
 
 		#endregion
 
@@ -117,8 +121,11 @@ namespace Hotfix.Framework.RedDot
 			// 检测循环依赖，发现时切断错误关系防止运行时栈溢出
 			DetectCycleAndBreak();
 
-			// 加载已读状态
-			LoadReadState();
+			// 加载已读状态（持久化实现在模块注册后由外部注入，此处通常为 null）
+			if (m_persistence != null)
+			{
+				LoadReadState();
+			}
 
 			FuLogger.LogInfo($"初始化红点模块成功. 节点总数量: {sr_nodeDict.Count}");
 		}
@@ -148,6 +155,10 @@ namespace Hotfix.Framework.RedDot
 			m_changedKeySet.Clear();
 			m_dynamicIdDict.Clear();
 			m_readSet.Clear();
+
+			// 释放持久化实现并置空，下次注册后需重新注入
+			m_persistence?.Dispose();
+			m_persistence = null;
 		}
 
 		/// <summary>
@@ -335,17 +346,28 @@ namespace Hotfix.Framework.RedDot
 		#region 已读持久化
 
 		/// <summary>
-		/// 从 StorageModule 加载已读状态
+		/// 注入红点已读持久化实现并加载已读状态。
+		/// </summary>
+		/// <param name="persistence">红点已读持久化实现</param>
+		public void SetPersistence(IRedDotPersistence persistence)
+		{
+			m_persistence = persistence;
+			if (m_persistence != null) LoadReadState();
+		}
+
+		/// <summary>
+		/// 通过持久化实现加载已读状态
 		/// </summary>
 		private void LoadReadState()
 		{
-			if (ModuleManager.GetModule<StorageModule>() == null) return;
+			if (m_persistence == null) return;
 
-			var list = ModuleManager.GetModule<StorageModule>().GetObject<List<int>>(READ_STORAGE_KEY, READ_STORAGE_FILE);
-			if (list == null) return;
+			var keys = m_persistence.Load();
+			if (keys == null) return;
 
-			foreach (var id in list)
+			for (var i = 0; i < keys.Count; i++)
 			{
+				var id = keys[i];
 				if (!Enum.IsDefined(typeof(ERedDotKey), id))
 				{
 					FuLogger.LogWarning($"已读状态中存在无效的枚举值: {id}，已跳过");
@@ -364,12 +386,11 @@ namespace Hotfix.Framework.RedDot
 		}
 
 		/// <summary>
-		/// 保存已读状态到 StorageModule
+		/// 把已读状态交给持久化实现标记落盘
 		/// </summary>
 		private void SaveReadState()
 		{
-			var list = new List<int>(m_readSet);
-			ModuleManager.GetModule<StorageModule>().SetObject(READ_STORAGE_KEY, list, READ_STORAGE_FILE);
+			m_persistence?.MarkDirty(m_readSet);
 		}
 
 		#endregion

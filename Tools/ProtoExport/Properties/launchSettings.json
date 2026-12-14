@@ -2,11 +2,11 @@
   "profiles": {
     "ProtoServerToolsApp": {
       "commandName": "Project",
-      "commandLineArgs": "--mode server --inputPath ./../../../../../Protobuf/Proto --outputPath ./../../../../../Server/FuFramework.Proto/Proto --namespaceName FuFramework.Proto.Proto --isGenerateErrorCode true"
+      "commandLineArgs": "--mode server --inputPath ./../../../../../Protobuf/Proto/Network --outputPath ./../../../../../Server/FuFramework.Proto/Proto --namespaceName FuFramework.Proto.Proto --isGenerateErrorCode true"
     },
     "ProtoUnityToolsApp": {
       "commandName": "Project",
-      "commandLineArgs": "--mode unity --inputPath ./../../../../../Protobuf/Proto --outputPath ./../../../../../Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto --namespaceName Hotfix.Game.Proto --isGenerateErrorCode true"
+      "commandLineArgs": "--mode unity --inputPath ./../../../../../Protobuf/Proto/Network --outputPath ./../../../../../Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/Network --namespaceName Hotfix.Game.Proto --isGenerateErrorCode true"
     }
   }
 }
