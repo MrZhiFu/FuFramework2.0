@@ -167,3 +167,7 @@ Save/
 3. **主档损坏回退后不要直接写默认值**：Model 收到 `Corrupt` 应跳过回写（见 `PlayerModel` / `InventoryModel` 的 `m_loadFailed` 守卫）
 4. **没有迁移链**：格式版本不匹配按损坏处理；schema 演进依赖 protobuf 字段增删与并行字段策略
 5. **加密配置自洽**：`EnableEncrypt` 为 true 时密钥不能为空；更换密钥需自行处理旧档（旧密文会判为无法解密）
+
+## 10. 学习资料
+
+- `Docs/Protobuf序列化学习笔记/README.md`：从 JSON 到 protobuf 存档的原理、并发正确性与测试经验（What/Why/How + 自测）
