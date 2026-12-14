@@ -29,7 +29,7 @@ paths:
 | 需要什么 | 用什么形态 | 现有例子 |
 |---|---|---|
 | 纯函数、无状态、可复用 | `public static class` | `SafeAreaHelper` |
-| 需要实例状态（一份逻辑一份数据） | 普通实例类 | `StorageHelper` |
+| 需要实例状态（一份逻辑一份数据） | 普通实例类 | （暂无纯 Helper 示例，需要时新建） |
 | 需要挂到 GameObject 上跑生命周期 | `MonoBehaviour` | `EntityHelper` |
 | 需要按模块组装多个调用 | 与模块同目录的派生类 | `UnityWebRequestDownloadAgentHelper` |
 

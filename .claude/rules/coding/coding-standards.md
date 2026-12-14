@@ -83,7 +83,7 @@ private async UniTaskVoid LoginAsync() { ... }
 
 ## 豁免（不检查风格）
 
-Luban 生成（`Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`）、Proto 生成（`Hotfix/Game/AutoGen/Proto/`）、FGUI 生成（`*.Gen.cs`，匈牙利字段如 `btnLogin`）、第三方 `UnityWebSocket`。
+Luban 生成（`Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`）、Proto 生成（`Hotfix/Game/AutoGen/Proto/Network/`、`AutoGen/Proto/LocalData/`）、FGUI 生成（`*.Gen.cs`，匈牙利字段如 `btnLogin`）、第三方 `UnityWebSocket`。
 
 ## 由 fu-code-review 执行的三项机械检查
 

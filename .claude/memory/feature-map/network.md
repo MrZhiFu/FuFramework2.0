@@ -11,12 +11,13 @@
 | 消息 ID 特性 / 注册表 | `Network/Attribute/`、`Network/Register/` |
 | 连接状态 | `Network/State/` |
 | 网络事件 | `Network/Event/` |
-| 协议源文件 | `Protobuf/Proto/*.proto` |
-| 导出脚本 | `Protobuf/Proto2CsExport-All.bat`（必须带 `ci`）、`Proto2CsExport_{Client,Server}.bat` |
+| 协议源文件（网络） | `Protobuf/Proto/Network/*.proto` |
+| 协议源文件（存档） | `Protobuf/Proto/LocalData/*.proto` |
+| 导出脚本 | `Protobuf/Proto2CsExport-All.bat`（必须带 `ci`）、`Proto2CsExport_{Client,Server}.bat`、`Proto2CsExport-LocalData.bat` |
 | 导出器源码 | `Tools/ProtoExport/` |
 | 推送注册表生成 | `Protobuf/gen-proto-registry.{bat,py,sh}` |
 | 消息 ID 速查表（自动生成） | `Protobuf/MessageIds.md` |
-| 客户端生成物 | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/{Proto,MessageIds,Tables}/` |
+| 客户端生成物 | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/Network/`（网络）、`AutoGen/Proto/LocalData/`（存档）、`AutoGen/{MessageIds,Tables}/` |
 | 推送注册表守卫 | `Unity/Assets/Editor/FuFramework/Network/NotifyRegistryGuard.cs` |
 | 网络菜单统一入口 | `Unity/Assets/Editor/FuFramework/Network/ProtoImporter.cs` |
 | HTTP 接口地址拼接 | `Unity/Assets/Scripts/Hotfix/Game/Network/GameApiUrl.cs`（`Combine(nameof(ReqXxx))`） |

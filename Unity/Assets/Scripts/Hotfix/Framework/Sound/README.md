@@ -7,6 +7,7 @@ FuFramework Sound 模块是游戏框架的声音管理系统，基于 Unity Audi
 ## 2. 核心特性
 
 - **分组管理**：声音按 `SoundGroup` 分组，每组独立管理多个 `SoundAgent`
+- **设置持久化**：各声音组的音量与静音经 `ISoundPersistence` 接口持久化（Game 层实现 `Game/Save/SoundPersistence.cs`，存档键 `SaveKeys.Sound`），下次启动恢复；未注入时降级为仅内存生效
 - **2D/3D 模式**：`SoundParams`（2D）和 `SoundParams3D`（3D，可绑定实体位置）
 - **完整音频控制**：音量、循环、优先级、淡入淡出、音调、立体声声相、空间混合
 - **代理复用**：每个声音组在 `SoundGroup.Init` 中按 `AgentCount` 逐个 `new GameObject` + `GetOrAddComponent<SoundAgent>()` 创建代理，组内循环复用，避免播放时创建 AudioSource
@@ -100,6 +101,9 @@ SoundGroup GetSoundGroup(string groupName)
 SoundGroup[] GetAllSoundGroups()
 void GetAllSoundGroups(List<SoundGroup> results)
 bool AddSoundGroup(SoundGroupCfg row)
+
+// 注入音效设置持久化实现（模块注册后由 HotfixLauncher 调用）
+void SetPersistence(ISoundPersistence persistence)
 ```
 
 ### 4.2 SoundAgent
@@ -130,6 +134,9 @@ bool AddSoundGroup(SoundGroupCfg row)
 | `SoundAgentCount` | 代理数量 |
 | `Mute` | 组静音 |
 | `Volume` | 组音量 |
+
+- 音量/静音的 setter 变化时经 `ISoundPersistence` 记录并标脏；`SetPersistence` 注入后会把已保存值应用到已有代理（`ApplyPersistence`，不写盘）
+- 未保存过的组按配置表默认值初始化；首次只修改其中一个字段时，Game 层 `SoundPersistence` 用已缓存的配置默认值补齐另一字段，避免被写成 protobuf 默认值
 
 ### 4.4 播放参数
 
@@ -288,6 +295,7 @@ Sound/
 ├── SoundModule.SoundAgent.Fade.cs        # 声音播放代理渐入渐出分部
 ├── SoundModule.SoundGroup.cs             # 声音组
 ├── SoundModule.PlaySoundInfo.cs          # 播放声音信息 (引用池)
+├── ISoundPersistence.cs                  # 声音设置持久化接口（Game 层实现并注入）
 ├── Misc/
 │   ├── EPlaySoundErrorCode.cs            # 播放错误码枚举
 │   ├── SoundParams.cs                    # 2D 播放参数
@@ -303,6 +311,7 @@ Sound/
 - **Hotfix.Framework.Core**：提供 ModuleBase 基类（含 `ReferencePool`/`IReference`）
 - **Hotfix.Framework.Event**：事件系统
 - **Hotfix.Framework.Asset**：音频资源加载
+- **ISoundPersistence**（本模块接口）：音量/静音持久化抽象；Game 层实现并注入，模块不直接依赖 `SaveModule`
 
 ## 8. 最佳实践
 
@@ -318,5 +327,6 @@ Sound/
 2. `SoundAgent` 基于 MonoBehaviour，需要在 Unity 场景中使用
 3. 3D 声音绑定实体后，声音会跟随实体位置移动
 4. 声音组音量变化会自动应用到该组内所有正在播放的声音
+5. 声音组音量/静音通过 `ISoundPersistence` 持久化；`HotfixLauncher` 在模块注册后注入 `SoundPersistence`，模块销毁时释放该持久化实现
 5. 音频资源需提前通过 YooAsset 打包为 AssetBundle
 6. **取消与重启**：见 §4.1「可取消异步」——销毁取消在途加载、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节

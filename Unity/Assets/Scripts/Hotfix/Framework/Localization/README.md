@@ -11,7 +11,7 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 - **按语种拆分**：产物拆成每语种一个文件（`Bundles/Config/Localization/tblocalization_<语言>.bytes`，文件数随语种清单自动增减），切换语言只加载目标语种，避免全部语种同时驻留内存
 - **英语兜底懒加载**：目标语种译文为空时二段查询英语表（首次 miss 触发异步加载，加载完成后后续查询生效，不阻塞当前调用）
 - **运行时切换**：通过 `SetLanguageAsync` 异步切换语言（确保目标语种资源就绪 → 重填表 → 广播 `LanguageChangeEventArgs`）
-- **持久化存储**：语言设置通过 `StorageModule` 持久化保存，下次启动自动恢复
+- **持久化存储**：语言设置通过注入的 `ILocalizationPersistence`（Game 层实现 `LanguagePersistence`，存档键 `SaveKeys.Language`）保存到 `LocalData/Language.data`，下次启动自动恢复
 - **系统语言检测**：系统语言取自 `Application.systemLanguage`，由私有 `FromSystemLanguage()` 经配置生成的语言注册表 `LaunchLanguageRegistry.FromSystemLanguage` 映射为 `ELanguage`
 
 ## 3. 核心概念
@@ -68,10 +68,13 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 ```csharp
 // 获取本地化文本（使用当前语言）
 string GetL10nText(string key, params object[] args)
+
+// 注入语言存档实现并加载已保存语言（模块初始化后、配置表加载前由 HotfixLauncher 调用）
+void SetPersistence(ILocalizationPersistence persistence)
 ```
 
-`SetLanguageAsync` 成功（内部 `ApplyLanguageChange`）后会：
-1. 通过 `StorageModule` 持久化语言设置
+`SetLanguageAsync` 成功（内部 `ApplyLanguageChangeAsync`）后会：
+1. 标记 `ILocalizationPersistence` 脏并 best-effort 落盘语言设置
 2. **同步语言偏好到 PlayerPrefs**（`LaunchLocalization.LANGUAGE_PREF_KEY`，字符串名）——AOT 启动阶段从 PlayerPrefs 读偏好，两源不同步会导致下次启动 AOT 界面语言与本侧不一致（见第 12 节）
 3. 通过 `EventModule` 广播 `LanguageChangeEventArgs` 事件
 
@@ -205,6 +208,7 @@ public class UITextUpdater
 ```text
 Localization/
 ├── LanguageChangeEventArgs.cs        # 语言变更事件
+├── ILocalizationPersistence.cs       # 语言持久化接口（Game 层实现并注入）
 ├── LocalizationModule.cs             # 模块生命周期与内部实现（取词/英语兜底懒加载/存档/广播）
 ├── LocalizationModule.API.cs         # 模块公共 API（语言读写/GetL10nText/SetLanguageAsync）
 └── README.md                         # 本文档
@@ -217,7 +221,7 @@ Localization/
 - **Hotfix.Framework.Core**：提供 `ModuleBase` 基类、`ModuleManager`
 - **Hotfix.Framework.Config**：配置表系统（`ConfigModule`、Luban `TbLocalization`、语言枚举 `ELanguage`/语言定义表 `TbLanguageDef` 为配置生成）
 - **Hotfix.Framework.Event**：事件系统（`EventModule`、`GameEventArgs`）
-- **Hotfix.Framework.Storage**：本地存储（`StorageModule`，持久化语言设置）
+- **ILocalizationPersistence**（本模块接口）：语言存档抽象；Game 层实现 `LanguagePersistence` 并经组合根注入，模块不直接依赖 `SaveModule`
 - **AOT.Framework.Core.Log**：日志（`FuLogger`）
 
 ## 8. 最佳实践
@@ -292,11 +296,12 @@ Localization/
 | 阶段 | 存储 | 读取方 |
 |---|---|---|
 | AOT（启动期） | PlayerPrefs 键 `AOT_Localization_Language`（**字符串名**，常量 `LaunchLocalization.LANGUAGE_PREF_KEY`） | `LaunchLocalization.LoadLanguagePreference`（字符串名 → 注册表校验；无偏好回落系统语言） |
-| 热更期 | StorageModule 文件（键 `Language`，枚举名字符串） | `LocalizationModule.OnInit`（读不到时回落系统语言） |
+| 热更期 | `ILocalizationPersistence` / `LanguagePersistence`（`LanguageSave`，`LocalData/Language.data`，枚举名字符串） | `LocalizationModule.SetPersistence`（读不到时回落系统语言） |
 
 **同步契约**（违反会导致下次启动 AOT 界面语言与本侧不一致）：
-1. 热更侧切换语言（`SetLanguageAsync` 成功后的 `ApplyLanguageChange`）：写 StorageModule 后**必须同步写 PlayerPrefs**
+1. 热更侧切换语言（`SetLanguageAsync` 成功后的 `ApplyLanguageChangeAsync`）：标记存档后**必须同步写 PlayerPrefs**
 2. `OnInit` 启动收敛：把最终语言回写 PlayerPrefs，修正旧版本漂移
+3. 模块 `OnDispose` 释放注入的持久化实现；Game 层 `LanguagePersistence.Dispose` 会先同步落盘未确认变更再注销
 3. Hotfix 引用 AOT 本地化用 `using AOT.Launch.Localization;`，并给热更侧枚举起别名 `using ELanguage = Hotfix.Game.Config.ELanguage;`（两份生成的 `ELanguage` 同名会 CS0104）
 
 ## 13. 多语言表健康检查工具（CleanL10nKeys）

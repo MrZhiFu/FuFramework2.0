@@ -12,7 +12,6 @@
 | 异步工具 | `Core/Async/` |
 | 数据结构（池化集合等） | `Core/DataStruct/` |
 | 扩展方法 | `Core/Extension/` |
-| 序列化 | `Core/Serializer/` |
 | 属性系统 | `Core/Property/` |
 | 引用池 | `Core/ReferencePool/` |
 | 任务池 | `Core/TaskPool/` |
@@ -23,7 +22,7 @@
 | 对象池模块 | `ObjectPool/ObjectPoolModule*.cs`、`ObjectPool/Pool/`、`ObjectPool/Base/` |
 | 有限状态机 | `FSM/FsmModule.cs`、`FSM/Fsm.cs`、`FSM/FsmStateBase.cs` |
 | 游戏流程 | `Procedure/ProcedureModule.cs`、`Procedure/ProcedureBase.cs` |
-| 持久化存储 | `Storage/StorageModule.cs`、`Storage/StorageHelper.cs`、`Storage/DataSerializer.cs` |
+| 本地存档（protobuf） | `Save/README.md`、`Save/SaveModule*.cs`、`Save/Service/SaveService*.cs`、`Save/Storage/SaveFileStore.cs`、`Save/Core/{SaveBinding,SaveFileHeader,ELoadStatus}.cs`、`Save/Serialization/`；模块持久化接口 `Localization/ILocalizationPersistence.cs`、`Sound/ISoundPersistence.cs`、`RedDot/IRedDotPersistence.cs`（Game 层实现位于 `Game/Save/*Persistence.cs`，存档键 `Game/Save/SaveKeys.cs`） |
 | 音效 | `Sound/SoundModule*.cs` |
 | 场景 | `Scene/SceneModule.cs` |
 | 下载 | `Download/DownloadModule*.cs`、`Download/Agent/`、`Download/Task/` |
@@ -33,4 +32,5 @@
 | 数据模型基类 | `Model/ModelModule.cs`、`Model/BaseModel.cs` |
 | AOT 工具（日志/扩展/工具类） | `Unity/Assets/Scripts/AOT/Framework/{Log,Extension,Utility}/` |
 | 游戏层模型 | `Unity/Assets/Scripts/Hotfix/Game/Model/` |
+| 游戏层存档实现 | `Unity/Assets/Scripts/Hotfix/Game/Save/`、`Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/LocalData/` |
 | 游戏层事件 | `Unity/Assets/Scripts/Hotfix/Game/Events/` |

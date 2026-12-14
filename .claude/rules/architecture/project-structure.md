@@ -20,13 +20,13 @@ paths:
 
 `Unity/Assets/Scripts/Hotfix/Framework/` 下，每个模块一个目录：
 
-Asset · Config · Download · Entity · Event · FSM · Guide · Localization · Model · Network · ObjectPool · Procedure · RedDot · Scene · Sound · Storage · Timer · UI · Web
+Asset · Config · Download · Entity · Event · FSM · Guide · Localization · Model · Network · ObjectPool · Procedure · RedDot · Save · Scene · Sound · Timer · UI · Web
 
 `Core/` 存放模块基座（ModuleBase/ModuleManager/GameDriven），不是业务模块。
 
 ## 游戏层
 
-`Unity/Assets/Scripts/Hotfix/Game/`：`AutoGen/`（生成代码：Tables/Proto/MessageIds/UI）、`Events/`（事件定义）、`Model/`（业务数据）、`Network/`（协议处理与会话流）、`UI/`（界面）、`Manager_ToDelete/`（**待删除的旧实现，勿照抄其中写法**）。
+`Unity/Assets/Scripts/Hotfix/Game/`：`AutoGen/`（生成代码：Tables/Proto/{Network,LocalData}/MessageIds/UI）、`Events/`（事件定义）、`Model/`（业务数据）、`Network/`（协议处理与会话流）、`Save/`（存档键与模块持久化实现）、`UI/`（界面）、`Manager_ToDelete/`（**待删除的旧实现，勿照抄其中写法**）。
 
 ## 程序集
 
@@ -38,7 +38,7 @@ Asset · Config · Download · Entity · Event · FSM · Guide · Localization �
 
 - 第三方：`Unity/Assets/3rdPlugins/`（FairyGUI、SRDebugger、NiceVibrations、GoogleProtocolBuffers、WebSocket）。
 - 配置表源：`Config/Excels/`；生成代码到 `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`。
-- 协议源：`Protobuf/Proto/`；导出 `Proto2CsExport-All.bat`（必须带 `ci` 参数）。
+- 协议源：`Protobuf/Proto/Network/`（网络）、`Protobuf/Proto/LocalData/`（存档）；导出 `Proto2CsExport-All.bat`（必须带 `ci` 参数，另有 `Proto2CsExport-LocalData.bat`）。
 - Unity 版本 2022.3.33f1c1；关键依赖 YooAsset 3.0.5、HybridCLR、UniTask、FairyGUI、protobuf-net、PrimeTween、Newtonsoft.Json。
 - 项目**无自动化测试套件**，验证走 Unity Editor 实机 + `bash .claude/fu-unity-compile.sh`。
 

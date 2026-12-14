@@ -13,7 +13,7 @@
 | 参数 | 必填 | 说明 |
 |---|---|---|
 | `--mode` | ✅ | 生成模式：`Server` / `Unity`（大小写不敏感） |
-| `--inputPath` | ✅ | `.proto` 所在目录（递归扫描 `*.proto`），如 `Protobuf/Proto` |
+| `--inputPath` | ✅ | `.proto` 所在目录（递归扫描 `*.proto`），如 `Protobuf/Proto/Network`（存档协议为 `Protobuf/Proto/LocalData`） |
 | `--outputPath` | ✅ | 代码输出目录；**每次执行会先整个删除再重建**（见 §3） |
 | `--namespaceName` | ✅ | 生成代码的命名空间 |
 | `--isGenerateErrorCode` | 否（默认 `true`） | 是否生成错误码 |
@@ -21,7 +21,7 @@
 示例：
 
 ```bat
-dotnet ProtoExport.dll --mode unity --inputPath ./Protobuf/Proto --outputPath ./Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto --namespaceName Hotfix.Game.Proto --isGenerateErrorCode true
+dotnet ProtoExport.dll --mode unity --inputPath ./Protobuf/Proto/Network --outputPath ./Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/Network --namespaceName Hotfix.Game.Proto --isGenerateErrorCode true
 ```
 
 ## 2. 模式与生成器

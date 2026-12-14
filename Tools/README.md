@@ -10,7 +10,7 @@
 
 | 目录 / 文件 | 类型 | 说明 |
 |---|---|---|
-| `ProtoExport/` | .NET 工具工程 | **协议导出工具**：读取 `Protobuf/Proto/*.proto`，生成客户端 / 服务端 C#。由 `Protobuf/Proto2CsExport_Client/Server.{bat,sh}` 以 `dotnet ProtoExport.dll` 调用；一键入口 `Protobuf/Proto2CsExport-All.bat`（末尾加 `ci` 免 pause）。详见 `ProtoExport/README.md`。<br>其 `Dockerfile`、`ProtoExport.sln`、`.gitignore`、`.dockerignore` 随工程置于本目录内（构建上下文 = `ProtoExport/`）。 |
+| `ProtoExport/` | .NET 工具工程 | **协议导出工具**：读取 `Protobuf/Proto/Network/*.proto`（网络协议）与 `Protobuf/Proto/LocalData/*.proto`（存档协议），生成客户端 / 服务端 C#。由 `Protobuf/Proto2CsExport_Client/Server.{bat,sh}` 与 `Protobuf/Proto2CsExport-LocalData.bat` 以 `dotnet ProtoExport.dll` 调用；一键入口 `Protobuf/Proto2CsExport-All.bat`（末尾加 `ci` 免 pause）。详见 `ProtoExport/README.md`。<br>其 `Dockerfile`、`ProtoExport.sln`、`.gitignore`、`.dockerignore` 随工程置于本目录内（构建上下文 = `ProtoExport/`）。 |
 | `Luban/` | 三方工具 + 构建 | **配置表生成工具（Luban）**：`source/` 为上游源码检出（MIT）、`bin/` 为构建产物（**不入库**，已 gitignore，换机需构建一次）、`build-luban.bat/.sh` 为构建脚本。详见 `Luban/README.md`。<br>由 `Config/gen-*.bat/.sh` 调用；配置源与生成入口在 `Config/`。 |
 | `UnityCli/` | 二进制 + 说明 | **unity-cli**：让命令行 / Claude Code 通过 TCP 操控 Unity Editor。`unity-cli.exe` **随仓库提供**（进 git），不在 PATH 中，无需安装。<br>新机器只需设置 `UNITY_CLI_NO_AUTO_UPDATE=1` 与 `UNITY_CLI_HOST=127.0.0.1` 两个用户级环境变量。Unity 侧的 bridge 包是本地嵌入包（`Unity/Packages/com.akiojin.unity-cli-bridge/`，带本项目补丁）。详见 `UnityCli/README.md`。 |
 | `HttpCDN/` | 辅助资源 | **本地 CDN 测试服务**：`miniserve.exe` + 各平台 CDN 根目录（`CDN/Android`、`CDN/IOS`、`CDN/Windows`）。<br>由编辑器菜单 `FuFramework/启动HttpCDN服务器(用于模拟资源更新)` 启动（见 `Assets/Editor/.../Misc/ExeRunner.cs`），服务于 `http://localhost:8080`。 |

@@ -14,6 +14,7 @@
 | 语言枚举（生成） | `Hotfix/Game/AutoGen/Tables/Generate/ELanguage.cs` 与 `AOT/Launch/Localization/AutoGen/` 各一份 |
 | 系统语言映射（AOT） | `AOT/Launch/Localization/AutoGen/LaunchLanguageRegistry.cs`（`FromSystemLanguage`） |
 | 系统语言映射（热更） | `LocalizationModule`（`FromSystemLanguage`） |
+| 语言偏好持久化 | `Hotfix/Framework/Localization/ILocalizationPersistence.cs`、`Hotfix/Game/Save/LanguagePersistence.cs` |
 | FGUI 声明式绑定插件 | `FairyGUIProject/plugins/L10nKeyBind/` |
 | FGUI 绑定运行时钩子 | `3rdPlugins/FairyGUI/Scripts/UI/CustomExt/*.L10n.cs` |
 | 语种数据产物 | `Unity/Assets/Bundles/Config/Data/`、`Unity/Assets/Bundles/Config/Localization/` |

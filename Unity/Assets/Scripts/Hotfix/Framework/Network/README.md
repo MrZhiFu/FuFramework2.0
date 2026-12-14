@@ -145,7 +145,7 @@ public interface INetworkChannel
 public sealed class ReqBagInfo : MessageObject, IRequestMessage { }
 ```
 
-生成脚本扫描 `Game/AutoGen/Proto/*.cs`，产出 `Register/AutoGen/MessageRegistry.gen.cs` 中的
+生成脚本扫描 `Game/AutoGen/Proto/Network/*.cs`，产出 `Register/AutoGen/MessageRegistry.gen.cs` 中的
 `MessageIdRegistry.Register<ReqBagInfo>(6553610)`。
 
 **方式二：用户处理方法 —— 方法级别 `[NotifyMessageHandler(typeof(消息类型), nameof(方法名))]`**

@@ -13,9 +13,9 @@ Game Hotfix 模块是游戏的可热更新代码部分，通过 HybridCLR 技术
 **启动流程**（`HotfixLauncher.cs`）：
 1. `InitFGUI()` — 注册 FairyGUI 自定义加载器（`CustomLoader`）与自定义组件绑定（`CustomCompBind`）
 2. `HookGameDriven()` — 将 `ModuleManager` 生命周期挂接到 `GameDriven` 帧驱动委托
-3. `RegisterBaseModules()` — 注册基础模块（不依赖配置数据：Config/Fsm/Procedure/Event/ObjectPool/Timer/Asset/UI/Storage/Localization）
+3. `RegisterBaseModules()` — 注册基础模块（不依赖配置数据：Config/Fsm/Procedure/Event/ObjectPool/Timer/Asset/UI/Save/Localization；并注入 `LanguagePersistence`）
 4. `InitDependenciesAsync()` — 加载配置表与公共 UI 包、注入多语言取词依赖（英语兜底表加载器 / FGUI 声明式解析委托 / 表重填回调）
-5. `RegisterFeatureModules()` — 注册功能模块（配置已加载：RedDot/Guide/Model/Scene/Sound/Entity/Download/Web/Network）
+5. `RegisterFeatureModules()` — 注册功能模块（配置已加载：RedDot/Guide/Model/Scene/Sound/Entity/Download/Web/Network；并注入 `RedDotPersistence`/`SoundPersistence`）
 6. 编辑器与 Development 构建下启动真机探针服务（`DeviceProbeServer`，正式包整段剔除）
 7. `EnterGame()` — 打开登录界面、订阅断线重连、关闭启动界面、启动新手引导
 
@@ -50,7 +50,7 @@ proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部
 
 ### 3.3 添加协议
 
-1. 在 `Protobuf/Proto/<模块>.proto` 中定义消息：文件头写 `option module = N;`，每条 Req/Rsp/Notify 消息体内写 `option opcode = M;` 显式锚定（取值 [10, 65535]，缺失导出报错；DTO 禁止标注）
+1. 在 `Protobuf/Proto/Network/<模块>.proto` 中定义消息：文件头写 `option module = N;`，每条 Req/Rsp/Notify 消息体内写 `option opcode = M;` 显式锚定（取值 [10, 65535]，缺失导出报错；DTO 禁止标注）
 2. 运行 Unity 菜单 `FuFramework/网络/导出Proto—全部` 导出两端 C# 与语义常量 `MessageIds.gen.cs`
 3. 请求-响应（RPC）：业务侧 `await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqXxx { ... }, token)`——响应类型自动推断，超时/断线以异常抛出（须捕获）
 4. 服务器推送：业务类上标注 `[NotifyMessageHandler(typeof(NotifyXxx), nameof(OnXxx))]` 声明即生效（宿主须继承 `Singleton<T>` 或提供 `static Instance`，方法 `internal` 以上，方法名用 `On` 前缀）；跑一次 `FuFramework/网络/重新生成推送注册表`，之后由编译期守卫保证不漏

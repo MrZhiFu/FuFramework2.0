@@ -1,0 +1,169 @@
+# FuFramework Save Module
+
+## 1. 简介
+
+FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO 的同步加载、脏标记与异步/同步落盘。文件采用自定义 14 字节头 + protobuf 载荷 + CRC32（可选 AES），支持原子写、`.bak` 回退与损坏隔离；框架层只提供基础设施与持久化接口，不包含任何业务 DTO 或业务实现（这些位于 `Hotfix/Game/Save/` 与 `Hotfix/Game/AutoGen/Proto/LocalData/`）。
+
+## 2. 核心特性
+
+- **字符串键 + 一档一文件**：每个存档键对应 `LocalData/<Key>.data`；单槽位，`slotId` 已预留用于未来多槽位子目录
+- **自定义文件格式**：`FUSV` magic + 格式版本 + 标志 + 载荷长度 + CRC32；载荷为 protobuf 字节，可选 AES-CBC 加密（CRC 针对实际存储字节）
+- **原子写与回退**：`.tmp` 落盘 → `File.Replace`（平台不支持时降级两段改名）→ 旧档留作 `.bak`；主档坏回退 `.bak` 并隔离坏主档为 `.corrupt`
+- **同步加载 / 异步保存**：启动与 `GetModel` 在主线程同步读取；保存时主线程构建 DTO 快照，线程池序列化并写盘
+- **写盘有序**：每次写盘分配递增序号并按键记录最近成功写入的序号，旧的异步写不会覆盖新的同步/异步写
+- **脏标记 + 版本号**：`MarkDirty` 自增版本号；异步写成功时仅当版本未变才清除脏标记，写盘期间的新改动会保留到下一次
+- **错误可见**：读/反序列化/写盘失败记录 `FuLogger` 日志；后台线程内部不调用 Unity API 与日志
+- **依赖倒置**：Localization / Sound / RedDot 各自声明 `I*Persistence` 接口，由 Game 层实现并在组合根 `HotfixLauncher` 注入
+
+## 3. 核心概念
+
+### 3.1 文件格式
+
+文件头 14 字节（小端）：
+
+| 偏移 | 大小 | 字段 | 说明 |
+|---|---|---|---|
+| 0 | 4 | magic | `FUSV` |
+| 4 | 1 | formatVersion | 当前为 1；不等于当前版本判为损坏 |
+| 5 | 1 | flags | bit0 = 是否 AES 加密 |
+| 6 | 4 | payloadLength | 存储载荷字节数（加密后长度） |
+| 10 | 4 | crc32 | 对存储载荷字节计算；偏移常量见 `SaveFileHeader.OFFSET_*` |
+| 14 | N | payload | protobuf 字节；开启 AES 时为 AES-CBC 密文 |
+
+### 3.2 路径与键
+
+- 根目录：`Application.persistentDataPath/LocalData`（`SaveModule.DIR_SAVE`，仅主线程在 `SaveModule.OnInit` 解析并传给 `SaveFileStore`）
+- 文件路径：`LocalData/[slotId/]<Key>.data`
+- 键：字母、数字、下划线，由 `SaveFileStore.ValidateKey` 校验；业务键集中在 `Hotfix/Game/Save/SaveKeys.cs`
+- 附加文件：写入中 `.tmp`、上一份 `.bak`、损坏隔离 `.corrupt`
+
+### 3.3 读取状态（`ELoadStatus`）
+
+| 状态 | 含义 |
+|---|---|
+| `Loaded` | 主档读取并校验成功 |
+| `LoadedFromBackup` | 主档不可用，从 `.bak` 恢复成功（主档已隔离为 `.corrupt` 或不存在） |
+| `Missing` | 主档与 `.bak` 都不存在 |
+| `Corrupt` | 主备均不可用或无法解密，坏文件已尽力隔离 |
+
+## 4. 核心类说明
+
+### 4.1 SaveModule
+
+继承 `ModuleBase` 并实现 `ICancelAsync`，负责服务创建与触发落盘：
+
+- `OnInit()`：读 `GameSetting` 的 `EnableAutoSave / AutoSaveInterval / EnableEncrypt / EncryptKey`，创建 `SaveFileStore` 与 `SaveService`
+- `OnUpdate()`：距上次自动保存达到间隔且存在脏键时 `FlushDirtyAsync(Token).Forget()`
+- `OnApplicationPause(true)`：`SaveSyncAll()` 同步兜底
+- `OnDispose()`：取消在途自动保存、保留排水快照、`SaveSyncAll()`
+- `CancelAsync()`：等待在途异步写盘结束（`WaitIdleAsync`）后再同步落盘剩余脏数据；可重入
+
+公开 API：`Service`（`SaveService`）、`FlushAllSync()`。
+
+### 4.2 SaveService
+
+| 方法 | 说明 |
+|---|---|
+| `Load<TDto>(string key, out ELoadStatus status)` | 同步读取并反序列化；失败返回 null，反序列化异常置 `Corrupt` 并记日志 |
+| `Register(string key, Func<object> provider)` | 注册脏键写盘时的数据快照提供者 |
+| `Unregister(string key)` | 注销提供者并清除脏标记（调用方需先落盘） |
+| `MarkDirty(string key)` | 置脏并自增该键的脏版本号 |
+| `SnapshotDirty()` / `TryBuildDto(key, out object)` | 取脏键快照 / 在锁外调用提供者构建 DTO |
+| `SaveSync(key, dto)` / `SaveSyncAll()` | 同步序列化并写盘；单键失败不阻断其它键 |
+| `SaveAsync(key, dto, token)` / `FlushDirtyAsync(token)` | 线程池序列化并写盘；批量版逐个落盘，取消时保留未写脏键 |
+| `WaitIdleAsync(token)` | 等待在途异步写盘计数归零（重启排水用） |
+
+- 写盘顺序：`AllocateWriteSequence` 分配递增序号，`CommitPayload` 在提交锁内按 key 比较 `m_lastCommittedSequences` 后写盘
+- 异步成功清除脏标记时只在该键版本未变化时生效（`ClearDirtyIfVersion`）
+
+### 4.3 SaveFileStore
+
+- 构造时接收根路径、加密开关与密钥（主线程传入，后台线程只读）；`enableEncrypt = true` 且密钥为空时抛 `ArgumentException`
+- `Read(key, slotId, out header, out payload, out status)`：头/长度/CRC/解密校验；失败自动回退 `.bak`、隔离坏档
+- `Write(key, slotId, payload)`：可选 AES 加密 → 组头与 CRC → 原子写（`.tmp` + `Flush(true)` + `File.Replace` / 降级改名）
+- `Exists(key, slotId)`；键与槽标识字符校验（字母/数字/下划线）
+- 设计为可被后台线程调用：内部不记日志，失败通过返回值与状态表达
+
+### 4.4 SaveBinding<TModel, TDto>
+
+运行时 Model 与 protobuf DTO 的组合式绑定（非继承）：
+
+- `Load(out ELoadStatus)`：`SaveService.Load<TDto>` + `apply`
+- `MarkDirty()` / `SaveAsync(token)` / `SaveSync()`：首次使用时注册提供者 `m_toDto(m_owner)`
+- `Unregister()`：Model 销毁时解绑
+
+### 4.5 ProtobufSaveSerializer
+
+`ISaveSerializer` 唯一实现：按运行时类型调用 `ProtoBuf.Serializer.NonGeneric.Serialize`，反序列化用泛型 `Serializer.Deserialize<T>`；空载荷返回新实例。
+
+### 4.6 模块持久化接口
+
+| 接口 | 所在模块 | Game 层实现 | 存档键 |
+|---|---|---|---|
+| `ILocalizationPersistence` | `Framework/Localization` | `Game/Save/LanguagePersistence.cs` | `SaveKeys.Language` |
+| `ISoundPersistence` | `Framework/Sound` | `Game/Save/SoundPersistence.cs` | `SaveKeys.Sound` |
+| `IRedDotPersistence` | `Framework/RedDot` | `Game/Save/RedDotPersistence.cs` | `SaveKeys.RedDot` |
+
+- 注入点：`HotfixLauncher` 组合根；`LanguagePersistence` 须在配置表加载前注入，`RedDotPersistence` / `SoundPersistence` 在对应模块注册后注入
+- 各实现负责 `Dispose` 时同步落盘未保存变更并注销提供者
+
+## 5. 使用示例
+
+```csharp
+// 读取（启动期/模型初始化，主线程）
+var service = ModuleManager.GetModule<SaveModule>().Service;
+var save = service.Load<PlayerSave>(SaveKeys.Player, out var status);
+if (save == null && status == ELoadStatus.Missing)
+{
+    // 首次初始化
+}
+
+// 标记变更并择机异步落盘
+service.MarkDirty(SaveKeys.Player);
+await service.SaveAsync(SaveKeys.Player, dto, cancellationToken);
+```
+
+## 6. 目录结构
+
+```text
+Save/
+├── SaveModule.cs                 # 模块生命周期（自动保存/暂停/销毁/取消排水）
+├── SaveModule.API.cs             # 运行时 API（Service / FlushAllSync）
+├── SaveModule.Const.cs           # 目录/扩展名/文件后缀常量
+├── Core/
+│   ├── ELoadStatus.cs            # 读取结果状态
+│   ├── SaveBinding.cs            # Model 与 DTO 的绑定
+│   └── SaveFileHeader.cs         # 14 字节文件头与偏移常量
+├── Serialization/
+│   ├── ISaveSerializer.cs        # 序列化抽象
+│   └── ProtobufSaveSerializer.cs # protobuf-net 实现
+├── Service/
+│   ├── SaveService.cs            # 读取/注册/脏标记/同步写盘/提交序号
+│   └── SaveService.Async.cs      # 异步写盘/批量落盘
+├── Storage/
+│   └── SaveFileStore.cs          # 头/CRC/AES/原子写/.bak/隔离
+└── README.md
+```
+
+## 7. 依赖
+
+- **Hotfix.Framework.Core**：`ModuleBase`、`ModuleManager`、`Utility`（CRC32 / AES）
+- **AOT.Framework.Core.Log**：`FuLogger`（仅主线程调用）
+- **Cysharp.Threading.Tasks**：`UniTask`、`UniTask.RunOnThreadPool`
+- **ProtoBuffer.Runtime**：protobuf-net 序列化
+- **UnityEngine**：`Application.persistentDataPath`（仅主线程构造路径）
+
+## 8. 最佳实践
+
+1. **DTO 快照必须在主线程构建**：传给 `SaveAsync` 的对象须为新建副本（见 `PlayerModel.ToDto` / `InventoryModel.ToDto`），后台线程只做序列化与写盘
+2. **默认走脏标记 + 自动保存**：数据变更只 `MarkDirty()`；关键节点（付费、任务完成、切场景）再主动 `FlushAsync(token)`
+3. **生命周期兜底**：Model 在 `OnDispose` 调 `SaveSync()` 后 `Unregister()`；持久化实现在 `Dispose` 先 `SaveSync` 再 `Unregister`
+4. **新增业务存档**：先在 `Protobuf/Proto/LocalData/` 增 `.proto` → 跑 `Proto2CsExport-LocalData.bat` → 在 `SaveKeys` 增常量 → 业务 Model 组合 `SaveBinding`
+
+## 9. 注意事项
+
+1. **禁止在后台线程调用 Unity API 或 `FuLogger`**：`SaveFileStore` / `SaveService` 线程池段只返回值与状态
+2. **不要绕过 `SaveBinding` / `SaveService` 直接写文件**：写盘顺序、脏标记与回滚依赖服务内部序号和提交锁
+3. **主档损坏回退后不要直接写默认值**：Model 收到 `Corrupt` 应跳过回写（见 `PlayerModel` / `InventoryModel` 的 `m_loadFailed` 守卫）
+4. **没有迁移链**：格式版本不匹配按损坏处理；schema 演进依赖 protobuf 字段增删与并行字段策略
+5. **加密配置自洽**：`EnableEncrypt` 为 true 时密钥不能为空；更换密钥需自行处理旧档（旧密文会判为无法解密）

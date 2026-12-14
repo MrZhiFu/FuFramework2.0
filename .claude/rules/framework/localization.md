@@ -45,8 +45,8 @@ paths:
 ## 语言偏好双源（必须同步）
 
 - AOT 侧：`PlayerPrefs` 键 `AOT_Localization_Language`（字符串，常量 `LaunchLocalization.LANGUAGE_PREF_KEY`）。
-- 热更侧：`StorageModule` 键 `"Language"`。
-- **热更侧切语言时必须同步写 PlayerPrefs**（`SetLanguageAsync` 成功路径 `ApplyLanguageChange` 内），`OnInit` 启动时收敛回写——否则下次启动 AOT 界面语言与本侧不一致。
+- 热更侧：`ILocalizationPersistence`（Game 层实现 `Game/Save/LanguagePersistence.cs`，存档键 `SaveKeys.Language`，数据 `LanguageSave`，位于 `LocalData/Language.data`；早先的 `StorageModule` 已删除）。
+- **热更侧切语言时必须同步写 PlayerPrefs**（`SetLanguageAsync` 成功路径 `ApplyLanguageChangeAsync` 内），`OnInit` 启动时收敛回写——否则下次启动 AOT 界面语言与本侧不一致。
 
 ## FGUI 声明式多语言
 
