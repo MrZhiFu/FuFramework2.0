@@ -1,6 +1,6 @@
 ---
 name: fu-build-release
-description: 正式包构建与发布全链路：BuildWindow 窗口出包、BuildEntry CLI（-buildRequest / PublishFromCommandLine）、Jenkins 参数化构建；上传资源、发布 / 灰度 / 回滚、发布冒烟。当要出门店/正式 Release 包、发 CDN 资源、上传发布、灰度或回滚、配置 CI 构建时使用。触发词：正式包、Release 包、出包发布、上传资源、发布、灰度、回滚、Jenkins、BuildEntry、EmptyPkg、PkgAndRes。
+description: 正式包构建与发布全链路：BuildWindow 窗口出包、BuildEntry CLI（-buildRequest / PublishFromCommandLine）、Jenkins 参数化构建；上传资源、发布 / 灰度 / 回滚、发布冒烟。当要出正式 Release 包、发 CDN 资源、上传发布、灰度或回滚、配置 CI 构建时使用。触发词：正式包、Release 包、出包发布、上传资源、发布、灰度、回滚、Jenkins、BuildEntry、EmptyPkg、PkgAndRes。
 ---
 
 # 构建发布（BuildWindow / BuildEntry CLI / Jenkins）
@@ -72,7 +72,7 @@ Jenkinsfile → BuildEntry ─┘   prepare → channelSdk → aot → hotfix �
 1. `FuFramework/Build` 打开窗口 → 选平台 / 变体（正式版=Release）/ 环境 / 渠道 / 版本号 / 构建号 / 构建范围 / 产物形态。
 2. 「上传与发布」区勾选上传 / 发布（环境未配置上传方式时勾选框禁用；`PkgOnly` 时自动禁用）；需要灰度时选 `publishStatus=gray` 并填比例/盐/白名单。
 3. 点「开始构建」。**"秒返回"正常**：改变体宏触发域重载，构建由 Pending 在重载后自动续跑（看 `Editor.log` 与产物，勿判定失败）。
-4. 底部辅助按钮：打开构建基础配置 / 打开构建模式配置 / 导入·导出构建请求 / 打开构建状态 Logs 目录。
+4. 底部辅助按钮：打开构建基础配置 / 打开构建模式配置 / 导入·导出构建请求 / 打开构建状态Logs目录。
 5. **回滚**：窗口底部「发布指定版本（回滚）」→ 选本地已上传的历史资源版本 → 选发布状态 → 「发布所选版本」。下拉只列 `Unity/Logs/*/state.json` 里 `upload` 步骤 = done 的版本；看不到点「刷新本地版本列表」。
 
 ## BuildEntry CLI

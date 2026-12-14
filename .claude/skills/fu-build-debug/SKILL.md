@@ -26,7 +26,7 @@ bash .claude/fu-unity-compile.sh
 
 ## 配置注意
 
-- **构建模式（Debug 模式：Development/AllowDebugging、宏、IL2CPP、裁剪）**：构建窗口底部「打开构建模式配置」→ `BuildModeConfigWindow`；改动后必须重新出包。
+- **构建模式（Debug 模式：Development/AllowDebugging、宏、IL2CPP、裁剪）**：构建窗口底部「打开构建模式配置」→ `BuildModeWindow`；改动后必须重新出包。
 - **平台/环境/渠道定义**：构建窗口底部「打开构建基础配置」→ `BuildBaseConfigWindow`；字段语义见 `Unity/Assets/Editor/FuFramework/Common/Build/README.md`。**不要手改 PlayerSettings**（`ProjectSettingEditor` 启动会重置）。
 - 平台与当前 `activeBuildTarget` 不一致 → 窗口底部点「切换到目标平台」。
 
@@ -107,7 +107,7 @@ find Unity/Assets/StreamingAssets -name "*.bundle" -newermt "-30 minutes" | wc -
 > 资源模式：编辑器 `EditorSimulateMode`；native 设备 `OfflinePlayMode`（构建资源包已拷入 StreamingAssets，不依赖 CDN）；
 > WebGL / 小游戏 `WebPlayMode`。需要联机热更（HostPlay）时，临时设置 Launcher 上 `GameSetting` 的 `m_playModeOverride`（Inspector 的 Play Mode Override）。
 
-**门禁**：`Unity/Builds/Android/PkgAndRes/Dev/<包名>/<版本>/*.apk`（正式版为 `.../Release/...`）出现新时间戳的文件。
+**门禁**：`Unity/Builds/Android/PkgAndRes/dev/<包名>/<版本>/*.apk`（正式版为 `.../release/...`）出现新时间戳的文件。
 
 出完包后装机和验证走 `fu-device-verify`。
 
