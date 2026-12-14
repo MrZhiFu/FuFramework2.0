@@ -121,13 +121,7 @@ bash .claude/fu-unity-compile.sh
 
 ### 2.5 代码评审
 
-自查清单：
-
-- **五条铁律**：无 `Task` / 无协程 / 无 LINQ / 无运行时反射 / 异步链有所有者
-- **三项机械检查**：`m_` 前缀、`Async` 后缀、`E` 前缀
-- **风格**：Tab 缩进、K&R 括号、中文 XML 注释、无魔法数字
-- **traps 复核**：本域 traps 逐条对照
-- **范围**：有没有顺手改了无关代码
+调用 `fu-code-review` 技能，按其六关清单逐关执行并附证据（文件:行号）；不要凭记忆简化清单。Complex 模式可派 `agent-quality-checker`（只读）执行，其正文按同一六关清单。
 
 发现 Critical/Important → 修；Minor → 记录后放行。
 
