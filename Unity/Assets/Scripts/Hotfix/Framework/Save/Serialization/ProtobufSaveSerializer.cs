@@ -21,12 +21,10 @@ namespace Hotfix.Framework.Save
 			if (value == null)
 				return Array.Empty<byte>();
 
-			using (var stream = new MemoryStream())
-			{
-				// NonGeneric 内部取 value.GetType()，按运行时类型序列化
-				Serializer.NonGeneric.Serialize(stream, value);
-				return stream.ToArray();
-			}
+			// NonGeneric 内部取 value.GetType()，按运行时类型序列化
+			using var stream = new MemoryStream();
+			Serializer.NonGeneric.Serialize(stream, value);
+			return stream.ToArray();
 		}
 
 		/// <summary>
@@ -40,10 +38,8 @@ namespace Hotfix.Framework.Save
 			if (payload == null || payload.Length == 0)
 				return new T();
 
-			using (var stream = new MemoryStream(payload))
-			{
-				return Serializer.Deserialize<T>(stream);
-			}
+			using var stream = new MemoryStream(payload);
+			return Serializer.Deserialize<T>(stream);
 		}
 	}
 }

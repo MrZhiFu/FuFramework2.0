@@ -42,14 +42,14 @@ namespace Hotfix.Framework.Save
 			try
 			{
 				var keys = SnapshotDirty();
-				for (var i = 0; i < keys.Length; i++)
+				foreach (var key in keys)
 				{
 					try
 					{
-						if (!TryBuildDto(keys[i], out var dto))
+						if (!TryBuildDto(key, out var dto))
 							continue;
 
-						await SaveCoreAsync(keys[i], dto, token);
+						await SaveCoreAsync(key, dto, token);
 					}
 					catch (OperationCanceledException)
 					{
@@ -58,7 +58,7 @@ namespace Hotfix.Framework.Save
 					catch (Exception e)
 					{
 						// 单个键失败不阻断其它键，但要记录（续体在主线程，可安全用 FuLogger）
-						FuLogger.LogError($"存档 {keys[i]} 异步写盘失败: {e.Message}");
+						FuLogger.LogError($"存档 {key} 异步写盘失败: {e.Message}");
 					}
 				}
 			}

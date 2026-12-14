@@ -268,9 +268,8 @@ namespace Hotfix.Framework.Save
 		public void SaveSyncAll()
 		{
 			var keys = SnapshotDirty();
-			for (var i = 0; i < keys.Length; i++)
+			foreach (var key in keys)
 			{
-				var key = keys[i];
 				try
 				{
 					if (!TryBuildDto(key, out var dto))
@@ -319,7 +318,7 @@ namespace Hotfix.Framework.Save
 			{
 				if (m_lastCommittedSequences.TryGetValue(key, out var lastCommitted) && sequence <= lastCommitted) return true;
 
-				var ok = m_store.Write(key, m_slotId, payload);
+				var ok                                = m_store.Write(key, m_slotId, payload);
 				if (ok) m_lastCommittedSequences[key] = sequence;
 				return ok;
 			}
