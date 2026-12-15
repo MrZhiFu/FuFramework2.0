@@ -1,0 +1,42 @@
+{
+  "name": "com.kurisu.akibt",
+  "displayName": "AkiBT",
+  "version": "1.5.1",
+  "unity": "2021.3",
+  "description": "Powerful node based behavior tree editor for Unity.",
+  "keywords": [
+    "Graph",
+    "GraphView",
+    "BehaviorTree",
+    "AI"
+  ],
+  "category": "Visual Scripting",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AkiKurisu/AkiBT.git"
+  },
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  },
+  "author": {
+    "name": "AkiKurisu",
+    "url": "https://github.com/AkiKurisu"
+  },
+  "samples": [
+    {
+      "displayName": "Basic Example",
+      "description": "Contains basic sample for AkiBT",
+      "path": "Samples~/Basic Example"
+    },
+    {
+      "displayName": "Builder Example",
+      "description": "Contains builder sample for BehaviorTreeBuilder",
+      "path": "Samples~/Builder Example"
+    },
+    {
+      "displayName": "DSL Example",
+      "description": "Contains builder sample for AkiBT domain specific language",
+      "path": "Samples~/DSL Example"
+    }
+  ]
+}
