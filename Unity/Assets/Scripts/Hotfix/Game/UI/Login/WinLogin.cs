@@ -62,6 +62,8 @@ namespace Hotfix.Game.UI
 		{
 			Refresh();
 			RefreshServerList();
+			// 登录界面负责确保飞道具常驻层存在（登出后 CloseAll 会关闭该层，重新打开登录界面时补回）
+			UIHelper.EnsureFlyItemLayer();
 		}
 
 		/// <summary>

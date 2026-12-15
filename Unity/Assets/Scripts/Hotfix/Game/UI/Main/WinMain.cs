@@ -45,6 +45,8 @@ namespace Hotfix.Game.UI
 		protected override void OnOpen()
 		{
 			Refresh();
+			// 重连成功等路径经 CloseAll 关过常驻飞道具层，打开主界面时确保补回
+			UIHelper.EnsureFlyItemLayer();
 		}
 
 		/// <summary>

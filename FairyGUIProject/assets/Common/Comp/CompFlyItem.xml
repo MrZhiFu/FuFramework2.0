@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component size="100,100">
+  <displayList>
+    <loader id="n0_flyc" name="_loaderIcon" xy="0,0" size="100,100" align="center" vAlign="middle" fill="scale"/>
+  </displayList>
+</component>

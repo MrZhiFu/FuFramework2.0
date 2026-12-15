@@ -43,6 +43,7 @@ namespace Hotfix.Game.UI
 		private static void BindCommon()
 		{
 			FuLogger.LogInfo("绑定包-{Common}下的所有自定义组件");
+			UIObjectFactory.SetPackageItemExtension(CompFlyItem.URL, () => new CompFlyItem());
 			UIObjectFactory.SetPackageItemExtension(CompRedDot.URL, () => new CompRedDot());
 		}
 
