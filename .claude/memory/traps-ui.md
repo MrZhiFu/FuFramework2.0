@@ -16,6 +16,7 @@
 | XLua 下 `Encoding.UTF8.GetBytes(str)` 报 `invalid arguments to GetBytes` | 重载解析失败；改用 `File.AppendAllText`/`File.WriteAllText` 等更高层 API，或显式构造 byte[] |
 | `ImportResource` 导入后 `GetAsset()` 为 nil、条目类型是 misc | `ImportResource` 按**源文件后缀**判定类型，无后缀会建成 misc；导入前保证源文件名带扩展名（无扩展名时先复制为临时 `.png`） |
 | 内容重复扫描漏掉了某张图 | `package.xml` 条目可能指向磁盘已缺失的文件；扫描前 `File.Exists` 核对，缺失文件跳过 |
+| 池化的 FGUI 图标复用时带着上次的透明度/缩放/内容残留，或补间回调错打到复用对象 | 本仓库 FairyGUI 为原版 `GObjectPool`（`3rdPlugins/FairyGUI/Scripts/UI/GObjectPool.cs`）：`ReturnObject` 只重新挂父节点并入队，**不复位状态、不杀补间**（不同于带 `OnReturnToPool`/`Reset` 钩子的 fork）。**违反**：不手动复位就归还或复用；**必须**：归还前 `GTween.Kill` + 复位 alpha/visible/touchable/scale/pivot/sortingOrder，复用前清空旧内容 |
 
 ## FGUI 编辑器插件隔离自测踩坑（2026-12-09 AtlasOrganizer 九宫格改动实测）
 

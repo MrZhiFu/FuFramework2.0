@@ -21,5 +21,6 @@
 | 自定义组件/Loader 注册（无反射） | `HotfixLauncher.InitFGUI` + `Hotfix/Game/AutoGen/UI/CustomCompBind.cs`（生成）；生成规则 `FairyGUIProject/plugins/CSharpCodeGen/Src/GenBinder.lua` |
 | 菜单优先级常量 | `Unity/Assets/Editor/FuFramework/Common/FuMenuPriority.cs` |
 | AOT 侧启动界面 | `Unity/Assets/Scripts/AOT/Launch/UI/WinLauncher.Gen.cs` |
+| 通用飞道具（图标飞行 + 残影拖尾） | `Hotfix/Game/UI/UIHelper.cs`（快捷入口）、`Hotfix/Game/UI/Common/WinFlyItem.cs`、`Hotfix/Game/UI/Common/Comp/CompFlyItem.cs`、`Hotfix/Game/UI/Common/FlyItem/`（常量与贝塞尔）、`Hotfix/Game/Events/FlyItemToTargetEventArgs.cs`；FGUI 组件 `FairyGUIProject/assets/Common/WinFlyItem.xml`、`Comp/CompFlyItem.xml` |
 
 相关规则：`rules/ui/fgui-workflow.md`
