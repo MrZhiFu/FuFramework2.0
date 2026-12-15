@@ -34,6 +34,12 @@ namespace Hotfix.Framework.Save
 		private readonly Dictionary<string, Func<object>> m_providers = new(StringComparer.Ordinal);
 
 		/// <summary>
+		/// 存档键到「数据写回运行时」回调的映射：把编辑后的数据写回该键的运行时持有者；
+		/// 回调返回 false 表示拒绝该数据。键按序号比较，避免区域文化差异。
+		/// </summary>
+		private readonly Dictionary<string, Func<object, bool>> m_applies = new(StringComparer.Ordinal);
+
+		/// <summary>
 		/// 待写盘的脏存档键集合；键按序号比较，避免区域文化差异。
 		/// </summary>
 		private readonly HashSet<string> m_dirtyKeys = new(StringComparer.Ordinal);
@@ -45,7 +51,7 @@ namespace Hotfix.Framework.Save
 		private readonly Dictionary<string, int> m_versions = new(StringComparer.Ordinal);
 
 		/// <summary>
-		/// 保护 m_providers、m_dirtyKeys 与 m_versions 的互斥锁。
+		/// 保护 m_providers、m_applies、m_dirtyKeys 与 m_versions 的互斥锁。
 		/// </summary>
 		private readonly object m_lock = new();
 
@@ -128,12 +134,19 @@ namespace Hotfix.Framework.Save
 		/// </summary>
 		/// <param name="key">存档键。</param>
 		/// <param name="provider">返回该键最新数据对象的提供者。</param>
-		public void Register(string key, Func<object> provider)
+		/// <param name="applyDto">可选的数据写回回调：把编辑后的数据写回运行时持有者（调试面板手动修改用）；返回 false 表示拒绝该数据。</param>
+		public void Register(string key, Func<object> provider, Func<object, bool> applyDto = null)
 		{
 			SaveFileStore.ValidateKey(key);
 
 			lock (m_lock)
+			{
 				m_providers[key] = provider;
+				if (applyDto != null)
+					m_applies[key] = applyDto;
+				else
+					m_applies.Remove(key);
+			}
 		}
 
 		/// <summary>
@@ -146,6 +159,7 @@ namespace Hotfix.Framework.Save
 			lock (m_lock)
 			{
 				m_providers.Remove(key);
+				m_applies.Remove(key);
 				m_dirtyKeys.Remove(key);
 			}
 		}
@@ -226,6 +240,26 @@ namespace Hotfix.Framework.Save
 			// 在锁外调用提供者：避免其内部回调注册/标记时持锁重入
 			dto = provider();
 			return dto != null;
+		}
+
+		/// <summary>
+		/// 把一份已编辑的数据写回该存档键对应的运行时持有者；写回逻辑由注册时提供的回调决定。
+		/// </summary>
+		/// <param name="key">存档键。</param>
+		/// <param name="dto">已编辑的数据对象。</param>
+		/// <returns>该键存在写回回调且回调接受数据时为 true；无回调或回调拒绝时为 false。</returns>
+		public bool TryApplyDto(string key, object dto)
+		{
+			if (dto == null) return false;
+
+			Func<object, bool> apply;
+			lock (m_lock)
+			{
+				if (!m_applies.TryGetValue(key, out apply)) return false;
+			}
+
+			// 锁外调用回调，与 TryBuildDto 同约定：避免回调内部再 Register/MarkDirty 时持锁重入
+			return apply(dto);
 		}
 
 		/// <summary>

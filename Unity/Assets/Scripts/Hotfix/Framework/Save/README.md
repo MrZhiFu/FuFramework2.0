@@ -13,6 +13,7 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 - **写盘有序**：每次写盘分配递增序号并按键记录最近成功写入的序号，旧的异步写不会覆盖新的同步/异步写
 - **脏标记 + 版本号**：`MarkDirty` 自增版本号；异步写成功时仅当版本未变才清除脏标记，写盘期间的新改动会保留到下一次
 - **错误可见**：读/反序列化/写盘失败记录 `FuLogger` 日志；后台线程内部不调用 Unity API 与日志
+- **调试写回**：`SaveService.Register` 可同时提供「数据写回运行时」回调（`TryApplyDto`），供存档调试面板手动修改数据后先写回运行时再落盘，避免被自动保存 / 退出兜底用旧内存覆盖
 - **依赖倒置**：Localization / Sound / RedDot 各自声明 `I*Persistence` 接口，由 Game 层实现并在组合根 `HotfixLauncher` 注入
 
 ## 3. 核心概念
@@ -65,8 +66,9 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 | 方法 | 说明 |
 |---|---|
 | `Load<TDto>(string key, out ELoadStatus status)` | 同步读取并反序列化；失败返回 null，反序列化异常置 `Corrupt` 并记日志 |
-| `Register(string key, Func<object> provider)` | 注册脏键写盘时的数据快照提供者 |
-| `Unregister(string key)` | 注销提供者并清除脏标记（调用方需先落盘） |
+| `Register(string key, Func<object> provider, Func<object, bool> applyDto = null)` | 注册脏键写盘时的数据快照提供者；可选同时注册数据写回运行时回调（调试面板手动修改用，返回 false 表示拒绝） |
+| `Unregister(string key)` | 注销提供者与写回回调并清除脏标记（调用方需先落盘） |
+| `TryApplyDto(string key, object dto)` | 把已编辑的数据写回该键的运行时持有者（调用注册的写回回调）；无回调或回调拒绝返回 false |
 | `MarkDirty(string key)` | 置脏并自增该键的脏版本号 |
 | `SnapshotDirty()` / `TryBuildDto(key, out object)` | 取脏键快照 / 在锁外调用提供者构建 DTO |
 | `SaveSync(key, dto)` / `SaveSyncAll()` | 同步序列化并写盘；单键失败不阻断其它键 |
@@ -90,7 +92,7 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 运行时 Model 与 protobuf DTO 的组合式绑定（非继承）：
 
 - `Load(out ELoadStatus)`：`SaveService.Load<TDto>` + `apply`
-- `MarkDirty()` / `SaveAsync(token)` / `SaveSync()`：首次使用时注册提供者 `m_toDto(m_owner)`
+- `MarkDirty()` / `SaveAsync(token)` / `SaveSync()`：首次使用时注册提供者 `m_toDto(m_owner)` 与写回回调（复用 `m_apply`）
 - `Unregister()`：Model 销毁时解绑
 
 ### 4.5 ProtobufSaveSerializer
@@ -107,6 +109,7 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 
 - 注入点：`HotfixLauncher` 组合根；`LanguagePersistence` 须在配置表加载前注入，`RedDotPersistence` / `SoundPersistence` 在对应模块注册后注入
 - 各实现负责 `Dispose` 时同步落盘未保存变更并注销提供者
+- 三个持久化实现与 `Player`/`Inventory` 的 `SaveBinding` 均通过 `SaveService.Register(..., applyDto)` 提供写回回调：Language 走 `LocalizationModule.SetLanguageAsync`；Sound 重建缓存后让各 `SoundGroup.ApplyPersistence()`；RedDot 重建缓存并调 `RedDotModule.ApplyReadState`
 
 ## 5. 使用示例
 
@@ -169,6 +172,7 @@ Save/
 3. **主档损坏回退后不要直接写默认值**：Model 收到 `Corrupt` 应跳过回写（见 `PlayerModel` / `InventoryModel` 的 `m_loadFailed` 守卫）
 4. **没有迁移链**：格式版本不匹配按损坏处理；schema 演进依赖 protobuf 字段增删与并行字段策略
 5. **加密配置由构建期注入**：在构建基础配置中勾选平台的「是否对本地存档加密」，并在构建机/CI 设置环境变量 `FU_SAVE_ENCRYPTION_KEY`（`BuildBaseConfig` 只存变量名，构建时烘焙进临时 `EnvironmentConfig`）；密钥随客户端下发，属于混淆级防护，启用后必须保持稳定——更换密钥会导致旧档无法解密而被判损坏
+6. **写回回调只在主线程调用**：`TryApplyDto` 由调试面板 OnGUI 触发，回调内把编辑后的数据同步到运行时持有者（Model / 模块缓存）；回调返回 false 时不落盘。写回后由面板 `MarkDirty` + `SaveSync`，避免停 Play 时 `OnDispose` 用旧内存覆盖
 
 ## 10. 学习资料
 

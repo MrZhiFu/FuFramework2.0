@@ -133,13 +133,17 @@ namespace Hotfix.Framework.Save
 		}
 
 		/// <summary>
-		/// 首次使用时向存档服务注册数据提供者。
+		/// 首次使用时向存档服务注册数据提供者与写回回调（写回供调试面板手动修改用）。
 		/// </summary>
 		private void EnsureRegistered()
 		{
 			if (m_registered) return;
 
-			m_service.Register(m_key, () => m_toDto(m_owner));
+			m_service.Register(m_key, () => m_toDto(m_owner), dto =>
+			{
+				m_apply(m_owner, (TDto)dto);
+				return true;
+			});
 			m_registered = true;
 		}
 	}

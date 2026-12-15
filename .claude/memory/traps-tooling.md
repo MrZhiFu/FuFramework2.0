@@ -29,6 +29,7 @@
 | 资产文件在、`AssetDatabase.LoadAssetAtPath` 却返回 null；或脚本的 `MonoScript.GetClass()` 返回 null | 脚本/包的导入结果过期（常见于包更新后未重启编辑器；Editor.log 会打 `Importer(...) generated inconsistent result`）。先 `AssetDatabase.ImportAsset("Packages/<包>/…/Xxx.cs", ImportAssetOptions.ForceUpdate)` 重导入脚本，再重导入引用它的资产。典型：包内 internal 脚本过期时，引用它的设置资产会绑不上 |
 | 真机/模拟器探针里用 `System.Diagnostics.Stopwatch` 计时抛 `MissingMethodException`（`Restart` / `Stop` 不存在） | IL2CPP 裁剪会移除 `Stopwatch` 的实例方法。探针计时改用 `DateTime.UtcNow.Ticks` 或 `UnityEngine.Time.realtimeSinceStartup`，不要依赖完整 BCL 表面 |
 | 每次 Play 刷 `[SRDebugger] No EventSystem found in scene` | 本项目是 FGUI 项目、场景中没有 UGUI EventSystem，SRDebugger 触发器（TapAndHold，UGUI 按钮）依赖它自动创建。本仓库**有意删除了上游 `SRDebugger/Scripts/Internal/Util.cs` 的这条 LogWarning**（保留自动创建逻辑）；升级 SRDebugger 时不要恢复，否则每次 Play 又刷屏 |
+| EditorWindow 截图出现混帧或定位到错误窗口 | PrintWindow（PW_RENDERFULLCONTENT）在 Unity 重绘中途可能抓到新旧帧拼接，先 Repaint 并等几百毫秒再截，截完看图确认；按标题查找窗口时用完整标题，避免匹配到标题同含关键词的其它应用窗口 |
 
 ## 构建模式配置
 

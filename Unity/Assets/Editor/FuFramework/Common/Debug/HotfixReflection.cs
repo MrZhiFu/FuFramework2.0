@@ -157,6 +157,36 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		public static System.Type LocalizationModule => Resolve("Hotfix.Framework.Localization.LocalizationModule");
 
+		/// <summary>
+		/// Hotfix.Framework.Save.SaveModule（存档模块）
+		/// </summary>
+		public static System.Type SaveModule => Resolve("Hotfix.Framework.Save.SaveModule");
+
+		/// <summary>
+		/// Hotfix.Framework.Save.SaveService（存档服务）
+		/// </summary>
+		public static System.Type SaveService => Resolve("Hotfix.Framework.Save.SaveService");
+
+		/// <summary>
+		/// Hotfix.Framework.Save.SaveFileStore（存档文件读写）
+		/// </summary>
+		public static System.Type SaveFileStore => Resolve("Hotfix.Framework.Save.SaveFileStore");
+
+		/// <summary>
+		/// Hotfix.Framework.Save.SaveFileHeader（存档文件头）
+		/// </summary>
+		public static System.Type SaveFileHeader => Resolve("Hotfix.Framework.Save.SaveFileHeader");
+
+		/// <summary>
+		/// Hotfix.Framework.Save.ELoadStatus（存档读取状态枚举）
+		/// </summary>
+		public static System.Type ELoadStatus => Resolve("Hotfix.Framework.Save.ELoadStatus");
+
+		/// <summary>
+		/// Hotfix.Game.Save.SaveKeys（业务存档键常量）
+		/// </summary>
+		public static System.Type SaveKeys => Resolve("Hotfix.Game.Save.SaveKeys");
+
 		#endregion
 
 		#region 模块实例获取

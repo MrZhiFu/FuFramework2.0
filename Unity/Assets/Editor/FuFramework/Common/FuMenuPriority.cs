@@ -364,6 +364,11 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		public const int DEBUG_PANEL_LOCALIZATION = DEBUG_PANEL_BASE + 8;
 
+		/// <summary>
+		/// 存档调试面板。
+		/// </summary>
+		public const int DEBUG_PANEL_SAVE = DEBUG_PANEL_BASE + 9;
+
 		#endregion
 	}
 }

@@ -218,6 +218,50 @@ namespace Hotfix.Framework.RedDot
 			return sr_nodeDict.TryGetValue(key, out node) && node.IsRead;
 		}
 
+		/// <summary>
+		/// 用给定已读枚举值集合覆盖当前静态红点的已读状态（调试面板写回用）。
+		/// 旧已读节点先恢复未读并重新入脏，由下一帧 OnUpdate 按计算器重算计数；持久化由调用方负责（本方法不写盘）。
+		/// </summary>
+		/// <param name="readKeys">已读红点枚举值集合（可为 null；无效枚举值记日志并跳过）。</param>
+		public void ApplyReadState(IReadOnlyList<int> readKeys)
+		{
+			// 1. 清旧：把已读的静态节点恢复未读，并交回下一帧 OnUpdate 按计算器重算计数
+			foreach (var node in sr_nodeDict.Values)
+			{
+				if (!node.IsStatic || !node.IsRead) continue;
+
+				node.IsRead = false;
+				if (node.Calculator != null) m_dirtyNodeSet.Add(node);
+			}
+
+			m_readSet.Clear();
+			if (readKeys == null) return;
+
+			// 2. 应用新集合：与 LoadReadState 相同的枚举合法性校验
+			for (var i = 0; i < readKeys.Count; i++)
+			{
+				var id = readKeys[i];
+				if (!Enum.IsDefined(typeof(ERedDotKey), id))
+				{
+					FuLogger.LogWarning($"已读状态中存在无效的枚举值: {id}，已跳过");
+					continue;
+				}
+
+				RedDotKey key = (ERedDotKey)id;
+				if (sr_nodeDict.TryGetValue(key, out var node) && node.GetChildren().Count > 0)
+				{
+					FuLogger.LogWarning($"红点 {key} 存在子节点，仅叶子节点可标记已读，已跳过");
+					continue;
+				}
+
+				m_readSet.Add(id);
+				if (node == null) continue;
+
+				node.IsRead = true;
+				node.SetCount(0);
+			}
+		}
+
 		#endregion
 
 		#region 清理策略

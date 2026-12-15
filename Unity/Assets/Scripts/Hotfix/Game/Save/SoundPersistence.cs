@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Save;
 using Hotfix.Framework.Sound;
 using Hotfix.Game.LocalData;
@@ -62,7 +63,7 @@ namespace Hotfix.Game.Save
 				}
 			}
 
-			m_service.Register(SaveKeys.Sound, BuildDto);
+			m_service.Register(SaveKeys.Sound, BuildDto, ApplyDto);
 		}
 
 		/// <summary>
@@ -159,6 +160,40 @@ namespace Hotfix.Game.Save
 			}
 
 			m_service.Unregister(SaveKeys.Sound);
+		}
+
+		/// <summary>
+		/// 写回回调：用编辑后的音效数据重建持久化缓存，并让运行中的声音组重新读取音量/静音。
+		/// </summary>
+		/// <param name="dto">编辑后的音效数据（SoundSave）。</param>
+		/// <returns>接受数据返回 true；非 SoundSave 返回 false。</returns>
+		private bool ApplyDto(object dto)
+		{
+			if (dto is not SoundSave save) return false;
+
+			m_groups.Clear();
+			if (save.Groups != null)
+			{
+				for (var i = 0; i < save.Groups.Count; i++)
+				{
+					var group = save.Groups[i];
+					if (group != null) m_groups[group.GroupId] = group;
+				}
+			}
+
+			m_dirty = true;
+			m_service.MarkDirty(SaveKeys.Sound);
+
+			// 把新值刷回运行中的声音组（ApplyPersistence 只读持久化并刷新代理，不写盘）
+			var soundModule = ModuleManager.GetModule<SoundModule>();
+			var groups = soundModule?.GetAllSoundGroups();
+			if (groups == null) return true;
+			for (var i = 0; i < groups.Length; i++)
+			{
+				groups[i]?.ApplyPersistence();
+			}
+
+			return true;
 		}
 
 		/// <summary>

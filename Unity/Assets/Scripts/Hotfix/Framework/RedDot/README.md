@@ -98,10 +98,13 @@ void SyncDynamicNode(RedDotKey parentKey, IReadOnlyList<long> ids, Func<long, in
 void SetPersistence(IRedDotPersistence persistence)
 void MarkRead(RedDotKey key)
 bool IsRead(RedDotKey key)
+void ApplyReadState(IReadOnlyList<int> readKeys)   // 覆盖式设置静态节点已读状态（调试面板写回用）
 
 // === 清理策略 ===
 void TryAutoClean(RedDotKey key)
 ```
+
+`ApplyReadState` 用给定已读枚举集合覆盖静态节点已读状态：旧已读节点恢复未读并重新入脏重算，非叶子节点跳过（与 `MarkRead` 一致），无效枚举值记日志跳过；持久化由调用方负责（本方法不写盘）。
 
 ### 4.2 RedDotNode
 

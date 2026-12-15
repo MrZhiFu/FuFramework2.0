@@ -1,8 +1,11 @@
 using System;
 using System.Threading;
+using AOT.Framework.Core.Log;
 using Cysharp.Threading.Tasks;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Localization;
 using Hotfix.Framework.Save;
+using Hotfix.Game.Config;
 using Hotfix.Game.LocalData;
 
 // ReSharper disable once CheckNamespace
@@ -42,7 +45,7 @@ namespace Hotfix.Game.Save
 			var dto = m_service.Load<LanguageSave>(SaveKeys.Language, out _);
 			m_language = dto?.Language ?? string.Empty;
 
-			m_service.Register(SaveKeys.Language, BuildDto);
+			m_service.Register(SaveKeys.Language, BuildDto, ApplyDto);
 		}
 
 		/// <summary>
@@ -82,6 +85,32 @@ namespace Hotfix.Game.Save
 			}
 
 			m_service.Unregister(SaveKeys.Language);
+		}
+
+		/// <summary>
+		/// 写回回调：把编辑后的语言交给本地化模块异步切换（走模块唯一的正确切换入口）。
+		/// </summary>
+		/// <param name="dto">编辑后的语言数据（LanguageSave）。</param>
+		/// <returns>语种合法且切换已发起返回 true；非法语种返回 false（拒绝写回）。</returns>
+		private bool ApplyDto(object dto)
+		{
+			if (dto is not LanguageSave save) return false;
+
+			if (string.IsNullOrEmpty(save.Language)
+				|| !Enum.TryParse<ELanguage>(save.Language, true, out var language)
+				|| language == ELanguage.Unspecified
+				|| !Enum.IsDefined(typeof(ELanguage), language))
+			{
+				FuLogger.LogWarning($"存档语言值 '{save.Language}' 无法解析为有效语种，已拒绝写回");
+				return false;
+			}
+
+			var localizationModule = ModuleManager.GetModule<LocalizationModule>();
+			if (localizationModule == null) return false;
+
+			// SetLanguageAsync 必须传令牌（无默认值）；用模块自身令牌作为生命周期所有者
+			localizationModule.SetLanguageAsync(language, localizationModule.Token).Forget();
+			return true;
 		}
 
 		/// <summary>

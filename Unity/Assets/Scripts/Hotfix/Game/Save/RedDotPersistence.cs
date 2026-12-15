@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.RedDot;
 using Hotfix.Framework.Save;
 using Hotfix.Game.LocalData;
@@ -37,7 +38,7 @@ namespace Hotfix.Game.Save
 				throw new ArgumentNullException(nameof(saveService), "[RedDotPersistence] 存档服务不能为空");
 
 			m_service = saveService;
-			m_service.Register(SaveKeys.RedDot, BuildDto);
+			m_service.Register(SaveKeys.RedDot, BuildDto, ApplyDto);
 		}
 
 		/// <summary>
@@ -87,6 +88,21 @@ namespace Hotfix.Game.Save
 			}
 
 			m_service.Unregister(SaveKeys.RedDot);
+		}
+
+		/// <summary>
+		/// 写回回调：用编辑后的已读键重建缓存，并通知红点模块即时更新运行时已读状态。
+		/// </summary>
+		/// <param name="dto">编辑后的红点数据（RedDotSave）。</param>
+		/// <returns>接受数据返回 true；非 RedDotSave 返回 false。</returns>
+		private bool ApplyDto(object dto)
+		{
+			if (dto is not RedDotSave save) return false;
+
+			var readKeys = save.ReadKeys ?? new List<int>();
+			MarkDirty(readKeys);
+			ModuleManager.GetModule<RedDotModule>()?.ApplyReadState(readKeys);
+			return true;
 		}
 
 		/// <summary>
