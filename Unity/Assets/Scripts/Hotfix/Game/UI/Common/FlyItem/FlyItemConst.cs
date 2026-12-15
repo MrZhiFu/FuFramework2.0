@@ -38,22 +38,22 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 每颗飞行图标跟的残影个数
 		/// </summary>
-		public const int FLY_GHOST_COUNT = 2;
+		public const int FLY_GHOST_COUNT = 4;
 
 		/// <summary>
 		/// 相邻残影之间的延迟时间（秒）
 		/// </summary>
-		public const float FLY_GHOST_DELAY = 0.06f;
+		public const float FLY_GHOST_DELAY = 0.04f;
 
 		/// <summary>
 		/// 第一层残影的基准透明度（越靠后越淡）
 		/// </summary>
-		public const float FLY_GHOST_BASE_ALPHA = 0.35f;
+		public const float FLY_GHOST_BASE_ALPHA = 0.30f;
 
 		/// <summary>
 		/// 相邻残影之间的缩放递减步长（越靠后越小）
 		/// </summary>
-		public const float FLY_GHOST_SCALE_STEP = 0.15f;
+		public const float FLY_GHOST_SCALE_STEP = 0.12f;
 
 		/// <summary>
 		/// 残影最小缩放（防止残影个数调大后缩放变成负数）
