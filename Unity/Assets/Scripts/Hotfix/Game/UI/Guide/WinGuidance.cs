@@ -61,6 +61,11 @@ namespace Hotfix.Game.UI
 		private GObject m_target;
 
 		/// <summary>
+		/// 解析后的组件路径分段（打开时解析一次，避免每帧查找目标时 Split 分配垃圾）。
+		/// </summary>
+		private string[] m_pathSegments;
+
+		/// <summary>
 		/// 目标点击是否已绑定。
 		/// </summary>
 		private bool m_targetBound;
@@ -143,6 +148,7 @@ namespace Hotfix.Game.UI
 			}
 			m_passive = m_data.IsWeak || m_data.Mode == EGuidanceMode.Jump;
 			m_targetBound = false;
+			m_pathSegments = GuiPathFinder.ParsePath(m_data.ComponentPath);
 			var showMask = !m_passive;
 			if (m_maskBg != null) m_maskBg.visible = showMask;
 			if (m_clickArea != null) m_clickArea.visible = showMask;
@@ -258,7 +264,7 @@ namespace Hotfix.Game.UI
 				var win = uiModule?.Get(m_data.TargetWindow);
 				if (win != null && win.WinUI != null)
 				{
-					m_target = GuiPathFinder.Find(win.WinUI, m_data.ComponentPath);
+					m_target = GuiPathFinder.Find(win.WinUI, m_pathSegments);
 					if (m_target != null)
 					{
 						m_targetFound = true;
@@ -428,6 +434,7 @@ namespace Hotfix.Game.UI
 			InvokeCallback();
 			m_data = null;
 			m_target = null;
+			m_pathSegments = null;
 		}
 
 		/// <summary>

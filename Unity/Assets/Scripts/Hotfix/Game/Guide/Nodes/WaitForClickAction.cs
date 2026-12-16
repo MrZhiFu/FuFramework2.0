@@ -36,6 +36,16 @@ namespace Hotfix.Game.Guide.Nodes
 		private GObject m_target;
 
 		/// <summary>
+		/// 上次解析的组件路径。
+		/// </summary>
+		private string m_parsedPath;
+
+		/// <summary>
+		/// 解析后的组件路径分段（每段只解析一次，避免每帧 Split 分配垃圾）。
+		/// </summary>
+		private string[] m_pathSegments;
+
+		/// <summary>
 		/// 节点驱动：每帧查找目标，找到后订阅点击。
 		/// </summary>
 		/// <returns>节点状态。</returns>
@@ -55,7 +65,13 @@ namespace Hotfix.Game.Guide.Nodes
 				if (string.IsNullOrEmpty(winName)) return Status.Running;
 				var win = uiModule.Get(winName);
 				if (win == null) return Status.Running;
-				m_target = GuiPathFinder.Find(win.WinUI, componentPath.Value);
+				var path = componentPath.Value;
+				if (!object.ReferenceEquals(m_parsedPath, path))
+				{
+					m_parsedPath = path;
+					m_pathSegments = GuiPathFinder.ParsePath(path);
+				}
+				m_target = GuiPathFinder.Find(win.WinUI, m_pathSegments);
 				if (m_target == null) return Status.Running;
 				m_target.onClick.Add(OnTargetClicked);
 			}
@@ -94,6 +110,8 @@ namespace Hotfix.Game.Guide.Nodes
 		{
 			UnbindTarget();
 			m_done = false;
+			m_parsedPath = null;
+			m_pathSegments = null;
 		}
 
 		/// <summary>

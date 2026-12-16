@@ -297,7 +297,7 @@ FGUI 包为 `Guide`，包含 `WinGuidance`、`WinDialogue`、`WinWaitSecondsMask
 |---|---|---|
 | `Position` | `FromPosition(Vector2 position)` | 固定 GRoot 全局坐标；默认镂空尺寸 200，无点击目标，强制引导点击任意位置完成 |
 | `GObject` | `FromGObject(GObject target)` | 跟随指定 GObject 的包围盒，绑定目标点击 |
-| `ViewURLPath` | `FromViewURLPath(targetWindow, componentPath)` | 每帧通过 `GuiPathFinder.Find(win.WinUI, componentPath)` 查找目标并跟随，绑定目标点击 |
+| `ViewURLPath` | `FromViewURLPath(targetWindow, componentPath)` | 打开时用 `GuiPathFinder.ParsePath` 解析路径分段，之后每帧用缓存的路径分段查找目标并跟随，绑定目标点击 |
 | `ScenePosition` | `FromScenePosition(Vector3 scenePosition, Vector2 maskSize)` | 世界坐标经 `Camera.main.WorldToScreenPoint` 转屏幕、GRoot 坐标到窗口本地；无点击目标，强制引导点击完成 |
 | `Jump` | `FromJump(targetWindow, componentPath)` | 跳转专用纯手指，查找目标用于定位但不计超时，任意点击结束 |
 
@@ -338,7 +338,7 @@ FGUI 包为 `Guide`，包含 `WinGuidance`、`WinDialogue`、`WinWaitSecondsMask
 
 ### 8.4 GuiPathFinder
 
-`Hotfix/Game/Guide/GuiPathFinder.cs`：路径按 `/` 分段，纯数字段按子对象索引（`GList` 先 `ScrollToView(index)` 再 `GetChildAt(index)`），其余按 `GetChild(name)`；任意一段缺失返回 null。
+`Hotfix/Game/Guide/GuiPathFinder.cs`：路径按 `/` 分段，纯数字段按子对象索引（`GList` 先 `ScrollToView(index)` 再 `GetChildAt(index)`），其余按 `GetChild(name)`；任意一段缺失返回 null。每帧重复查找目标时先用 `ParsePath` 缓存分段再调用 `Find(root, segments)` 重载，避免每帧 `Split` 分配临时字符串（`WinGuidance` 与 `WaitForClickAction` 已按此缓存）。
 
 ## 9. AkiBT 接入注意
 
