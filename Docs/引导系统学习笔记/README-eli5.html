@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>引导系统 · 看图就懂</title>
+<style>
+  :root{
+    --bg:#f7f3ec;--card:#fffdf9;--ink:#23262d;--muted:#6b7280;--line:#e7e0d4;
+    --accent:#10b981;--accent2:#0ea5e9;
+    --num-bg:#ecfdf5;--num-ink:#047857;--num-line:#bbf7d0;
+    --radius:22px;--shadow:0 12px 34px rgba(35,38,45,.09);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--ink);background:radial-gradient(900px 420px at 12% -8%,#d1fae5,transparent 60%),radial-gradient(800px 420px at 92% 0%,#e0f2fe,transparent 55%),var(--bg);font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;line-height:1.6}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 20px 70px}
+  .hero{padding:18px 4px 8px}
+  .eyebrow{display:inline-block;margin:0 0 12px;padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;letter-spacing:.08em}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
+  .sub{font-size:clamp(15px,2.2vw,19px);color:var(--muted);margin:0 0 22px;max-width:780px}
+  .nav{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px}
+  .nav a{text-decoration:none;font-size:13px;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(35,38,45,.04)}
+  .nav a:hover{transform:translateY(-1px);border-color:#d6cbb8}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .panel{background:var(--card);border:1px solid #efe8dc;border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(20px,3.5vw,32px);margin-top:24px}
+  .panel h2{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:clamp(21px,3vw,28px)}
+  .num{flex:0 0 auto;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--num-bg);color:var(--num-ink);font-size:15px;font-weight:800;border:1px solid var(--num-line)}
+  .lead{margin:0 0 20px;color:var(--muted);font-size:15px}
+  .oneliner{margin:20px 0 0;padding:14px 18px;border-radius:16px;background:#fff8e8;border:1px dashed #f0cf8a;font-size:clamp(15px,2vw,17px);font-weight:700}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .step{flex:1 1 130px;min-width:130px;background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:14px;text-align:center}
+  .step .ico{font-size:30px;line-height:1.2;display:block;margin-bottom:6px}
+  .step b{font-size:14px}
+  .step span{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+  .arrow{display:flex;align-items:center;justify-content:center;color:#b9ad99;font-weight:900;font-size:20px;flex:0 0 auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .card{background:#fbf8f2;border:1px solid #eee6d9;border-radius:16px;padding:16px}
+  .card .ico{font-size:28px;display:block;margin-bottom:6px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0;font-size:13px;color:var(--muted)}
+  .card code{background:#eef7ff;padding:1px 5px;border-radius:6px;font-size:12px}
+  .callout{margin-top:14px;padding:14px 16px;border-radius:14px;background:#eef7ff;border:1px solid #cfe6ff;font-size:14px}
+  .callout b{color:#1d4ed8}
+  .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .links a{display:block;text-decoration:none;background:#fbf8f2;border:1px solid #eee6d9;border-radius:12px;padding:11px 13px;font-size:13px}
+  .links a:hover{border-color:#d6cbb8;transform:translateY(-1px)}
+  .links b{display:block;font-size:14px;margin-bottom:2px}
+  footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}.arrow{display:none}.step{flex:1 1 100%}}
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">ELI5 · 看图就懂</p>
+    <h1>一段新手引导，怎么走完一生？</h1>
+    <p class="sub">配表、触发、排队、行为树、镂空手指、对话、存档……用 8 张图串起整个引导系统。</p>
+    <nav class="nav">
+      <a href="#s1">01 全景流程</a>
+      <a href="#s2">02 三张表</a>
+      <a href="#s3">03 触发引擎</a>
+      <a href="#s4">04 排队与互斥</a>
+      <a href="#s5">05 行为树</a>
+      <a href="#s6">06 手指镂空</a>
+      <a href="#s7">07 对话与等待</a>
+      <a href="#s8">08 存档</a>
+      <a href="#more">篇目</a>
+    </nav>
+    <p class="hint">本页负责建立直觉；严谨论证、源码位置、自测题见 <a href="README.md">Markdown 学习笔记</a>。</p>
+  </header>
+
+  <section class="panel" id="s1">
+    <h2><span class="num">01</span> 一段引导的一生 = 导游带团</h2>
+    <p class="lead">策划配好行程，系统按条件发车，一步步把玩家带到指定按钮。</p>
+    <div class="flow">
+      <div class="step"><span class="ico">📝</span><b>配表</b><span>引导组 / 步骤 / 对话</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🔔</span><b>触发</b><span>场景/界面/前置/空闲</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">📋</span><b>排队</b><span>Priority 降序</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">🎬</span><b>行为树</b><span>每步一棵，0.1s Tick</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">👆</span><b>表现</b><span>手指/对话/遮罩</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><span class="ico">💾</span><b>存档</b><span>完成清单</span></div>
+    </div>
+    <p class="oneliner">配表说清做什么，模块负责触发、排队、执行、表现和记进度。</p>
+  </section>
+
+  <section class="panel" id="s2">
+    <h2><span class="num">02</span> 三张表 = 剧本大纲</h2>
+    <p class="lead">加一段引导，通常只改表 + 配行为树，不改 C#。</p>
+    <div class="grid3">
+      <div class="card"><span class="ico">🎬</span><h3>引导组 GuideGroup</h3><p>什么时候触发、优先级多高、强制还是弱、怎么存档。<br>例：<code>1001</code> 开场引导，<code>EnterScene Main</code> 触发。</p></div>
+      <div class="card"><span class="ico">🪜</span><h3>引导步骤 GuideStep</h3><p>链式步骤（<code>NextId</code> 串起来），每一步指向一棵行为树资产。<br>例：<code>101</code> 开场对话 → <code>102</code> 背包指点。</p></div>
+      <div class="card"><span class="ico">💬</span><h3>对话 Dialogue</h3><p>一句台词 + <code>NextId</code> 下一句 + 左/右立绘。<br>例：<code>1011 → 1012</code>。</p></div>
+    </div>
+    <div class="callout"><b>触发条件</b> <code>GuideTrigger = (Type, TargetId, TargetCount)</code>；<code>Trigger</code> 全满足 <b>或</b> <code>TriggerOr</code> 全满足；两组都空 = 无条件组，只能手动触发。</div>
+    <p class="oneliner">组管“何时多急怎么记”，步骤管“做哪几步”，对话管“说什么”。</p>
+  </section>
+
+  <section class="panel" id="s3">
+    <h2><span class="num">03</span> 触发引擎 = 分诊台</h2>
+    <p class="lead">事件只负责登记，下一帧统一叫号，不在前台乱跑。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🗂️</span><h3>触发索引</h3><p>提前按“类型 → 目标”分好桶：<code>[EnterScene]["Main"] → 1001</code>，事件来了直接翻页，不扫全表。</p></div>
+      <div class="card"><span class="ico">🧺</span><h3>双缓冲</h3><p>两个集合交替用：本帧事件写 <code>accum</code>，下帧统一判定 <code>ready</code>；不重入、能合并、顺序稳。</p></div>
+      <div class="card"><span class="ico">🔍</span><h3>四种触发</h3><p><code>EnterScene</code> / <code>UIOpen</code> / <code>GuideCompleted</code> / <code>PlayerIdle</code>；命中后重新校验条件才入队。</p></div>
+      <div class="card"><span class="ico">🖥️</span><h3>按层看栈顶</h3><p><code>UIOpen</code> 要看窗口在<b>所属层</b>是否栈顶；全局栈顶会被 Tips 层常驻窗口挡住。空闲门控看 <code>MainUI</code> 层栈顶是 <code>WinMain</code>。</p></div>
+    </div>
+    <div class="callout"><b>例子：</b>切到 <code>Main</code> 场景 → 写下 <code>(EnterScene,"Main")</code> → 下一帧命中桶 <code>1001</code> → 条件成立 → 入队。</div>
+    <p class="oneliner">事件写纸条，下一帧叫号；索引提前分好桶。</p>
+  </section>
+
+  <section class="panel" id="s4">
+    <h2><span class="num">04</span> 优先级队列 vs ActionScheduler = 候场 + 唯一话筒</h2>
+    <p class="lead">两个不同的“谁先上”：引导组之间排队，和别的系统抢屏幕。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">📋</span><h3>优先级队列</h3><p><code>m_pendingQueue</code>：按 <code>Priority</code> 降序、同级 <code>Id</code> 升序；去重；出队前重新校验条件。</p></div>
+      <div class="card"><span class="ico">🎤</span><h3>ActionScheduler</h3><p>全局只有一个槽位（Guide=400 最高）。拿不到就重新入队，等 <code>ActionSlotGranted</code> 再来。</p></div>
+    </div>
+    <div class="callout"><b>强打断弱：</b>当前是弱引导、队首是强制引导 → 关掉弱引导（不记完成、不写进度）→ 立刻启动强制引导。反过来不行。</div>
+    <p class="oneliner">队列决定“下一个谁”，话筒决定“现在能不能上台”。</p>
+  </section>
+
+  <section class="panel" id="s5">
+    <h2><span class="num">05</span> 每一步是一棵行为树 = 导演按节拍喊“下一拍”</h2>
+    <p class="lead">AkiBT 行为树不自己跑，由 GuideRunner 每 0.1 秒手动 Tick 一次。</p>
+    <div class="grid3">
+      <div class="card"><span class="ico">🎯</span><h3>GuideRunner</h3><p>加载 <code>BehaviorTreeAsset</code>，创建 <code>[GuideRunner]</code> + <code>Manual</code> 模式组件，每 0.1s <code>TickWithStatus()</code>。</p></div>
+      <div class="card"><span class="ico">🖐️</span><h3>手指节点 ×3</h3><p><code>OpenUIFingerGuidanceAction</code> / <code>OpenSceneFingerGuidanceAction</code> / <code>OpenFingerGuidanceAction</code>（Position/GObject/Jump）。</p></div>
+      <div class="card"><span class="ico">💬</span><h3>其他节点</h3><p><code>ShowDialogueAction</code>、<code>WaitSecondsAction</code>、<code>WaitForClickAction</code>；节点自持取消令牌。</p></div>
+    </div>
+    <div class="callout"><b>状态机：</b><code>Running</code> 继续演、<code>Success</code> 演完、<code>Failure</code> 演砸（仍按完成推进）；初始化失败才中止整组。</div>
+    <p class="oneliner">步骤是任务，行为树是剧本，节点是演员，导演每 0.1 秒喊一次拍。</p>
+  </section>
+
+  <section class="panel" id="s6">
+    <h2><span class="num">06</span> 手指引导 = 舞台追光灯挖个洞</h2>
+    <p class="lead">强制引导：黑布挖洞只能点目标；弱引导：不挡人，点哪都算。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">🔦</span><h3>反向遮罩 + 镂空</h3><p><code>mask="n1" reversedMask="true"</code>；<code>_graphClickArea</code> 重画成目标形状（圆角矩形/圆/多边形/星形/矩形），外扩 8px。</p></div>
+      <div class="card"><span class="ico">👆</span><h3>手指不挡目标</h3><p>摆在目标左侧外，放不下换右侧；<code>touchable=false</code>。</p></div>
+      <div class="card"><span class="ico">🎯</span><h3>精确命中</h3><p>看 FGUI 实际命中的 <code>EventContext.initiator</code>：是目标或其子对象就放行；否则 <code>StopPropagation + CancelClick</code> 阻断镂空边缘穿透。</p></div>
+      <div class="card"><span class="ico">⏱️</span><h3>3 秒超时</h3><p>找不到目标 3 秒 → 广播 <code>GuidanceTargetLostEventArgs</code> → 中止当前引导，释放槽位。</p></div>
+    </div>
+    <div class="callout"><b>为什么填充必须不透明：</b>shader 有 <code>clip(col.a - 0.001)</code>，alpha=0 会被丢片元、写不进 stencil，镂空就消失。所以用 <code>Color(1,1,1,1)</code>。</div>
+    <p class="oneliner">黑布挖洞只放行目标；圆角/圆/多边形自动贴形状，边缘一律拦下。</p>
+  </section>
+
+  <section class="panel" id="s7">
+    <h2><span class="num">07</span> 对话与等待遮罩 = 字幕机 + 请稍候挡板</h2>
+    <p class="lead">一个负责说，一个负责暂时挡住后面。</p>
+    <div class="grid2">
+      <div class="card"><span class="ico">⌨️</span><h3>WinDialogue</h3><p>30 字/秒逐字；打字中点一下显示全文，再点下一句；<code>NextId</code> 串成链；全屏 <code>_btnNext</code> 顺便挡点击；已有窗口时 <code>Restart</code> 接管。</p></div>
+      <div class="card"><span class="ico">🧍</span><h3>WinWaitSecondsMask</h3><p>全屏透明可触摸，只由 <code>WaitSecondsAction</code> 在强制引导且<b>没有 WinGuidance</b> 时开关；步骤结束/中止时自己关。</p></div>
+    </div>
+    <div class="callout"><b>为什么不叠在 WinGuidance 上：</b>手指引导靠镂空把点击透传给目标；再叠一块可触摸全屏透明遮罩会把镂空处的点击接走，目标就点不到了。</div>
+    <p class="oneliner">对话自己带全屏按钮；等待遮罩只挡没人指路的时候。</p>
+  </section>
+
+  <section class="panel" id="s8">
+    <h2><span class="num">08</span> 存档 = 打卡册</h2>
+    <p class="lead">只记两份 Id 清单，重新进游戏就能推算出从哪继续。</p>
+    <div class="grid3">
+      <div class="card"><span class="ico">📒</span><h3>两份清单</h3><p><code>GuideSave</code>：<code>CompletedGuideIds</code> + <code>FinishedSteps</code>，本地 <code>LocalData/Guide.data</code>。</p></div>
+      <div class="card"><span class="ico">🗂️</span><h3>存档类型</h3><p><code>PerStep</code> 每步记 + 断点续播；<code>WholeGroup</code> 整组记；<code>None</code> 不记；<code>IsRepeatable</code> 不写不锁。</p></div>
+      <div class="card"><span class="ico">↩️</span><h3>断点续播</h3><p><code>GetStartStepId</code> 沿 <code>NextId</code> 跳过已完成步骤；成环有次数保护。</p></div>
+    </div>
+    <div class="callout"><b>登出/重连先叫停：</b><code>CloseAll</code> 前先 <code>OnLogout()</code>，防止关窗回调把未完成步骤误记成完成；重连成功后再 <code>NotifyLoginComplete()</code> 重新扫描。</div>
+    <p class="oneliner">只记大章节和小关卡清单，下次照着清单接着走。</p>
+  </section>
+
+  <section class="panel" id="more">
+    <h2><span class="num">📚</span> 想深入？</h2>
+    <p class="lead">本页只负责建立直觉；严谨论证、源码行号、自测题都在 Markdown 系列。</p>
+    <div class="links">
+      <a href="README.md"><b>系列 README</b>篇目导航、阅读路线、术语</a>
+      <a href="00-方案总览.md"><b>00 · 方案总览</b>一页流程图 + 六个抽屉</a>
+      <a href="03-配置模型与数据设计.md"><b>03 · 配置模型</b>三张表、触发条件、示例数据</a>
+      <a href="04-运行时数据结构设计.md"><b>04 · 运行时数据结构</b>索引、双缓冲、队列、进度集合</a>
+      <a href="05-触发引擎.md"><b>05 · 触发引擎</b>索引分桶、置脏、条件判定</a>
+      <a href="06-调度与执行.md"><b>06 · 调度与执行</b>优先级、槽位、完成/中止</a>
+      <a href="07-行为树与节点.md"><b>07 · 行为树与节点</b>GuideRunner、节点状态机</a>
+      <a href="08-表现层：手指引导与镂空.md"><b>08 · 手指引导与镂空</b>五模式、形状自适应、防穿透</a>
+      <a href="09-表现层：对话与等待遮罩.md"><b>09 · 对话与等待遮罩</b>逐字、Restart、遮罩开关</a>
+      <a href="10-存档与生命周期.md"><b>10 · 存档与生命周期</b>进度、续播、登出/重连</a>
+      <a href="11-常见疑问.md"><b>11 · 常见疑问</b>强打断弱、alpha=1、边缘穿透</a>
+      <a href="12-六步落地顺序.md"><b>12 · 六步落地顺序</b>从配置表到存档接线</a>
+    </div>
+  </section>
+
+  <footer>ELI5 图解版 · 详细内容见同目录 Markdown 系列</footer>
+</div>
+</body>
+</html>
