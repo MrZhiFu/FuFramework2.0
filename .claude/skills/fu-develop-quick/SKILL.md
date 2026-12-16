@@ -120,6 +120,8 @@ bash .claude/fu-unity-compile.sh
 - 改动是否超出必要范围
 - 涉及界面/窗口时：按 `rules/tooling/unity-cli.md` 的「界面截图验收」执行——EditorWindow 做字段对照（仅 SO 编辑窗口）+ 窗口截图；FGUI / UGUI 做运行时截图；截图路径写入报告
 
+发现问题修代码后，必须重跑第 5 步编译验证并重走本步自查，直到无问题。
+
 ### 7. 报告与用户确认
 
 - 结论 + 证据（改了什么、验证结果）

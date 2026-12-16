@@ -123,13 +123,15 @@ bash .claude/fu-unity-compile.sh
 
 调用 `fu-code-review` 技能，按其六关清单逐关执行并附证据（文件:行号）；不要凭记忆简化清单。Complex 模式可派 `agent-quality-checker`（只读）执行，其正文按同一六关清单。
 
-发现 Critical/Important → 修；Minor → 记录后放行。
+发现 Critical/Important → 修，修完重跑 2.4 编译验证并重新过本步 2.5 评审，直到无 Critical/Important；Minor → 记录后放行。
 
 ### 2.6 行为验证（按改动内容选用）
 
 编译通过 ≠ 行为正确。技法表见 `fu-develop-full` Phase 10（数据链三层核对 / Golden Master / 边界值 / 状态机全转移 / 幂等重复调用 / 池化压力 / 负向注入 / 关后立即再开）。中等任务至少选一项与改动对应的技法实际跑一遍。
 
 涉及界面/窗口时，额外按 `rules/tooling/unity-cli.md` 的「界面截图验收」执行：EditorWindow 做字段对照（仅 SO 编辑窗口）+ 窗口截图；FGUI / UGUI 做运行时截图（默认态 + 能触发本次改动的边界态）；截图路径写入验收报告。
+
+验证失败修代码后，重跑 2.4 编译验证并重过 2.5 代码评审与本步 2.6 行为验证。
 
 ---
 
@@ -160,6 +162,8 @@ bash .claude/fu-unity-compile.sh
 ---
 
 ## Phase 5: 提交
+
+**前置条件：Phase 3 用户已明确回复验收通过。未通过前不得提交。**
 
 **提交前必须列清单询问用户确认**（见 `rules/coding/git-conventions.md`）：
 
