@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using UnityEngine;
 using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;
 
 // ReSharper disable once CheckNamespace
@@ -129,6 +130,12 @@ namespace FuFramework.Save.Editor
 		/// </summary>
 		private void RefreshSnapshot()
 		{
+			if (!Application.isPlaying)
+			{
+				RefreshOfflineSnapshot();
+				return;
+			}
+
 			m_serviceInstance = null;
 			m_registeredKeys.Clear();
 			m_dirtyKeySet.Clear();

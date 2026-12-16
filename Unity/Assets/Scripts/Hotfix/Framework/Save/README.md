@@ -13,7 +13,7 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 - **写盘有序**：每次写盘分配递增序号并按键记录最近成功写入的序号，旧的异步写不会覆盖新的同步/异步写
 - **脏标记 + 版本号**：`MarkDirty` 自增版本号；异步写成功时仅当版本未变才清除脏标记，写盘期间的新改动会保留到下一次
 - **错误可见**：读/反序列化/写盘失败记录 `FuLogger` 日志；后台线程内部不调用 Unity API 与日志
-- **调试写回**：`SaveService.Register` 可同时提供「数据写回运行时」回调（`TryApplyDto`），供存档调试面板手动修改数据后先写回运行时再落盘，避免被自动保存 / 退出兜底用旧内存覆盖
+- **调试写回**：`SaveService.Register` 可同时提供「数据写回运行时」回调（`TryApplyDto`），供存档调试面板手动修改数据后先写回运行时再落盘，避免被自动保存 / 退出兜底用旧内存覆盖（仅 Play 模式；非运行时调试面板为离线模式，见第 9 节第 6 条）
 - **依赖倒置**：Localization / Sound / RedDot 各自声明 `I*Persistence` 接口，由 Game 层实现并在组合根 `HotfixLauncher` 注入
 
 ## 3. 核心概念
@@ -172,7 +172,7 @@ Save/
 3. **主档损坏回退后不要直接写默认值**：Model 收到 `Corrupt` 应跳过回写（见 `PlayerModel` / `InventoryModel` 的 `m_loadFailed` 守卫）
 4. **没有迁移链**：格式版本不匹配按损坏处理；schema 演进依赖 protobuf 字段增删与并行字段策略
 5. **加密配置由构建期注入**：在构建基础配置中勾选平台的「是否对本地存档加密」，并在构建机/CI 设置环境变量 `FU_SAVE_ENCRYPTION_KEY`（`BuildBaseConfig` 只存变量名，构建时烘焙进临时 `EnvironmentConfig`）；密钥随客户端下发，属于混淆级防护，启用后必须保持稳定——更换密钥会导致旧档无法解密而被判损坏
-6. **写回回调只在主线程调用**：`TryApplyDto` 由调试面板 OnGUI 触发，回调内把编辑后的数据同步到运行时持有者（Model / 模块缓存）；回调返回 false 时不落盘。写回后由面板 `MarkDirty` + `SaveSync`，避免停 Play 时 `OnDispose` 用旧内存覆盖
+6. **写回回调只在主线程调用**：`TryApplyDto` 由调试面板 OnGUI 触发，回调内把编辑后的数据同步到运行时持有者（Model / 模块缓存）；回调返回 false 时不落盘。写回后由面板 `MarkDirty` + `SaveSync`，避免停 Play 时 `OnDispose` 用旧内存覆盖。非运行时（未进 Play）调试面板不连接运行模块，走离线模式：经反射构造 `SaveFileStore` / `SaveService` 直接读写磁盘存档（同一文件格式与 `.bak` 规则，无运行时写回），键→DTO 类型按约定 `Hotfix.Game.LocalData.{Key}Save` 解析
 
 ## 10. 学习资料
 

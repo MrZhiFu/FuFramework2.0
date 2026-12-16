@@ -187,6 +187,16 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		public static System.Type SaveKeys => Resolve("Hotfix.Game.Save.SaveKeys");
 
+		/// <summary>
+		/// 按约定解析存档键对应的存档 DTO 类型（Hotfix.Game.LocalData.{Key}Save；未找到返回 null）
+		/// </summary>
+		/// <param name="key">存档键（如 Player）。</param>
+		/// <returns>DTO 类型；未找到为 null。</returns>
+		public static System.Type ResolveSaveDto(string key)
+		{
+			return string.IsNullOrEmpty(key) ? null : Resolve($"Hotfix.Game.LocalData.{key}Save");
+		}
+
 		#endregion
 
 		#region 模块实例获取

@@ -12,6 +12,7 @@
 | EditorWindow 的样式改了但表现像"代码没生效"（跨 domain reload/重启后回退旧值） | GUIStyle 字段会被 EditorWindow **序列化持久化**——恢复的是首次的旧值。样式字段必须 `[NonSerialized]` |
 | Play 中改代码编译完成后行为没变 | 项目是 Recompile After Finished Playing：编译完成但**推迟到退出 Play 才 reload**。改代码后必须 stop_game→play_game 完整循环 |
 | 调试面板正常显示但功能（如录制）永不生效 | DebugWindowBase.OnEnable 早于 Hotfix 程序集加载，OnPanelEnabled 里依赖反射的初始化**静默跳过**。凡迁移 DebugWindowBase 的窗口，OnRefresh 开头必须补应用一次（SetDebugRecording 幂等） |
+| 非 Play 离线模式的调试面板点了没反应、既不报错也没消息 | 动作方法开头的运行时实例早退守卫（如 `if (m_serviceInstance == null) return;`）也会拦掉离线分支——守卫条件必须限定 `Application.isPlaying &&`；`EnsureReflection` 的短路与最终判定按 `Application.isPlaying` 切换运行时/离线就绪（参考 `SaveModuleWindow` 的 `IsReflectionReady` / `IsOfflineReflectionReady`） |
 | 面板点击"清空记录"等同帧切换空/非空列表报 Invalid GUILayout state | 空/非空两分支的 **GUILayout 组序列必须一致**（两分支统一先 GetRect 再分支，空提示用 GUI.Label 画在 Rect 内）。只报一帧、无法从 console 堆栈定位 |
 | 编辑器明明在线，CLI 却全部超时；`~/.unity-cli/editors/<pid>.json` 的 `port` 不是 6400 | 长构建/域重载后 bridge 回退到新端口（如 6401），旧 6400 监听残留仍接受连接但不响应——表现为**超时而非拒绝**。用 `UNITY_CLI_PORT=<发现文件里的 port>` 显式指定；重启编辑器通常恢复 6400 |
 | 一次 `execute_menu_item` 却产生两次构建 / 两份产物（相邻两份 APK、双份资源包） | CLI 的 unityd 连接超时后会回退直连并**重发命令**（日志 `unityd unavailable; falling back to direct TCP`）。长菜单操作会被执行两次；按产物时间/版本号可识别重复 |

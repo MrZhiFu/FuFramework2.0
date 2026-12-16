@@ -55,6 +55,11 @@ namespace FuFramework.Save.Editor
 		/// </summary>
 		protected override string ModuleDisplayName => "SaveModule";
 
+		/// <summary>
+		/// 允许非 Play 模式使用：离线直接读写磁盘存档（见 SaveModuleWindow.Offline.cs）
+		/// </summary>
+		protected override bool SupportsNonPlayMode => true;
+
 		#endregion
 
 		#region 私有字段
@@ -119,6 +124,12 @@ namespace FuFramework.Save.Editor
 				RefreshSnapshot();
 			}
 
+			if (!Application.isPlaying)
+			{
+				DrawOfflineOverview();
+				return;
+			}
+
 			if (m_serviceInstance == null)
 			{
 				EditorGUILayout.HelpBox("存档服务未就绪（模块可能尚未初始化）", MessageType.Info);
@@ -127,7 +138,7 @@ namespace FuFramework.Save.Editor
 
 			EditorGUILayout.BeginHorizontal();
 			EditorGUILayout.LabelField($"存档根目录：{m_rootPath}", EditorStyles.wordWrappedLabel);
-			if (GUILayout.Button("打开目录", GUILayout.Width(90)))
+			if (GUILayout.Button(new GUIContent("打开目录", "在资源管理器里打开存档根目录，直接查看磁盘上的存档文件。"), GUILayout.Width(90)))
 			{
 				DoOpenFolder();
 			}
@@ -139,11 +150,11 @@ namespace FuFramework.Save.Editor
 
 			EditorGUILayout.BeginHorizontal();
 			EditorGUILayout.LabelField($"已注册键：{m_registeredKeys.Count} 个", GUILayout.Width(140));
-			if (GUILayout.Button(new GUIContent("立即异步落盘", "调用 SaveService.FlushDirtyAsync，把当前脏键异步写盘。"), GUILayout.Width(110)))
+			if (GUILayout.Button(new GUIContent("立即异步落盘", "把当前所有标记为「脏」的存档键逐个交给后台线程异步写进磁盘。"), GUILayout.Width(110)))
 			{
 				DoFlushDirty();
 			}
-			if (GUILayout.Button(new GUIContent("立即同步落盘", "调用 SaveService.SaveSyncAll，把当前脏键逐个同步写盘。"), GUILayout.Width(110)))
+			if (GUILayout.Button(new GUIContent("立即同步落盘", "把当前所有标记为「脏」的存档键逐个立即同步写进磁盘。"), GUILayout.Width(110)))
 			{
 				DoFlushAllSync();
 			}
@@ -223,15 +234,19 @@ namespace FuFramework.Save.Editor
 				m_foldoutStates[key] = true;
 			}
 
+			var isPlaying = Application.isPlaying;
 			var diskText = disk != null && disk.m_DataExists ? FormatFileSize(disk.m_DataLength) : "无档";
 			var foldoutOldColor = GUI.color;
-			GUI.color = isDirty ? Color.yellow : Color.cyan;
-			m_foldoutStates[key] = EditorGUILayout.Foldout(isOpen, $"{key} ｜ {(isRegistered ? "已注册" : "未注册")} ｜ {(isDirty ? "脏" : "干净")} ｜ {diskText}", true);
+			GUI.color = isPlaying && isDirty ? Color.yellow : Color.cyan;
+			var header = isPlaying
+				? $"{key} ｜ {(isRegistered ? "已注册" : "未注册")} ｜ {(isDirty ? "脏" : "干净")} ｜ {diskText}"
+				: $"{key} ｜ 非运行时 ｜ {diskText}";
+			m_foldoutStates[key] = EditorGUILayout.Foldout(isOpen, header, true);
 			GUI.color = foldoutOldColor;
 			if (!m_foldoutStates[key]) return;
 
 			EditorGUILayout.BeginVertical("box");
-			DrawKeyMemoryState(key, isRegistered, isDirty);
+			if (isPlaying) DrawKeyMemoryState(key, isRegistered, isDirty);
 			DrawKeyDiskState(key, disk);
 			DrawKeyActions(key, isRegistered, disk);
 			DrawKeyEditor(key);
@@ -351,30 +366,36 @@ namespace FuFramework.Save.Editor
 		/// <param name="disk">磁盘文件快照（可为 null）。</param>
 		private void DrawKeyActions(string key, bool isRegistered, KeyDiskInfo disk)
 		{
+			if (!Application.isPlaying)
+			{
+				DrawKeyActionsOffline(key, disk);
+				return;
+			}
+
 			var hasData = disk != null && disk.m_DataExists;
 			var hasBackup = disk != null && disk.m_BackupExists;
 
 			EditorGUILayout.BeginHorizontal();
 			using (new EditorGUI.DisabledScope(!isRegistered))
 			{
-				if (GUILayout.Button(new GUIContent("异步保存", "TryBuildDto 后调用 SaveService.SaveAsync"), GUILayout.Width(80))) DoSaveKey(key, true);
-				if (GUILayout.Button(new GUIContent("同步保存", "TryBuildDto 后调用 SaveService.SaveSync"), GUILayout.Width(80))) DoSaveKey(key, false);
-				if (GUILayout.Button(new GUIContent("编辑数据", "以 JSON 文本编辑该键当前数据快照，应用后写回运行时并落盘"), GUILayout.Width(80))) DoToggleEdit(key);
+				if (GUILayout.Button(new GUIContent("异步保存", "把该键当前的内存数据快照交给后台线程异步写进磁盘。"), GUILayout.Width(80))) DoSaveKey(key, true);
+				if (GUILayout.Button(new GUIContent("同步保存", "立即把该键当前的内存数据同步写进磁盘（适合退出、暂停等必须马上落盘的时机）。"), GUILayout.Width(80))) DoSaveKey(key, false);
+				if (GUILayout.Button(new GUIContent("编辑数据", "以 JSON 文本编辑该键当前的运行时数据；点「应用并落盘」后先写回运行时内存，再写入磁盘。"), GUILayout.Width(80))) DoToggleEdit(key);
 			}
-			if (GUILayout.Button(new GUIContent("标记脏", "调用 SaveService.MarkDirty"), GUILayout.Width(70))) DoMarkDirty(key);
-			if (GUILayout.Button(new GUIContent("校验读取", "调用 SaveFileStore.Read：主档损坏会被隔离为 .corrupt 并回退 .bak"), GUILayout.Width(80))) DoVerifyRead(key);
+			if (GUILayout.Button(new GUIContent("标记脏", "告诉运行时模块「这份内存数据有改动」，等自动保存或手动落盘时才写进磁盘。"), GUILayout.Width(70))) DoMarkDirty(key);
+			if (GUILayout.Button(new GUIContent("校验读取", "按存档格式完整读取一次磁盘文件：检查文件头、长度和 CRC 校验；主文件损坏会自动隔离成 .corrupt 并改用 .bak 备份。"), GUILayout.Width(80))) DoVerifyRead(key);
 			EditorGUILayout.EndHorizontal();
 
 			EditorGUILayout.BeginHorizontal();
 			using (new EditorGUI.DisabledScope(!hasData))
 			{
-				if (GUILayout.Button(new GUIContent("模拟损坏", "把 .data 最后一个字节取反，制造 CRC 校验失败（用于测试 .bak 回退）"), GUILayout.Width(80))) DoCorruptKey(key);
+				if (GUILayout.Button(new GUIContent("模拟损坏", "故意把主存档文件的最后一个字节取反制造校验失败，用来测试「主文件损坏后能否自动回退到 .bak 备份」。"), GUILayout.Width(80))) DoCorruptKey(key);
 			}
 			using (new EditorGUI.DisabledScope(!hasBackup))
 			{
-				if (GUILayout.Button(new GUIContent("恢复备份", "用 .bak 覆盖 .data"), GUILayout.Width(80))) DoRestoreBackup(key);
+				if (GUILayout.Button(new GUIContent("恢复备份", "用上一次保存留下的 .bak 备份文件覆盖当前主存档文件。"), GUILayout.Width(80))) DoRestoreBackup(key);
 			}
-			if (GUILayout.Button(new GUIContent("删除", "删除该键的 .data/.bak/.tmp/.corrupt 文件"), GUILayout.Width(70))) DoDeleteKey(key);
+			if (GUILayout.Button(new GUIContent("删除", "删除这个键在磁盘上的主存档 .data、备份 .bak、临时文件 .tmp 和损坏隔离文件 .corrupt（会先弹窗确认）。"), GUILayout.Width(70))) DoDeleteKey(key);
 			EditorGUILayout.EndHorizontal();
 		}
 
@@ -387,7 +408,10 @@ namespace FuFramework.Save.Editor
 			if (!m_editJsons.TryGetValue(key, out var json)) return;
 
 			m_editDtoTypes.TryGetValue(key, out var dtoType);
-			EditorGUILayout.HelpBox($"JSON 直接对应 {dtoType?.Name ?? "DTO"}；修改后点「应用并落盘」写回运行时并写盘。", MessageType.None);
+			var applyHint = Application.isPlaying
+				? "修改后点「应用并落盘」写回运行时并写盘。"
+				: "非运行时（离线）：修改后点「应用并写盘」直接写入磁盘。";
+			EditorGUILayout.HelpBox($"JSON 直接对应 {dtoType?.Name ?? "DTO"}；{applyHint}", MessageType.None);
 			m_editJsons[key] = EditorGUILayout.TextArea(json, GUILayout.MinHeight(160f));
 
 			if (m_editErrors.TryGetValue(key, out var error) && !string.IsNullOrEmpty(error))
@@ -396,8 +420,12 @@ namespace FuFramework.Save.Editor
 			}
 
 			EditorGUILayout.BeginHorizontal();
-			if (GUILayout.Button("应用并落盘", GUILayout.Width(100))) DoApplyEdited(key);
-			if (GUILayout.Button("取消", GUILayout.Width(70))) DoCloseEdit(key);
+			var applyButtonText = Application.isPlaying ? "应用并落盘" : "应用并写盘";
+			var applyButtonTip  = Application.isPlaying
+				? "把上面 JSON 文本解析回存档数据，先写回运行时内存，再立即写入磁盘。"
+				: "把上面 JSON 文本解析回存档数据，并按存档格式写入磁盘（更新主存档，旧文件自动留作 .bak 备份）。";
+			if (GUILayout.Button(new GUIContent(applyButtonText, applyButtonTip), GUILayout.Width(100))) DoApplyEdited(key);
+			if (GUILayout.Button(new GUIContent("取消", "关闭编辑区，丢弃尚未应用的修改。"), GUILayout.Width(70))) DoCloseEdit(key);
 			EditorGUILayout.EndHorizontal();
 		}
 
@@ -439,7 +467,7 @@ namespace FuFramework.Save.Editor
 		{
 			EditorGUILayout.BeginHorizontal();
 			GUILayout.FlexibleSpace();
-			if (GUILayout.Button(new GUIContent("删除所有存档", "删除 LocalData 目录下所有 .data/.bak/.tmp/.corrupt 文件"), GUILayout.Width(110)))
+			if (GUILayout.Button(new GUIContent("删除所有存档", "删除存档目录下所有键的存档文件（.data 主档、.bak 备份、.tmp 临时文件、.corrupt 损坏隔离文件），删除前会弹窗确认。"), GUILayout.Width(110)))
 			{
 				DoDeleteAll();
 			}

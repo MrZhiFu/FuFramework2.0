@@ -5,6 +5,7 @@ using System.Reflection;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using UnityEditor;
+using UnityEngine;
 using OpenFolder = FuFramework.Core.Editor.OpenFolder;
 
 // ReSharper disable once CheckNamespace
@@ -152,8 +153,9 @@ namespace FuFramework.Save.Editor
 		/// <param name="key">存档键。</param>
 		private void DoVerifyRead(string key)
 		{
-			if (m_serviceInstance == null) return;
-			var store = m_storeField?.GetValue(m_serviceInstance);
+			var store = Application.isPlaying
+				? (m_serviceInstance != null ? m_storeField?.GetValue(m_serviceInstance) : null)
+				: m_offlineStore;
 			if (store == null)
 			{
 				SetKeyMessage(key, "存档文件读写器未就绪");
@@ -183,6 +185,12 @@ namespace FuFramework.Save.Editor
 		/// <param name="key">存档键。</param>
 		private void DoToggleEdit(string key)
 		{
+			if (!Application.isPlaying)
+			{
+				DoToggleEditOffline(key);
+				return;
+			}
+
 			if (m_editJsons.ContainsKey(key))
 			{
 				DoCloseEdit(key);
@@ -216,6 +224,7 @@ namespace FuFramework.Save.Editor
 			m_editJsons.Remove(key);
 			m_editDtoTypes.Remove(key);
 			m_editErrors.Remove(key);
+			if (!Application.isPlaying) Repaint();
 		}
 
 		/// <summary>
@@ -224,7 +233,7 @@ namespace FuFramework.Save.Editor
 		/// <param name="key">存档键。</param>
 		private void DoApplyEdited(string key)
 		{
-			if (m_serviceInstance == null) return;
+			if (Application.isPlaying && m_serviceInstance == null) return;
 			if (!m_editJsons.TryGetValue(key, out var json)) return;
 			if (!m_editDtoTypes.TryGetValue(key, out var dtoType))
 			{
@@ -246,6 +255,12 @@ namespace FuFramework.Save.Editor
 			if (editedDto == null)
 			{
 				m_editErrors[key] = "JSON 反序列化结果为空";
+				return;
+			}
+
+			if (!Application.isPlaying)
+			{
+				ApplyEditedOffline(key, editedDto);
 				return;
 			}
 
@@ -427,6 +442,7 @@ namespace FuFramework.Save.Editor
 		private void SetKeyMessage(string key, string message)
 		{
 			m_actionMessages[key] = message;
+			if (!Application.isPlaying) Repaint();
 		}
 
 		/// <summary>
@@ -436,6 +452,7 @@ namespace FuFramework.Save.Editor
 		private void SetGlobalMessage(string message)
 		{
 			m_globalMessage = message;
+			if (!Application.isPlaying) Repaint();
 		}
 
 		#endregion

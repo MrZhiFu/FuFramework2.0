@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using UnityEngine;
 using HotfixReflection = FuFramework.Core.Editor.HotfixReflection;
 
 // ReSharper disable once CheckNamespace
@@ -303,7 +304,7 @@ namespace FuFramework.Save.Editor
 		/// <returns>初始化成功返回 true</returns>
 		protected override bool EnsureReflection()
 		{
-			if (IsReflectionReady()) return true;
+			if (Application.isPlaying ? IsReflectionReady() : IsOfflineReflectionReady()) return true;
 
 			var saveModuleType = HotfixReflection.SaveModule;
 			if (saveModuleType == null) return false;
@@ -378,8 +379,12 @@ namespace FuFramework.Save.Editor
 
 			if (m_saveKeyConstants.Count == 0) CollectSaveKeyConstants();
 
-			m_moduleInstance = HotfixReflection.GetModuleInstance(m_saveModuleType);
-			return IsReflectionReady();
+			EnsureOfflineReflection();
+
+			if (Application.isPlaying)
+				m_moduleInstance = HotfixReflection.GetModuleInstance(m_saveModuleType);
+
+			return Application.isPlaying ? IsReflectionReady() : IsOfflineReflectionReady();
 		}
 
 		/// <summary>
@@ -483,6 +488,7 @@ namespace FuFramework.Save.Editor
 			m_backupSuffix = ".bak";
 			m_corruptSuffix = ".corrupt";
 			m_refreshPending = false;
+			ResetOfflineReflection();
 		}
 
 		#endregion

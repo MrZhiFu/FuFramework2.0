@@ -76,6 +76,12 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		protected abstract string ModuleDisplayName { get; }
 
+		/// <summary>
+		/// 是否允许在非 Play 模式下使用：默认 false（非 Play 时显示「需要在 Play 模式下使用」并空返回）；
+		/// 为 true 时非 Play 继续走 EnsureReflection → 刷新 → 概览/主体/底栏的完整绘制流程（如存档面板的离线模式）
+		/// </summary>
+		protected virtual bool SupportsNonPlayMode => false;
+
 		#endregion
 
 		#region 子类钩子
@@ -185,14 +191,19 @@ namespace FuFramework.Core.Editor
 				{
 					m_wasPlaying = false;
 					ResetReflection();
+					m_reflectionFailureLogged = false;
 				}
 
-				m_reflectionFailureLogged = false;
-				EditorGUILayout.HelpBox("需要在 Play 模式下使用", MessageType.Info);
-				return;
+				if (!SupportsNonPlayMode)
+				{
+					EditorGUILayout.HelpBox("需要在 Play 模式下使用", MessageType.Info);
+					return;
+				}
 			}
-
-			m_wasPlaying = true;
+			else
+			{
+				m_wasPlaying = true;
+			}
 
 			if (!EnsureReflection())
 			{
