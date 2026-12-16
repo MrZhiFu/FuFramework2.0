@@ -1,8 +1,5 @@
-using System;
 using FairyGUI;
-using Hotfix.Framework.Config;
 using Hotfix.Framework.Core;
-using Hotfix.Framework.Event;
 using Hotfix.Framework.Guide;
 using Hotfix.Framework.UI;
 using Hotfix.Game.Guide;
@@ -18,41 +15,89 @@ namespace Hotfix.Game.UI
 	/// </summary>
 	public partial class WinGuidance : WinBase
 	{
-		/// <summary>查找目标超时秒数。</summary>
+		/// <summary>
+		/// 查找目标超时秒数。
+		/// </summary>
 		private const float FIND_TARGET_TIMEOUT_SECONDS = 3f;
-		/// <summary>镂空区域相对目标的额外边距。</summary>
+
+		/// <summary>
+		/// 镂空区域相对目标的额外边距。
+		/// </summary>
 		private const float HOLE_PADDING = 8f;
-		/// <summary>默认镂空尺寸。</summary>
+
+		/// <summary>
+		/// 默认镂空尺寸。
+		/// </summary>
 		private const float DEFAULT_HOLE_SIZE = 200f;
 
-		/// <summary>引导参数。</summary>
+		/// <summary>
+		/// 引导参数。
+		/// </summary>
 		private GuidanceData m_data;
-		/// <summary>镂空区域图形。</summary>
+
+		/// <summary>
+		/// 镂空区域图形。
+		/// </summary>
 		private GObject m_clickArea;
-		/// <summary>手指图形。</summary>
+
+		/// <summary>
+		/// 手指图形。
+		/// </summary>
 		private GObject m_finger;
-		/// <summary>遮罩背景。</summary>
+
+		/// <summary>
+		/// 遮罩背景。
+		/// </summary>
 		private GObject m_maskBg;
-		/// <summary>是否透传模式（弱引导 / Jump）。</summary>
+
+		/// <summary>
+		/// 是否透传模式（弱引导 / Jump）。
+		/// </summary>
 		private bool m_passive;
-		/// <summary>当前目标（ViewURLPath/GObject）。</summary>
+
+		/// <summary>
+		/// 当前目标（ViewURLPath/GObject）。
+		/// </summary>
 		private GObject m_target;
-		/// <summary>目标点击是否已绑定。</summary>
+
+		/// <summary>
+		/// 目标点击是否已绑定。
+		/// </summary>
 		private bool m_targetBound;
-		/// <summary>是否已注册 Stage 捕获监听。</summary>
+
+		/// <summary>
+		/// 是否已注册 Stage 捕获监听。
+		/// </summary>
 		private bool m_stageCaptureRegistered;
-		/// <summary>是否已找到目标。</summary>
+
+		/// <summary>
+		/// 是否已找到目标。
+		/// </summary>
 		private bool m_targetFound;
-		/// <summary>查找目标累计时长。</summary>
+
+		/// <summary>
+		/// 查找目标累计时长。
+		/// </summary>
 		private float m_findTimer;
-		/// <summary>是否已广播过目标丢失。</summary>
+
+		/// <summary>
+		/// 是否已广播过目标丢失。
+		/// </summary>
 		private bool m_timeoutBroadcast;
-		/// <summary>是否已发起完成关闭。</summary>
+
+		/// <summary>
+		/// 是否已发起完成关闭。
+		/// </summary>
 		private bool m_completing;
-		/// <summary>回调是否已通知。</summary>
+
+		/// <summary>
+		/// 回调是否已通知。
+		/// </summary>
 		private bool m_callbackInvoked;
 
-		/// <summary>界面初始化。</summary>
+		/// <summary>
+		/// 界面初始化。
+		/// </summary>
 		protected override void OnInit()
 		{
 			InitUIComp();
@@ -60,13 +105,19 @@ namespace Hotfix.Game.UI
 			InitEvent();
 		}
 
-		/// <summary>UI 事件初始化（无）。</summary>
+		/// <summary>
+		/// UI 事件初始化（无）。
+		/// </summary>
 		private void InitUIEvent() { }
 
-		/// <summary>逻辑事件初始化（无）。</summary>
+		/// <summary>
+		/// 逻辑事件初始化（无）。
+		/// </summary>
 		private void InitEvent() { }
 
-		/// <summary>界面打开：解析参数并按模式初始化遮罩/触摸。</summary>
+		/// <summary>
+		/// 界面打开：解析参数并按模式初始化遮罩/触摸。
+		/// </summary>
 		protected override void OnOpen()
 		{
 			// 语言切换会重入 OnOpen：先清理旧目标监听与 Stage 捕获，避免残留与重复注册
@@ -110,7 +161,9 @@ namespace Hotfix.Game.UI
 			SetupImmediateModes();
 		}
 
-		/// <summary>Position 模式立即摆放；GObject 模式建立目标引用。</summary>
+		/// <summary>
+		/// Position 模式立即摆放；GObject 模式建立目标引用。
+		/// </summary>
 		private void SetupImmediateModes()
 		{
 			switch (m_data.Mode)
@@ -128,7 +181,11 @@ namespace Hotfix.Game.UI
 			}
 		}
 
-		/// <summary>每帧定位目标并更新镂空/手指/超时。</summary>
+		/// <summary>
+		/// 每帧定位目标并更新镂空/手指/超时。
+		/// </summary>
+		/// <param name="deltaTime">本帧缩放时间间隔（秒）。</param>
+		/// <param name="unscaledDeltaTime">本帧不受时间缩放影响的时间间隔（秒）。</param>
 		protected override void OnUpdate(float deltaTime, float unscaledDeltaTime)
 		{
 			if (m_data == null || m_completing) return;
@@ -152,7 +209,10 @@ namespace Hotfix.Game.UI
 			}
 		}
 
-		/// <summary>GObject 模式：每帧跟随目标矩形。</summary>
+		/// <summary>
+		/// GObject 模式：每帧跟随目标矩形。
+		/// </summary>
+		/// <param name="unscaledDeltaTime">不受时间缩放影响的帧间隔（秒）。</param>
 		private void UpdateGObjectTarget(float unscaledDeltaTime)
 		{
 			if (m_target == null || m_target.isDisposed)
@@ -164,7 +224,9 @@ namespace Hotfix.Game.UI
 			UpdateTargetRect(m_target);
 		}
 
-		/// <summary>ScenePosition 模式：世界坐标 → 屏幕 → GRoot 全局 → 窗口本地。</summary>
+		/// <summary>
+		/// ScenePosition 模式：世界坐标 → 屏幕 → GRoot 全局 → 窗口本地。
+		/// </summary>
 		private void UpdateScenePosition()
 		{
 			var cam = Camera.main;
@@ -178,7 +240,9 @@ namespace Hotfix.Game.UI
 			ApplyHoleRect(new Rect(local.x - size.x * 0.5f, local.y - size.y * 0.5f, size.x, size.y));
 		}
 
-		/// <summary>ViewURLPath / Jump 模式：每帧查目标，命中后定位并注册点击。</summary>
+		/// <summary>
+		/// ViewURLPath / Jump 模式：每帧查目标，命中后定位并注册点击。
+		/// </summary>
 		/// <param name="unscaledDeltaTime">不受时间缩放影响的帧间隔。</param>
 		/// <param name="checkTimeout">查找失败是否累计超时并广播目标丢失。</param>
 		private void UpdateViewURLPathTarget(float unscaledDeltaTime, bool checkTimeout)
@@ -218,14 +282,19 @@ namespace Hotfix.Game.UI
 			UpdateTargetRect(m_target);
 		}
 
-		/// <summary>按目标矩形更新镂空与手指位置。</summary>
+		/// <summary>
+		/// 按目标矩形更新镂空与手指位置。
+		/// </summary>
+		/// <param name="target">当前跟随的目标对象。</param>
 		private void UpdateTargetRect(GObject target)
 		{
 			var rect = target.TransformRect(new Rect(0f, 0f, target.width, target.height), WinUI);
 			ApplyHoleRect(rect);
 		}
 
-		/// <summary>强制引导：为目标绑定点击回调（只绑一次）。</summary>
+		/// <summary>
+		/// 强制引导：为目标绑定点击回调（只绑一次）。
+		/// </summary>
 		private void EnsureTargetClickBound()
 		{
 			if (m_passive || m_target == null || m_targetBound) return;
@@ -234,7 +303,9 @@ namespace Hotfix.Game.UI
 			m_targetBound = true;
 		}
 
-		/// <summary>解绑当前目标的点击回调。</summary>
+		/// <summary>
+		/// 解绑当前目标的点击回调。
+		/// </summary>
 		private void UnbindTargetClick()
 		{
 			ResetHoleShapeCache();
@@ -244,7 +315,10 @@ namespace Hotfix.Game.UI
 			m_targetBound = false;
 		}
 
-		/// <summary>累计查找时间，超 3 秒广播目标丢失事件。</summary>
+		/// <summary>
+		/// 累计查找时间，超 3 秒广播目标丢失事件。
+		/// </summary>
+		/// <param name="unscaledDeltaTime">不受时间缩放影响的帧间隔（秒）。</param>
 		private void CheckFindTimeout(float unscaledDeltaTime)
 		{
 			if (m_timeoutBroadcast) return;
@@ -255,13 +329,18 @@ namespace Hotfix.Game.UI
 			Broadcast(GuidanceTargetLostEventArgs.Create());
 		}
 
-		/// <summary>目标点击回调。</summary>
+		/// <summary>
+		/// 目标点击回调。
+		/// </summary>
 		private void OnTargetClicked()
 		{
 			Complete();
 		}
 
-		/// <summary>Stage 捕获：弱引导透传完成；强制引导放行目标点击并阻断镂空边缘穿透。</summary>
+		/// <summary>
+		/// Stage 捕获：弱引导透传完成；强制引导放行目标点击并阻断镂空边缘穿透。
+		/// </summary>
+		/// <param name="context">FairyGUI 事件上下文。</param>
 		private void OnStageTouchBegin(EventContext context)
 		{
 			if (m_completing) return;
@@ -291,7 +370,9 @@ namespace Hotfix.Game.UI
 			BlockTouch(context);
 		}
 
-		/// <summary>本次触摸的起始命中对象是否为目标本身或其子对象（兼容圆形/多边形 GGraph 的精确命中）。</summary>
+		/// <summary>
+		/// 本次触摸的起始命中对象是否为目标本身或其子对象（兼容圆形/多边形 GGraph 的精确命中）。
+		/// </summary>
 		/// <param name="context">FGUI 事件上下文。</param>
 		/// <returns>起始命中对象是否属于目标。</returns>
 		private bool IsInitiatorOnTarget(EventContext context)
@@ -306,7 +387,10 @@ namespace Hotfix.Game.UI
 			return false;
 		}
 
-		/// <summary>阻断本次触摸继续向下层 UI 派发并取消点击判定。</summary>
+		/// <summary>
+		/// 阻断本次触摸继续向下层 UI 派发并取消点击判定。
+		/// </summary>
+		/// <param name="context">FairyGUI 事件上下文。</param>
 		private void BlockTouch(EventContext context)
 		{
 			context.StopPropagation();
@@ -316,7 +400,9 @@ namespace Hotfix.Game.UI
 			}
 		}
 
-		/// <summary>完成：幂等关闭界面（OnClose/OnDispose 触发回调）。</summary>
+		/// <summary>
+		/// 完成：幂等关闭界面（OnClose/OnDispose 触发回调）。
+		/// </summary>
 		private void Complete()
 		{
 			if (m_completing) return;
@@ -324,14 +410,18 @@ namespace Hotfix.Game.UI
 			CloseSelf();
 		}
 
-		/// <summary>界面关闭：退订并通知回调。</summary>
+		/// <summary>
+		/// 界面关闭：退订并通知回调。
+		/// </summary>
 		protected override void OnClose()
 		{
 			UnsubscribeAll();
 			InvokeCallback();
 		}
 
-		/// <summary>界面销毁：兜底退订并通知回调。</summary>
+		/// <summary>
+		/// 界面销毁：兜底退订并通知回调。
+		/// </summary>
 		protected override void OnDispose()
 		{
 			UnsubscribeAll();
@@ -340,7 +430,9 @@ namespace Hotfix.Game.UI
 			m_target = null;
 		}
 
-		/// <summary>退订点击与 Stage 捕获。</summary>
+		/// <summary>
+		/// 退订点击与 Stage 捕获。
+		/// </summary>
 		private void UnsubscribeAll()
 		{
 			UnbindTargetClick();
@@ -351,7 +443,9 @@ namespace Hotfix.Game.UI
 			}
 		}
 
-		/// <summary>幂等通知完成回调。</summary>
+		/// <summary>
+		/// 幂等通知完成回调。
+		/// </summary>
 		private void InvokeCallback()
 		{
 			if (m_callbackInvoked) return;

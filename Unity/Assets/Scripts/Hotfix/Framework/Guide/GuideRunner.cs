@@ -15,22 +15,37 @@ namespace Hotfix.Framework.Guide
 	/// </summary>
 	internal sealed class GuideRunner : IDisposable
 	{
-		/// <summary>Runner GameObject。</summary>
+		/// <summary>
+		/// Runner GameObject。
+		/// </summary>
 		private GameObject m_go;
 
-		/// <summary>行为树组件（Manual 模式）。</summary>
+		/// <summary>
+		/// 行为树组件（Manual 模式）。
+		/// </summary>
 		private BehaviorTreeComponent m_component;
 
-		/// <summary>行为树资产加载句柄。</summary>
+		/// <summary>
+		/// 行为树资产加载句柄。
+		/// </summary>
 		private AssetHandle m_handle;
 
-		/// <summary>行为树资产路径。</summary>
+		/// <summary>
+		/// 行为树资产路径。
+		/// </summary>
 		private string m_assetPath;
 
-		/// <summary>是否已就绪。</summary>
+		/// <summary>
+		/// 是否已就绪。
+		/// </summary>
 		public bool IsReady => m_component != null;
 
-		/// <summary>加载行为树资产并创建运行中的行为树实例。</summary>
+		/// <summary>
+		/// 加载行为树资产并创建运行中的行为树实例。
+		/// </summary>
+		/// <param name="assetPath">行为树资产路径。</param>
+		/// <param name="token">取消令牌。</param>
+		/// <returns>加载并创建行为树成功返回 true。</returns>
 		public async UniTask<bool> InitAsync(string assetPath, System.Threading.CancellationToken token)
 		{
 			if (string.IsNullOrEmpty(assetPath))
@@ -74,14 +89,19 @@ namespace Hotfix.Framework.Guide
 			return true;
 		}
 
-		/// <summary>手动 Tick 一次并返回当前状态。</summary>
+		/// <summary>
+		/// 手动 Tick 一次并返回当前状态。
+		/// </summary>
+		/// <returns>行为树本次 Tick 的状态。</returns>
 		public Status Tick()
 		{
 			if (m_component == null) return Status.Failure;
 			return m_component.GetBehaviorTree().TickWithStatus();
 		}
 
-		/// <summary>销毁 Runner 并释放资产句柄。</summary>
+		/// <summary>
+		/// 销毁 Runner 并释放资产句柄。
+		/// </summary>
 		public void Dispose()
 		{
 			if (m_go != null)

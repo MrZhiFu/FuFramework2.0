@@ -23,22 +23,27 @@ namespace Hotfix.Game.Guide.Nodes
 		/// 模式：Position（固定坐标）、GObject（跟随窗口组件）或 Jump（跳转纯手指）。
 		/// </summary>
 		public EGuidanceMode mode = EGuidanceMode.Position;
+
 		/// <summary>
 		/// Position 模式坐标。
 		/// </summary>
 		public SharedVector2 position;
+
 		/// <summary>
 		/// GObject / Jump 模式目标窗口名。
 		/// </summary>
 		public SharedString targetWindow;
+
 		/// <summary>
 		/// GObject / Jump 模式组件路径。
 		/// </summary>
 		public SharedString componentPath;
+
 		/// <summary>
 		/// 镂空形状提示：Auto 自动适配 GGraph 图形，Rect/Ellipse/RoundedRect 显式指定。
 		/// </summary>
 		public EGuidanceHoleShape holeShape = EGuidanceHoleShape.Auto;
+
 		/// <summary>
 		/// 圆角矩形镂空的圆角半径（holeShape=RoundedRect 时生效，目标坐标像素）。
 		/// </summary>
@@ -48,18 +53,22 @@ namespace Hotfix.Game.Guide.Nodes
 		/// 是否已启动。
 		/// </summary>
 		private bool m_started;
+
 		/// <summary>
 		/// 是否完成。
 		/// </summary>
 		private bool m_done;
+
 		/// <summary>
 		/// 是否成功完成。
 		/// </summary>
 		private bool m_success;
+
 		/// <summary>
 		/// 是否被中止。
 		/// </summary>
 		private bool m_aborted;
+
 		/// <summary>
 		/// 节点级异步生命周期签发器。
 		/// </summary>
@@ -91,6 +100,7 @@ namespace Hotfix.Game.Guide.Nodes
 		/// <summary>
 		/// 打开手指引导界面。
 		/// </summary>
+		/// <returns>无返回值的异步任务。</returns>
 		private async UniTaskVoid OpenAsync()
 		{
 			try

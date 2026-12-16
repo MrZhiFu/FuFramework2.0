@@ -8,7 +8,10 @@ namespace Hotfix.Framework.Guide
 {
 	public sealed partial class GuideModule
 	{
-		/// <summary>每帧检测玩家无操作时长并节流置脏 PlayerIdle 触发键。</summary>
+		/// <summary>
+		/// 每帧检测玩家无操作时长，按间隔记下 PlayerIdle 触发键待检查。
+		/// </summary>
+		/// <param name="unscaledDeltaTime">不受时间缩放影响的帧间隔（秒）。</param>
 		private void TickPlayerIdle(float unscaledDeltaTime)
 		{
 			if (HasAnyInput())
@@ -30,14 +33,19 @@ namespace Hotfix.Framework.Guide
 			MarkTriggerDirty(EGuideTriggerType.PlayerIdle, string.Empty);
 		}
 
-		/// <summary>重置空闲计时（引导开始/结束时调用）。</summary>
+		/// <summary>
+		/// 重置空闲计时（引导开始/结束时调用）。
+		/// </summary>
 		private void ResetIdleTimer()
 		{
 			m_idleSeconds = 0f;
 			m_idlePollTimer = 0f;
 		}
 
-		/// <summary>PlayerIdle 门控：无引导运行且主界面在 MainUI 层栈顶。</summary>
+		/// <summary>
+		/// PlayerIdle 门控：无引导运行且主界面在 MainUI 层栈顶。
+		/// </summary>
+		/// <returns>满足空闲触发门控返回 true（无当前引导且 MainUI 层栈顶是 WinMain）。</returns>
 		private bool IsPlayerIdleGateSatisfied()
 		{
 			if (m_currentGuide != null) return false;
@@ -48,7 +56,10 @@ namespace Hotfix.Framework.Guide
 			return mainTop != null && mainTop.WinName == MAIN_WIN_NAME;
 		}
 
-		/// <summary>旧版 Input Manager 是否有任意输入。</summary>
+		/// <summary>
+		/// 旧版 Input Manager 是否有任意输入。
+		/// </summary>
+		/// <returns>本帧有任意按键或触摸返回 true。</returns>
 		private static bool HasAnyInput()
 		{
 			return Input.anyKeyDown || Input.touchCount > 0;

@@ -9,10 +9,16 @@ namespace Hotfix.Framework.ActionScheduler
 	/// </summary>
 	public sealed class ActionSlotGrantedEventArgs : GameEventArgs
 	{
-		/// <summary>获得槽位的动作优先级。</summary>
+		/// <summary>
+		/// 获得槽位的动作优先级。
+		/// </summary>
 		public ActionPriority Priority { get; private set; }
 
-		/// <summary>创建动作槽位授权事件。</summary>
+		/// <summary>
+		/// 创建动作槽位授权事件。
+		/// </summary>
+		/// <param name="priority">获得槽位的优先级。</param>
+		/// <returns>创建好的事件参数。</returns>
 		public static ActionSlotGrantedEventArgs Create(ActionPriority priority)
 		{
 			var eventArgs = ReferencePool.Acquire<ActionSlotGrantedEventArgs>();
@@ -20,7 +26,9 @@ namespace Hotfix.Framework.ActionScheduler
 			return eventArgs;
 		}
 
-		/// <summary>清理引用。</summary>
+		/// <summary>
+		/// 清理引用。
+		/// </summary>
 		public override void Clear()
 		{
 			Priority = default;

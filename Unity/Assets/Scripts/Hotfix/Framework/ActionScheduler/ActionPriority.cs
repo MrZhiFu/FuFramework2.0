@@ -6,15 +6,29 @@ namespace Hotfix.Framework.ActionScheduler
 	/// </summary>
 	public enum ActionPriority
 	{
-		/// <summary>等待型 UI</summary>
+		/// <summary>
+		/// 等待型 UI
+		/// </summary>
 		WaitUI = 0,
-		/// <summary>活动弹窗</summary>
+
+		/// <summary>
+		/// 活动弹窗
+		/// </summary>
 		ActivityPopup = 100,
-		/// <summary>功能解锁</summary>
+
+		/// <summary>
+		/// 功能解锁
+		/// </summary>
 		FeatureUnlock = 200,
-		/// <summary>紧急剧情</summary>
+
+		/// <summary>
+		/// 紧急剧情
+		/// </summary>
 		EmergencyStory = 300,
-		/// <summary>新手引导</summary>
+
+		/// <summary>
+		/// 新手引导
+		/// </summary>
 		Guide = 400,
 	}
 }

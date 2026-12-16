@@ -1,4 +1,3 @@
-using System;
 using FairyGUI;
 using Hotfix.Framework.Config;
 using Hotfix.Framework.Core;
@@ -16,27 +15,54 @@ namespace Hotfix.Game.UI
 	/// </summary>
 	public partial class WinDialogue : WinBase
 	{
-		/// <summary>逐字速度（字/秒）。</summary>
+		/// <summary>
+		/// 逐字速度（字/秒）。
+		/// </summary>
 		private const float TYPEWRITER_CHARS_PER_SECOND = 30f;
 
-		/// <summary>对话参数。</summary>
+		/// <summary>
+		/// 对话参数。
+		/// </summary>
 		private DialogueData m_data;
-		/// <summary>当前对话句配置。</summary>
+
+		/// <summary>
+		/// 当前对话句配置。
+		/// </summary>
 		private Dialogue m_current;
-		/// <summary>已显示字符数（浮点累计）。</summary>
+
+		/// <summary>
+		/// 已显示字符数（浮点累计）。
+		/// </summary>
 		private float m_visibleChars;
-		/// <summary>是否正在逐字。</summary>
+
+		/// <summary>
+		/// 是否正在逐字。
+		/// </summary>
 		private bool m_typing;
-		/// <summary>当前句完整文本。</summary>
+
+		/// <summary>
+		/// 当前句完整文本。
+		/// </summary>
 		private string m_fullText = string.Empty;
-		/// <summary>回调是否已通知。</summary>
+
+		/// <summary>
+		/// 回调是否已通知。
+		/// </summary>
 		private bool m_callbackInvoked;
-		/// <summary>正文文本组件缓存。</summary>
+
+		/// <summary>
+		/// 正文文本组件缓存。
+		/// </summary>
 		private GTextField m_contentField;
-		/// <summary>上一帧已显示的字符数（仅在变化时更新文本）。</summary>
+
+		/// <summary>
+		/// 上一帧已显示的字符数（仅在变化时更新文本）。
+		/// </summary>
 		private int m_lastVisible = -1;
 
-		/// <summary>界面初始化。</summary>
+		/// <summary>
+		/// 界面初始化。
+		/// </summary>
 		protected override void OnInit()
 		{
 			InitUIComp();
@@ -45,7 +71,9 @@ namespace Hotfix.Game.UI
 			InitEvent();
 		}
 
-		/// <summary>UI 事件初始化：整屏点击区推进。</summary>
+		/// <summary>
+		/// UI 事件初始化：整屏点击区推进。
+		/// </summary>
 		private void InitUIEvent()
 		{
 			var btnNext = GetChild("_btnNext");
@@ -55,10 +83,14 @@ namespace Hotfix.Game.UI
 			}
 		}
 
-		/// <summary>逻辑事件初始化（无）。</summary>
+		/// <summary>
+		/// 逻辑事件初始化（无）。
+		/// </summary>
 		private void InitEvent() { }
 
-		/// <summary>界面打开：按参数播第一句。</summary>
+		/// <summary>
+		/// 界面打开：按参数播第一句。
+		/// </summary>
 		protected override void OnOpen()
 		{
 			m_callbackInvoked = false;
@@ -75,6 +107,7 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 外部接管：先结算旧回调（解除旧节点 Running），再重置状态播放新对话链。
 		/// </summary>
+		/// <param name="data">新的对话参数。</param>
 		public void Restart(DialogueData data)
 		{
 			InvokeCallback();
@@ -83,7 +116,10 @@ namespace Hotfix.Game.UI
 			BeginDialogue(data);
 		}
 
-		/// <summary>按起始句 Id 查找配置并渲染第一句。</summary>
+		/// <summary>
+		/// 按起始句 Id 查找配置并渲染第一句。
+		/// </summary>
+		/// <param name="data">要播放的对话参数。</param>
 		private void BeginDialogue(DialogueData data)
 		{
 			if (data == null)
@@ -102,7 +138,10 @@ namespace Hotfix.Game.UI
 			RenderLine(config);
 		}
 
-		/// <summary>渲染一句对话：重置逐字、文本、立绘左右。</summary>
+		/// <summary>
+		/// 渲染一句对话：重置逐字、文本、立绘左右。
+		/// </summary>
+		/// <param name="config">当前对话句配置。</param>
 		private void RenderLine(Dialogue config)
 		{
 			m_current = config;
@@ -129,7 +168,11 @@ namespace Hotfix.Game.UI
 			}
 		}
 
-		/// <summary>每帧推进逐字显示。</summary>
+		/// <summary>
+		/// 每帧推进逐字显示。
+		/// </summary>
+		/// <param name="deltaTime">本帧缩放时间间隔（秒）。</param>
+		/// <param name="unscaledDeltaTime">本帧不受时间缩放影响的时间间隔（秒）。</param>
 		protected override void OnUpdate(float deltaTime, float unscaledDeltaTime)
 		{
 			if (!m_typing || m_current == null) return;
@@ -147,7 +190,10 @@ namespace Hotfix.Game.UI
 			}
 		}
 
-		/// <summary>点击推进：打字中→显示全文；显示完→下一句或结束。</summary>
+		/// <summary>
+		/// 点击推进：打字中→显示全文；显示完→下一句或结束。
+		/// </summary>
+		/// <param name="ctx">FairyGUI 事件上下文。</param>
 		private void OnBtnNextClick(EventContext ctx)
 		{
 			if (m_current == null) return;
@@ -175,20 +221,26 @@ namespace Hotfix.Game.UI
 			CompleteDialogue();
 		}
 
-		/// <summary>播放结束：通知回调并关闭界面。</summary>
+		/// <summary>
+		/// 播放结束：通知回调并关闭界面。
+		/// </summary>
 		private void CompleteDialogue()
 		{
 			InvokeCallback();
 			CloseSelf();
 		}
 
-		/// <summary>界面关闭：兜底通知回调。</summary>
+		/// <summary>
+		/// 界面关闭：兜底通知回调。
+		/// </summary>
 		protected override void OnClose()
 		{
 			InvokeCallback();
 		}
 
-		/// <summary>界面销毁：兜底通知回调并清理引用。</summary>
+		/// <summary>
+		/// 界面销毁：兜底通知回调并清理引用。
+		/// </summary>
 		protected override void OnDispose()
 		{
 			InvokeCallback();
@@ -197,7 +249,9 @@ namespace Hotfix.Game.UI
 			m_fullText = string.Empty;
 		}
 
-		/// <summary>幂等通知完成回调。</summary>
+		/// <summary>
+		/// 幂等通知完成回调。
+		/// </summary>
 		private void InvokeCallback()
 		{
 			if (m_callbackInvoked) return;

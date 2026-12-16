@@ -4,16 +4,27 @@ using Hotfix.Framework.Event;
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
 {
-	/// <summary>引导步骤切换事件。</summary>
+	/// <summary>
+	/// 引导步骤切换事件。
+	/// </summary>
 	public sealed class GuideStepChangedEventArgs : GameEventArgs
 	{
-		/// <summary>引导组 Id。</summary>
+		/// <summary>
+		/// 引导组 Id。
+		/// </summary>
 		public int GuideId { get; private set; }
 
-		/// <summary>步骤 Id。</summary>
+		/// <summary>
+		/// 步骤 Id。
+		/// </summary>
 		public int StepId { get; private set; }
 
-		/// <summary>创建引导步骤切换事件。</summary>
+		/// <summary>
+		/// 创建引导步骤切换事件。
+		/// </summary>
+		/// <param name="guideId">引导组 Id。</param>
+		/// <param name="stepId">步骤 Id。</param>
+		/// <returns>创建好的事件参数。</returns>
 		public static GuideStepChangedEventArgs Create(int guideId, int stepId)
 		{
 			var eventArgs = ReferencePool.Acquire<GuideStepChangedEventArgs>();
@@ -22,7 +33,9 @@ namespace Hotfix.Framework.Guide
 			return eventArgs;
 		}
 
-		/// <summary>清理引用。</summary>
+		/// <summary>
+		/// 清理引用。
+		/// </summary>
 		public override void Clear()
 		{
 			GuideId = 0;

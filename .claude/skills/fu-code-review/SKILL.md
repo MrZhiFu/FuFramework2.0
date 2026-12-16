@@ -29,7 +29,8 @@ description: FuFramework 代码评审清单：六关扫描——五条铁律、�
 
 - Tab 缩进（不是空格）
 - K&R 括号；空方法体同行
-- 中文 XML 注释，`<summary>` 换行，`<param>`/`<returns>` 完备
+- 中文 XML 注释，`<summary>` 换行，`<param>`/`<returns>` 完备；成员之间空一行
+- 未使用的 `using` 清理（逐个文件检查，`partial` 各分部文件不共享 `using`）
 - 访问修饰符显式
 - 无魔法数字/字符串
 - 单文件 ≤ 500 行

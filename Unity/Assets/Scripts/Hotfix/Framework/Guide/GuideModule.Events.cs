@@ -10,7 +10,9 @@ namespace Hotfix.Framework.Guide
 {
 	public sealed partial class GuideModule
 	{
-		/// <summary>订阅事件总线上的引导触发源。</summary>
+		/// <summary>
+		/// 订阅事件总线上的引导触发源。
+		/// </summary>
 		private void SubscribeEvents()
 		{
 			if (m_eventModule == null) return;
@@ -20,7 +22,9 @@ namespace Hotfix.Framework.Guide
 			m_eventModule.Subscribe<GuidanceTargetLostEventArgs>(OnGuidanceTargetLost);
 		}
 
-		/// <summary>退订事件。</summary>
+		/// <summary>
+		/// 退订事件。
+		/// </summary>
 		private void UnsubscribeEvents()
 		{
 			if (m_eventModule == null) return;
@@ -30,7 +34,10 @@ namespace Hotfix.Framework.Guide
 			m_eventModule.Unsubscribe<GuidanceTargetLostEventArgs>(OnGuidanceTargetLost);
 		}
 
-		/// <summary>场景加载成功 → 置脏 EnterScene。</summary>
+		/// <summary>
+		/// 场景加载成功 → 记下 EnterScene 触发键待检查。
+		/// </summary>
+		/// <param name="e">事件参数（内部转成 LoadSceneSuccessEventArgs）。</param>
 		private void OnSceneLoadSuccess(GameEventArgs e)
 		{
 			if (e is not LoadSceneSuccessEventArgs args) return;
@@ -38,7 +45,10 @@ namespace Hotfix.Framework.Guide
 			MarkTriggerDirty(EGuideTriggerType.EnterScene, sceneName);
 		}
 
-		/// <summary>界面打开成功 → 置脏 UIOpen。</summary>
+		/// <summary>
+		/// 界面打开成功 → 记下 UIOpen 触发键待检查。
+		/// </summary>
+		/// <param name="e">事件参数（内部转成 OpenUISuccessEventArgs）。</param>
 		private void OnUIOpenSuccess(GameEventArgs e)
 		{
 			if (e is not OpenUISuccessEventArgs args) return;
@@ -46,13 +56,19 @@ namespace Hotfix.Framework.Guide
 			MarkTriggerDirty(EGuideTriggerType.UIOpen, args.Win.WinName);
 		}
 
-		/// <summary>动作槽位授权 → 重试调度。</summary>
+		/// <summary>
+		/// 动作槽位授权 → 重试调度。
+		/// </summary>
+		/// <param name="e">事件参数。</param>
 		private void OnActionSlotGranted(GameEventArgs e)
 		{
 			TryDequeueNext();
 		}
 
-		/// <summary>手指目标丢失 → 中断当前引导。</summary>
+		/// <summary>
+		/// 手指目标丢失 → 中断当前引导。
+		/// </summary>
+		/// <param name="e">事件参数。</param>
 		private void OnGuidanceTargetLost(GameEventArgs e)
 		{
 			AbortCurrentGuide();

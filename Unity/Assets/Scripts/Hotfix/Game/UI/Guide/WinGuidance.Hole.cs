@@ -21,18 +21,22 @@ namespace Hotfix.Game.UI
 			/// 矩形。
 			/// </summary>
 			Rect,
+
 			/// <summary>
 			/// 椭圆。
 			/// </summary>
 			Ellipse,
+
 			/// <summary>
 			/// 多边形。
 			/// </summary>
 			Polygon,
+
 			/// <summary>
 			/// 正多边形/星形。
 			/// </summary>
 			RegularPolygon,
+
 			/// <summary>
 			/// 圆角矩形。
 			/// </summary>
@@ -43,14 +47,17 @@ namespace Hotfix.Game.UI
 		/// 镂空形状来源目标（矩形时为 null）。
 		/// </summary>
 		private GObject m_holeShapeSource;
+
 		/// <summary>
 		/// 上次绘制镂空时的尺寸缓存。
 		/// </summary>
 		private Vector2 m_holeShapeSize;
+
 		/// <summary>
 		/// 上次镂空的形状类型缓存。
 		/// </summary>
 		private EHoleShapeKind m_holeShapeKind;
+
 		/// <summary>
 		/// 上次镂空的圆角缓存：-1 表示按网格圆角半径缩放，-2 表示 Auto 下普通控件默认圆角，0 表示显式圆角未给半径，正数为显式圆角半径。
 		/// </summary>

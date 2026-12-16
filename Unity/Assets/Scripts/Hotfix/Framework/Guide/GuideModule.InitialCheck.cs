@@ -4,21 +4,24 @@ using Hotfix.Framework.Core;
 using Hotfix.Framework.Scene;
 using Hotfix.Framework.UI;
 using Hotfix.Game.Config;
-using UnityEngine.SceneManagement;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
 {
 	public sealed partial class GuideModule
 	{
-		/// <summary>登录完成后执行一次全表扫描并尝试启动。</summary>
+		/// <summary>
+		/// 登录完成后执行一次全表扫描并尝试启动。
+		/// </summary>
 		private void CheckInitialTriggers()
 		{
 			ScanAndEnqueueTriggerableGuides();
 			TryDequeueNext();
 		}
 
-		/// <summary>扫描全表：未完成且条件成立的引导组入队。</summary>
+		/// <summary>
+		/// 扫描全表：未完成且条件成立的引导组入队。
+		/// </summary>
 		private void ScanAndEnqueueTriggerableGuides()
 		{
 			var table = m_configModule?.GetConfig<TbGuideGroup>();
@@ -42,6 +45,7 @@ namespace Hotfix.Framework.Guide
 		/// <param name="guideId">引导组 Id。</param>
 		/// <param name="skipType">事件驱动时视为已满足的瞬态类型。</param>
 		/// <param name="treatTransient">出队重校验时为 true：瞬态条件直接视为满足。</param>
+		/// <returns>Trigger 或 TriggerOr 任一分支全部满足返回 true。</returns>
 		private bool IsTriggerMatch(int guideId, EGuideTriggerType? skipType, bool treatTransient)
 		{
 			var table = m_configModule?.GetConfig<TbGuideGroup>();
@@ -52,7 +56,13 @@ namespace Hotfix.Framework.Guide
 			return false;
 		}
 
-		/// <summary>判定一组触发条件是否全部满足（空数组视为不满足，归入无条件组）。</summary>
+		/// <summary>
+		/// 判定一组触发条件是否全部满足（空数组视为不满足，归入无条件组）。
+		/// </summary>
+		/// <param name="triggers">待检查的触发条件数组。</param>
+		/// <param name="skipType">事件驱动时视为已满足的瞬态触发类型，无则 null。</param>
+		/// <param name="treatTransient">为 true 时所有瞬态类型都视为满足（出队重校验用）。</param>
+		/// <returns>数组非空且每项条件都满足返回 true。</returns>
 		private bool IsAllTriggersMatch(GuideTrigger[] triggers, EGuideTriggerType? skipType, bool treatTransient)
 		{
 			if (triggers == null || triggers.Length == 0) return false;
@@ -63,7 +73,13 @@ namespace Hotfix.Framework.Guide
 			return true;
 		}
 
-		/// <summary>判定单个触发条件是否满足（状态型实时重检）。</summary>
+		/// <summary>
+		/// 判定单个触发条件是否满足（状态型实时重检）。
+		/// </summary>
+		/// <param name="trigger">待检查的单个触发条件。</param>
+		/// <param name="skipType">事件驱动时视为已满足的瞬态触发类型，无则 null。</param>
+		/// <param name="treatTransient">为 true 时所有瞬态类型都视为满足（出队重校验用）。</param>
+		/// <returns>条件满足返回 true。</returns>
 		private bool CheckSingleTrigger(GuideTrigger trigger, EGuideTriggerType? skipType, bool treatTransient)
 		{
 			if (skipType.HasValue && trigger.Type == skipType.Value) return true;
@@ -83,7 +99,11 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>指定名字的场景是否已加载。</summary>
+		/// <summary>
+		/// 指定名字的场景是否已加载。
+		/// </summary>
+		/// <param name="sceneName">场景名（不含扩展名）。</param>
+		/// <returns>已加载场景中有同名场景返回 true。</returns>
 		private static bool IsSceneLoaded(string sceneName)
 		{
 			if (string.IsNullOrEmpty(sceneName)) return false;
@@ -97,7 +117,11 @@ namespace Hotfix.Framework.Guide
 			return false;
 		}
 
-		/// <summary>指定窗口是否处于其所属层级的栈顶（全局 GetTop 会被 Tips 层常驻窗口遮挡）。</summary>
+		/// <summary>
+		/// 指定窗口是否处于其所属层级的栈顶（全局 GetTop 会被 Tips 层常驻窗口遮挡）。
+		/// </summary>
+		/// <param name="winName">界面窗口名。</param>
+		/// <returns>该窗口位于其所属层的栈顶返回 true。</returns>
 		private bool IsUITop(string winName)
 		{
 			if (string.IsNullOrEmpty(winName)) return false;

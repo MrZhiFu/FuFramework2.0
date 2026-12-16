@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Hotfix.Framework.Core;
 using Hotfix.Game.Config;
 using AOT.Framework.Core.Log;
 
@@ -8,7 +7,10 @@ namespace Hotfix.Framework.Guide
 {
 	public sealed partial class GuideModule
 	{
-		/// <summary>注入持久化接口并恢复进度（HotfixLauncher 调用）。</summary>
+		/// <summary>
+		/// 注入存档接口并恢复进度（HotfixLauncher 调用）。
+		/// </summary>
+		/// <param name="persistence">Game 层注入的存档实现。</param>
 		public void SetPersistence(IGuidePersistence persistence)
 		{
 			m_persistence = persistence;
@@ -19,7 +21,11 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>应用一份进度快照（初始化加载 / 存档编辑器写回共用）。</summary>
+		/// <summary>
+		/// 应用一份进度快照（初始化加载 / 存档编辑器写回共用）。
+		/// </summary>
+		/// <param name="completedGuideIds">已完成的引导组 Id 列表。</param>
+		/// <param name="finishedSteps">已完成的步骤 Id 列表。</param>
 		public void ApplyProgress(IReadOnlyCollection<int> completedGuideIds, IReadOnlyCollection<int> finishedSteps)
 		{
 			m_completedGuideIds.Clear();
@@ -40,21 +46,33 @@ namespace Hotfix.Framework.Guide
 			RemoveCompletedFromTriggerIndex();
 		}
 
-		/// <summary>引导组是否已完成（已跳过引导时恒为 true）。</summary>
+		/// <summary>
+		/// 引导组是否已完成（已跳过引导时恒为 true）。
+		/// </summary>
+		/// <param name="guideId">引导组 Id。</param>
+		/// <returns>已完成返回 true（全局跳过引导时恒为 true）。</returns>
 		public bool IsGuideCompleted(int guideId)
 		{
 			if (IsAllGuideSkipped()) return true;
 			return m_completedGuideIds.Contains(guideId);
 		}
 
-		/// <summary>步骤是否已完成（已跳过引导时恒为 true）。</summary>
+		/// <summary>
+		/// 步骤是否已完成（已跳过引导时恒为 true）。
+		/// </summary>
+		/// <param name="stepId">步骤 Id。</param>
+		/// <returns>已完成返回 true（全局跳过引导时恒为 true）。</returns>
 		public bool IsStepFinished(int stepId)
 		{
 			if (IsAllGuideSkipped()) return true;
 			return m_finishedSteps.Contains(stepId);
 		}
 
-		/// <summary>记录步骤完成进度（PerStep 存档组）。</summary>
+		/// <summary>
+		/// 记录步骤完成进度（PerStep 存档组）。
+		/// </summary>
+		/// <param name="group">步骤所属的引导组配置。</param>
+		/// <param name="step">已完成的步骤配置。</param>
 		private void RecordStepFinished(GuideGroup group, GuideStep step)
 		{
 			if (group.SaveType != EGuideSaveType.PerStep || group.IsRepeatable) return;
@@ -64,7 +82,9 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>标记持久化数据待落盘（只传可存档的进度快照）。</summary>
+		/// <summary>
+		/// 把可存档的进度标记为等待写入本地存档（只传可存档的进度）。
+		/// </summary>
 		private void NotifyPersistenceDirty()
 		{
 			if (m_persistence == null) return;
@@ -95,7 +115,11 @@ namespace Hotfix.Framework.Guide
 			m_persistence.MarkDirty(persistGuides, persistSteps);
 		}
 
-		/// <summary>获取引导组起始步骤 Id（PerStep 存档组按已完成步骤续播）。</summary>
+		/// <summary>
+		/// 获取引导组起始步骤 Id（PerStep 存档组按已完成步骤续播）。
+		/// </summary>
+		/// <param name="group">引导组配置。</param>
+		/// <returns>起始步骤 Id；没有可执行步骤返回 0。</returns>
 		private int GetStartStepId(GuideGroup group)
 		{
 			if (!m_groupFirstStep.TryGetValue(group.Id, out var firstStepId) || firstStepId == 0) return 0;
@@ -120,7 +144,10 @@ namespace Hotfix.Framework.Guide
 			return 0;
 		}
 
-		/// <summary>获取步骤表。</summary>
+		/// <summary>
+		/// 获取步骤表。
+		/// </summary>
+		/// <returns>引导步骤表；配置模块不可用时返回 null。</returns>
 		private TbGuideStep GetStepTable()
 		{
 			return m_configModule?.GetConfig<TbGuideStep>();

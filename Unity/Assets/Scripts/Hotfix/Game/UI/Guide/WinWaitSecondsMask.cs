@@ -9,19 +9,27 @@ namespace Hotfix.Game.UI
 	/// </summary>
 	public partial class WinWaitSecondsMask : WinBase
 	{
-		/// <summary>界面初始化。</summary>
+		/// <summary>
+		/// 界面初始化。
+		/// </summary>
 		protected override void OnInit()
 		{
 			InitUIComp();
 		}
 
-		/// <summary>界面打开。</summary>
+		/// <summary>
+		/// 界面打开。
+		/// </summary>
 		protected override void OnOpen() { }
 
-		/// <summary>界面关闭。</summary>
+		/// <summary>
+		/// 界面关闭。
+		/// </summary>
 		protected override void OnClose() { }
 
-		/// <summary>界面销毁。</summary>
+		/// <summary>
+		/// 界面销毁。
+		/// </summary>
 		protected override void OnDispose() { }
 	}
 }

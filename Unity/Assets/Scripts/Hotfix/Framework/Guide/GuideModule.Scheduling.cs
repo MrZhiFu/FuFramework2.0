@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
@@ -14,7 +13,9 @@ namespace Hotfix.Framework.Guide
 {
 	public sealed partial class GuideModule
 	{
-		/// <summary>每帧调度入口：出队重校验 → 启动 / 强打断弱 / 等待。</summary>
+		/// <summary>
+		/// 每帧调度入口：出队重校验 → 启动 / 强打断弱 / 等待。
+		/// </summary>
 		private void TryDequeueNext()
 		{
 			if (IsAllGuideSkipped()) return;
@@ -47,6 +48,8 @@ namespace Hotfix.Framework.Guide
 		/// <summary>
 		/// 启动引导：场景加载门控 → 抢占 ActionScheduler 槽位 → 取起始步骤 → 遮罩 → 执行首步。
 		/// </summary>
+		/// <param name="data">要启动的引导运行时数据。</param>
+		/// <returns>成功启动返回 true；被门控拦下或没有可执行步骤返回 false。</returns>
 		private bool StartGuide(GuideRuntimeData data)
 		{
 			if (IsSceneLoading())
@@ -82,7 +85,10 @@ namespace Hotfix.Framework.Guide
 			return true;
 		}
 
-		/// <summary>场景加载中（替代 Loading gate）。</summary>
+		/// <summary>
+		/// 场景加载中（替代 Loading gate）。
+		/// </summary>
+		/// <returns>有场景正在加载返回 true。</returns>
 		private static bool IsSceneLoading()
 		{
 			var sceneModule = ModuleManager.GetModule<Hotfix.Framework.Scene.SceneModule>();
@@ -90,7 +96,11 @@ namespace Hotfix.Framework.Guide
 			return sceneModule.GetAllLoadingSceneAssetPaths().Length > 0;
 		}
 
-		/// <summary>执行当前步骤：加载并运行行为树，等待完成。</summary>
+		/// <summary>
+		/// 执行当前步骤：加载并运行行为树，等待完成。
+		/// </summary>
+		/// <param name="token">步骤执行取消令牌。</param>
+		/// <returns>无返回值的异步任务。</returns>
 		private async UniTaskVoid ExecuteCurrentStepAsync(CancellationToken token)
 		{
 			var data = m_currentGuide;
@@ -149,7 +159,10 @@ namespace Hotfix.Framework.Guide
 			NotifyStepComplete(data, step);
 		}
 
-		/// <summary>每帧驱动行为树 Runner（0.1s 节流 Tick）。</summary>
+		/// <summary>
+		/// 每帧驱动行为树 Runner（每 0.1 秒 Tick 一次）。
+		/// </summary>
+		/// <param name="deltaTime">本帧缩放时间间隔（秒）。</param>
 		private void TickRunner(float deltaTime)
 		{
 			if (m_runner == null || m_stepTcs == null) return;
@@ -163,7 +176,11 @@ namespace Hotfix.Framework.Guide
 			tcs?.TrySetResult(status);
 		}
 
-		/// <summary>步骤完成：记进度、广播、推进下一步或结束引导。</summary>
+		/// <summary>
+		/// 步骤完成：记进度、广播、推进下一步或结束引导。
+		/// </summary>
+		/// <param name="data">当前引导运行时数据。</param>
+		/// <param name="step">刚完成的步骤配置。</param>
 		private void NotifyStepComplete(GuideRuntimeData data, GuideStep step)
 		{
 			RecordStepFinished(data.Config, step);
@@ -184,7 +201,10 @@ namespace Hotfix.Framework.Guide
 			OnGuideComplete(data);
 		}
 
-		/// <summary>引导完成收尾（顺序敏感）。</summary>
+		/// <summary>
+		/// 引导完成收尾（顺序敏感）。
+		/// </summary>
+		/// <param name="data">完成的引导运行时数据。</param>
 		private void OnGuideComplete(GuideRuntimeData data)
 		{
 			if (data == null) return;
@@ -212,21 +232,29 @@ namespace Hotfix.Framework.Guide
 			BroadcastEvent(GuideGroupCompletedEventArgs.Create(guideId));
 		}
 
-		/// <summary>异常中断当前引导。</summary>
+		/// <summary>
+		/// 异常中断当前引导。
+		/// </summary>
 		private void AbortCurrentGuide()
 		{
 			if (m_currentGuide == null) return;
 			AbortGuideCore(m_currentGuide, true);
 		}
 
-		/// <summary>强打断弱：中断当前弱引导（不标完成不写进度）。</summary>
+		/// <summary>
+		/// 强打断弱：中断当前弱引导（不标完成不写进度）。
+		/// </summary>
 		private void InterruptCurrentGuide()
 		{
 			if (m_currentGuide == null) return;
 			AbortGuideCore(m_currentGuide, true);
 		}
 
-		/// <summary>引导中止清理：取消链 → 清 Runner → 关引导 UI → 释放锁。</summary>
+		/// <summary>
+		/// 引导中止清理：取消链 → 清 Runner → 关引导 UI → 释放锁。
+		/// </summary>
+		/// <param name="data">要中止的引导运行时数据。</param>
+		/// <param name="notifyEvent">为 true 时广播引导组中止事件。</param>
 		private void AbortGuideCore(GuideRuntimeData data, bool notifyEvent)
 		{
 			if (data == null) return;
@@ -245,7 +273,9 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>清理当前 Runner。</summary>
+		/// <summary>
+		/// 清理当前 Runner。
+		/// </summary>
 		private void CleanupRunner()
 		{
 			m_runner?.Dispose();
@@ -253,7 +283,9 @@ namespace Hotfix.Framework.Guide
 			m_runnerTickTimer = 0f;
 		}
 
-		/// <summary>关闭引导专属 UI（WinGuidance / WinDialogue）。</summary>
+		/// <summary>
+		/// 关闭引导专属 UI（WinGuidance / WinDialogue）。
+		/// </summary>
 		private static void CloseGuideRelatedUIs()
 		{
 			var uiModule = ModuleManager.GetModule<UIModule>();

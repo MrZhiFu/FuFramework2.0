@@ -1,4 +1,3 @@
-using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
 using Hotfix.Game.Config;
 
@@ -7,13 +6,20 @@ namespace Hotfix.Framework.Guide
 {
 	public sealed partial class GuideModule
 	{
-		/// <summary>全局跳过开关（沿用 GameSetting.OpenGuide）。</summary>
+		/// <summary>
+		/// 全局跳过开关（沿用 GameSetting.OpenGuide）。
+		/// </summary>
+		/// <returns>全局跳过引导开关关闭时返回 true。</returns>
 		private bool IsAllGuideSkipped()
 		{
 			return GameSetting.Instance != null && !GameSetting.Instance.OpenGuide;
 		}
 
-		/// <summary>事件入口统一调用的置脏方法（两帧双缓冲的第一相）。</summary>
+		/// <summary>
+		/// 事件入口统一调用的标记方法（两帧双缓冲的第一相）。
+		/// </summary>
+		/// <param name="type">触发类型。</param>
+		/// <param name="subKey">触发目标键。</param>
 		private void MarkTriggerDirty(EGuideTriggerType type, string subKey)
 		{
 			if (IsAllGuideSkipped()) return;
@@ -24,6 +30,8 @@ namespace Hotfix.Framework.Guide
 		/// 瞬态触发类型返回自身（判定时该条件视为已满足）；状态型返回 null。
 		/// 本期 4 种均为状态型；后续新增瞬态类型在 switch 中登记。
 		/// </summary>
+		/// <param name="type">触发类型。</param>
+		/// <returns>瞬态类型返回该类型本身；状态型返回 null。</returns>
 		private static EGuideTriggerType? GetSkipType(EGuideTriggerType type)
 		{
 			switch (type)
@@ -33,7 +41,9 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>帧末统一判定上一帧的脏键，并交换双缓冲集合。</summary>
+		/// <summary>
+		/// 帧末统一检查上一帧记下的触发键，并交换双缓冲集合。
+		/// </summary>
 		private void FlushPendingTriggers()
 		{
 			var ready = m_dirtyReady;
@@ -50,7 +60,12 @@ namespace Hotfix.Framework.Guide
 			m_dirtyAccum = ready;
 		}
 
-		/// <summary>某触发键命中后，逐个校验候选引导组并入队。</summary>
+		/// <summary>
+		/// 某触发键命中后，逐个校验候选引导组并入队。
+		/// </summary>
+		/// <param name="type">触发类型。</param>
+		/// <param name="subKey">触发目标键。</param>
+		/// <param name="skipType">事件驱动时视为已满足的瞬态类型，无则 null。</param>
 		private void OnGuideEvent(EGuideTriggerType type, string subKey, EGuideTriggerType? skipType)
 		{
 			if (IsAllGuideSkipped()) return;

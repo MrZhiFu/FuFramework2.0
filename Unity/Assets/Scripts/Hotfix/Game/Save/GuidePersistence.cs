@@ -9,7 +9,7 @@ using Hotfix.Game.LocalData;
 namespace Hotfix.Game.Save
 {
 	/// <summary>
-	/// 引导进度存档实现：以两个 Id 列表（完成引导组/完成步骤）走统一 SaveService 持久化。
+	/// 引导进度存档实现：以两个 Id 列表（完成引导组/完成步骤）交给统一的 SaveService 保存到本地存档。
 	/// </summary>
 	public sealed class GuidePersistence : IGuidePersistence
 	{
@@ -93,7 +93,7 @@ namespace Hotfix.Game.Save
 		}
 
 		/// <summary>
-		/// 释放：有脏数据先同步写盘，再注销。
+		/// 释放：有未保存的变更时先同步写入本地存档，再注销。
 		/// </summary>
 		public void Dispose()
 		{

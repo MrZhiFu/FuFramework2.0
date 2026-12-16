@@ -19,24 +19,44 @@ namespace Hotfix.Game.Guide.Nodes
 	[AkiInfo("等待指定秒数；强制引导期间用 WinWaitSecondsMask 阻挡下层点击（存在 WinGuidance 时跳过）")]
 	public sealed class WaitSecondsAction : Kurisu.AkiBT.Action
 	{
-		/// <summary>阻挡遮罩窗口名。</summary>
+		/// <summary>
+		/// 阻挡遮罩窗口名。
+		/// </summary>
 		private const string BLOCKER_WIN_NAME = "WinWaitSecondsMask";
 
-		/// <summary>等待秒数。</summary>
+		/// <summary>
+		/// 等待秒数。
+		/// </summary>
 		public SharedFloat seconds;
 
-		/// <summary>开始时间（unscaledTime）。</summary>
+		/// <summary>
+		/// 开始时间（unscaledTime）。
+		/// </summary>
 		private float m_startTime;
-		/// <summary>是否已开始计时。</summary>
+
+		/// <summary>
+		/// 是否已开始计时。
+		/// </summary>
 		private bool m_started;
-		/// <summary>当前是否在阻挡下层点击。</summary>
+
+		/// <summary>
+		/// 当前是否在阻挡下层点击。
+		/// </summary>
 		private bool m_blocking;
-		/// <summary>遮罩异步打开请求是否进行中。</summary>
+
+		/// <summary>
+		/// 遮罩异步打开请求是否进行中。
+		/// </summary>
 		private bool m_opening;
-		/// <summary>遮罩异步打开生命周期签发器。</summary>
+
+		/// <summary>
+		/// 遮罩异步打开生命周期签发器。
+		/// </summary>
 		private CancellationTokenIssuer m_issuer;
 
-		/// <summary>节点驱动。</summary>
+		/// <summary>
+		/// 节点驱动。
+		/// </summary>
 		/// <returns>执行状态。</returns>
 		protected override Status OnUpdate()
 		{
@@ -54,7 +74,9 @@ namespace Hotfix.Game.Guide.Nodes
 			return Status.Success;
 		}
 
-		/// <summary>强制引导且当前无引导窗口时打开全局阻挡遮罩。</summary>
+		/// <summary>
+		/// 强制引导且当前无引导窗口时打开全局阻挡遮罩。
+		/// </summary>
 		private void StartBlocking()
 		{
 			var guideModule = ModuleManager.GetModule<GuideModule>();
@@ -71,8 +93,11 @@ namespace Hotfix.Game.Guide.Nodes
 			OpenBlockerAsync(m_issuer).Forget();
 		}
 
-		/// <summary>异步打开阻挡遮罩；若打开完成前已结束则立即关闭。</summary>
+		/// <summary>
+		/// 异步打开阻挡遮罩；若打开完成前已结束则立即关闭。
+		/// </summary>
 		/// <param name="issuer">本次打开的生命周期签发器。</param>
+		/// <returns>无返回值的异步任务。</returns>
 		private async UniTaskVoid OpenBlockerAsync(CancellationTokenIssuer issuer)
 		{
 			try
@@ -91,7 +116,9 @@ namespace Hotfix.Game.Guide.Nodes
 			}
 		}
 
-		/// <summary>关闭阻挡遮罩并取消未完成的打开请求。</summary>
+		/// <summary>
+		/// 关闭阻挡遮罩并取消未完成的打开请求。
+		/// </summary>
 		private void StopBlocking()
 		{
 			if (!m_blocking) return;
@@ -103,14 +130,18 @@ namespace Hotfix.Game.Guide.Nodes
 			if (win != null) uiModule.CloseNow(win);
 		}
 
-		/// <summary>中止：关闭阻挡并复位计时。</summary>
+		/// <summary>
+		/// 中止：关闭阻挡并复位计时。
+		/// </summary>
 		public override void Abort()
 		{
 			StopBlocking();
 			m_started = false;
 		}
 
-		/// <summary>释放：关闭阻挡并释放签发器。</summary>
+		/// <summary>
+		/// 释放：关闭阻挡并释放签发器。
+		/// </summary>
 		public override void Dispose()
 		{
 			StopBlocking();

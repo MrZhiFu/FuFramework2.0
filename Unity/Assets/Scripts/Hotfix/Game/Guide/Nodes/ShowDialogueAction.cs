@@ -10,27 +10,48 @@ using AOT.Framework.Core.Log;
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Game.Guide.Nodes
 {
-	/// <summary>显示对话节点：按起始对话句 Id 播放整条对话链，播完完成。</summary>
+	/// <summary>
+	/// 显示对话节点：按起始对话句 Id 播放整条对话链，播完完成。
+	/// </summary>
 	[AkiGroup("引导")]
 	[AkiLabel("引导/显示对话")]
 	[AkiInfo("打开对话界面逐字播放指定对话链（NextId 串联），点击推进到结束")]
 	public sealed class ShowDialogueAction : Kurisu.AkiBT.Action
 	{
-		/// <summary>起始对话句 Id（TbDialogue 主键）。</summary>
+		/// <summary>
+		/// 起始对话句 Id（TbDialogue 主键）。
+		/// </summary>
 		public SharedInt dialogueId;
 
-		/// <summary>是否已启动。</summary>
+		/// <summary>
+		/// 是否已启动。
+		/// </summary>
 		private bool m_started;
-		/// <summary>是否完成。</summary>
+
+		/// <summary>
+		/// 是否完成。
+		/// </summary>
 		private bool m_done;
-		/// <summary>是否成功完成。</summary>
+
+		/// <summary>
+		/// 是否成功完成。
+		/// </summary>
 		private bool m_success;
-		/// <summary>是否被中止。</summary>
+
+		/// <summary>
+		/// 是否被中止。
+		/// </summary>
 		private bool m_aborted;
-		/// <summary>节点级异步生命周期签发器。</summary>
+
+		/// <summary>
+		/// 节点级异步生命周期签发器。
+		/// </summary>
 		private CancellationTokenIssuer m_issuer;
 
-		/// <summary>节点驱动。</summary>
+		/// <summary>
+		/// 节点驱动。
+		/// </summary>
+		/// <returns>节点状态。</returns>
 		protected override Status OnUpdate()
 		{
 			if (m_started)
@@ -50,7 +71,10 @@ namespace Hotfix.Game.Guide.Nodes
 			return Status.Running;
 		}
 
-		/// <summary>打开/接管对话界面。</summary>
+		/// <summary>
+		/// 打开/接管对话界面。
+		/// </summary>
+		/// <returns>无返回值的异步任务。</returns>
 		private async UniTaskVoid OpenAsync()
 		{
 			try
@@ -91,14 +115,18 @@ namespace Hotfix.Game.Guide.Nodes
 			}
 		}
 
-		/// <summary>对话链播完回调。</summary>
+		/// <summary>
+		/// 对话链播完回调。
+		/// </summary>
 		private void OnDialogueCompleted()
 		{
 			m_success = true;
 			m_done = true;
 		}
 
-		/// <summary>中止：取消异步并复位。</summary>
+		/// <summary>
+		/// 中止：取消异步并复位。
+		/// </summary>
 		public override void Abort()
 		{
 			m_aborted = true;
@@ -106,7 +134,9 @@ namespace Hotfix.Game.Guide.Nodes
 			ResetState();
 		}
 
-		/// <summary>释放：取消并释放签发器。</summary>
+		/// <summary>
+		/// 释放：取消并释放签发器。
+		/// </summary>
 		public override void Dispose()
 		{
 			m_issuer?.Dispose();
@@ -114,7 +144,9 @@ namespace Hotfix.Game.Guide.Nodes
 			base.Dispose();
 		}
 
-		/// <summary>复位状态机。</summary>
+		/// <summary>
+		/// 复位状态机。
+		/// </summary>
 		private void ResetState()
 		{
 			m_started = false;

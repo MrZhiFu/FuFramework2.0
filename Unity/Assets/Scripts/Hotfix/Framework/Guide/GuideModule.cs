@@ -2,9 +2,6 @@ using System.Collections.Generic;
 using Hotfix.Framework.Config;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
-using Hotfix.Framework.UI;
-using AOT.Framework.Core.Log;
-using AOT.Framework.ModuleSetting.Runtime;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.ActionScheduler;
 using Hotfix.Game.Config;
@@ -17,61 +14,99 @@ namespace Hotfix.Framework.Guide
 	/// </summary>
 	public sealed partial class GuideModule : ModuleBase
 	{
-		/// <summary>持久化接口（Game 层注入）。</summary>
+		/// <summary>
+		/// 存档接口（Game 层注入）。
+		/// </summary>
 		private IGuidePersistence m_persistence;
 
-		/// <summary>事件模块。</summary>
+		/// <summary>
+		/// 事件模块。
+		/// </summary>
 		private EventModule m_eventModule;
 
-		/// <summary>配置模块。</summary>
+		/// <summary>
+		/// 配置模块。
+		/// </summary>
 		private ConfigModule m_configModule;
 
-		/// <summary>触发类型分桶索引。</summary>
+		/// <summary>
+		/// 触发类型分桶索引。
+		/// </summary>
 		private readonly Dictionary<EGuideTriggerType, Dictionary<string, List<GuideTriggerEntry>>> m_typedIndex = new();
 
-		/// <summary>引导组 Id → 首步骤 Id。</summary>
+		/// <summary>
+		/// 引导组 Id → 首步骤 Id。
+		/// </summary>
 		private readonly Dictionary<int, int> m_groupFirstStep = new();
 
-		/// <summary>本帧新置脏的触发键。</summary>
+		/// <summary>
+		/// 本帧新记下、等待下一帧检查的触发键。
+		/// </summary>
 		private HashSet<(EGuideTriggerType, string)> m_dirtyAccum = new();
 
-		/// <summary>待判定的触发键（上一帧）。</summary>
+		/// <summary>
+		/// 待判定的触发键（上一帧）。
+		/// </summary>
 		private HashSet<(EGuideTriggerType, string)> m_dirtyReady = new();
 
-		/// <summary>计数型触发器计数器。</summary>
+		/// <summary>
+		/// 计数型触发器计数器。
+		/// </summary>
 		private readonly Dictionary<(EGuideTriggerType, string), int> m_triggerCounters = new();
 
-		/// <summary>已完成引导组 Id 集合。</summary>
+		/// <summary>
+		/// 已完成引导组 Id 集合。
+		/// </summary>
 		private readonly HashSet<int> m_completedGuideIds = new();
 
-		/// <summary>已完成步骤 Id 集合。</summary>
+		/// <summary>
+		/// 已完成步骤 Id 集合。
+		/// </summary>
 		private readonly HashSet<int> m_finishedSteps = new();
 
-		/// <summary>等待队列（按优先级降序）。</summary>
+		/// <summary>
+		/// 等待队列（按优先级降序）。
+		/// </summary>
 		private readonly List<GuideRuntimeData> m_pendingQueue = new();
 
-		/// <summary>当前运行中的引导。</summary>
+		/// <summary>
+		/// 当前运行中的引导。
+		/// </summary>
 		private GuideRuntimeData m_currentGuide;
 
-		/// <summary>当前步骤的行为树运行时。</summary>
+		/// <summary>
+		/// 当前步骤的行为树运行时。
+		/// </summary>
 		private GuideRunner m_runner;
 
-		/// <summary>步骤完成等待源。</summary>
+		/// <summary>
+		/// 步骤完成等待源。
+		/// </summary>
 		private UniTaskCompletionSource<Kurisu.AkiBT.Status> m_stepTcs;
 
-		/// <summary>Runner Tick 累加计时。</summary>
+		/// <summary>
+		/// Runner Tick 累加计时。
+		/// </summary>
 		private float m_runnerTickTimer;
 
-		/// <summary>玩家无操作累计秒数。</summary>
+		/// <summary>
+		/// 玩家无操作累计秒数。
+		/// </summary>
 		private float m_idleSeconds;
 
-		/// <summary>PlayerIdle 轮询节流计时。</summary>
+		/// <summary>
+		/// PlayerIdle 轮询间隔计时。
+		/// </summary>
 		private float m_idlePollTimer;
 
-		/// <summary>步骤执行异步链的生命周期签发器。</summary>
+		/// <summary>
+		/// 步骤执行异步链的生命周期签发器。
+		/// </summary>
 		private CancellationTokenIssuer m_stepIssuer;
 
-		/// <summary>初始化：建立索引与订阅（可重复执行）。</summary>
+		/// <summary>
+		/// 初始化：建立索引与订阅（可重复执行）。
+		/// </summary>
 		protected internal override void OnInit()
 		{
 			m_eventModule = ModuleManager.GetModule<EventModule>();
@@ -96,7 +131,11 @@ namespace Hotfix.Framework.Guide
 			BuildTriggerIndex();
 		}
 
-		/// <summary>帧更新：触发 Flush → 空闲检测 → Runner Tick → 统一调度。</summary>
+		/// <summary>
+		/// 帧更新：触发 Flush → 空闲检测 → Runner Tick → 统一调度。
+		/// </summary>
+		/// <param name="deltaTime">本帧的缩放时间间隔（秒）。</param>
+		/// <param name="unscaledDeltaTime">本帧不受时间缩放影响的时间间隔（秒）。</param>
 		protected internal override void OnUpdate(float deltaTime, float unscaledDeltaTime)
 		{
 			FlushPendingTriggers();
@@ -105,7 +144,9 @@ namespace Hotfix.Framework.Guide
 			TryDequeueNext();
 		}
 
-		/// <summary>销毁：中断当前引导、退订、释放 Runner 与持久化。</summary>
+		/// <summary>
+		/// 销毁：中断当前引导、退订、释放 Runner 与存档实现。
+		/// </summary>
 		protected internal override void OnDispose()
 		{
 			UnsubscribeEvents();
@@ -135,7 +176,10 @@ namespace Hotfix.Framework.Guide
 			m_configModule = null;
 		}
 
-		/// <summary>广播引导相关事件。</summary>
+		/// <summary>
+		/// 广播引导相关事件。
+		/// </summary>
+		/// <param name="eventArgs">要广播的事件参数。</param>
 		private void BroadcastEvent(GameEventArgs eventArgs)
 		{
 			m_eventModule?.Broadcast(eventArgs);

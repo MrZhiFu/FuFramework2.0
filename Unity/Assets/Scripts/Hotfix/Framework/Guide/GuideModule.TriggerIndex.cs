@@ -7,7 +7,9 @@ namespace Hotfix.Framework.Guide
 {
 	public sealed partial class GuideModule
 	{
-		/// <summary>建立触发索引与引导组首步骤索引。</summary>
+		/// <summary>
+		/// 建立触发索引与引导组首步骤索引。
+		/// </summary>
 		private void BuildTriggerIndex()
 		{
 			var table = m_configModule?.GetConfig<TbGuideGroup>();
@@ -26,7 +28,11 @@ namespace Hotfix.Framework.Guide
 			BuildGroupFirstSteps();
 		}
 
-		/// <summary>把一组触发条件按 (类型, TargetId) 分桶索引。</summary>
+		/// <summary>
+		/// 把一组触发条件按 (类型, TargetId) 分桶索引。
+		/// </summary>
+		/// <param name="guideId">引导组 Id。</param>
+		/// <param name="triggers">要加入索引的触发条件数组。</param>
 		private void IndexTriggerArray(int guideId, GuideTrigger[] triggers)
 		{
 			if (triggers == null) return;
@@ -58,7 +64,9 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>推导每个引导组的首步骤（未被任何 NextId 引用的步骤）。</summary>
+		/// <summary>
+		/// 推导每个引导组的首步骤（未被任何 NextId 引用的步骤）。
+		/// </summary>
 		private void BuildGroupFirstSteps()
 		{
 			m_groupFirstStep.Clear();
@@ -82,7 +90,12 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>查询某触发桶的候选引导条目。</summary>
+		/// <summary>
+		/// 查询某触发桶的候选引导条目。
+		/// </summary>
+		/// <param name="type">触发类型。</param>
+		/// <param name="subKey">触发目标键。</param>
+		/// <returns>该桶下的候选条目列表；没有对应桶返回 null。</returns>
 		private List<GuideTriggerEntry> FindEntries(EGuideTriggerType type, string subKey)
 		{
 			if (m_typedIndex.TryGetValue(type, out var byKey) && byKey.TryGetValue(subKey ?? string.Empty, out var list))
@@ -90,7 +103,10 @@ namespace Hotfix.Framework.Guide
 			return null;
 		}
 
-		/// <summary>把引导组从触发索引移出。</summary>
+		/// <summary>
+		/// 把引导组从触发索引移出。
+		/// </summary>
+		/// <param name="guideId">要从索引移除的引导组 Id。</param>
 		private void RemoveFromTriggerIndex(int guideId)
 		{
 			foreach (var byKey in m_typedIndex.Values)
@@ -105,7 +121,9 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>把已完成且不可重复的引导组批量移出触发索引。</summary>
+		/// <summary>
+		/// 把已完成且不可重复的引导组批量移出触发索引。
+		/// </summary>
 		private void RemoveCompletedFromTriggerIndex()
 		{
 			var table = m_configModule?.GetConfig<TbGuideGroup>();
@@ -121,7 +139,11 @@ namespace Hotfix.Framework.Guide
 			}
 		}
 
-		/// <summary>引导组是否无任何触发条件（仅手动触发）。</summary>
+		/// <summary>
+		/// 引导组是否无任何触发条件（仅手动触发）。
+		/// </summary>
+		/// <param name="group">引导组配置。</param>
+		/// <returns>Trigger 与 TriggerOr 都为空返回 true（只能手动触发）。</returns>
 		private static bool IsUnconditionalConfig(GuideGroup group)
 		{
 			var hasAnd = group.Trigger != null && group.Trigger.Length > 0;

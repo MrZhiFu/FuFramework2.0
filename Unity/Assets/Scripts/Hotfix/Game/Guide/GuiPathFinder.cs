@@ -3,13 +3,18 @@ using FairyGUI;
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Game.Guide
 {
-	/// <summary>FairyGUI 组件路径查找工具：/ 分段，数字段按组件索引（GList 先滚动到可见）。</summary>
+	/// <summary>
+	/// FairyGUI 组件路径查找工具：/ 分段，数字段按组件索引（GList 先滚动到可见）。
+	/// </summary>
 	public static class GuiPathFinder
 	{
 		/// <summary>
 		/// 从根组件按路径查找子对象；路径不存在返回 null。
 		/// 示例：list_default/0/btn_collect。
 		/// </summary>
+		/// <param name="root">查找起点的根组件。</param>
+		/// <param name="path">组件路径，按 / 分段，纯数字段按子对象索引。</param>
+		/// <returns>找到的子对象；任意一段缺失返回 null。</returns>
 		public static GObject Find(GComponent root, string path)
 		{
 			if (root == null || string.IsNullOrEmpty(path)) return null;
