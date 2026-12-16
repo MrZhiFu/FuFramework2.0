@@ -126,6 +126,9 @@ UI 管理模块，继承自 ModuleBase，实现 `ICancelAsync`（可取消异步
 | 属性 | 类型 | 说明 |
 |------|------|------|
 | GroupCount | int | 界面组数量 |
+| CachePoolRoot | Transform | UI 对象池回收根节点（GRoot/CachePool，常驻失活）；各 UI 对象池的回收节点挂在其下 |
+
+> **池缓存根节点**：`CachePoolRoot` 由 `UIModule.OnInit` 在 `GRoot` 下创建并立即 `SetActive(false)`（`OnDispose` 销毁）。UI 对象池（如 `WinFlyItem` 的 `FlyItemPool`）把自家回收节点 `SetParent(CachePoolRoot, false)` 挂在其下，归还池的闲置对象随父节点保持失活、不渲染；租出挂回界面容器后恢复显示。
 
 **核心方法：**
 

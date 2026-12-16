@@ -43,5 +43,14 @@ namespace Hotfix.Framework.UI
 		private const float MASK_POWER = 0.35f;
 
 		#endregion
+
+		#region 池缓存根节点
+
+		/// <summary>
+		/// UI 对象池回收根节点名称
+		/// </summary>
+		private const string CACHE_POOL_NODE_NAME = "CachePool";
+
+		#endregion
 	}
 }

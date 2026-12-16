@@ -37,6 +37,16 @@ namespace Hotfix.Framework.UI
 		/// </summary>
 		public FuiPkgManager PkgManager { get; private set; }
 
+		/// <summary>
+		/// UI 对象池回收根节点（GRoot/CachePool，常驻失活）；各 UI 对象池的回收节点挂在其下
+		/// </summary>
+		public Transform CachePoolRoot { get; private set; }
+
+		/// <summary>
+		/// 池缓存根节点的运行时物体
+		/// </summary>
+		private GameObject m_cachePoolNode;
+
 
 		/// <summary>
 		/// 正在加载中的界面字典, key为界面Id, value为界面名称
@@ -97,6 +107,9 @@ namespace Hotfix.Framework.UI
 
 			// 监听安全区变化（方向切换等），重新应用 GRoot 配置
 			SafeAreaHelper.OnSafeAreaChanged += ApplyGRootSafeArea;
+
+			// 池缓存根节点（GRoot/CachePool，常驻失活）：供各 UI 对象池的回收节点挂靠
+			InitCachePool();
 
 			// 遍历所有UI层级，并添加UI组
 			foreach (EUILayer layer in Enum.GetValues(typeof(EUILayer)))
@@ -249,6 +262,7 @@ namespace Hotfix.Framework.UI
 			m_cachedUpdateGroupList.Clear();
 
 			PkgManager.RemoveAllPkg();
+			DisposeCachePool();
 			ReleaseBlur();
 
 			// 清空 Loader 静态纹理缓存：模块重启会重建全部界面，旧缓存条目（含 YooAsset 句柄）不得跨生命周期存活
@@ -262,6 +276,31 @@ namespace Hotfix.Framework.UI
 		{
 			GRoot.inst.SetSize(SafeAreaHelper.SafeWidth, SafeAreaHelper.SafeHeight);
 			GRoot.inst.SetXY(SafeAreaHelper.OffsetX, SafeAreaHelper.OffsetY);
+		}
+
+		/// <summary>
+		/// 初始化池缓存根节点：挂在 GRoot 下并保持失活
+		/// </summary>
+		private void InitCachePool()
+		{
+			m_cachePoolNode = new GameObject(CACHE_POOL_NODE_NAME);
+			m_cachePoolNode.transform.SetParent(GRoot.inst.displayObject.cachedTransform, false);
+			m_cachePoolNode.SetActive(false);
+			CachePoolRoot = m_cachePoolNode.transform;
+		}
+
+		/// <summary>
+		/// 销毁池缓存根节点（连同其下各池回收节点）
+		/// </summary>
+		private void DisposeCachePool()
+		{
+			if (m_cachePoolNode != null)
+			{
+				UnityEngine.Object.Destroy(m_cachePoolNode);
+				m_cachePoolNode = null;
+			}
+
+			CachePoolRoot = null;
 		}
 	}
 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FairyGUI;
 using UnityEngine;
+using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
 using Hotfix.Framework.UI;
 using Hotfix.Game.Events;
@@ -73,6 +74,16 @@ namespace Hotfix.Game.UI
 		/// 飞行图标对象池
 		/// </summary>
 		private GObjectPool m_flyItemPool;
+
+		/// <summary>
+		/// 飞道具图标池回收节点物体（GRoot/CachePool/FlyItemPool）
+		/// </summary>
+		private GameObject m_flyItemPoolNode;
+
+		/// <summary>
+		/// 飞道具图标池回收节点名称
+		/// </summary>
+		private const string FLY_ITEM_POOL_NODE_NAME = "FlyItemPool";
 
 		/// <summary>
 		/// 到达脉冲放大完成回调（静态缓存委托，避免每次到达分配）
@@ -237,6 +248,12 @@ namespace Hotfix.Game.UI
 
 			m_flyItemPool?.Clear();
 			m_flyItemPool = null;
+
+			if (m_flyItemPoolNode != null)
+			{
+				Object.Destroy(m_flyItemPoolNode);
+				m_flyItemPoolNode = null;
+			}
 		}
 
 		#region 飞行事件处理
@@ -264,6 +281,8 @@ namespace Hotfix.Game.UI
 			}
 
 			EnsurePool();
+			if (m_flyItemPool == null) return;
+
 			var localStart = WinUI.GlobalToLocal(args.ScreenPosition);
 			var localEnd   = WinUI.GlobalToLocal(endGlobal);
 			var count      = CalculateFlyItemCount(args.Num);
@@ -354,8 +373,16 @@ namespace Hotfix.Game.UI
 		private void EnsurePool()
 		{
 			if (m_flyItemPool != null) return;
-			// 池对象归属挂到根节点：WinUI 销毁时池内闲置对象不受牵连
-			m_flyItemPool = new GObjectPool(GRoot.inst.displayObject.cachedTransform);
+
+			var cachePoolRoot = ModuleManager.GetModule<UIModule>()?.CachePoolRoot;
+			if (cachePoolRoot == null) return;
+
+			// 只在 UIModule 持有的失活 CachePool 下创建本池的回收节点（GRoot/CachePool/FlyItemPool）
+			var flyItemPool = new GameObject(FLY_ITEM_POOL_NODE_NAME);
+			flyItemPool.transform.SetParent(cachePoolRoot, false);
+
+			m_flyItemPoolNode = flyItemPool;
+			m_flyItemPool     = new GObjectPool(flyItemPool.transform);
 		}
 
 		/// <summary>
@@ -363,6 +390,8 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void PrewarmPool()
 		{
+			if (m_flyItemPool == null) return;
+
 			var prewarmCount = FlyItemConst.FLY_ITEM_MAX * (1 + FlyItemConst.FLY_GHOST_COUNT);
 			var rented       = new GObject[prewarmCount];
 			var count        = 0;
