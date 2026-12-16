@@ -2,10 +2,11 @@
 <packageDescription id="q3l7vvj0">
   <resources>
     <movieclip id="rpol3" name="CycleLight.jta" path="/Res/"/>
-    <component id="rpol4" name="WinDialogGuide.xml" path="/" exported="true"/>
     <movieclip id="xcfj6" name="Arrow.jta" path="/Res/"/>
-    <component id="pb2x7" name="WinClickGuide.xml" path="/" exported="true"/>
     <component id="pb2x9" name="BtnNext.xml" path="/Comp/"/>
+    <component id="wg001" name="WinGuidance.xml" path="/" exported="true"/>
+    <component id="wd001" name="WinDialogue.xml" path="/" exported="true"/>
+    <component id="wwm01" name="WinWaitSecondsMask.xml" path="/" exported="true"/>
   </resources>
   <publish name="" genCode="true">
     <atlas name="默认" index="0"/>

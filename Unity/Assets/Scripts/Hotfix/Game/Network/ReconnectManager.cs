@@ -4,6 +4,7 @@ using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
+using Hotfix.Framework.Guide;
 using Hotfix.Framework.Network;
 using Hotfix.Framework.UI;
 using Hotfix.Game.UI;
@@ -159,8 +160,11 @@ namespace Hotfix.Game.Network
 					await GameSessionFlow.LoginFlowAsync(playerId, m_reconnectIssuer.Token);
 
 					// 原地复活：关全部窗口（含转圈框）重建主界面——不弹回选角界面
+					// 中止当前引导，避免 CloseAll 关窗触发节点回调把未完成步骤误记为完成
+					ModuleManager.GetModule<GuideModule>()?.OnLogout();
 					ModuleManager.GetModule<UIModule>().CloseAll();
 					await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
+					ModuleManager.GetModule<GuideModule>()?.NotifyLoginComplete();
 				}
 				catch (OperationCanceledException)
 				{

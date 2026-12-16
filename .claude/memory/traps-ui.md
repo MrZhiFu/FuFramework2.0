@@ -18,6 +18,28 @@
 | 内容重复扫描漏掉了某张图 | `package.xml` 条目可能指向磁盘已缺失的文件；扫描前 `File.Exists` 核对，缺失文件跳过 |
 | 池化的 FGUI 图标复用时带着上次的透明度/缩放/内容残留，或补间回调错打到复用对象 | 本仓库 FairyGUI 为原版 `GObjectPool`（`3rdPlugins/FairyGUI/Scripts/UI/GObjectPool.cs`）：`ReturnObject` 只重新挂父节点并入队，**不复位状态、不杀补间**（不同于带 `OnReturnToPool`/`Reset` 钩子的 fork）。**违反**：不手动复位就归还或复用；**必须**：归还前 `GTween.Kill` + 复位 alpha/visible/touchable/scale/pivot/sortingOrder，复用前清空旧内容 |
 
+## 遮罩、命中与界面栈实测踩坑（2026-12）
+
+### 遮罩图形重绘的填充 alpha 不能为 0
+违反：遮罩图形用 alpha=0 重绘，想靠 ColorMask=0 不显色；`FairyGUI-Image.shader` 的 `clip(col.a - 0.001)` 会裁掉片元，stencil 写入失效，反向遮罩镂空消失。
+必须：遮罩图形填充使用 alpha=1（不显示颜色由材质 ColorMask 与渲染顺序控制）；改遮罩绘制前核对 shader 的 clip 条件。
+
+### 反向遮罩镂空不能与同层全屏可触摸遮罩叠加
+违反：同一层级同时存在反向遮罩镂空窗口与可触摸的全屏透明遮罩，遮罩会接住镂空处透传下来的命中，目标控件点不到。
+必须：同一时刻只保留一个全屏触摸拦截者；反向遮罩镂空窗口存在时不叠加可触摸遮罩（等待类阻挡步骤先检测该窗口，存在则跳过开遮罩）。
+
+### 镂空命中判定用 EventContext.initiator 沿 parent 上溯
+违反：用目标包围盒矩形坐标判断点击是否命中，圆形、多边形等非矩形目标的四角实际落到下层 UI 被误判命中并放行。
+必须：从 `EventContext.initiator` 沿 `DisplayObject.parent` 上溯比对目标 `displayObject`，命中目标或其子对象才放行，其余阻断。
+
+### 判断某层界面是否在栈顶必须按所属层取 GetTop
+违反：用 `UIModule.GetTop()` 全局栈顶判断低层界面是否在最前，常驻 Tips 层窗口会占顶，导致判定恒假。
+必须：按界面所属层调用 `UIModule.GetTop(EUILayer)`（层级取自界面配置表），仅在层级配置缺失时才退化为全局栈顶并记录警告。
+
+### UIModule.Get(string) 调用前必须判空
+违反：把可能为 null 或空串的窗口名直接传给 `UIModule.Get(string)`，内部 `NotNullOrEmpty` 抛 `ArgumentNullException`。
+必须：调用前先判断窗口名非空，取不到窗口时按不存在处理。
+
 ## FGUI 编辑器插件隔离自测踩坑（2026-12-09 AtlasOrganizer 九宫格改动实测）
 
 编辑器插件无法用 unity-cli 驱动，真实逻辑验证靠 MCPBridge 文件队列在编辑器内跑脚本（方法见 `rules/ui/fgui-workflow.md`「插件隔离自测」）。踩到：

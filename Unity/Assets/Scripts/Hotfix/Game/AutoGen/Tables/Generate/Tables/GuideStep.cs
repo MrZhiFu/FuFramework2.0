@@ -23,29 +23,17 @@ namespace Hotfix.Game.Config
         /// <summary> 步骤ID </summary>
         public int Id { private set; get; }
 
-        /// <summary> 所属引导ID </summary>
+        /// <summary> 所属引导组ID </summary>
         public int GuideId { private set; get; }
 
-        /// <summary> 步骤类型 </summary>
-        public EStepType StepType { private set; get; }
+        /// <summary> 步骤名 </summary>
+        public string Name { private set; get; }
+
+        /// <summary> 行为树资源路径 </summary>
+        public string BehaviorTree { private set; get; }
 
         /// <summary> 下一步骤ID(空=结束) </summary>
-        public int? NextStepId { private set; get; }
-
-        /// <summary> 是否可跳过 </summary>
-        public bool CanJump { private set; get; }
-
-        /// <summary> 目标窗口 </summary>
-        public string TargetWindow { private set; get; }
-
-        /// <summary> 目标UI </summary>
-        public string TargetUI { private set; get; }
-
-        /// <summary> 对话内容 </summary>
-        public string DialogContent { private set; get; }
-
-        /// <summary> 等待时间(秒) </summary>
-        public float WaitTime { private set; get; }
+        public int? NextId { private set; get; }
 
         /// <summary> 获取 bean 类型标识 </summary>
         public override int GetTypeId() => __ID__;
@@ -54,25 +42,17 @@ namespace Hotfix.Game.Config
         /// 创建 GuideStep 实例(外部使用)
         /// </summary>
         /// <param name="id">步骤ID</param>
-        /// <param name="guideId">所属引导ID</param>
-        /// <param name="stepType">步骤类型</param>
-        /// <param name="nextStepId">下一步骤ID(空=结束)</param>
-        /// <param name="canJump">是否可跳过</param>
-        /// <param name="targetWindow">目标窗口</param>
-        /// <param name="targetUI">目标UI</param>
-        /// <param name="dialogContent">对话内容</param>
-        /// <param name="waitTime">等待时间(秒)</param>
-        public GuideStep(int id, int guideId, EStepType stepType, int? nextStepId, bool canJump, string targetWindow, string targetUI, string dialogContent, float waitTime) 
+        /// <param name="guideId">所属引导组ID</param>
+        /// <param name="name">步骤名</param>
+        /// <param name="behaviorTree">行为树资源路径</param>
+        /// <param name="nextId">下一步骤ID(空=结束)</param>
+        public GuideStep(int id, int guideId, string name, string behaviorTree, int? nextId) 
         {
             Id = id;
             GuideId = guideId;
-            StepType = stepType;
-            NextStepId = nextStepId;
-            CanJump = canJump;
-            TargetWindow = targetWindow;
-            TargetUI = targetUI;
-            DialogContent = dialogContent;
-            WaitTime = waitTime;
+            Name = name;
+            BehaviorTree = behaviorTree;
+            NextId = nextId;
             OnInit();
         }
 
@@ -84,13 +64,9 @@ namespace Hotfix.Game.Config
         {
             Id = buf.ReadInt();
             GuideId = buf.ReadInt();
-            StepType = (EStepType)buf.ReadInt();
-            if(buf.ReadBool()){ NextStepId = buf.ReadInt(); } else { NextStepId = null; }
-            CanJump = buf.ReadBool();
-            TargetWindow = buf.ReadString();
-            TargetUI = buf.ReadString();
-            DialogContent = buf.ReadString();
-            WaitTime = buf.ReadFloat();
+            Name = buf.ReadString();
+            BehaviorTree = buf.ReadString();
+            if(buf.ReadBool()){ NextId = buf.ReadInt(); } else { NextId = null; }
             // Localization Key Begin
             // Localization Key End
             OnInit();
@@ -111,15 +87,11 @@ namespace Hotfix.Game.Config
         public override string ToString()
         {
             return "{ "
-                   + "Id:"            + Id            + ","
-                   + "GuideId:"       + GuideId       + ","
-                   + "StepType:"      + StepType      + ","
-                   + "NextStepId:"    + NextStepId    + ","
-                   + "CanJump:"       + CanJump       + ","
-                   + "TargetWindow:"  + TargetWindow  + ","
-                   + "TargetUI:"      + TargetUI      + ","
-                   + "DialogContent:" + DialogContent + ","
-                   + "WaitTime:"      + WaitTime      + ","
+                   + "Id:"           + Id           + ","
+                   + "GuideId:"      + GuideId      + ","
+                   + "Name:"         + Name         + ","
+                   + "BehaviorTree:" + BehaviorTree + ","
+                   + "NextId:"       + NextId       + ","
                    + "}";
         }
 

@@ -1,0 +1,10 @@
+syntax = "proto3";
+package Guide;
+option module = 13;
+
+// 新手引导进度存档
+message GuideSave
+{
+  repeated int32 CompletedGuideIds = 1; // 已完成的引导组 Id 列表
+  repeated int32 FinishedSteps = 2; // 已完成的步骤 Id 列表
+}

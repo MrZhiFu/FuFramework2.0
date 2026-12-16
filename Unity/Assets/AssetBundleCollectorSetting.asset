@@ -182,3 +182,16 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: Spanish
         UserData: 
+    - GroupName: BT
+      GroupDesc: "\u5F15\u5BFC\u884C\u4E3A\u6811"
+      AssetTags: 
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/Bundles/BT
+        CollectorGUID: 
+        CollectorType: 0
+        AddressRuleName: AddressByFileName
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags: 
+        UserData: 

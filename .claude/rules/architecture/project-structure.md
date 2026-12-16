@@ -16,13 +16,20 @@ paths:
 
 构建产物：AOT 补充元数据按 `AOTGenericReferences.PatchedAOTAssemblyList` 清单从 `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` 复制到 `Assets/Bundles/AOTCode/`；热更 DLL 从 `Unity/HybridCLRData/HotUpdateDlls/{平台}/` 复制到 `Assets/Bundles/Code/`，均为 `.bytes` 供 YooAsset 分发。入口为构建窗口 `FuFramework/Build` 最底部的「热更工具（排障）」：更新热更代码产物 -> Bundle目录 / 仅复制HotfixDLL -> Bundle目录 / 仅复制补充元数据AotDLL -> Bundle目录（实现见 `BuildProductHelper.cs` / `BuildHotfixHelper.cs`）。
 
-## 热更框架模块（19 个）
+## 热更框架模块（20 个）
 
 `Unity/Assets/Scripts/Hotfix/Framework/` 下，每个模块一个目录：
 
-Asset · Config · Download · Entity · Event · FSM · Guide · Localization · Model · Network · ObjectPool · Procedure · RedDot · Save · Scene · Sound · Timer · UI · Web
+ActionScheduler · Asset · Config · Download · Entity · Event · FSM · Guide · Localization · Model · Network · ObjectPool · Procedure · RedDot · Save · Scene · Sound · Timer · UI · Web
 
 `Core/` 存放模块基座（ModuleBase/ModuleManager/GameDriven），不是业务模块。
+
+## 引导系统（Guide）
+
+- 配置表：`Config/Excels/Tables/G-GuideGroup-c-引导组表.xlsx`（`TbGuideGroup`、枚举 `EGuideType`/`EGuideSaveType`/`EGuideTriggerType`、bean `GuideTrigger`）、`G-GuideStep-c-引导步骤表.xlsx`（`TbGuideStep`）、`G-Dialogue-c-对话表.xlsx`（`TbDialogue`、枚举 `EDialoguePosition`）。
+- 框架：`Hotfix/Framework/Guide/`（`GuideModule` 触发/排队/调度、`GuideRunner` 行为树运行时、`IGuidePersistence` 持久化接口、`Event/` 事件参数）；全局动作槽位在 `Hotfix/Framework/ActionScheduler/`（`ActionSchedulerModule`、`ActionPriority`、`ActionSlotGrantedEventArgs`）。
+- Game 层：`Hotfix/Game/Guide/Data/`（`GuidanceData`/`DialogueData`）、`Hotfix/Game/Guide/GuiPathFinder.cs`、`Hotfix/Game/Guide/Nodes/`（AkiBT 节点）、`Hotfix/Game/UI/Guide/`（`WinGuidance`/`WinDialogue`/`WinWaitSecondsMask`）、`Hotfix/Game/Save/GuidePersistence.cs`、`SaveKeys.Guide`、`LocalData/Guide.proto`（`GuideSave`）。
+- 行为树：`Unity/Assets/Bundles/BT/Guide_*.asset`（YooAsset 收集组 `BT`）；`HotFix.asmdef` 引用 `Kurisu.AkiBT`。
 
 ## 游戏层
 
@@ -36,7 +43,7 @@ Asset · Config · Download · Entity · Event · FSM · Guide · Localization �
 
 ## 三方与工具
 
-- 第三方：`Unity/Assets/3rdPlugins/`（FairyGUI、SRDebugger、NiceVibrations、GoogleProtocolBuffers、WebSocket）。
+- 第三方：`Unity/Assets/3rdPlugins/`（FairyGUI、SRDebugger、NiceVibrations、GoogleProtocolBuffers、WebSocket、AkiBT）。
 - 配置表源：`Config/Excels/`；生成代码到 `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`。
 - 协议源：`Protobuf/Proto/Network/`（网络）、`Protobuf/Proto/LocalData/`（存档）；导出 `Proto2CsExport-All.bat`（必须带 `ci` 参数，另有 `Proto2CsExport-LocalData.bat`）。
 - Unity 版本 2022.3.33f1c1；关键依赖 YooAsset 3.0.5、HybridCLR、UniTask、FairyGUI、protobuf-net、PrimeTween、Newtonsoft.Json。

@@ -4,7 +4,6 @@ using System.Threading;
 using UnityEngine;
 using Cysharp.Threading.Tasks;
 using AOT.Launch;
-using AOT.Framework.ModuleSetting.Runtime;
 using AOT.Framework.Core.Log;
 using AOT.Framework.Core.Utility;
 using AOT.Launch.Localization;
@@ -16,6 +15,7 @@ using Hotfix.Framework.Core;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Timer;
 using Hotfix.Framework.Event;
+using Hotfix.Framework.ActionScheduler;
 using Hotfix.Framework.FSM;
 using Hotfix.Framework.UI;
 using Hotfix.Framework.Procedure;
@@ -128,6 +128,7 @@ namespace Hotfix
 			ModuleManager.RegisterModule<FsmModule>();
 			ModuleManager.RegisterModule<ProcedureModule>();
 			ModuleManager.RegisterModule<EventModule>();
+			ModuleManager.RegisterModule<ActionSchedulerModule>();
 			ModuleManager.RegisterModule<ObjectPoolModule>();
 			ModuleManager.RegisterModule<TimerModule>();
 			ModuleManager.RegisterModule<AssetModule>();
@@ -156,6 +157,10 @@ namespace Hotfix
 				ModuleManager.GetModule<RedDotModule>()?.SetPersistence(new RedDotPersistence(saveService));
 			}
 			ModuleManager.RegisterModule<GuideModule>();
+			if (saveService != null)
+			{
+				ModuleManager.GetModule<GuideModule>()?.SetPersistence(new GuidePersistence(saveService));
+			}
 			ModuleManager.RegisterModule<ModelModule>();
 			ModuleManager.RegisterModule<SceneModule>();
 			ModuleManager.RegisterModule<SoundModule>();
@@ -237,10 +242,6 @@ namespace Hotfix
 
 			// 卸载Launcher界面资源包, 防止Launcher包常驻内存
 			UIPackage.RemovePackage("UI/Launcher");
-
-			// 引导执行器：此处只注入，不启动；新手引导在主界面打开后由登录成功路径触发
-			if (GameSetting.Instance.OpenGuide)
-				ModuleManager.GetModule<GuideModule>().GuideAction = new GuideActionImpl();
 		}
 
 		/// <summary>

@@ -30,5 +30,10 @@ namespace Hotfix.Game.Save
 		/// 背包数据。
 		/// </summary>
 		public const string Inventory = "Inventory";
+
+		/// <summary>
+		/// 新手引导进度存档键（本地存档 LocalData/Guide.data）。
+		/// </summary>
+		public const string Guide = "Guide";
 	}
 }

@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Utility;
 using Hotfix.Framework.Core;
+using Hotfix.Framework.Guide;
 using Hotfix.Framework.Network;
 using Hotfix.Framework.Scene;
 using Hotfix.Framework.UI;
@@ -112,6 +113,9 @@ namespace Hotfix.Game.Network
 				var mainScenePath = UtilityAOT.AssetPath.GetScenePath("Main");
 				if (ModuleManager.GetModule<SceneModule>().IsLoaded(mainScenePath))
 					ModuleManager.GetModule<SceneModule>().UnloadScene(mainScenePath);
+
+				// 中止当前引导并关闭引导窗口（先于 CloseAll，避免引导悬挂）
+				ModuleManager.GetModule<GuideModule>()?.OnLogout();
 
 				// 关闭全部窗口（含主界面），回账号登录界面
 				ModuleManager.GetModule<UIModule>().CloseAll();

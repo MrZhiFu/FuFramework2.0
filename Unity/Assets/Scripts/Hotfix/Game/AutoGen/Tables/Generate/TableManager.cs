@@ -29,11 +29,14 @@ namespace Hotfix.Game.Config
         /// <summary> 实体组配置表 </summary>
         internal TbEntityGroup TbEntityGroup { set; get; }
 
+        /// <summary> 对话表 </summary>
+        internal TbDialogue TbDialogue { set; get; }
+
         /// <summary> 全局常量定义表 </summary>
         internal TbGlobalDefine TbGlobalDefine { set; get; }
 
-        /// <summary> 引导表 </summary>
-        internal TbGuide TbGuide { set; get; }
+        /// <summary> 引导组表 </summary>
+        internal TbGuideGroup TbGuideGroup { set; get; }
 
         /// <summary> 引导步骤表 </summary>
         internal TbGuideStep TbGuideStep { set; get; }
@@ -104,13 +107,17 @@ namespace Hotfix.Game.Config
             loadTasks.Add(TbEntityGroup.LoadAsync());
             m_configModule.AddConfig(nameof(TbEntityGroup), TbEntityGroup);
 
+            TbDialogue = new TbDialogue(() => loader("tbdialogue"));
+            loadTasks.Add(TbDialogue.LoadAsync());
+            m_configModule.AddConfig(nameof(TbDialogue), TbDialogue);
+
             TbGlobalDefine = new TbGlobalDefine(() => loader("tbglobaldefine"));
             loadTasks.Add(TbGlobalDefine.LoadAsync());
             m_configModule.AddConfig(nameof(TbGlobalDefine), TbGlobalDefine);
 
-            TbGuide = new TbGuide(() => loader("tbguide"));
-            loadTasks.Add(TbGuide.LoadAsync());
-            m_configModule.AddConfig(nameof(TbGuide), TbGuide);
+            TbGuideGroup = new TbGuideGroup(() => loader("tbguidegroup"));
+            loadTasks.Add(TbGuideGroup.LoadAsync());
+            m_configModule.AddConfig(nameof(TbGuideGroup), TbGuideGroup);
 
             TbGuideStep = new TbGuideStep(() => loader("tbguidestep"));
             loadTasks.Add(TbGuideStep.LoadAsync());

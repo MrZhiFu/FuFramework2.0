@@ -619,7 +619,7 @@ UIModule.OnDispose → ReleaseBlur（Cancel Token + 释放 RT/材质/覆盖层/S
 > `UIModule` 的 `ICancelAsync` 实现位于 `UIModule.Blur.cs`：`m_barrier` 持有模块级取消栅栏，
 > `InitBlur` 重建（新生命周期 = 新 Token）、`ReleaseBlur` 触发取消；框架重启前经 `CancelAllAsync` 等待 Shader 在途加载取消清理完毕。
 
-**使用：** 在 `UIConfig` 配置表中将界面 `Blur` 列设为 `true` 即可（如 `WinDialogGuide`）。
+**使用：** 在 `UIConfig` 配置表中将界面 `Blur` 列设为 `true` 即可（具体哪些窗口开启以配置表为准，通常为全屏弹窗类界面）。
 
 ## 4. 使用示例
 
