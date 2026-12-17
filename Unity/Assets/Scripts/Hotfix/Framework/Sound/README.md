@@ -100,7 +100,7 @@ bool HasSoundGroup(string groupName)
 SoundGroup GetSoundGroup(string groupName)
 SoundGroup[] GetAllSoundGroups()
 void GetAllSoundGroups(List<SoundGroup> results)
-bool AddSoundGroup(SoundGroupCfg row)
+bool AddSoundGroup(ISoundGroupConfig row)
 
 // 注入音效设置持久化实现（模块注册后由 HotfixLauncher 调用）
 void SetPersistence(ISoundPersistence persistence)
@@ -187,7 +187,7 @@ public class SoundExample
 
     public void Init()
     {
-        // SoundModule 在 OnInit 中自动从配置表加载声音组，无需手动添加
+        // SoundModule 在 Game 层注入 ISoundConfigProvider（SetConfigProvider）时自动加载声音组，无需手动添加
         m_soundModule = ModuleManager.GetModule<SoundModule>();
     }
 }

@@ -12,7 +12,7 @@
 | 操作 | 能不能 | 说明 |
 |---|---|---|
 | 热更代码 → AOT 代码：静态 `new` AOT 类型、调 AOT 方法、继承/实现 AOT 类型 | **能** | 热更 DLL 编译时引用了 AOT 程序集，类型在编译期就存在 |
-| AOT 代码 → 热更代码：静态 `new HotfixType()`、`hotObj.hotField` | **不能** | AOT 编译时 Hotfix.dll 还不存在，Roslyn 直接编译失败 |
+| AOT 代码 → 热更代码：静态 `new HotfixType()`、`hotObj.hotField` | **不能** | AOT 编译时热更 DLL 还不存在，Roslyn 直接编译失败 |
 | AOT 代码 → 热更代码：运行时获取 | **能** | 反射、AOT 接口/基类、委托、`AddComponent(Type)`、Prefab 实例化 |
 | AOT 读热更类型自己声明的字段 | **不能静态读** | 只能通过 AOT 接口/基类契约，或 `FieldInfo.GetValue` 反射 |
 | DHE（旗舰版）下 AOT 静态引用热更程序集 | 理论前提成立 | 热更程序集被同时 AOT 编进主包；当前项目无 DHE |
@@ -25,7 +25,7 @@
 
 ## 二、Why：编译顺序决定的，不是风格问题
 
-1. AOT 程序集先编译、先打进主包；此时 `Hotfix.dll` 不存在；
+1. AOT 程序集先编译、先打进主包；此时热更 DLL（`HotFix.Framework.dll`、`HotFix.Game.dll`）不存在；
 2. AOT 源码里写 `new Hotfix.SomeType()`，Roslyn 在编译 AOT 时找不到这个类型，**直接编译失败**；
 3. IL2CPP 也只为 AOT 程序集生成机器码，不会为“还没下发的热更类型”生成静态引用。
 
@@ -48,12 +48,16 @@
 `Unity/Assets/Scripts/AOT/Launch/LaunchProcess.cs`：
 
 ```csharp
-// 232-249 行：加载 Hotfix.dll
-var dllBytes = await LaunchAssetHelper.LoadDllBytesAsync(dllPath, cancellationToken);
-System.Reflection.Assembly.Load(dllBytes);
+// 272-292 行：按序加载 HotFix.Framework.dll、HotFix.Game.dll
+for (var i = 0; i < sr_hotfixAssemblyNames.Length; i++)
+{
+    var dllBytes = await LaunchAssetHelper.LoadDllBytesAsync(dllPath, cancellationToken);
+    if (FindLoadedAssembly(assemblyName) == null)
+        System.Reflection.Assembly.Load(dllBytes);
+}
 
-// 261-281 行：反射找入口并调用
-var hotfixAssembly = FindLoadedAssembly(HOTFIX_DLL_NAME);
+// 303-323 行：在 HotFix.Game 中反射找入口并调用
+var hotfixAssembly = FindLoadedAssembly(HOTFIX_GAME_ASSEMBLY_NAME);
 var entryType  = hotfixAssembly.GetType("Hotfix.HotfixLauncher");
 var mainMethod = entryType?.GetMethod("MainAsync",
     BindingFlags.Public | BindingFlags.Static);
@@ -133,7 +137,7 @@ await (UniTask)mainMethod.Invoke(null, new object[] { s_launchView });
 
 > **热更代码可以直接调 AOT 代码；AOT 代码不能静态 new 热更类型或直接访问热更字段，
 > 只能通过反射、AOT 接口/基类、委托、AddComponent、Prefab 实例化等运行时方式操作热更对象。**
-> 本项目 AOT 入口就是 `Assembly.Load` + 反射调用 `HotfixLauncher.MainAsync(ILaunchView)`。
+> 本项目 AOT 入口就是按序 `Assembly.Load(HotFix.Framework.dll、HotFix.Game.dll)` + 反射调用 `HotfixLauncher.MainAsync(ILaunchView)`（入口在 `HotFix.Game`）。
 
 ### 为什么“无缝互调”会让人误会
 
@@ -156,8 +160,8 @@ MonoBehaviour 挂载等。**它不是**说 AOT 源码在编译期可以引用一
 ### 答案
 
 1. 热更能静态 `new` AOT 类型；AOT 不能静态 `new` 热更类型。
-2. AOT 先编译，编译时 Hotfix.dll 不存在，Roslyn 找不到类型；IL2CPP 也不会为未下发的类型生成静态引用。
-3. `Assembly.Load(dllBytes)` → `GetType("Hotfix.HotfixLauncher")` → `GetMethod("MainAsync")` → `Invoke`；
+2. AOT 先编译，编译时热更 DLL 还不存在，Roslyn 找不到类型；IL2CPP 也不会为未下发的类型生成静态引用。
+3. 按序 `Assembly.Load(dllBytes)` 加载 `HotFix.Framework`、`HotFix.Game` → 在 `HotFix.Game` 里 `GetType("Hotfix.HotfixLauncher")` → `GetMethod("MainAsync")` → `Invoke`；
    通过 AOT 定义的 `ILaunchView` 接口传参。
 4. 反射、`Delegate.CreateDelegate`、AOT 接口 + 热更实现、`AddComponent(Type)`、Prefab 实例化；
    高频调用适合“AOT 接口 + 热更实现”（创建时一次反射，后续零反射）。

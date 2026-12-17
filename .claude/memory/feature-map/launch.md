@@ -13,9 +13,10 @@
 | 服务器列表（运行期选服） | `Config/Excels/Tables/S-Server-c-服务器表.xlsx` → `TbServer`；Hotfix `Game/Network/ServerSelection.cs` |
 | AOT 日志 / 扩展 / 工具 | `AOT/Framework/{Log,Extension,Utility}/` |
 | 热更入口（模块注册） | `Hotfix/HotfixLauncher.cs` |
-| 热更程序集定义 | `Hotfix/HotFix.asmdef` |
+| 热更程序集定义 | `Hotfix/Framework/HotFix.Framework.asmdef`（`HotFix.Framework`）、`Hotfix/HotFix.Game.asmdef`（`HotFix.Game`，覆盖根入口与 `Game/`） |
+| 热更配置 Provider / 注册表注入 | Game 适配器 `Hotfix/Game/Config/`、`Game/AutoGen/Network/MessageRegistry.gen.cs`；`HotfixLauncher` 经 `SetConfigProvider` 等注入 |
 | AOT 程序集定义 | `AOT/AOT.asmdef` |
-| 热更 DLL 产物 | `Unity/Assets/Bundles/Code/`（构建窗口底部「热更工具（排障）」→ 仅复制HotfixDLL -> Bundle目录） |
+| 热更 DLL 产物 | `Unity/Assets/Bundles/Code/`（`HotFix.Framework.dll.bytes`、`HotFix.Game.dll.bytes`；构建窗口底部「热更工具（排障）」→ 仅复制HotfixDLL -> Bundle目录） |
 | AOT DLL 产物 | `Unity/Assets/Bundles/AOTCode/`（构建窗口底部「热更工具（排障）」→ 仅复制补充元数据AotDLL -> Bundle目录） |
 | HybridCLR 配置 | `Unity/HybridCLRData/` |
 | 服务端启动器 | `Server/FuFramework.Launcher/`（`quick_start-game.bat`） |

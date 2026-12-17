@@ -100,7 +100,7 @@ bash Protobuf/gen-proto-registry.sh
 | 客户端 C#（存档） | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/LocalData/*.cs` | 命名空间 `Hotfix.Game.LocalData`；仅 `Proto2CsExport-LocalData.bat` 产出，无 `MessageId` |
 | 服务端 C# | `Server/FuFramework.Proto/Proto/` | 命名空间 `FuFramework.Proto.Proto` |
 | 协议消息 ID 常量 | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/MessageIds/MessageIds.gen.cs` | 自动生成，**勿手改**；`MessageIds.<模块>.<消息>` 语义常量 |
-| **协议消息注册表** | `Unity/Assets/Scripts/Hotfix/Framework/Network/Register/AutoGen/MessageRegistry.gen.cs` | 自动生成，**勿手改**；把「消息 ID ↔ 类型」和「消息处理委托」在**编译期**固化，使网络模块**运行时不使用反射** |
+| **协议消息注册表** | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Network/MessageRegistry.gen.cs` | 自动生成，**勿手改**；`Hotfix.Game.Network` 命名空间，实现 `IMessageRegistryProvider`，由 `HotfixLauncher` 注入 `NetworkModule.SetRegistryProvider`；把「消息 ID ↔ 类型」和「消息处理委托」在**编译期**固化，使网络模块**运行时不使用反射** |
 
 > 消息 ID 规则：`ID = (option module << 16) | 序号`。例如 `Bag`（module=100）首个消息为 `6553600 + 10 = 6553610`。
 >

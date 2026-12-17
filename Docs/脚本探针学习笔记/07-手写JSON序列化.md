@@ -40,10 +40,10 @@ public static string Serialize(object value)
 
 `Unity/Packages/manifest.json` 里有 `com.unity.nuget.newtonsoft-json 3.2.2`，PC 侧的 handler 也确实在用 `JObject` / `JToken`。
 
-**但那是 Editor 程序集。** 热更程序集（`HotFix.asmdef`）的引用列表里没有 Newtonsoft：
+**但那是 Editor 程序集。** 热更程序集（`HotFix.Framework.asmdef` / `HotFix.Game.asmdef`）的引用列表里没有 Newtonsoft：
 
 ```
-UniTask / FairyGUI / YooAsset / AOT / Luban.Runtime / HybridCLR.Runtime / ProtoBuffer.Runtime / UnityWebSocket.Runtime
+UniTask / FairyGUI / YooAsset / AOT / Luban.Runtime / HybridCLR.Runtime / ProtoBuffer.Runtime / UnityWebSocket.Runtime / Kurisu.AkiBT
 ```
 
 没有引用就用不了。要加也能加，但那是给游戏运行时引入一个 JSON 库的决策，为一个调试工具不值得。
@@ -186,7 +186,7 @@ return GlobalModule.SomeModule.GetWholeStateTree();
 
 ### 答案
 
-1. Newtonsoft 是通过 `com.unity.nuget.newtonsoft-json` 提供给 **Editor 程序集**的；热更程序集 `HotFix.asmdef` 的引用列表里没有它。要加就得改 asmdef 给运行时引入 JSON 库，为一个调试工具不值。
+1. Newtonsoft 是通过 `com.unity.nuget.newtonsoft-json` 提供给 **Editor 程序集**的；热更程序集（`HotFix.Framework.asmdef` / `HotFix.Game.asmdef`）的引用列表里没有它。要加就得改 asmdef 给运行时引入 JSON 库，为一个调试工具不值。
 2. `JsonUtility` 只序列化 `[Serializable]` 类的**字段**，不支持字典、不支持匿名类型、不支持公开属性。典型反例：`return new { a = 1 }` 或 `return new Dictionary<string,int>{{"hp",100}}`，都拿不到预期结果。
 3. 输出编译器生成的 `{ a = 1, b = ok }` 这种 C# 字面形态，整体变成**一个 JSON 字符串**而不是对象。修法：在兜底分支前增加"反射公开属性"处理（`WriteProperties`）。
 4. 因为 PC 侧 `ParseDeviceEnvelope` 只返回 `envelope["result"]`，同级字段一律不读。正确位置是把 `success/result/logs/logSummary` 整体放进 `result` 里（内层形状与编辑器版 `script_execute` 一致）。

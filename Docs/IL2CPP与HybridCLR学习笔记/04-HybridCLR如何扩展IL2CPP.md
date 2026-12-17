@@ -104,14 +104,14 @@ Il2CppAssembly* Assembly::Create(const byte* assemblyData, uint64_t length, ...)
 ### 3.3 一个具体案例
 
 ```csharp
-// AOT 侧（LaunchProcess.cs:248, 271-280）
+// AOT 侧（LaunchProcess.cs:272-292 按序加载 HotFix.Framework.dll、HotFix.Game.dll；303-323 反射找入口）
 System.Reflection.Assembly.Load(dllBytes);
-var entryType  = hotfixAssembly.GetType("Hotfix.HotfixLauncher");
+var entryType  = hotfixAssembly.GetType("Hotfix.HotfixLauncher");   // hotfixAssembly = FindLoadedAssembly("HotFix.Game")
 var mainMethod = entryType.GetMethod("MainAsync", BindingFlags.Public | BindingFlags.Static);
 await (UniTask)mainMethod.Invoke(null, new object[] { s_launchView });
 ```
 
-- `Assembly.Load` 之后，`Hotfix.dll` 里的类型/方法进入 il2cpp 元数据体系；
+- `Assembly.Load` 之后，热更 DLL（`HotFix.Framework` / `HotFix.Game`）里的类型/方法进入 il2cpp 元数据体系；
 - `GetType`/`GetMethod` 能查到它们，是因为动态注册已经完成；
 - `Invoke` 进入的是解释器，而不是 AOT 机器码。
 

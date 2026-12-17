@@ -5,7 +5,7 @@
 > 内容基于仓库真实文件（`BuildHotfixHelper.cs`、`HybridCLRSettings.asset`、`LaunchProcess.cs`、
 > HybridCLR 插件源码 `Library/PackageCache/com.code-philosophy.hybridclr@*/`），可边读边对照。
 >
-> 事实基线：HybridCLR 8.12.0 · Unity 2022.3.33f1c1 · 热更程序集 Hotfix ·
+> 事实基线：HybridCLR 8.12.0 · Unity 2022.3.33f1c1 · 热更程序集 HotFix.Framework / HotFix.Game ·
 > 结论经本仓库 14 包对照实验（2026-11-30 至 12-02）与目录机制排查（2026-12-02）实证。
 
 ## 篇目导航

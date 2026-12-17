@@ -2,9 +2,9 @@
 
 ## 1. 简介
 
-AOT（Ahead-of-Time）是游戏随包体预编译的代码，负责**极简启动流程**：显示加载界面 → 初始化资源包 → 检查更新 → 下载资源 → 加载 Hotfix 程序集 → 进入热更。
+AOT（Ahead-of-Time）是游戏随包体预编译的代码，负责**极简启动流程**：显示加载界面 → 初始化资源包 → 检查更新 → 下载资源 → 加载热更程序集（`HotFix.Framework`、`HotFix.Game`）→ 进入热更。
 
-基于 HybridCLR，AOT 仅保留必需的启动代码、`GameSetting` 全局配置和少量基础工具（日志、路径、JSON 等），所有框架模块和游戏逻辑均在 Hotfix 中。
+基于 HybridCLR，AOT 仅保留必需的启动代码、`GameSetting` 全局配置和少量基础工具（日志、路径、JSON 等），所有框架模块和游戏逻辑均在两个热更程序集（`HotFix.Framework` / `HotFix.Game`）中。
 
 ## 2. 目录结构
 

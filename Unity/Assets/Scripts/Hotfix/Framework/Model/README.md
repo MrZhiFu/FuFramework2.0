@@ -95,7 +95,7 @@ public abstract class BaseModel
 
 ### 5.1 定义 Model（存档组合）
 
-实际实现见 `Game/Model/PlayerModel.cs`，核心结构如下：
+实际实现见 `Game/Model/PlayerModel.cs`（Game 层代码属于 `HotFix.Game` 程序集，可以 `using Hotfix.Game.*`；`HotFix.Framework` 程序集内不得引用下列 Game 命名空间），核心结构如下：
 
 ```csharp
 using Hotfix.Framework.Core;
@@ -211,7 +211,7 @@ Model/
 - **Hotfix.Framework.Core**：提供 ModuleBase 基类
 - **Hotfix.Framework.Event**：事件系统
 - **Hotfix.Framework.Save**：本地存档（业务 Model 经 `SaveBinding` 组合接入）
-- **Hotfix.Game.LocalData**：存档 DTO（`Game/AutoGen/Proto/LocalData/`）
+- Game 侧业务 Model 另引用 `Hotfix.Game.LocalData`（存档 DTO，`Game/AutoGen/Proto/LocalData/`）与 `Hotfix.Game.Save`；Framework 模块自身不得引用 Game 侧命名空间
 
 ## 8. 最佳实践
 

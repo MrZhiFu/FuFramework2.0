@@ -49,7 +49,7 @@
 
 - **AOT 代码 = 原生执行**：`LaunchProcess.RunAsync()` 编译进 `libil2cpp.so` 的机器码，CPU 直接跑，
   和 C++ 程序没有本质区别。
-- **热更代码 = 解释执行**：`Hotfix.dll` 经 `Assembly.Load` 加载后，`HotfixLauncher.MainAsync()` 与全部框架/业务代码
+- **热更代码 = 解释执行**：`HotFix.Framework.dll`、`HotFix.Game.dll` 经 `Assembly.Load` 按序加载后，`HotfixLauncher.MainAsync()` 与全部框架/业务代码
   由 HybridCLR 解释器逐条执行 IL。性能低于原生，换来"不发版即可更新"。
 
 ### 2.3 为什么需要 global-metadata.dat
@@ -64,7 +64,7 @@ IL2CPP 于是把所有元数据集中导出到 `global-metadata.dat`，运行时
 热更代码一旦用到新泛型实例（如 `List<float>`），运行时找不到函数体就会抛
 `ExecutionEngineException: no ahead of time (AOT) code`。
 
-解决办法就是本项目 `LaunchProcess.cs:215` 那段逻辑：
+解决办法就是本项目 `LaunchProcess.cs:242` 那段逻辑：
 
 ```csharp
 foreach (var aotDll in AOTGenericReferences.PatchedAOTAssemblyList)
@@ -87,7 +87,7 @@ IL2CPP 运行时才能现场生成缺失的泛型实例。`global-metadata.dat` 
 ```
 Launcher（AOT，原生）→ 初始化 YooAsset（AOT 原生）
   → 逐条 LoadMetadataForAOTAssembly（11 个 AOT 元数据补进运行时）
-  → Assembly.Load(Hotfix.dll)（字节码进解释器）
+  → 按序 Assembly.Load(HotFix.Framework.dll、HotFix.Game.dll)（字节码进解释器）
   → HotfixLauncher.MainAsync()（HybridCLR 解释执行）
      → 创建 FairyGUI 界面、加载 UI bundle、业务逻辑……全部解释执行
 ```
@@ -132,7 +132,7 @@ Launcher（AOT，原生）→ 初始化 YooAsset（AOT 原生）
 
 1. `libunity.so`：Unity 引擎本体的原生库（场景/渲染/输入等）；`libil2cpp.so`：IL2CPP 运行时 + AOT 代码翻译后的
    原生码 + HybridCLR 解释器；`global-metadata.dat`：类型/方法/字段/字符串等全局元数据。三者都由 IL2CPP 构建流水线产出。
-2. 不是。IL2CPP 是 IL→C++→原生码的 AOT 路线加一个运行时库；本项目只有热更 DLL（`Hotfix.dll`）由
+2. 不是。IL2CPP 是 IL→C++→原生码的 AOT 路线加一个运行时库；本项目只有热更 DLL（`HotFix.Framework.dll`、`HotFix.Game.dll`）由
    HybridCLR 解释器解释执行，AOT 代码是原生机器码。
 3. 编译成机器码后类名/方法名/字段布局不再保留，反射、序列化、堆栈打印都依赖集中导出的元数据文件。
 4. 补的是被裁剪掉的**泛型函数 IL 函数体元数据**（原始 AOT DLL 元数据，按 `PatchedAOTAssemblyList` 清单从 `AOTCode/` 加载）；

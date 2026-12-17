@@ -90,7 +90,7 @@ EntityGroup[] GetAllEntityGroups()
 void GetAllEntityGroups(List<EntityGroup> results)
 
 // 添加实体组
-bool AddEntityGroup(EntityGroupCfg row)
+bool AddEntityGroup(IEntityGroupConfig row)
 ```
 
 **实体查询方法：**
@@ -534,7 +534,7 @@ Entity/
 - **Hotfix.Framework.Event**：事件系统
 - **Hotfix.Framework.ObjectPool**：对象池管理
 - **Hotfix.Framework.Asset**：资源加载
-- **Hotfix.Framework.Config**：配置表（EntityGroup 配置）
+- **IEntityConfigProvider / IEntityGroupConfig**（本模块接口）：实体组配置来源；Game 层 `EntityConfigProvider`（`Game/Config/`）映射 `TbEntityGroup` 并注入（`SetConfigProvider`）；枚举 `EEntityGroup` 属 `Hotfix.Framework.Config`（`fw` 分组生成）
 - **UniTask**：异步加载支持
 
 ## 8. 最佳实践

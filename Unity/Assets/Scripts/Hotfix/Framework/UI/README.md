@@ -190,7 +190,7 @@ public void SetUIPriority(object winUI, int priority)
 | UserData | object | 用户自定义数据 |
 | WinName | string | 界面名称（可重写） |
 | PackageName | string | UI包名称（可重写） |
-| UIConfig | UIConfigRow | UI 配置数据（来自 UIConfig 配置表） |
+| UIConfig | IUIConfig | UI 配置数据（Game 层 `IUIConfigProvider` 映射 UIConfig 配置表后注入） |
 | UIGroup | UIGroup | 所属界面组 |
 | Visible | bool | 是否可见 |
 | PauseCoveredUI | bool | 是否暂停被覆盖界面（由 UIConfig 配置表设置） |
@@ -553,7 +553,8 @@ public enum EUITweenType
 自 v2.x 起，UI 界面的基本属性（Layer、TweenType、TweenDuration、AdjustNotch、PauseCoveredUI）由 `UIConfig` 配置表驱动，不再通过代码 override。
 
 - **配置表路径**: `Config/Excels/Tables/U-UIConfig-c-UI配置表.xlsx`
-- **查询配置**: 运行时通过 `win.UIConfig` 获取当前 UI 的配置行，各属性自动从配置表读取
+- **配置来源**: Game 层 `UIConfigProvider`（`Hotfix/Game/Config/UIConfigProvider.cs`）把表行映射为 `IUIConfig`，经 `UIModule.SetUIConfigProvider` 注入；`UIModule.GetUIConfig(winName)` 按窗口名查询（`WinBase.Init` 与 `GuideModule` 共用）。
+- **查询配置**: 运行时通过 `win.UIConfig`（`IUIConfig`）获取当前 UI 的配置，各属性自动从配置表读取
 - **新增 UI**: 在 Excel 中添加一行（Name 为 key，值取 WinBase.WinName），运行 `gen-client-bin.bat` 重新生成代码
 - **配置列说明**:
 
@@ -1075,7 +1076,7 @@ Hotfix.Framework/UI/
 └── README.md                      # 本文档
 ```
 
-> 注：`EUILayer` / `EUITweenType` 枚举为 Luban 生成代码，命名空间为 `Hotfix.Game.Config`（文件位于 `Game/AutoGen/Tables/Generate/`），不在 UI 模块目录。
+> 注：`EUILayer` / `EUITweenType` 枚举为 Luban 生成代码（`fw` 分组），命名空间为 `Hotfix.Framework.Config`（文件位于 `Framework/Config/AutoGen/`），不在 UI 模块目录。
 
 ## 6. 依赖模块
 

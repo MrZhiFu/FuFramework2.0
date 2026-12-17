@@ -5,6 +5,8 @@
 | 配置模块 | `Unity/Assets/Scripts/Hotfix/Framework/Config/ConfigModule.cs`、`ConfigModule.API.cs` |
 | 表基类 / 接口 | `.../Config/BaseDataTable.cs`、`IDataTable.cs` |
 | 生成的表代码 | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/Generate/` |
+| 框架共享枚举（`fw` 分组） | `Unity/Assets/Scripts/Hotfix/Framework/Config/AutoGen/`（命名空间 `Hotfix.Framework.Config`） |
+| 配置 Provider 接口 / Game 适配器 | Framework 模块目录（`IUIConfigProvider` 等）+ `Hotfix/Game/Config/*ConfigProvider.cs`、`LocalizationTableAdapter.cs` |
 | 生成的语言 key | `Hotfix/Game/AutoGen/Tables/Extension/L10nKey.cs` |
 | 表管理扩展（多语言刷新接线） | `Hotfix/Game/AutoGen/Tables/Extension/TableManager.Localization.cs` |
 | 表源文件（业务表） | `Config/Excels/Tables/*.xlsx` |

@@ -8,7 +8,7 @@
 | Socket 实现（TCP / WebSocket） | `Network/Socket/` |
 | 消息契约接口 | `Network/Interface/` |
 | 消息基类 | `Network/MessageBase/` |
-| 消息 ID 特性 / 注册表 | `Network/Attribute/`、`Network/Register/` |
+| 消息 ID 特性 / 注册表 | `Network/Attribute/`、`Network/Register/`（接口 `IMessageRegistryProvider` 及注册表；生成的注册表在 `Hotfix/Game/AutoGen/Network/MessageRegistry.gen.cs`，经 `NetworkModule.SetRegistryProvider` 注入） |
 | 连接状态 | `Network/State/` |
 | 网络事件 | `Network/Event/` |
 | 协议源文件（网络） | `Protobuf/Proto/Network/*.proto` |

@@ -52,6 +52,7 @@ AOT(Framework 工具) ← Hotfix/Framework/模块 ← Hotfix/Game 业务
 ```
 
 - 单向：上层引用下层，**禁止反向**。
+- **程序集边界**：`Hotfix/Framework/` = `HotFix.Framework` 程序集，`Hotfix/Game/` + `HotfixLauncher.cs` = `HotFix.Game` 程序集；Game 引用 Framework，Framework 不得编译期引用 Game 或游戏侧生成表/协议类。框架需要的配置行/枚举经 Provider 接口由 Game 适配器实现、`HotfixLauncher` 注入（模块 `SetConfigProvider` 等）；协议注册表经 `IMessageRegistryProvider` 注入 `NetworkModule.SetRegistryProvider`。配置读取写在 `SetConfigProvider` 而不是 `OnInit`（模块注册后才注入）。
 - 模块之间不直接引用对方的私有实现；需要跨模块能力时通过 `ModuleManager.GetModule<XxxModule>()` 取公开 API。
 - `Core/`（ModuleBase/ModuleManager/GameDriven）是基座，业务模块可引用它，它不得引用任何业务模块。
 

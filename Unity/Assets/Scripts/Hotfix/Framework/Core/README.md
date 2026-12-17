@@ -9,7 +9,7 @@ Core 不是业务模块，而是整个热更框架的**基座**，提供：
 - 可取消异步基础设施：`ICancelAsync` / `CancellationBarrier` / `CancellationTokenIssuer`
 - 通用数据结构、扩展方法、工具集、单例、引用池、任务池、序列化器
 
-Core 位于 `Unity/Assets/Scripts/Hotfix/Framework/Core/`，属于热更程序集 `Hotfix`。它不得反向引用任何业务模块（见 `architecture/module-boundary.md`）。
+Core 位于 `Unity/Assets/Scripts/Hotfix/Framework/Core/`，属于 `HotFix.Framework` 程序集。它不得反向引用任何业务模块（见 `architecture/module-boundary.md`）。
 
 > **R1 变更（提交 b4554fad）**：`GlobalModule` 与各模块的 `static Instance` 已删除。模块的**唯一访问入口**是 `ModuleManager.GetModule<T>()`。禁止新增 `GlobalModule` 或模块级 `static Instance`。
 
@@ -44,7 +44,7 @@ Unity 引擎帧回调
 
 - **模块不自己起 MonoBehaviour、不写 Update**。帧回调统一经 `GameDriven` 委托进入 `ModuleManager`，再由 `ModuleManager` 分发到各模块；应用暂停/焦点回调（`OnApplicationPause` / `OnApplicationFocus`）同样经这条链路转发。
 - `GameDriven : MonoSingleton<GameDriven>`，首次访问 `GameDriven.Instance` 时自动创建 `DontDestroyOnLoad` 的 GameObject。实际创建点是热更侧 `HotfixLauncher.HookGameDriven()`。
-- **AOT / Hotfix 边界**：AOT 的 `LaunchProcess` 反射查找 `Hotfix.HotfixLauncher.MainAsync` 并调用；AOT 绝不直接引用 `GameDriven` 或任何 `Hotfix` 类型。`GameDriven` 属于 `Hotfix` 程序集。
+- **AOT / Hotfix 边界**：AOT 的 `LaunchProcess` 按序加载 `HotFix.Framework`、`HotFix.Game` 后，在 `HotFix.Game` 中反射查找 `Hotfix.HotfixLauncher.MainAsync` 并调用；AOT 绝不直接引用 `GameDriven` 或任何热更类型。`GameDriven` 属于 `HotFix.Framework` 程序集。
 
 ## 3. 模块生命周期（ModuleBase）
 
@@ -139,14 +139,16 @@ public static async UniTask CancelAllAsync();
 
 ### 4.4 注册位置与顺序
 
-全部注册集中在 `Unity/Assets/Scripts/Hotfix/HotfixLauncher.cs`，由 `MainAsync` 依次调用：
+全部注册集中在 `Unity/Assets/Scripts/Hotfix/HotfixLauncher.cs`（`HotFix.Game` 程序集），由 `MainAsync` 依次调用：
 
-1. `HookGameDriven()`——把 `ModuleManager` 方法挂到 `GameDriven` 委托。
-2. `RegisterBaseModules()`——基础模块（不依赖配置数据）：
-   `Config → Fsm → Procedure → Event → ObjectPool → Timer → Asset → UI → Storage → Localization`
-3. `InitDependenciesAsync(launchView)`——加载配置表与公共 UI 资源、注入多语言取词委托。
-4. `RegisterFeatureModules()`——功能模块（可能依赖配置数据）：
-   `RedDot → Guide → Model → Scene → Sound → Entity → Download → Web → Network`
+1. `InitFGUI()`——注册 FairyGUI 自定义加载器与自定义组件绑定。
+2. `HookGameDriven()`——把 `ModuleManager` 方法挂到 `GameDriven` 委托。
+3. `RegisterBaseModules()`——基础模块（不依赖配置数据）：
+   `Config → Fsm → Procedure → Event → ActionScheduler → ObjectPool → Timer → Asset → UI → Save → Localization`（随后注入 `LanguagePersistence`）。
+4. `InitDependenciesAsync(launchView)`——加载配置表与公共 UI 资源包，注入 UI/本地化配置提供者（`SetUIConfigProvider`/`SetLocalizationTable`）与多语言取词依赖。
+5. `RegisterFeatureModules()`——功能模块（可能依赖配置数据）：
+   `RedDot → Guide → Model → Scene → Sound → Entity → Download → Web → Network`（各模块注册后经 `SetConfigProvider` 注入配置提供者、经 `SetPersistence` 注入持久化；`NetworkModule.SetRegistryProvider` 注入生成的 `MessageRegistry`）。
+6. 编辑器 / Development 构建下启动 `DeviceProbeServer`，随后 `EnterGame()` 进入游戏。
 
 **注册顺序不可随意改**：依赖关系只靠注册顺序保证。新增模块需评估落在基础组还是功能组，以及相对相邻模块的先后。配置表必须在依赖它的模块（Sound、Entity 等）初始化前加载。
 

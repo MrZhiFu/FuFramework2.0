@@ -41,7 +41,7 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 
 ### 3.2 语言类型（ELanguage 枚举，配置生成）
 
-命名空间：`Hotfix.Game.Config`（**由 Luban 配置生成，禁止手写**）
+命名空间：`Hotfix.Framework.Config`（`fw,aot` 分组；热更侧生成到 `Framework/Config/AutoGen/ELanguage.cs`，AOT 侧另有 `AOT.Launch.Localization.ELanguage`；**由 Luban 配置生成，禁止手写**）
 
 定义源：`Config/Excels/__enums__.xlsx` 语言 sheet。当前 7 成员：`Unspecified=0` + 6 语言成员（`ChineseSimplified=1`、`ChineseTraditional=2`、`English=3`、`Japanese=8`、`Korean=9`、`Spanish=13`，value 非连续编号）。语种清单的运行时事实源是 AOT 程序集的配置生成类 `LaunchLanguageRegistry`（语种条目/系统语言映射/兜底常量），本枚举与它由同一份数据生成。
 
@@ -61,7 +61,7 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 |------|------|------|
 | `Language` | `ELanguage` | 获取当前语言（只读；切换走 `SetLanguageAsync`） |
 
-系统语言映射私有方法 `FromSystemLanguage()`（初始化时无持久化记录时使用）内部委托配置生成的 `LaunchLanguageRegistry.FromSystemLanguage`（AOT 程序集），与 AOT 侧同一事实源；跨程序集返回值按枚举名转换（两份 `ELanguage` 数值一致但类型不同）。
+系统语言映射私有方法 `FromSystemLanguage()`（初始化时无持久化记录时使用）内部委托配置生成的 `LaunchLanguageRegistry.FromSystemLanguage`（AOT 程序集），与 AOT 侧同一事实源；跨程序集返回值按枚举名转换（Framework 的 `Hotfix.Framework.Config.ELanguage` 与 AOT 的 `AOT.Launch.Localization.ELanguage` 数值一致但类型不同）。
 
 **核心方法：**
 
@@ -82,9 +82,9 @@ void SetPersistence(ILocalizationPersistence persistence)
 
 ### 4.2 取词实现（模块内私有）
 
-取词逻辑内联在 `LocalizationModule` 的 `GetL10nText` 单入口中（无独立 Provider 类与接口，也无双层转发）。
+取词逻辑内联在 `LocalizationModule` 的 `GetL10nText` 单入口中（无独立 Provider 类与接口，也无双层转发）；跨程序集边界仅抽表数据契约 `ILocalizationTable`（`GetValue(key)`，Game 层 `LocalizationTableAdapter` 包装 `TbLocalization`，经 `LocalizationModule.SetLocalizationTable` 注入；`EnglishTableLoader` 返回 `ILocalizationTable`）。
 
-按语种拆分后，`TbLocalization` 由 `TableManager` 随语言切换加载**目标语种文件**（文件内只含 `key` + 该语种），模块通过 `ModuleManager.GetModule<ConfigModule>().GetConfig<TbLocalization>()` 获取并缓存当前语言表。
+按语种拆分后，`TbLocalization` 由 `TableManager` 随语言切换加载**目标语种文件**（文件内只含 `key` + 该语种）；`HotfixLauncher.InitDependenciesAsync` 在配置表加载后把 `LocalizationTableAdapter` 注入 `LocalizationModule` 缓存为当前语言表。
 
 文本查找逻辑：
 1. 从当前语种表按 key 查找配置行（行缺失记错误日志并返回 `[key]` 占位）
@@ -214,12 +214,12 @@ Localization/
 └── README.md                         # 本文档
 ```
 
-> 语言枚举 `ELanguage` 为配置生成（`Generate/ELanguage.cs`），多语言 key 常量类 `L10nKey` 在 `Game/AutoGen/Tables/Extension/` 下（`is_code=true` 的 key）。
+> 语言枚举 `ELanguage` 为配置生成（`Framework/Config/AutoGen/ELanguage.cs`，`Hotfix.Framework.Config`），多语言 key 常量类 `L10nKey` 在 `Game/AutoGen/Tables/Extension/` 下（`is_code=true` 的 key）。
 
 ## 7. 依赖
 
 - **Hotfix.Framework.Core**：提供 `ModuleBase` 基类、`ModuleManager`
-- **Hotfix.Framework.Config**：配置表系统（`ConfigModule`、Luban `TbLocalization`、语言枚举 `ELanguage`/语言定义表 `TbLanguageDef` 为配置生成）
+- **Hotfix.Framework.Config**：配置表系统（`ConfigModule`、语言枚举 `ELanguage` 为 `fw` 分组生成到本命名空间；`TbLocalization`/`TbLanguageDef` 仍在 `Hotfix.Game.Config`，经 `ILocalizationTable` 注入取词；语言定义表 `TbLanguageDef` 由 AOT `LaunchLanguageRegistry` 消费）
 - **Hotfix.Framework.Event**：事件系统（`EventModule`、`GameEventArgs`）
 - **ILocalizationPersistence**（本模块接口）：语言存档抽象；Game 层实现 `LanguagePersistence` 并经组合根注入，模块不直接依赖 `SaveModule`
 - **AOT.Framework.Core.Log**：日志（`FuLogger`）
@@ -302,7 +302,7 @@ Localization/
 1. 热更侧切换语言（`SetLanguageAsync` 成功后的 `ApplyLanguageChangeAsync`）：标记存档后**必须同步写 PlayerPrefs**
 2. `OnInit` 启动收敛：把最终语言回写 PlayerPrefs，修正旧版本漂移
 3. 模块 `OnDispose` 释放注入的持久化实现；Game 层 `LanguagePersistence.Dispose` 会先同步落盘未确认变更再注销
-3. Hotfix 引用 AOT 本地化用 `using AOT.Launch.Localization;`，并给热更侧枚举起别名 `using ELanguage = Hotfix.Game.Config.ELanguage;`（两份生成的 `ELanguage` 同名会 CS0104）
+3. 热更框架引用 AOT 本地化用 `using AOT.Launch.Localization;`，并给框架侧枚举起别名 `using ELanguage = Hotfix.Framework.Config.ELanguage;`（`LocalizationModule.cs`；两份生成的 `ELanguage` 同名会 CS0104）
 
 ## 13. 多语言表健康检查工具（CleanL10nKeys）
 

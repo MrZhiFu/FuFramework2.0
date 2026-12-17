@@ -210,8 +210,8 @@ Unity.exe -batchmode \
 
 热更工具区的「更新热更代码产物 -> Bundle目录」固定三步（`BuildProductHelper.CompileAndCopyHotfix`）：
 
-1. `CompileDllCommand.CompileDll(当前 activeBuildTarget)`：编译热更程序集 → `HybridCLRData/HotUpdateDlls/{平台}/Hotfix.dll`；
-2. `CopyHotfixCode()`：复制到 `Assets/Bundles/Code/Hotfix.dll.bytes`；
+1. `CompileDllCommand.CompileDll(当前 activeBuildTarget)`：编译热更程序集 → `HybridCLRData/HotUpdateDlls/{平台}/HotFix.Framework.dll`、`HotFix.Game.dll`；
+2. `CopyHotfixCode()`：复制到 `Assets/Bundles/Code/HotFix.Framework.dll.bytes`、`HotFix.Game.dll.bytes`；
 3. `CopyAOTCode()`：按 `PatchedAOTAssemblyList` 从裁剪池复制到 `Assets/Bundles/AOTCode/`。
 
 > **AOT 是复制，不是编译。** 裁剪池由一次 Player 构建或 `HybridCLR/Generate/All` 生成；池子缺失 / 过期时第 3 步会中止。
@@ -227,7 +227,7 @@ Unity.exe -batchmode \
 平台守卫（当前 `activeBuildTarget` 必须匹配）通过后：
 
 1. **应用模式设置**：写入 `BuildModeConfig` 对应模式的宏、IL2CPP 编译配置、裁剪级别、Development / AllowDebugging。宏串变化会触发域重载，构建由 Pending 机制在重载后续跑；
-2. **热更链**：`CompileDll(当前平台)` → `Assets/Bundles/Code/Hotfix.dll.bytes` → `Assets/Bundles/AOTCode/*.bytes`；
+2. **热更链**：`CompileDll(当前平台)` → `Assets/Bundles/Code/HotFix.Framework.dll.bytes`、`HotFix.Game.dll.bytes` → `Assets/Bundles/AOTCode/*.bytes`；
 3. **资源包**（完整构建始终执行）：`Bundles/{当前平台}/DefaultPackage/{版本}`，按窗口设置同步 StreamingAssets；
 4. **Player**：写入 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`（Debug → `test`，Release → `production`；含 CDN 根与选服策略）→ `BuildPlayer` → 构建结束删除该临时配置；
 5. **收尾**：`OnPostProcessBuild` 先自增 `versionCode` / `buildNumber`，随后由 `BuildRunner` 按 `buildNumber` 锁定或恢复构建前值；渠道身份按请求 `channelId` 应用并在构建结束恢复。
@@ -250,7 +250,7 @@ Unity.exe -batchmode \
 | `prepare` | 校验平台 / 渠道 / 环境，应用变体宏，创建状态 | `Logs/{buildId}/state.json` |
 | `channelSdk` | 把渠道 `sdkPackages` 的 zip 解压到 `Assets/Plugins/Android/ChannelSDK/` | 包内 SDK 文件；构建结束回滚 |
 | `aot` | 检查 AOT 补充元数据；缺失或比当前代码旧时自动执行 `HybridCLR/Generate/All` | `HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` |
-| `hotfix` | 同 6.3 的热更链 | `Assets/Bundles/Code/Hotfix.dll.bytes`、`Assets/Bundles/AOTCode/*.bytes` |
+| `hotfix` | 同 6.3 的热更链 | `Assets/Bundles/Code/HotFix.Framework.dll.bytes`、`HotFix.Game.dll.bytes`、`Assets/Bundles/AOTCode/*.bytes` |
 | `resource` | YooAsset 构建，按范围决定拷贝；bundle 命名为 `BundleName_HashName`（内容寻址） | `Bundles/{BuildTarget}/DefaultPackage/{版本}`；`PkgAndRes` 同步 StreamingAssets（全量，或按 `firstPackageTags` 只拷命中 bundle）；`ResOnly` 不拷贝；`EmptyPkg` 按哨兵 tag 拷贝空集；`PkgOnly` 构建后删除 CDN 版本目录 |
 | `player` | 应用渠道身份 → 烘焙 `EnvironmentConfig`（取请求 `environmentId`）→ 构建 Player → 恢复 default 身份 | `Builds/{PlatformId}/{Scope}/{Variant}/{包名}/{版本}/{时间戳}` + `.apk/.aab`，或 `/{productName}.exe`，或目录 |
 | `manifest` | 写产物清单 | 产物旁 `manifest.json`（`ResOnly` 写在资源目录内） |

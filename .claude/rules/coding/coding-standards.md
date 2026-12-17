@@ -32,7 +32,7 @@ paths:
 | 非私有静态字段 | `s_` + PascalCase | `s_Config` |
 | 私有静态只读 | `sr_` + camelCase | `sr_gameVersion` |
 | 非私有静态只读 | `sr_` + PascalCase | `sr_AssetBundle` |
-| 常量（任意可见性） | 无前缀 + ALL_CAPS | `MAX_COUNT`、`HOTFIX_DLL_NAME` |
+| 常量（任意可见性） | 无前缀 + ALL_CAPS | `MAX_COUNT`、`HOTFIX_FRAMEWORK_ASSEMBLY_NAME` |
 | 局部变量 | camelCase + `var` | `var winLauncher` |
 | 参数 | camelCase | `itemId` |
 

@@ -110,7 +110,7 @@ case "$SERIAL" in *:*) "$ADB" connect "$SERIAL" >/dev/null 2>&1 || true ;; esac
 log "launched $PKG"
 
 # 5) 等结果：Hotfix 加载 = 通过；启动失败 = 失败；超时 = 失败
-PATTERN_SUCCESS="Hotfix 程序集加载完成"
+PATTERN_SUCCESS="热更程序集加载完成"
 PATTERN_FAILURE="启动失败|启动流程异常"
 deadline=$((SECONDS + TIMEOUT))
 while [ "$SECONDS" -lt "$deadline" ]; do
@@ -119,7 +119,7 @@ while [ "$SECONDS" -lt "$deadline" ]; do
 	# here-string 判断：避免 `printf | grep -q` 在 pipefail 下把上游 SIGPIPE 误判为失败。
 	if grep -q "$PATTERN_SUCCESS" <<<"$LOG"; then
 		log "PASS: EmptyPkg first launch downloaded resources and loaded Hotfix"
-		printf '%s\n' "$LOG" | grep -E "GameSetting 配置|进入启动流程|StartDownload|补充 AOT 元数据|Hotfix 程序集加载完成|注册模块" | grep -vE "DebugLogHandler|UnityEngine.Logger|UnityEngine.Debug|FuLogger:|\.cs:" | head -12
+		printf '%s\n' "$LOG" | grep -E "GameSetting 配置|进入启动流程|StartDownload|补充 AOT 元数据|热更程序集加载完成|注册模块" | grep -vE "DebugLogHandler|UnityEngine.Logger|UnityEngine.Debug|FuLogger:|\.cs:" | head -12
 		exit 0
 	fi
 	if grep -qE "$PATTERN_FAILURE" <<<"$LOG"; then

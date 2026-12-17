@@ -145,7 +145,7 @@ public interface INetworkChannel
 public sealed class ReqBagInfo : MessageObject, IRequestMessage { }
 ```
 
-生成脚本扫描 `Game/AutoGen/Proto/Network/*.cs`，产出 `Register/AutoGen/MessageRegistry.gen.cs` 中的
+生成脚本扫描 `Game/AutoGen/Proto/Network/*.cs`，产出 `Game/AutoGen/Network/MessageRegistry.gen.cs`（`Hotfix.Game.Network` 命名空间，实现 `IMessageRegistryProvider`）中的
 `MessageIdRegistry.Register<ReqBagInfo>(6553610)`。
 
 **方式二：用户处理方法 —— 方法级别 `[NotifyMessageHandler(typeof(消息类型), nameof(方法名))]`**
@@ -171,7 +171,7 @@ NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyBagInfoChanged),
     static msgObj => BagManager.Instance.OnNotifyBagInfoChanged((NotifyBagInfoChanged)msgObj));
 ```
 
-绑定在 `NetworkModule.OnInit` 的 `RegisterAll` 中一次性完成，**不查找方法、不使用任何反射**
+绑定由 `HotfixLauncher` 经 `NetworkModule.SetRegistryProvider(new MessageRegistry())` 注入时（`RegisterAll`）一次性完成，**不查找方法、不使用任何反射**
 （无 `GetMethods` / `IsDefined` / `GetCustomAttribute` / `CreateDelegate` / `MethodInfo.Invoke`）；
 宿主实例在首次推送时才被触达（惰性）。
 
@@ -194,7 +194,7 @@ networkModule.ClearNotifyBuffer();                      // 登出/切换账号�
 > **可见性契约（重要）**：由于生成物直接调用该方法，`[NotifyMessageHandler]` 标注的方法
 > **必须是 `internal` 或 `public`**（默认的 `private` 会导致生成脚本**报错并中止**，
 > 报错信息会指出文件、行号与方法名）。方法参数类型必须与 `typeof(...)` 声明的消息类型一致。
-> 生成物位于同程序集 `Hotfix.Framework.Network`，故 `internal` 即可。
+> 生成物位于 Game 程序集（`Hotfix.Game.Network`），因此要绑定的宿主方法在 Game 程序集内 `internal` 即可；注册表调用框架侧注册设施（`MessageIdRegistry.Register` / `NotifyMessageHandlerRegistry.BindNotify` / `SortByPriority` / `NetworkChannelHelper.RegisterExtPacketHandler`）的 API 均为 public。
 
 > **重要**：新增 / 删除协议消息、修改消息ID 后，运行**一键脚本**
 > `Protobuf/Proto2CsExport-All.bat`（Windows；先导出 C# 再生成注册表）或 `Protobuf/Proto2CsExport_Client.sh + Proto2CsExport_Server.sh + gen-proto-registry.sh`（macOS/Linux）。
@@ -301,7 +301,7 @@ public class NetworkExample
         ModuleManager.GetModule<NetworkModule>().CreateChannel();
 
         // 消息处理器由生成注册表统一绑定（[NotifyMessageHandler] 声明即生效），
-        // 在 NetworkModule.OnInit 的 RegisterAll 中一次性完成，无需手动注册。
+        // 在 HotfixLauncher 注入 MessageRegistry（NetworkModule.SetRegistryProvider → RegisterAll）时一次性完成，无需手动注册。
     }
 
     public void Connect()
@@ -417,11 +417,10 @@ Network/
 ├── Attribute/                                        # 声明用特性（供生成脚本扫描）
 │   ├── NotifyMessageHandlerAttribute.cs              # 消息处理器特性（方法须 internal/public）
 │   └── MessageIdAttribute.cs                         # 消息 ID 标记特性
-├── Register/                                         # 注册设施 + 生成物
+├── Register/                                         # 注册设施（生成物在 Game/AutoGen/Network/MessageRegistry.gen.cs）
+│   ├── IMessageRegistryProvider.cs                   # 注册表提供者接口（Game 生成注册表实现，由 HotfixLauncher 注入）
 │   ├── MessageIdRegistry.cs                          # 消息 ID ↔ 类型 注册表
-│   ├── NotifyMessageHandlerRegistry.cs               # 推送处理注册表（[NotifyMessageHandler] 绑定/派发）
-│   └── AutoGen/
-│       └── MessageRegistry.gen.cs                      # 自动生成：消息与方法注册表 + 委托分派（勿手改）
+│   └── NotifyMessageHandlerRegistry.cs               # 推送处理注册表（[NotifyMessageHandler] 绑定/派发）
 ├── Debug/                                            # 网络调试采集（#if UNITY_EDITOR，不进包）
 │   ├── NetworkDebug.cs                               # 调试采集静态类（环形队列/JSON/二进制快照）
 │   └── NetworkMessageRecord.cs                       # 单条收发记录

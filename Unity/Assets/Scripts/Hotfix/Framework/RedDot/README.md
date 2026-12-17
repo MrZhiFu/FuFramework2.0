@@ -41,7 +41,7 @@ FuFramework RedDot 模块是游戏框架的红点提示系统，用于管理 UI 
 
 ### 3.3 聚合逻辑（ERedDotLogicType）
 
-命名空间：`Hotfix.Game.Config`
+命名空间：`Hotfix.Framework.Config`
 
 | 逻辑 | 值 | 说明 |
 |------|-----|------|
@@ -50,7 +50,7 @@ FuFramework RedDot 模块是游戏框架的红点提示系统，用于管理 UI 
 
 ### 3.4 清理策略（ERedDotCleanStrategy）
 
-命名空间：`Hotfix.Game.Config`
+命名空间：`Hotfix.Framework.Config`
 
 | 策略 | 值 | 说明 |
 |------|-----|------|
@@ -59,7 +59,7 @@ FuFramework RedDot 模块是游戏框架的红点提示系统，用于管理 UI 
 
 ### 3.5 显示模式（ERedDotDisplayMode）
 
-命名空间：`Hotfix.Game.Config`
+命名空间：`Hotfix.Framework.Config`
 
 | 模式 | 值 | 说明 |
 |------|-----|------|
@@ -71,7 +71,7 @@ FuFramework RedDot 模块是游戏框架的红点提示系统，用于管理 UI 
 
 ### 4.1 RedDotModule
 
-红点管理模块，继承自 `ModuleBase`。系统启动时自动在 `OnInit()` 中从 Luban 配置表 `TbRedDot` 构建静态节点树。
+红点管理模块，继承自 `ModuleBase`。Game 层 `RedDotConfigProvider`（`Game/Config/`）把 `TbRedDot` 映射为 `IRedDotConfig[]`，`HotfixLauncher` 在模块注册后经 `RedDotModule.SetConfigProvider()` 注入并构建静态节点树。
 
 ```csharp
 // 获取模块实例
@@ -173,7 +173,7 @@ FGUI 自定义组件，放置到界面后自动解析 `customData` 中的 `red_d
 using Hotfix.Framework.Core;
 using Hotfix.Framework.RedDot;
 using Hotfix.Framework.Event;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 using Hotfix.Game.Events;
 
 // 为背包红点注册计算函数，当背包数据变更事件触发时自动重算（触发事件传事件参数类型）
@@ -284,10 +284,11 @@ RedDot/
 ## 7. 依赖
 
 - **Hotfix.Framework.Core**：提供 `ModuleBase` 基类、`ModuleManager`（含 `ReferencePool`/`IReference`）
-- **Hotfix.Framework.Config**：配置表系统（`ConfigModule`、Luban `TbRedDot`）
+- **Hotfix.Framework.Config**：共享配置枚举（`ERedDotKey`、`ERedDotLogicType`、`ERedDotCleanStrategy`、`ERedDotDisplayMode`，由 Luban `fw` 分组生成到 `Framework/Config/AutoGen/`）
 - **Hotfix.Framework.Event**：事件系统（`EventModule`、`GameEventArgs`）
+- **IRedDotConfigProvider**（本模块接口）：节点配置来源；Game 层 `RedDotConfigProvider`（`Game/Config/`）映射 `TbRedDot` 并在模块注册后注入
 - **IRedDotPersistence**（本模块接口）：已读存档抽象；Game 层实现 `RedDotPersistence` 并经组合根注入，模块不直接依赖 `SaveModule`
-- **Hotfix.Game.Config**：配置表枚举（`ERedDotKey`、`ERedDotLogicType`、`ERedDotCleanStrategy`、`ERedDotDisplayMode`）
+- **Hotfix.Game.Config**：仅 Game 层业务使用（表行 `TbRedDot`/`RedDot` 仍在 Game 程序集）
 - **AOT.Framework.Core.Log**：日志（`FuLogger`）
 
 ## 8. 最佳实践
@@ -301,7 +302,7 @@ RedDot/
 
 ## 9. 注意事项
 
-1. 静态节点树在 `OnInit()` 中自动构建（从配置表读取），无需手动调用初始化方法
+1. 静态节点树在 `SetConfigProvider()` 注入配置后自动构建（`HotfixLauncher` 调），无需手动调用初始化方法
 2. 动态节点 Key 必须唯一，重复创建同名动态节点会返回已存在的节点
 3. Calculator 不应执行昂贵操作，因为可能在同一个 OnUpdate 中多次调用
 4. 同一节点不应同时注册 Calculator 和手动调 SetCount（SetCount 为 internal，仅框架内部使用）
@@ -321,4 +322,4 @@ Play 模式下通过菜单 `FuFramework > 调试 > 红点调试面板` 打开。
 - **操作按钮**：静态节点可点击"已读"调用 `MarkRead`，"刷新"调用 `GetState` 触发一次取值
 - **全部展开 / 全部折叠**：一键展开或折叠所有父节点
 
-> 调试面板通过反射访问 Hotfix 程序集中的 `RedDotModule` 和 `RedDotNode`，无需 Editor程序集直接引用 Hotfix。
+> 调试面板通过反射访问 `HotFix.Framework` 程序集中的 `RedDotModule` 和 `RedDotNode`，无需 Editor 程序集直接引用热更程序集。

@@ -36,7 +36,7 @@ bash .claude/fu-device-probe.sh check
 ```
 
 **启动画面右下角应有 "Development Build" 水印**——没有水印说明构建没带 Development 标志（见下方对照）。
-**热更日志核对**：`补充 AOT 元数据` 的条数应与 `PatchedAOTAssemblyList` 一致，末尾有 `Hotfix 程序集加载完成`。
+**热更日志核对**：`补充 AOT 元数据` 的条数应与 `PatchedAOTAssemblyList` 一致，随后按序出现两条 `热更程序集加载完成：HotFix.Framework`、`热更程序集加载完成：HotFix.Game`。
 
 **探针 check 通过 ≠ 业务正确**，还要看 logcat 的实际错误。
 

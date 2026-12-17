@@ -95,7 +95,7 @@ var ms = (System.DateTime.UtcNow.Ticks - t0) / (double)System.TimeSpan.TicksPerM
 
 项目已有踩坑记录：AOT 里 Newtonsoft 反序列化的 DTO，属性 setter 只有反射调用点，会被 IL2CPP 裁剪，导致真机全默认值；需要在 `link.xml` 给类型 `preserve="all"`。
 
-本次 protobuf DTO 在 Hotfix 程序集里（HybridCLR 解释执行、元数据完整），并且设备探针实测了 `InventorySave` 1000 件序列化后反序列化，**逐项断言 `ItemId/Count/Level` 字段一致**（`proto.roundtrip=true`）。教训：**设备的"反序列化不抛异常"不等于字段正确**，要断言字段值。
+本次 protobuf DTO 在 `HotFix.Game` 程序集里（HybridCLR 解释执行、元数据完整），并且设备探针实测了 `InventorySave` 1000 件序列化后反序列化，**逐项断言 `ItemId/Count/Level` 字段一致**（`proto.roundtrip=true`）。教训：**设备的"反序列化不抛异常"不等于字段正确**，要断言字段值。
 
 ### 3.3 性能测试的坑
 

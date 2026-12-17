@@ -66,14 +66,15 @@ FuFramework.Core.Editor.BuildHotfixHelper.CopyHotfixCode();
 FuFramework.Core.Editor.BuildHotfixHelper.CopyAOTCode();
 ```
 
-**取源**：热更 DLL 来自 `Unity/HybridCLRData/HotUpdateDlls/{当前平台}/Hotfix.dll`（Player 规则编译，`UNITY_EDITOR` 未定义）；
+**取源**：热更 DLL 来自 `Unity/HybridCLRData/HotUpdateDlls/{当前平台}/HotFix.Framework.dll` 与 `HotFix.Game.dll`（Player 规则编译，`UNITY_EDITOR` 未定义）；
 AOT 元数据按 `AOTGenericReferences.PatchedAOTAssemblyList` 清单从 `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{当前平台}/` 复制。
 **不再是** `Library/ScriptAssemblies`——编辑器可编译不等于 HotUpdateDlls 新鲜。
 
 **门禁**：源与产物必须同 MD5
 
 ```bash
-md5sum Unity/HybridCLRData/HotUpdateDlls/Android/Hotfix.dll Unity/Assets/Bundles/Code/Hotfix.dll.bytes
+md5sum Unity/HybridCLRData/HotUpdateDlls/Android/HotFix.Framework.dll Unity/Assets/Bundles/Code/HotFix.Framework.dll.bytes
+md5sum Unity/HybridCLRData/HotUpdateDlls/Android/HotFix.Game.dll Unity/Assets/Bundles/Code/HotFix.Game.dll.bytes
 ```
 
 ### ② 重建资源包
@@ -90,7 +91,7 @@ FuFramework.Core.Editor.BuildProductHelper.BuildResourceBundle();
 
 ```bash
 ls -la --time-style=+"%m-%d %H:%M" Unity/Assets/StreamingAssets/yoo/DefaultPackage/BuiltinCatalog.bytes
-# 时间必须晚于 ① 复制的 Hotfix.dll.bytes
+# 时间必须晚于 ① 复制的 HotFix.Framework.dll.bytes / HotFix.Game.dll.bytes
 find Unity/Assets/StreamingAssets -name "*.bundle" -newermt "-30 minutes" | wc -l
 ```
 

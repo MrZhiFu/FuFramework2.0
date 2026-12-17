@@ -199,7 +199,7 @@ public static object MyCommand(string code, int timeout_ms = 0) { ... }
 
 1. **快照**：`cp 文件 /tmp/x` 并记 `md5sum`。
 2. **插桩**：改动点用 `// ==== 临时探针（用完删） ====` 包裹；日志用 `public static bool ProbeEnabled` 门控。
-3. **触发**：在 Hotfix 程序集加 `#if UNITY_EDITOR` 的 `[MenuItem]`，用 `execute_menu_item` 执行（**菜单名用 ASCII**，中文不稳）。探针放 Hotfix 可免改 asmdef（可直接访问热更类型；`Unity.Editor.asmdef` 已引用 `UniTask`）。
+3. **触发**：在热更程序集（`HotFix.Framework` 或 `HotFix.Game`）加 `#if UNITY_EDITOR` 的 `[MenuItem]`，用 `execute_menu_item` 执行（**菜单名用 ASCII**，中文不稳）。探针放热更程序集可免改 asmdef（可直接访问热更类型；`Unity.Editor.asmdef` 已引用 `UniTask`）。
 4. **还原**：从快照逐字节还原并用 `md5sum` 比对。
 5. **清理**：删探针目录后，一并删孤儿 `.meta`；`git status --porcelain -uall | grep -i "temp\|probe"` 复查。
 
@@ -232,4 +232,4 @@ public static object MyCommand(string code, int timeout_ms = 0) { ... }
 - **`EditorSimulateMode` 下所有资源加载恒约 1 帧**（1KB 与 5.9MB 同）——**帧时序类问题在此模式下无法验证**，需切 `OfflinePlayMode`/`HostPlayMode`。
 - **Unity Mono 堆栈格式**：`Environment.StackTrace` 带 `[0xIL偏移]` 段，行号是 `:39` 不是 `:line 39`。解析正则必须兼容。
 - **反射调热更带 `params` 的方法**：`Invoke` 参数个数必须与签名完全一致，`params` 不会自动补。
-- **Editor 探针反射热更类型**：`Type.GetType("命名空间.类型, Hotfix")`（程序集名 `Hotfix`），private 成员带 `BindingFlags.NonPublic | BindingFlags.Instance`。
+- **Editor 探针反射热更类型**：`Type.GetType("命名空间.类型, HotFix.Framework")` 或 `"命名空间.类型, HotFix.Game"`（热更拆两个程序集，按 `HotFix.Framework` → `HotFix.Game` 顺序解析，见 `HotfixReflection.Resolve`），private 成员带 `BindingFlags.NonPublic | BindingFlags.Instance`。

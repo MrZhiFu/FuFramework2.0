@@ -64,7 +64,7 @@ L10n:common_continue_game|red_dot:1001
 
 | 插件 | 产物/数据 | 运行时由谁消费 |
 |---|---|---|
-| CSharpCodeGen | `Hotfix/Game/AutoGen/UI/{包名}/` 下的 `*.Gen.cs` | 编译进 Hotfix 程序集 |
+| CSharpCodeGen | `Hotfix/Game/AutoGen/UI/{包名}/` 下的 `*.Gen.cs` | 编译进 `HotFix.Game` 程序集 |
 | L10nKeyBind | 对象 `customData` 的 `L10n:` 段 | 包构造时自动解析并应用文案；切语言时经 `WinBase` 遍历重应用 |
 | RedDotBind | 对象 `customData` 的 `red_dot:` 段 | 运行时 `CompRedDot` 组件解析 |
 | MCPBridge | `bridge/` 下的命令与结果文件 | 空（仅开发期使用，产物是 UI 包本身） |

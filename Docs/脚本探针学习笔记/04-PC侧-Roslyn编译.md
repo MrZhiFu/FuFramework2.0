@@ -65,7 +65,7 @@ HybridCLR 负责的是**加载**热更程序集，它不做编译。设备里没
 "using Cysharp.Threading.Tasks;",
 "using AOT;",
 "using Hotfix;",
-"using Hotfix.Framework.Core;",    // GlobalModule / ModuleManager
+"using Hotfix.Framework.Core;",    // ModuleManager
 "using Hotfix.Game.Config;",       // 配置表
 "using Hotfix.Game.Proto;",        // 协议消息
 "using Hotfix.Game.UI;",
@@ -95,7 +95,7 @@ foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
 
 关键点：
 
-- **`AppDomain.CurrentDomain.GetAssemblies()`** 意味着"编辑器里加载过的程序集都能被探针引用"——包括 `Hotfix`、`AOT`、`FairyGUI`、`UniTask`。所以探针里可以直接写 `GlobalModule`。
+- **`AppDomain.CurrentDomain.GetAssemblies()`** 意味着"编辑器里加载过的程序集都能被探针引用"——包括 `HotFix.Framework`、`HotFix.Game`、`AOT`、`FairyGUI`、`UniTask`。所以探针里可以直接写 `ModuleManager` 等项目类型。
 - **`HashSet<string> seen`** 去重，同时防止同一个 DLL 从两个目录被加两次（Roslyn 会因为重复引用报错）。
 - 结果**缓存**在 `mCachedReferences` 里——第一次编译要扫几百个 DLL，之后复用。
 
@@ -152,7 +152,7 @@ string fullSource = ScriptExecutionHandler.InjectUsings(code, mDeviceUsings) + "
 ### 答案
 
 1. 设备上没有 C# 编译器（HybridCLR 只负责加载，不负责编译）。要么把整个 Roslyn 塞进包（体积大、解释执行下极慢），要么在 PC 编好只传 DLL——项目选择了后者。
-2. 它把**当前已加载的所有程序集**都作为编译引用，所以探针里可以直接使用 `Hotfix`（游戏逻辑）、`AOT`、`FairyGUI`、`UniTask` 等类型，不需要额外配置引用列表。
+2. 它把**当前已加载的所有程序集**都作为编译引用，所以探针里可以直接使用热更程序集（`HotFix.Framework` 框架 + `HotFix.Game` 游戏逻辑）、`AOT`、`FairyGUI`、`UniTask` 等类型，不需要额外配置引用列表。
 3. 设备上没有 `UnityEditor` 程序集。不剥的话，探针在 PC 上编译能过（编辑器里有这个程序集），但设备 `Assembly.Load` 时会因缺少引用程序集而失败——错误从编译期被推迟到运行期。剥掉后，代码里写 `UnityEditor.*` 立刻在 PC 报 `CS0246`。
 4. 同一个 DLL 可能同时出现在 `Managed/` 目录和 `AppDomain` 的已加载列表里，Roslyn 会因"重复引用"报错。所以要 `HashSet` 去重。
 5. ①`AutoUsings` 里写的是别的项目的命名空间（换项目后没改）；②探针引用了项目里不存在的类型，或该程序集没被加载。

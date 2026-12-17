@@ -13,7 +13,7 @@ paths:
 | `Config/Excels/Local/` | **仅**文本类本地化表（必须带 `key` 字段） | 资源类多语言表**不得**放这里 |
 | `Config/Excels/` 根 | 仅 `__tables__.xlsx` / `__beans__.xlsx` / `__enums__.xlsx` | **不得**放任何数据表 |
 
-- 生成代码：`Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`（`Generate/` 表代码、`Extension/` 语言 key）
+- 生成代码：`Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`（`Generate/` 表代码、`Extension/` 语言 key）；框架共享枚举（`fw` 分组）生成到 `Unity/Assets/Scripts/Hotfix/Framework/Config/AutoGen/`（命名空间 `Hotfix.Framework.Config`）
 - 生成脚本：`Config/gen-client-bin.{bat,sh}`、`Config/gen-server-bin.{bat,sh}`
 
 ## 文件命名（自动注册）
@@ -25,7 +25,7 @@ paths:
 - 表名 = `Tb` + 第 1、2 个 `-` 之间的英文段。`C-Achievement-成就表.xlsx` → `TbAchievement`
 - **英文段不得含空格或下划线**——importer 按 `-` 和 `_` 双分隔符切名，`C-Achievement_Extra-成就表.xlsx` 会被切成 `TbAchievement`
 - 前缀段是**单个**字母或数字（正则 `[a-zA-Z0-9]-`）
-- 组名段：`c` / `s` / `aot`
+- 组名段：`c` / `s` / `aot`（`fw` 仅用于枚举/Bean 的 group 列，不用于表文件名）
 - **项目用自定义 importer 按文件名自动注册——不要往 `__tables__.xlsx` 加行**
 - 同名表多个文件自动合并（本地化表按模块分文件归并进同一张表）
 - 支持 `xlsx` / `xls` / `xlsm` / `csv`
@@ -45,11 +45,11 @@ cd Tools/Luban && ./build-luban.bat
 cd Config && ./gen-client-bin.bat
 ```
 
-**改模板后必须重跑 build-luban**，否则用的还是旧 dll。AOT 不是独立脚本，而是 `gen-client-bin` 的第二趟（`-t aot`）。
+**改模板后必须重跑 build-luban**，否则用的还是旧 dll。AOT 不是独立脚本，而是 `gen-client-bin` 的第二趟（`-t aot`）；`framework` 趟（`-t framework -c cs-enums`）负责把 `fw` 分组枚举生成到 Framework 程序集。
 
 - **bin 不入库**（gitignore），gen 脚本检测到 `bin/Luban.dll` 缺失时**自动先构建**——换机/新 clone 直接跑 gen 即可，无前置步骤。
 - **不要手工改 `bin/Templates`**——build-luban 会先清空 `bin/` 再整体构建，模板随构建（csproj 复制）从 source 重新落入 bin，手工改动会被覆盖。模板以 `Tools/Luban/source/src/.../Templates/` 为准。
-- **本项目改了 Luban 源码**（改源码前必读，完整清单见 `Tools/Luban/README.md`「本项目定制」）：管线顺序修正（DefaultPipeline）、自定义表导入器（FuFrameworkTableImporter）、多语言文本提供器（Luban.L10N）、三个自定义 code target（L10nKey/仅枚举/LanguageRegistry）、两个按语种拆分 PostProcess、条件生成模板函数（scriban 嵌套 for 赋值不穿透作用域，判定逻辑必须放 C# 扩展）、服务端 bin 模板。
+- **本项目改了 Luban 源码**（改源码前必读，完整清单见 `Tools/Luban/README.md`「本项目定制」）：管线顺序修正（DefaultPipeline）、自定义表导入器（FuFrameworkTableImporter）、多语言文本提供器（Luban.L10N）、三个自定义 code target（L10nKey/仅枚举/LanguageRegistry）、两个按语种拆分 PostProcess、条件生成模板函数（scriban 嵌套 for 赋值不穿透作用域，判定逻辑必须放 C# 扩展）、cs-bin 跳过 `fw` 组枚举（`CsharpBinCodeTarget.ShouldGenerateEnum`，模板 `bean.sbn` 顶补 `using Hotfix.Framework.Config;`）、服务端 bin 模板。
 
 ## 输出目录清理（cleanUpOutputDir）
 
@@ -73,7 +73,8 @@ Luban 的清理模型是「输出目录 = 本轮生成物的集合」：`LocalFi
 
 - 分组为空且目标含 default 组 → **无条件导出**（与是否被表引用无关）。
 - 分组非空 → 仅目标 groups 包含时才导出。
-- 被导出表字段引用到的类型经可达性自动补入。
+- 被表字段引用到的类型经可达性自动补入。
+- `fw` 分组枚举（`EUILayer`、`EUITweenType`、`EGuideType`、`EGuideSaveType`、`EGuideTriggerType`、`ERedDotKey`、`ERedDotDisplayMode`、`ERedDotCleanStrategy`、`ERedDotLogicType`、`ESoundGroup`、`EEntityGroup`、`ELanguage`(=`fw,aot`)）由 `framework` target 生成到 `Hotfix.Framework.Config`；client 的 `cs-bin` 跳过这些枚举（`bean.sbn` 的 `using Hotfix.Framework.Config;` 负责解析类型引用）。表/行 Bean 仍在 Game 程序集，Framework 模块经 `Provider` 接口读取（见 `rules/architecture/project-structure.md`）。
 
 当前服务端仅保留：Achievement / Item / GlobalDefine 三表 + EQuality/EItemType/EItemSubType/EItemUseType 四枚举。
 
@@ -103,5 +104,7 @@ using Hotfix.Framework.Config;
 
 ModuleManager.GetModule<ConfigModule>().GetConfig<T>();
 ```
+
+- Framework 模块**不得直接 `GetConfig<TbXxx>()`** 引用游戏侧生成表/行类型：改为使用 Framework 侧 Provider 接口（`IUIConfigProvider`、`IGuideConfigProvider`、`IRedDotConfigProvider`、`ISoundConfigProvider`、`IEntityConfigProvider`、`ILocalizationTable`），Game 适配器位于 `Hotfix/Game/Config/`，由 `HotfixLauncher` 注入。`ConfigModule` 的 `GetConfig<T>` 供 Game 层业务直接使用。
 
 自定义命名：`L-<表名>.xlsx` → `Tb<表名>`。

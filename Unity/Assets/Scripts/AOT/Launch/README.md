@@ -2,7 +2,7 @@
 
 ## 1. 简介
 
-Launch 是 AOT 入口之后的第一阶段，负责**线性异步启动流程**：显示加载界面 → 初始化 YooAsset 资源包 → 检查远端更新 → 下载资源 → 加载 Hotfix 程序集 → 反射进入热更。
+Launch 是 AOT 入口之后的第一阶段，负责**线性异步启动流程**：显示加载界面 → 初始化 YooAsset 资源包 → 检查远端更新 → 下载资源 → 加载热更程序集（`HotFix.Framework`、`HotFix.Game`）→ 反射进入热更。
 
 采用极简的**静态类 + async/await** 模式（非 Procedure 状态机），仅一个 `LaunchProcess` 编排全部步骤。
 资源链路的每一步都有**最大尝试次数**；耗尽后弹出启动失败对话框（重试/退出），不再无限重试。
@@ -40,7 +40,7 @@ Launcher.Start()
             ├── RequestVersionWithRetryAsync()       // 获取资源版本号（最多 3 次，单次 15 秒）
             ├── UpdateManifestWithRetryAsync()       // 更新资源清单（最多 3 次，单次 15 秒）
             ├── CreateAndDownloadAsync()             // 联机模式：下载资源（最多 3 次）
-            └── LoadHotfixAndHandoffAsync()          // 加载 AOT 元数据 + Hotfix.dll → 反射进入热更
+            └── LoadHotfixAndHandoffAsync()          // 加载 AOT 元数据 + 热更 DLL（HotFix.Framework / HotFix.Game）→ 反射进入热更
                     │
                     └── 任一步失败 → ShowStartupErrorAsync（重试 / 退出）
 ```
@@ -58,8 +58,8 @@ Launcher.Start()
 | `ReqRemoteUpdateConfigAsync(cancellationToken)` | 向 CDN 获取 `RemoteUpdateConfig.json`，最多 3 次 |
 | `RequestVersionWithRetryAsync(cancellationToken)` / `UpdateManifestWithRetryAsync(packageVersion, cancellationToken)` | 版本/清单请求，各最多 3 次、单次 15 秒超时 |
 | `CreateAndDownloadAsync(updateConfig, cancellationToken)` | 创建 YooAsset 下载器并下载，最多 3 次 |
-| `LoadHotfixAndHandoffAsync(cancellationToken)` | 加载 AOT 元数据 + Hotfix.dll，返回是否成功移交 |
-| `EnterHotfixAsync()` | 反射查找 Hotfix 程序集并调用 `HotfixLauncher.MainAsync()` |
+| `LoadHotfixAndHandoffAsync(cancellationToken)` | 加载 AOT 元数据 + 热更 DLL（`HotFix.Framework`、`HotFix.Game`），返回是否成功移交 |
+| `EnterHotfixAsync()` | 反射查找 `HotFix.Game` 程序集并调用 `HotfixLauncher.MainAsync()` |
 | `ShowStartupErrorAsync(detail, cancellationToken)` | 弹启动失败对话框，返回 true=重试、false=退出 |
 
 强更判断逻辑在 `RunStartupOnceAsync` 中：若 `RemoteUpdateConfig.ForceUpdate == true`，弹出更新对话框并中止后续流程。
@@ -74,7 +74,7 @@ Launcher.Start()
 | `RequestVersionAsync(timeoutSeconds, cancellationToken)` | 请求资源包最新版本号；失败返回 null |
 | `UpdateManifestAsync(version, timeoutSeconds, cancellationToken)` | 更新资源清单；失败返回 false |
 | `CreateDownloader()` | 创建资源下载器 |
-| `LoadDllBytesAsync(path, cancellationToken)` | 加载原始文件（用于 AOT 元数据和 Hotfix.dll） |
+| `LoadDllBytesAsync(path, cancellationToken)` | 加载原始文件（用于 AOT 元数据和热更 DLL） |
 | `LastError` | 最近一次失败原因，供启动流程展示 |
 
 初始化成功后 AOT 内部置位 `s_yooAssetInitialized`，防止重复调用 `YooAssets.Initialize()`；热更侧 `AssetModule` 直接复用 AOT 已创建的默认包，不再次初始化。

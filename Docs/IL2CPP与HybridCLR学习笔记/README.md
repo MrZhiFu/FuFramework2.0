@@ -56,7 +56,7 @@
 - **HiOpcode**：HybridCLR 自定义的指令集（源码 `Instruction.h` 的 `HiOpcodeEnum`），由 IL 翻译而来。
 - **intrinsic（源码拼作 Instinct）**：为常见方法（构造函数、数组、Vector、Nullable 等）生成的专用快速路径。
 - **DHE**：Differential Hybrid Execution，差别混合执行；按函数级差异让未改函数继续跑 AOT，改过/新增的走解释器。属 HybridCLR 旗舰版能力。
-- **热更**：通过 `Assembly.Load` 加载的 `Hotfix.dll` 等程序集；本项目里全部框架与游戏逻辑都在热更层。
+- **热更**：通过 `Assembly.Load` 加载的热更 DLL（本项目为 `HotFix.Framework.dll`、`HotFix.Game.dll`）；全部框架与游戏逻辑都在热更层。
 
 ## 事实来源
 

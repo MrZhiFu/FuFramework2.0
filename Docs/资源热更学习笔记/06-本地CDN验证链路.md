@@ -97,7 +97,7 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 4. 起 miniserve（已可达则跳过），最多等 10 秒
 5. adb reverse / install -r / pm clear / logcat -c / monkey 启动
 6. 轮询 logcat：
-   - 命中 "Hotfix 程序集加载完成"          → PASS
+   - 命中 "热更程序集加载完成"             → PASS
    - 命中 "启动失败|启动流程异常"           → FAIL
    - 超时                                  → FAIL，并打印相关日志
 ```
@@ -155,7 +155,7 @@ adb shell monkey -p <包名> -c android.intent.category.LAUNCHER 1
 
 1. 设备的 `127.0.0.1` 是设备自己。`adb reverse tcp:8080 tcp:8080` 把设备的 8080 反向映射到 PC 的 8080，游戏请求才能落到 PC 上的 miniserve。
 2. 由构建系统的上传/发布（`BuildUploader`）生成。更新提示开关来自构建基础配置里环境的策略字段：显示更新提示 / 强制更新 / 更新公告 / App 下载地址。
-3. 轮询设备 `logcat`，命中 `Hotfix 程序集加载完成` 即 PASS；命中 `启动失败|启动流程异常` 或超时则 FAIL（并打印关键日志）。
+3. 轮询设备 `logcat`，命中 `热更程序集加载完成` 即 PASS；命中 `启动失败|启动流程异常` 或超时则 FAIL（并打印关键日志）。
 4. 新版本 bundle 是内容寻址命名（文件名带内容哈希），旧文件保留是回滚的前提；删除旧文件后，回滚切换指针会因引用的旧 bundle 缺失而校验失败。
 5. ①设备上有同版本缓存（`pm clear` 后重试）；②`DefaultPackage.version` 指针没改；③下载的语言 tag 与当前语种不匹配；④本地/远端清单不一致（清缓存后重下）。
 6. 发布台账：记录切指针的资源版本、发布时间、App 版本。**仅「发布」且仅本地目录模式**由 `WriteVersionHistory` 写入（`BuildUploader.cs:687-716`），同版本覆盖、新版本追加；客户端与回滚逻辑都不读它，是给人看的发布记录。外部命令模式不会生成。

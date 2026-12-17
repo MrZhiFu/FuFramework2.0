@@ -83,8 +83,8 @@
 
 ## 方案假设（本项目技术背景）
 
-- Unity 2022.3 + HybridCLR 热更，所有框架模块在 `Hotfix` 程序集；
-- 配置表用 Luban 生成到 `Hotfix.Game.Config`；
+- Unity 2022.3 + HybridCLR 热更，框架模块在 `HotFix.Framework` 程序集、游戏业务在 `HotFix.Game` 程序集（依赖单向 `HotFix.Game → HotFix.Framework`）；
+- 配置表用 Luban 生成到 `Hotfix.Game.Config`（框架共享枚举 `fw` 分组生成到 `Hotfix.Framework.Config`）；
 - 界面用 FairyGUI（FGUI 包 `Guide`，层级 `EUILayer.Guide = 3500`）；
 - 行为树用 AkiBT，资产放在 `Unity/Assets/Bundles/BT/`，由 YooAsset 收集组 `BT` 打包；
 - 异步统一用 UniTask，事件走 `EventModule` + `ReferencePool`，存档走 `SaveService` + protobuf `LocalData`。

@@ -23,13 +23,15 @@ Framework/Guide/
 ├── GuideModule.Save.cs                # 持久化注入、进度应用、起始步骤计算
 ├── GuideRunner.cs                     # 行为树运行时宿主
 ├── IGuidePersistence.cs               # 持久化接口
+├── IGuideConfigProvider.cs            # 配置提供者接口（Game 层 GuideConfigProvider 实现并注入）
+├── IGuideGroupConfig.cs / IGuideStepConfig.cs / IGuideTriggerConfig.cs  # 框架侧配置契约
 ├── Event/                             # 6 个事件参数类
 └── README.md
 ```
 
 ## 2. 配置模型
 
-三张表均位于 `Config/Excels/Tables/`，生成代码在 `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/Generate/`。
+三张表均位于 `Config/Excels/Tables/`，生成代码在 `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/Generate/`。Framework 侧不直接读生成表：Game 层 `GuideConfigProvider`（`Hotfix/Game/Config/GuideConfigProvider.cs`）把 `TbGuideGroup`/`TbGuideStep` 映射为 `IGuideGroupConfig`/`IGuideStepConfig`（触发条件 `IGuideTriggerConfig`），`HotfixLauncher` 在模块注册后经 `GuideModule.SetConfigProvider()` 注入（`OnInit` 不读表）；枚举 `EGuideType`/`EGuideSaveType`/`EGuideTriggerType` 属 `fw` 分组，生成在 `Hotfix.Framework.Config`（`Framework/Config/AutoGen/`）。
 
 ### 2.1 引导组表 G-GuideGroup-c-引导组表.xlsx（TbGuideGroup / GuideGroup）
 
@@ -81,7 +83,7 @@ Framework/Guide/
 | 类型 | 判定条件 |
 |---|---|
 | `EnterScene = 0` | `TargetId` 为场景名（取文件名去扩展名）；判定 `SceneModule.GetAllLoadedSceneAssetPaths()` 中存在同名已加载场景 |
-| `UIOpen = 1` | `TargetId` 为窗口 `WinName`；判定该窗口位于其所属层级的栈顶（按 `TbUIConfig` 的 `Layer` 调 `UIModule.GetTop(layer)`；缺界面配置时退化为全局 `GetTop()` 并记警告） |
+| `UIOpen = 1` | `TargetId` 为窗口 `WinName`；判定该窗口位于其所属层级的栈顶（按 `UIModule.GetUIConfig(winName).Layer` 调 `UIModule.GetTop(layer)`；缺界面配置时退化为全局 `GetTop()` 并记警告） |
 | `GuideCompleted = 2` | `TargetId` 解析为引导组 Id；判定 `IsGuideCompleted(guideId)` |
 | `PlayerIdle = 3` | `TargetId` 为空；`TargetCount` 为秒数；门控满足（无当前引导且 MainUI 层栈顶为 `WinMain`）且无操作累计秒数达标 |
 
@@ -91,7 +93,7 @@ Framework/Guide/
 
 ### 3.1 触发索引
 
-`BuildTriggerIndex()` 遍历 `TbGuideGroup.All`，把每个组的 `Trigger` 与 `TriggerOr` 中每个条件按 `(Type, TargetId)` 分桶为 `Dictionary<EGuideTriggerType, Dictionary<string, List<GuideTriggerEntry>>>`；同桶同引导组去重。`BuildGroupFirstSteps()` 同时推导各组首步骤。
+`BuildTriggerIndex()` 遍历 `IGuideConfigProvider.Groups`，把每个组的 `Trigger` 与 `TriggerOr` 中每个条件按 `(Type, TargetId)` 分桶为 `Dictionary<EGuideTriggerType, Dictionary<string, List<GuideTriggerEntry>>>`；同桶同引导组去重。`BuildGroupFirstSteps()` 同时推导各组首步骤（`IGuideConfigProvider.Steps`）。
 
 `ApplyProgress()` 重建索引后会把已完成且不可重复的引导组批量移出索引（`RemoveCompletedFromTriggerIndex`）。
 
@@ -107,7 +109,7 @@ Framework/Guide/
 
 ### 3.3 初始扫描
 
-`NotifyLoginComplete()` 在登录进入主界面完成后调用（`WinPlayerList` 与重连成功路径）：若全局跳过引导则直接返回；否则 `CheckInitialTriggers()` 扫描 `TbGuideGroup.All`，跳过已完成不可重复、当前运行、已在队列、无条件组，触发条件成立则入队，最后 `TryDequeueNext()`。
+`NotifyLoginComplete()` 在登录进入主界面完成后调用（`WinPlayerList` 与重连成功路径）：若全局跳过引导则直接返回；否则 `CheckInitialTriggers()` 扫描 `IGuideConfigProvider.Groups`，跳过已完成不可重复、当前运行、已在队列、无条件组，触发条件成立则入队，最后 `TryDequeueNext()`。
 
 ### 3.4 PlayerIdle 门控
 
@@ -342,7 +344,7 @@ FGUI 包为 `Guide`，包含 `WinGuidance`、`WinDialogue`、`WinWaitSecondsMask
 
 ## 9. AkiBT 接入注意
 
-- `Unity/Assets/Scripts/Hotfix/HotFix.asmdef` 引用 `Kurisu.AkiBT`（GUID `bf89a8bf6625fad4eb6879c01e73541d`，运行时程序集 `Unity/Assets/3rdPlugins/AkiBT/Runtime/Core/Kurisu.AkiBT.asmdef`）；
+- `HotFix.Framework` 与 `HotFix.Game` 两个 asmdef 均引用 `Kurisu.AkiBT`（GUID `bf89a8bf6625fad4eb6879c01e73541d`，运行时程序集 `Unity/Assets/3rdPlugins/AkiBT/Runtime/Core/Kurisu.AkiBT.asmdef`）；
 - 行为树资产位于 `Unity/Assets/Bundles/BT/Guide_*.asset`，YooAsset 收集组 `BT`（`CollectPath: Assets/Bundles/BT`、`AddressByFileName`、`PackDirectory`）；`GuideStep.BehaviorTree` 配置填资产路径；
 - 行为树以 `BehaviorTreeComponent.UpdateType.Manual` 创建，由 `GuideModule.TickRunner` 每 0.1 秒调用一次 `TickWithStatus()` 驱动，不使用 AkiBT 自身的 Unity Update；
 - 节点序列化稳定性：行为树资产在 `nodeData.nodeType` 中记录 `_class` / `_ns` / `_asm`，节点字段为公开 `Shared*` 等序列化成员。重命名节点类、移动命名空间或更改所在程序集，会导致既有 `.asset` 无法反序列化对应节点；修改字段名/类型会丢失已配置的值。调整节点类前需评估既有资产迁移或重建；
