@@ -5,8 +5,6 @@ using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.Core;
-using Hotfix.Framework.Config;
-using Hotfix.Game.Config;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Event;
@@ -90,23 +88,8 @@ namespace Hotfix.Framework.Sound
 
 			m_audioListener = audioListener.GetOrAddComponent<AudioListener>();
 
-			// 获取声音组配置表
-			var tbSoundGroup = ModuleManager.GetModule<ConfigModule>().GetConfig<TbSoundGroup>();
-			if (tbSoundGroup == null || tbSoundGroup.Count == 0)
-			{
-				FuLogger.LogFatal("声音组配置表未加载，SoundModule 初始化失败!");
-				return;
-			}
-
-			// 加载混音器
+			// 加载混音器（声音组由 SetConfigProvider 注入配置后添加）
 			LoadAudioMixerAsync().Forget();
-
-			// 添加声音组
-			foreach (var row in tbSoundGroup.All)
-			{
-				if (AddSoundGroup(row)) continue;
-				FuLogger.LogWarning($"添加声音组 '{row.Id}' 失败!");
-			}
 
 			// 监听场景加载和卸载事件
 			SceneManager.sceneLoaded   += OnSceneLoaded;

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
@@ -73,7 +73,7 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		/// <param name="group">步骤所属的引导组配置。</param>
 		/// <param name="step">已完成的步骤配置。</param>
-		private void RecordStepFinished(GuideGroup group, GuideStep step)
+		private void RecordStepFinished(IGuideGroupConfig group, IGuideStepConfig step)
 		{
 			if (group.SaveType != EGuideSaveType.PerStep || group.IsRepeatable) return;
 			if (m_finishedSteps.Add(step.Id))
@@ -88,26 +88,25 @@ namespace Hotfix.Framework.Guide
 		private void NotifyPersistenceDirty()
 		{
 			if (m_persistence == null) return;
-			var groupTable = m_configModule?.GetConfig<TbGuideGroup>();
-			var stepTable = GetStepTable();
+			var provider = m_configProvider;
 			var persistGuides = new List<int>();
-			if (groupTable != null)
+			if (provider != null)
 			{
 				foreach (var guideId in m_completedGuideIds)
 				{
-					var group = groupTable.Get(guideId);
+					var group = provider.GetGroup(guideId);
 					if (group != null && !group.IsRepeatable && group.SaveType != EGuideSaveType.None)
 						persistGuides.Add(guideId);
 				}
 			}
 			var persistSteps = new List<int>();
-			if (groupTable != null && stepTable != null)
+			if (provider != null)
 			{
 				foreach (var stepId in m_finishedSteps)
 				{
-					var step = stepTable.Get(stepId);
+					var step = provider.GetStep(stepId);
 					if (step == null) continue;
-					var group = groupTable.Get(step.GuideId);
+					var group = provider.GetGroup(step.GuideId);
 					if (group != null && !group.IsRepeatable && group.SaveType == EGuideSaveType.PerStep)
 						persistSteps.Add(stepId);
 				}
@@ -120,12 +119,12 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		/// <param name="group">引导组配置。</param>
 		/// <returns>起始步骤 Id；没有可执行步骤返回 0。</returns>
-		private int GetStartStepId(GuideGroup group)
+		private int GetStartStepId(IGuideGroupConfig group)
 		{
 			if (!m_groupFirstStep.TryGetValue(group.Id, out var firstStepId) || firstStepId == 0) return 0;
 			if (group.SaveType != EGuideSaveType.PerStep) return firstStepId;
-			var stepTable = GetStepTable();
-			var maxIterations = stepTable?.Count ?? 0;
+			var provider = m_configProvider;
+			var maxIterations = provider?.Steps?.Length ?? 0;
 			var iterations = 0;
 			var currentId = firstStepId;
 			while (currentId != 0)
@@ -137,7 +136,7 @@ namespace Hotfix.Framework.Guide
 					return 0;
 				}
 				if (!m_finishedSteps.Contains(currentId)) return currentId;
-				var step = stepTable?.Get(currentId);
+				var step = provider?.GetStep(currentId);
 				if (step == null || !step.NextId.HasValue) return 0;
 				currentId = step.NextId.Value;
 			}
@@ -145,12 +144,13 @@ namespace Hotfix.Framework.Guide
 		}
 
 		/// <summary>
-		/// 获取步骤表。
+		/// 按步骤 Id 获取引导步骤配置。
 		/// </summary>
-		/// <returns>引导步骤表；配置模块不可用时返回 null。</returns>
-		private TbGuideStep GetStepTable()
+		/// <param name="stepId">步骤 Id。</param>
+		/// <returns>引导步骤配置；配置提供者未注入或步骤不存在时返回 null。</returns>
+		private IGuideStepConfig GetStep(int stepId)
 		{
-			return m_configModule?.GetConfig<TbGuideStep>();
+			return m_configProvider?.GetStep(stepId);
 		}
 	}
 }

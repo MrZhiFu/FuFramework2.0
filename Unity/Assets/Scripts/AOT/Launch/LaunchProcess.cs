@@ -21,9 +21,19 @@ namespace AOT.Launch
 	public static partial class LaunchProcess
 	{
 		/// <summary>
-		/// 热更 dll 名称。
+		/// 热更框架程序集名称（先于游戏程序集加载）。
 		/// </summary>
-		private const string HOTFIX_DLL_NAME = "Hotfix";
+		private const string HOTFIX_FRAMEWORK_ASSEMBLY_NAME = "HotFix.Framework";
+
+		/// <summary>
+		/// 热更游戏程序集名称（热更入口所在程序集）。
+		/// </summary>
+		private const string HOTFIX_GAME_ASSEMBLY_NAME = "HotFix.Game";
+
+		/// <summary>
+		/// 热更程序集加载顺序（框架在前，游戏程序集依赖框架程序集）。
+		/// </summary>
+		private static readonly string[] sr_hotfixAssemblyNames = { HOTFIX_FRAMEWORK_ASSEMBLY_NAME, HOTFIX_GAME_ASSEMBLY_NAME };
 
 		/// <summary>
 		/// 加载界面视图。
@@ -257,24 +267,28 @@ namespace AOT.Launch
 				FuLogger.LogInfo($"补充 AOT 元数据：{aotDll}");
 			}
 
-			// 加载 Hotfix.dll 并反射进入热更入口
+			// 按序加载热更程序集（框架在前）并反射进入热更入口
 			cancellationToken.ThrowIfCancellationRequested();
-			var dllPath  = UtilityAOT.AssetPath.GetCodePath($"{HOTFIX_DLL_NAME}.dll");
-			var dllBytes = await LaunchAssetHelper.LoadDllBytesAsync(dllPath, cancellationToken);
-
-			// 加载失败：禁止把 null 传给 Assembly.Load，记录路径并中止移交。
-			if (dllBytes == null)
+			for (var i = 0; i < sr_hotfixAssemblyNames.Length; i++)
 			{
-				FuLogger.LogError($"加载 Hotfix 程序集失败，中止热更移交：{dllPath}");
-				s_launchView.SetTip(LaunchLocalization.GetL10nText(LaunchL10nKey.aot_res_load_fail));
-				return false;
-			}
+				var assemblyName = sr_hotfixAssemblyNames[i];
+				var dllPath      = UtilityAOT.AssetPath.GetCodePath($"{assemblyName}.dll");
+				var dllBytes     = await LaunchAssetHelper.LoadDllBytesAsync(dllPath, cancellationToken);
 
-			// 重试时程序集可能已在域中，避免重复加载。
-			if (FindLoadedAssembly(HOTFIX_DLL_NAME) == null)
-			{
-				System.Reflection.Assembly.Load(dllBytes);
-				FuLogger.LogInfo("Hotfix 程序集加载完成");
+				// 加载失败：禁止把 null 传给 Assembly.Load，记录路径并中止移交。
+				if (dllBytes == null)
+				{
+					FuLogger.LogError($"加载热更程序集失败，中止热更移交：{dllPath}");
+					s_launchView.SetTip(LaunchLocalization.GetL10nText(LaunchL10nKey.aot_res_load_fail));
+					return false;
+				}
+
+				// 重试时程序集可能已在域中，避免重复加载。
+				if (FindLoadedAssembly(assemblyName) == null)
+				{
+					System.Reflection.Assembly.Load(dllBytes);
+					FuLogger.LogInfo($"热更程序集加载完成：{assemblyName}");
+				}
 			}
 
 			cancellationToken.ThrowIfCancellationRequested();
@@ -283,15 +297,15 @@ namespace AOT.Launch
 
 		/// <summary>
 		/// 反射调用 HotfixLauncher.MainAsync() 进入热更逻辑。
-		/// Hotfix 程序集已在域中（编辑器模拟模式直接可用，非编辑器模式由 LoadHotfixAndHandoffAsync 加载到域）。
+		/// 热更程序集已在域中（编辑器模拟模式直接可用，非编辑器模式由 LoadHotfixAndHandoffAsync 加载到域）。
 		/// </summary>
 		/// <returns>是否成功调用热更入口</returns>
 		private static async UniTask<bool> EnterHotfixAsync()
 		{
-			var hotfixAssembly = FindLoadedAssembly(HOTFIX_DLL_NAME);
+			var hotfixAssembly = FindLoadedAssembly(HOTFIX_GAME_ASSEMBLY_NAME);
 			if (hotfixAssembly == null)
 			{
-				LaunchAssetHelper.SetLastError("未找到已加载的 Hotfix 程序集，无法进入热更入口。");
+				LaunchAssetHelper.SetLastError("未找到已加载的 HotFix.Game 程序集，无法进入热更入口。");
 				FuLogger.LogError(LaunchAssetHelper.LastError);
 				return false;
 			}

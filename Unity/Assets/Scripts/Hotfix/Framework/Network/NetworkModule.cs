@@ -24,6 +24,11 @@ namespace Hotfix.Framework.Network
 		private EventModule m_eventModule;
 
 		/// <summary>
+		/// 协议注册表提供者（Game 层生成实现，经 SetRegistryProvider 注入；null = 尚未注入）。
+		/// </summary>
+		private IMessageRegistryProvider m_registryProvider;
+
+		/// <summary>
 		/// 初始化。
 		/// </summary>
 		protected internal override void OnInit()
@@ -34,10 +39,21 @@ namespace Hotfix.Framework.Network
 				FuLogger.LogFatal("事件模块不存在!");
 			}
 
-			// 初始化协议注册表(先 Reset 保证「注册失败后重试」不残留半成品，再由生成物写入全部静态注册数据。)
+			// 先 Reset 保证「注册失败后重试」不残留半成品；注册数据由 Game 层在模块注册后经 SetRegistryProvider 写入
 			MessageIdRegistry.Reset();
 			NotifyMessageHandlerRegistry.Reset();
-			MessageRegistry.RegisterAll();
+		}
+
+		/// <summary>
+		/// 注入协议注册表提供者并写入全部注册数据（HotfixLauncher 在模块注册后调用）。
+		/// </summary>
+		/// <param name="provider">Game 层生成的注册表提供者。</param>
+		public void SetRegistryProvider(IMessageRegistryProvider provider)
+		{
+			m_registryProvider = provider;
+			MessageIdRegistry.Reset();
+			NotifyMessageHandlerRegistry.Reset();
+			m_registryProvider?.RegisterAll();
 		}
 
 		/// <summary>
@@ -56,6 +72,7 @@ namespace Hotfix.Framework.Network
 		protected internal override void OnDispose()
 		{
 			DestroyChannel();
+			m_registryProvider = null;
 		}
 
 		/// <summary>

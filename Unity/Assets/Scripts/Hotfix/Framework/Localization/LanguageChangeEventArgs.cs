@@ -1,6 +1,6 @@
 using Hotfix.Framework.Event;
 using Hotfix.Framework.Core;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 namespace Hotfix.Framework.Localization
 {

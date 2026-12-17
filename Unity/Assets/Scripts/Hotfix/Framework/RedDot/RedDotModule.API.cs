@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AOT.Framework.Core.Log;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 using Hotfix.Framework.Core;
 
 // ReSharper disable once CheckNamespace

@@ -8,6 +8,7 @@
 
 using System;
 using Luban;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Game.Config

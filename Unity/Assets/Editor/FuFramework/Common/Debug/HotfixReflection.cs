@@ -12,7 +12,7 @@ namespace FuFramework.Core.Editor
 	/// 功能：
 	///     1. 集中登记全部 Hotfix 类型全名——改热更类型名 / 命名空间只需修改本文件内对应属性的字面量，勿在各调试窗口写字面量；
 	///     2. 统一经 ModuleManager.GetModule&lt;T&gt; 获取模块实例（静态 Instance 已废弃，仅保留转发兼容生成物）；
-	///     3. 统一 "类型全名, Hotfix" 的程序集限定解析。
+	///     3. 统一双程序集（`HotFix.Framework` → `HotFix.Game`）限定的类型解析。
 	/// 注意：
 	///     1. 本命名空间下存在同名工具类 <c>FuFramework.Core.Editor.Type</c>（Common/Misc/Type.cs），
 	///        故本文件内 System.Type 一律写全限定名，避免解析到该工具类；
@@ -21,20 +21,26 @@ namespace FuFramework.Core.Editor
 	public static class HotfixReflection
 	{
 		/// <summary>
-		/// 热更程序集名称
+		/// 热更程序集名称（框架程序集在前，游戏程序集在后；类型按此顺序尝试解析）
 		/// </summary>
-		private const string HOTFIX_ASSEMBLY_NAME = "Hotfix";
+		private static readonly string[] sr_hotfixAssemblyNames = { "HotFix.Framework", "HotFix.Game" };
 
 		#region 类型解析
 
 		/// <summary>
-		/// 按类型全名解析 Hotfix 程序集中的类型（未找到返回 null）
+		/// 按类型全名解析热更程序集中的类型（未找到返回 null）
 		/// </summary>
-		/// <param name="typeFullName">Hotfix 类型全名（不含程序集限定）。</param>
+		/// <param name="typeFullName">热更类型全名（不含程序集限定）。</param>
 		/// <returns>解析到的类型，未找到为 null。</returns>
 		private static System.Type Resolve(string typeFullName)
 		{
-			return string.IsNullOrEmpty(typeFullName) ? null : System.Type.GetType($"{typeFullName}, {HOTFIX_ASSEMBLY_NAME}");
+			if (string.IsNullOrEmpty(typeFullName)) return null;
+			for (var i = 0; i < sr_hotfixAssemblyNames.Length; i++)
+			{
+				var type = System.Type.GetType($"{typeFullName}, {sr_hotfixAssemblyNames[i]}");
+				if (type != null) return type;
+			}
+			return null;
 		}
 
 		/// <summary>

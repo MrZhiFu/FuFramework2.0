@@ -1,4 +1,4 @@
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
@@ -39,8 +39,7 @@ namespace Hotfix.Framework.Guide
 		/// <param name="guideId">引导组 Id。</param>
 		private void ClearCountersForGuide(int guideId)
 		{
-			var table = m_configModule?.GetConfig<TbGuideGroup>();
-			var group = table?.Get(guideId);
+			var group = m_configProvider?.GetGroup(guideId);
 			if (group == null) return;
 			ClearCounters(group.Trigger);
 			ClearCounters(group.TriggerOr);
@@ -50,7 +49,7 @@ namespace Hotfix.Framework.Guide
 		/// 清理一组触发条件的计数器。
 		/// </summary>
 		/// <param name="triggers">要清理计数的触发条件数组。</param>
-		private void ClearCounters(GuideTrigger[] triggers)
+		private void ClearCounters(IGuideTriggerConfig[] triggers)
 		{
 			if (triggers == null) return;
 			for (var i = 0; i < triggers.Length; i++)

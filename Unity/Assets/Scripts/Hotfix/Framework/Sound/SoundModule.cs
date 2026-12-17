@@ -3,8 +3,6 @@ using System.Threading;
 using UnityEngine;
 using UnityEngine.Audio;
 using Hotfix.Framework.Core;
-using Hotfix.Game.Config;
-using SoundGroupCfg = Hotfix.Game.Config.SoundGroup;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Event;
@@ -151,11 +149,31 @@ namespace Hotfix.Framework.Sound
 		}
 
 		/// <summary>
+		/// 注入声音组配置提供者并添加全部声音组（HotfixLauncher 在模块注册后调用）。
+		/// </summary>
+		/// <param name="provider">Game 层注入的配置提供者。</param>
+		public void SetConfigProvider(ISoundConfigProvider provider)
+		{
+			var allRows = provider?.All;
+			if (allRows == null || allRows.Length == 0)
+			{
+				FuLogger.LogFatal("声音组配置不存在或为空，SoundModule 初始化失败!");
+				return;
+			}
+
+			foreach (var row in allRows)
+			{
+				if (AddSoundGroup(row)) continue;
+				FuLogger.LogWarning($"添加声音组 '{row.Id}' 失败!");
+			}
+		}
+
+		/// <summary>
 		/// 增加声音组。
 		/// </summary>
-		/// <param name="soundGroupInfo">声音组信息。</param>
+		/// <param name="row">声音组配置。</param>
 		/// <returns>是否增加声音组成功。</returns>
-		public bool AddSoundGroup(SoundGroupCfg row)
+		public bool AddSoundGroup(ISoundGroupConfig row)
 		{
 			row.NotNull(nameof(row));
 			var groupName = row.Id.ToString();

@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using AOT.Framework.Core.Log;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 using Hotfix.Framework.Core;
-using RedDotRow = Hotfix.Game.Config.RedDot;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.RedDot
@@ -105,11 +104,11 @@ namespace Hotfix.Framework.RedDot
 		#endregion
 
 		/// <summary>
-		/// 从配置表行创建静态节点
+		/// 从配置创建静态节点
 		/// </summary>
-		/// <param name="row">Luban 配置表行数据</param>
+		/// <param name="row">红点节点配置</param>
 		/// <returns>创建的静态节点</returns>
-		public static RedDotNode Create(RedDotRow row)
+		public static RedDotNode Create(IRedDotConfig row)
 		{
 			var node = ReferencePool.Acquire<RedDotNode>();
 			node.Key           = row.Id;

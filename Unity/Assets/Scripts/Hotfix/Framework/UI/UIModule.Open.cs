@@ -3,8 +3,6 @@ using FairyGUI;
 using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.Core;
-using Hotfix.Framework.Config;
-using Hotfix.Game.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.UI
@@ -43,8 +41,8 @@ namespace Hotfix.Framework.UI
 		{
 			var winName = typeof(T).Name;
 
-			// 查询 UIConfig：是否带模糊背景（与 WinBase.Init 同款查表方式）
-			var uiConfig = ModuleManager.GetModule<ConfigModule>()?.GetConfig<TbUIConfig>()?.Get(winName);
+			// 查询 UIConfig：是否带模糊背景（与 WinBase.Init 同款查询方式）
+			var uiConfig = GetUIConfig(winName);
 			var needBlur = uiConfig?.Blur == true;
 
 			// 铁律5：捕获模块生命周期令牌，并把本次打开登记为在途操作。

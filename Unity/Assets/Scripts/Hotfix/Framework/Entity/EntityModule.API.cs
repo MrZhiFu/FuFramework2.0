@@ -4,7 +4,6 @@ using UnityEngine;
 using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using AOT.Framework.Core.Log;
-using EntityGroupCfg = Hotfix.Game.Config.EntityGroup;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Entity
@@ -96,7 +95,7 @@ namespace Hotfix.Framework.Entity
 		/// </summary>
 		/// <param name="row">实体组信息配置行</param>
 		/// <returns>是否增加实体组成功。</returns>
-		public bool AddEntityGroup(EntityGroupCfg row)
+		public bool AddEntityGroup(IEntityGroupConfig row)
 		{
 			if (m_objectPoolModule is null) throw new InvalidOperationException("[EntityModule] 增加实体组失败, 请先设置对象池管理模块.");
 

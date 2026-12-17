@@ -61,7 +61,7 @@ MonoBehaviour:
       nodeType:
         _class: OpenUIFingerGuidanceAction
         _ns: Hotfix.Game.Guide.Nodes
-        _asm: Hotfix
+        _asm: HotFix.Game
       serializedData: '{"targetWindow":{"isShared":false,"isGlobal":false,"isExposed":false,"mName":"","value":"WinBag"},"componentPath":{"isShared":false,"isGlobal":false,"isExposed":false,"mName":"","value":"_btnClose"}}'
     blockData: []
   references:
@@ -80,7 +80,7 @@ MonoBehaviour:
         children: []
         abortOnConditionChanged: 1
     - rid: 5332035834683326472
-      type: {class: OpenUIFingerGuidanceAction, ns: Hotfix.Game.Guide.Nodes, asm: Hotfix}
+      type: {class: OpenUIFingerGuidanceAction, ns: Hotfix.Game.Guide.Nodes, asm: HotFix.Game}
       data:
         targetWindow:
           isShared: 0

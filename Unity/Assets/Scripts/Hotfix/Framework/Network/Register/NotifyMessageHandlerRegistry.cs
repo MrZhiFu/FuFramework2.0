@@ -120,7 +120,7 @@ namespace Hotfix.Framework.Network
 		/// <param name="messageType">推送消息类型</param>
 		/// <param name="handler">生成期产出的静态绑定委托</param>
 		/// <param name="priority">派发优先级（升序，小者先；同一消息的多个处理者按此相对排序）。</param>
-		internal static void BindNotify(Type messageType, Action<MessageObject> handler, int priority = 0)
+		public static void BindNotify(Type messageType, Action<MessageObject> handler, int priority = 0)
 		{
 			messageType.NotNull(nameof(messageType));
 			handler.NotNull(nameof(handler));
@@ -139,7 +139,7 @@ namespace Hotfix.Framework.Network
 		/// 按优先级升序稳定排序全部处理者列表（同优先级保持声明顺序）。
 		/// 由生成物 RegisterNotifyHandlers 在全部 BindNotify 之后调用一次；此后只读、派发零排序开销。
 		/// </summary>
-		internal static void SortByPriority()
+		public static void SortByPriority()
 		{
 			foreach (var pair in sr_notifyHandlerDict)
 			{

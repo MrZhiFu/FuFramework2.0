@@ -6,9 +6,8 @@ using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
 using AOT.Launch.Localization;
 using Hotfix.Framework.Event;
-using Hotfix.Game.Config;
 using Hotfix.Framework.Config;
-using ELanguage = Hotfix.Game.Config.ELanguage;
+using ELanguage = Hotfix.Framework.Config.ELanguage;
 
 namespace Hotfix.Framework.Localization
 {
@@ -51,24 +50,24 @@ namespace Hotfix.Framework.Localization
 		/// 本地化表重填回调（由 HotfixLauncher 在表加载完成后注入，指向 TableManager.ReloadLocalizationAsync）。
 		/// 语言切换先重填表、后广播事件的时序由本回调保证；返回 false 表示重填失败（空表/损坏数据），SetLanguageAsync 须回滚。
 		/// </summary>
-		internal Func<UniTask<bool>> LocalizationReloader { get; set; }
+		public Func<UniTask<bool>> LocalizationReloader { get; set; }
 
 		/// <summary>
 		/// 英语兜底表加载器（由 HotfixLauncher 在表加载完成后注入）。
 		/// 不走语言路由（兜底场景语言≠English），直取英语文件。
 		/// 取消令牌由本模块传入（m_barrier.Token）——helper 不自持令牌，随模块生命周期取消。
 		/// </summary>
-		internal Func<CancellationToken, UniTask<TbLocalization>> EnglishTableLoader { get; set; }
+		public Func<CancellationToken, UniTask<ILocalizationTable>> EnglishTableLoader { get; set; }
 
 		/// <summary>
-		/// 缓存多语言配置表，避免每次调用都从配置表中获取
+		/// 多语言表（由 Game 层包装配置表后经 SetLocalizationTable 注入；null = 尚未注入）
 		/// </summary>
-		private TbLocalization m_tbLocalization;
+		private ILocalizationTable m_tbLocalization;
 
 		/// <summary>
 		/// 英语兜底表（懒加载持有）：目标语种查不到时二段查询；null = 尚未加载
 		/// </summary>
-		private TbLocalization m_tbEnglishFallback;
+		private ILocalizationTable m_tbEnglishFallback;
 
 		/// <summary>
 		/// 英语表在途加载的完成源（并发防抖共享等待点）。
@@ -76,7 +75,7 @@ namespace Hotfix.Framework.Localization
 		/// "Already continuation registered"），切语言时全表批量翻译会产生大量并发 miss，
 		/// 必须允许多个等待者共享同一次加载。
 		/// </summary>
-		private UniTaskCompletionSource<TbLocalization> m_englishLoadTcs;
+		private UniTaskCompletionSource<ILocalizationTable> m_englishLoadTcs;
 
 		/// <summary>
 		/// 初始化
@@ -127,6 +126,15 @@ namespace Hotfix.Framework.Localization
 		}
 
 		/// <summary>
+		/// 注入多语言表（HotfixLauncher 在配置表加载完成后调用）。
+		/// </summary>
+		/// <param name="table">Game 层包装的多语言表。</param>
+		public void SetLocalizationTable(ILocalizationTable table)
+		{
+			m_tbLocalization = table;
+		}
+
+		/// <summary>
 		/// 注入语言保存实现并加载已保存语言。
 		/// 须在本模块初始化之后、配置表加载之前调用，加载到的语言在此刻生效（表按新语言读取）。
 		/// </summary>
@@ -156,9 +164,8 @@ namespace Hotfix.Framework.Localization
 				return string.Empty;
 			}
 
-			var englishRow = m_tbEnglishFallback.Get(key);
 			// 拆分产物统一 key+value：英语文件的 value 即英语译文
-			var english = englishRow?.Value;
+			var english = m_tbEnglishFallback.GetValue(key);
 			return string.IsNullOrEmpty(english) ? string.Empty : english;
 		}
 
@@ -190,7 +197,7 @@ namespace Hotfix.Framework.Localization
 				return;
 			}
 
-			var tcs = new UniTaskCompletionSource<TbLocalization>();
+			var tcs = new UniTaskCompletionSource<ILocalizationTable>();
 			m_englishLoadTcs = tcs;
 
 			// 登记到模块栅栏：热重启排水（ICancelAsync）会等待本次兜底加载收尾；

@@ -3,7 +3,7 @@ using AOT.Framework.Core.Log;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Scene;
 using Hotfix.Framework.UI;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
@@ -24,9 +24,8 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		private void ScanAndEnqueueTriggerableGuides()
 		{
-			var table = m_configModule?.GetConfig<TbGuideGroup>();
-			if (table == null) return;
-			var groups = table.All;
+			var groups = m_configProvider?.Groups;
+			if (groups == null) return;
 			for (var i = 0; i < groups.Length; i++)
 			{
 				var group = groups[i];
@@ -48,8 +47,7 @@ namespace Hotfix.Framework.Guide
 		/// <returns>Trigger 或 TriggerOr 任一分支全部满足返回 true。</returns>
 		private bool IsTriggerMatch(int guideId, EGuideTriggerType? skipType, bool treatTransient)
 		{
-			var table = m_configModule?.GetConfig<TbGuideGroup>();
-			var group = table?.Get(guideId);
+			var group = m_configProvider?.GetGroup(guideId);
 			if (group == null) return false;
 			if (IsAllTriggersMatch(group.Trigger, skipType, treatTransient)) return true;
 			if (IsAllTriggersMatch(group.TriggerOr, skipType, treatTransient)) return true;
@@ -63,7 +61,7 @@ namespace Hotfix.Framework.Guide
 		/// <param name="skipType">事件驱动时视为已满足的瞬态触发类型，无则 null。</param>
 		/// <param name="treatTransient">为 true 时所有瞬态类型都视为满足（出队重校验用）。</param>
 		/// <returns>数组非空且每项条件都满足返回 true。</returns>
-		private bool IsAllTriggersMatch(GuideTrigger[] triggers, EGuideTriggerType? skipType, bool treatTransient)
+		private bool IsAllTriggersMatch(IGuideTriggerConfig[] triggers, EGuideTriggerType? skipType, bool treatTransient)
 		{
 			if (triggers == null || triggers.Length == 0) return false;
 			for (var i = 0; i < triggers.Length; i++)
@@ -80,7 +78,7 @@ namespace Hotfix.Framework.Guide
 		/// <param name="skipType">事件驱动时视为已满足的瞬态触发类型，无则 null。</param>
 		/// <param name="treatTransient">为 true 时所有瞬态类型都视为满足（出队重校验用）。</param>
 		/// <returns>条件满足返回 true。</returns>
-		private bool CheckSingleTrigger(GuideTrigger trigger, EGuideTriggerType? skipType, bool treatTransient)
+		private bool CheckSingleTrigger(IGuideTriggerConfig trigger, EGuideTriggerType? skipType, bool treatTransient)
 		{
 			if (skipType.HasValue && trigger.Type == skipType.Value) return true;
 			if (treatTransient && GetSkipType(trigger.Type).HasValue) return true;
@@ -127,7 +125,7 @@ namespace Hotfix.Framework.Guide
 			if (string.IsNullOrEmpty(winName)) return false;
 			var uiModule = ModuleManager.GetModule<UIModule>();
 			if (uiModule == null) return false;
-			var uiConfig = m_configModule?.GetConfig<TbUIConfig>()?.Get(winName);
+			var uiConfig = uiModule.GetUIConfig(winName);
 			if (uiConfig == null)
 			{
 				FuLogger.LogWarning($"界面配置缺失，UIOpen 触发退化为全局栈顶判断：{winName}");

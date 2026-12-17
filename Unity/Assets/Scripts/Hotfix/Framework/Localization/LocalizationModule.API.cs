@@ -5,8 +5,6 @@ using Hotfix.Framework.Core;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Config;
 using AOT.Framework.Core.Log;
-using Hotfix.Game.Config;
-using ELanguage = Hotfix.Game.Config.ELanguage;
 
 namespace Hotfix.Framework.Localization
 {
@@ -43,18 +41,15 @@ namespace Hotfix.Framework.Localization
 		{
 			if (string.IsNullOrEmpty(key)) return string.Empty;
 
-			// 获取多语言配置表并缓存
-			m_tbLocalization ??= ModuleManager.GetModule<ConfigModule>().GetConfig<TbLocalization>();
-
-			var localization = m_tbLocalization?.Get(key);
-			if (localization == null)
+			var value = m_tbLocalization?.GetValue(key);
+			if (value == null)
 			{
 				FuLogger.LogError($"多语言key '{key}' 没找到，请检查多语言配置表!");
 				return $"[{key}]";
 			}
 
 			// 拆分产物每文件只含当前语种，直接取 Value（与 AOT 侧 LaunchLocalization 同构）
-			var text = localization.Value;
+			var text = value;
 
 			// 二段查询英语兜底：目标语种缺失（该键在拆分产物中缺失 / 翻译为空）时查英语表
 			if (text.IsNullOrEmpty())

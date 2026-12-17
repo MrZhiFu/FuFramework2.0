@@ -20,9 +20,11 @@
     <type fullname="AOT.Launch.Localization.LaunchLocalization" preserve="all" />
   </assembly>
   <assembly fullname="FairyGUI">
+    <type fullname="FairyGUI.Container" preserve="all" />
     <type fullname="FairyGUI.Controller" preserve="all" />
     <type fullname="FairyGUI.DestroyMethod" preserve="all" />
     <type fullname="FairyGUI.DisplayObject" preserve="all" />
+    <type fullname="FairyGUI.EllipseMesh" preserve="all" />
     <type fullname="FairyGUI.EventCallback0" preserve="all" />
     <type fullname="FairyGUI.EventCallback1" preserve="all" />
     <type fullname="FairyGUI.EventContext" preserve="all" />
@@ -33,19 +35,31 @@
     <type fullname="FairyGUI.GImage" preserve="all" />
     <type fullname="FairyGUI.GList" preserve="all" />
     <type fullname="FairyGUI.GLoader" preserve="all" />
+    <type fullname="FairyGUI.GMovieClip" preserve="all" />
     <type fullname="FairyGUI.GObject" preserve="all" />
+    <type fullname="FairyGUI.GObjectPool" preserve="all" />
     <type fullname="FairyGUI.GRichTextField" preserve="all" />
     <type fullname="FairyGUI.GRoot" preserve="all" />
     <type fullname="FairyGUI.GTextField" preserve="all" />
     <type fullname="FairyGUI.GTextInput" preserve="all" />
     <type fullname="FairyGUI.GTween" preserve="all" />
     <type fullname="FairyGUI.GTweenCallback" preserve="all" />
+    <type fullname="FairyGUI.GTweenCallback1" preserve="all" />
     <type fullname="FairyGUI.GTweener" preserve="all" />
+    <type fullname="FairyGUI.IMeshFactory" preserve="all" />
+    <type fullname="FairyGUI.InputEvent" preserve="all" />
     <type fullname="FairyGUI.ListItemRenderer" preserve="all" />
+    <type fullname="FairyGUI.NGraphics" preserve="all" />
     <type fullname="FairyGUI.NTexture" preserve="all" />
     <type fullname="FairyGUI.PackageItem" preserve="all" />
+    <type fullname="FairyGUI.PolygonMesh" preserve="all" />
+    <type fullname="FairyGUI.RectMesh" preserve="all" />
+    <type fullname="FairyGUI.RegularPolygonMesh" preserve="all" />
     <type fullname="FairyGUI.RelationType" preserve="all" />
     <type fullname="FairyGUI.Relations" preserve="all" />
+    <type fullname="FairyGUI.RoundedRectMesh" preserve="all" />
+    <type fullname="FairyGUI.Shape" preserve="all" />
+    <type fullname="FairyGUI.Stage" preserve="all" />
     <type fullname="FairyGUI.StageCamera" preserve="all" />
     <type fullname="FairyGUI.Transition" preserve="all" />
     <type fullname="FairyGUI.UIContentScaler" preserve="all" />
@@ -64,6 +78,24 @@
     <type fullname="ICSharpCode.SharpZipLib.Zip.ZipEntry" preserve="all" />
     <type fullname="ICSharpCode.SharpZipLib.Zip.ZipInputStream" preserve="all" />
     <type fullname="ICSharpCode.SharpZipLib.Zip.ZipOutputStream" preserve="all" />
+  </assembly>
+  <assembly fullname="Kurisu.AkiBT">
+    <type fullname="Kurisu.AkiBT.Action" preserve="all" />
+    <type fullname="Kurisu.AkiBT.AkiGroupAttribute" preserve="all" />
+    <type fullname="Kurisu.AkiBT.AkiInfoAttribute" preserve="all" />
+    <type fullname="Kurisu.AkiBT.AkiLabelAttribute" preserve="all" />
+    <type fullname="Kurisu.AkiBT.BehaviorTree" preserve="all" />
+    <type fullname="Kurisu.AkiBT.BehaviorTreeAsset" preserve="all" />
+    <type fullname="Kurisu.AkiBT.BehaviorTreeComponent" preserve="all" />
+    <type fullname="Kurisu.AkiBT.BehaviorTreeComponent/UpdateType" preserve="all" />
+    <type fullname="Kurisu.AkiBT.NodeBehavior" preserve="all" />
+    <type fullname="Kurisu.AkiBT.SharedFloat" preserve="all" />
+    <type fullname="Kurisu.AkiBT.SharedInt" preserve="all" />
+    <type fullname="Kurisu.AkiBT.SharedString" preserve="all" />
+    <type fullname="Kurisu.AkiBT.SharedVariable`1" preserve="all" />
+    <type fullname="Kurisu.AkiBT.SharedVector2" preserve="all" />
+    <type fullname="Kurisu.AkiBT.SharedVector3" preserve="all" />
+    <type fullname="Kurisu.AkiBT.Status" preserve="all" />
   </assembly>
   <assembly fullname="Luban.Runtime">
     <type fullname="Luban.BeanBase" preserve="all" />
@@ -191,6 +223,7 @@
     <type fullname="UnityEngine.Plane" preserve="all" />
     <type fullname="UnityEngine.PlayerPrefs" preserve="all" />
     <type fullname="UnityEngine.Quaternion" preserve="all" />
+    <type fullname="UnityEngine.Random" preserve="all" />
     <type fullname="UnityEngine.Ray" preserve="all" />
     <type fullname="UnityEngine.Rect" preserve="all" />
     <type fullname="UnityEngine.RectInt" preserve="all" />
@@ -220,6 +253,9 @@
   </assembly>
   <assembly fullname="UnityEngine.ImageConversionModule">
     <type fullname="UnityEngine.ImageConversion" preserve="all" />
+  </assembly>
+  <assembly fullname="UnityEngine.InputLegacyModule">
+    <type fullname="UnityEngine.Input" preserve="all" />
   </assembly>
   <assembly fullname="UnityEngine.JSONSerializeModule">
     <type fullname="UnityEngine.JsonUtility" preserve="all" />
@@ -298,7 +334,6 @@
     <type fullname="System.Collections.Generic.Dictionary`2/ValueCollection/Enumerator" preserve="all" />
     <type fullname="System.Collections.Generic.EqualityComparer`1" preserve="all" />
     <type fullname="System.Collections.Generic.ICollection`1" preserve="all" />
-    <type fullname="System.Collections.Generic.IDictionary`2" preserve="all" />
     <type fullname="System.Collections.Generic.IEnumerable`1" preserve="all" />
     <type fullname="System.Collections.Generic.IEnumerator`1" preserve="all" />
     <type fullname="System.Collections.Generic.IEqualityComparer`1" preserve="all" />

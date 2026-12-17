@@ -5,7 +5,7 @@ using AOT.Framework.Core.Log;
 using Hotfix.Framework.ActionScheduler;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.UI;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 using Kurisu.AkiBT;
 
 // ReSharper disable once CheckNamespace
@@ -105,8 +105,7 @@ namespace Hotfix.Framework.Guide
 		{
 			var data = m_currentGuide;
 			if (data == null) return;
-			var stepTable = GetStepTable();
-			var step = stepTable?.Get(data.CurrentStepId);
+			var step = GetStep(data.CurrentStepId);
 			if (step == null)
 			{
 				FuLogger.LogError($"引导步骤 {data.CurrentStepId} 不存在，结束引导");
@@ -181,13 +180,13 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		/// <param name="data">当前引导运行时数据。</param>
 		/// <param name="step">刚完成的步骤配置。</param>
-		private void NotifyStepComplete(GuideRuntimeData data, GuideStep step)
+		private void NotifyStepComplete(GuideRuntimeData data, IGuideStepConfig step)
 		{
 			RecordStepFinished(data.Config, step);
 			BroadcastEvent(GuideStepCompletedEventArgs.Create(data.Config.Id, step.Id));
 			if (step.NextId.HasValue && step.NextId.Value != 0)
 			{
-				var nextStep = GetStepTable()?.Get(step.NextId.Value);
+				var nextStep = GetStep(step.NextId.Value);
 				if (nextStep == null)
 				{
 					FuLogger.LogError($"引导步骤 {step.NextId.Value} 不存在，结束引导");

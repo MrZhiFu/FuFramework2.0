@@ -32,6 +32,18 @@ dotnet ../Tools/Luban/bin/Luban.dll \
     -x dataPostprocess=split-localization \
     --conf ./Luban.conf
 
+# Framework-shared enums (fw group, Hotfix.Framework.Config):
+#   enums only; cs-bin skips fw-group enums so only one copy is generated.
+
+dotnet ../Tools/Luban/bin/Luban.dll \
+    -t framework \
+    -c cs-enums \
+    -x cs-enums.outputCodeDir=../Unity/Assets/Scripts/Hotfix/Framework/Config/AutoGen \
+    -x outputSaver.cs-enums.cleanUpOutputDir=false \
+    -x tableImporter.name=fuframework \
+    -x tableImporter.target=framework \
+    --conf ./Luban.conf
+
 dotnet ../Tools/Luban/bin/Luban.dll \
     -t aot \
     -d bin \

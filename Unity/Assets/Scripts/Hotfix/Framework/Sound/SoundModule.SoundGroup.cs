@@ -2,7 +2,6 @@ using UnityEngine;
 using UnityEngine.Audio;
 using Hotfix.Framework.Core;
 using System.Collections.Generic;
-using SoundGroupCfg = Hotfix.Game.Config.SoundGroup;
 
 namespace Hotfix.Framework.Sound
 {
@@ -99,7 +98,7 @@ namespace Hotfix.Framework.Sound
 			/// </summary>
 			/// <param name="groupInfo">声音组信息。</param>
 			/// <param name="persistence">音效设置持久化实现；可为 null（尚未注入，不持久化）。</param>
-			public void Init(SoundGroupCfg groupInfo, ISoundPersistence persistence)
+			public void Init(ISoundGroupConfig groupInfo, ISoundPersistence persistence)
 			{
 				groupInfo.NotNull(nameof(groupInfo));
 				Name                          = groupInfo.Id.ToString();

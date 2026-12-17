@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using AOT.Framework.Core.Log;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
@@ -12,13 +12,12 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		private void BuildTriggerIndex()
 		{
-			var table = m_configModule?.GetConfig<TbGuideGroup>();
-			if (table == null)
+			if (m_configProvider == null)
 			{
-				FuLogger.LogError("引导组表 TbGuideGroup 未加载，引导系统不可用");
+				FuLogger.LogError("引导配置提供者未注入，引导系统不可用");
 				return;
 			}
-			var groups = table.All;
+			var groups = m_configProvider.Groups;
 			for (var i = 0; i < groups.Length; i++)
 			{
 				var group = groups[i];
@@ -33,7 +32,7 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		/// <param name="guideId">引导组 Id。</param>
 		/// <param name="triggers">要加入索引的触发条件数组。</param>
-		private void IndexTriggerArray(int guideId, GuideTrigger[] triggers)
+		private void IndexTriggerArray(int guideId, IGuideTriggerConfig[] triggers)
 		{
 			if (triggers == null) return;
 			for (var i = 0; i < triggers.Length; i++)
@@ -70,9 +69,8 @@ namespace Hotfix.Framework.Guide
 		private void BuildGroupFirstSteps()
 		{
 			m_groupFirstStep.Clear();
-			var stepTable = GetStepTable();
-			if (stepTable == null) return;
-			var steps = stepTable.All;
+			var steps = m_configProvider?.Steps;
+			if (steps == null) return;
 			var referenced = new HashSet<int>();
 			for (var i = 0; i < steps.Length; i++)
 			{
@@ -126,9 +124,8 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		private void RemoveCompletedFromTriggerIndex()
 		{
-			var table = m_configModule?.GetConfig<TbGuideGroup>();
-			if (table == null) return;
-			var groups = table.All;
+			var groups = m_configProvider?.Groups;
+			if (groups == null) return;
 			for (var i = 0; i < groups.Length; i++)
 			{
 				var group = groups[i];
@@ -144,7 +141,7 @@ namespace Hotfix.Framework.Guide
 		/// </summary>
 		/// <param name="group">引导组配置。</param>
 		/// <returns>Trigger 与 TriggerOr 都为空返回 true（只能手动触发）。</returns>
-		private static bool IsUnconditionalConfig(GuideGroup group)
+		private static bool IsUnconditionalConfig(IGuideGroupConfig group)
 		{
 			var hasAnd = group.Trigger != null && group.Trigger.Length > 0;
 			var hasOr = group.TriggerOr != null && group.TriggerOr.Length > 0;

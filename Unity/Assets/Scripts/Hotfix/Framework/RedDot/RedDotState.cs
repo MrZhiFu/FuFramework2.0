@@ -1,4 +1,4 @@
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.RedDot

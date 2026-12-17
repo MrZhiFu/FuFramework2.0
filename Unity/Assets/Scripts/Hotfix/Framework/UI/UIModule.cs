@@ -6,7 +6,7 @@ using AOT.Framework.Core.Log;
 using Hotfix.Framework.Event;
 using Hotfix.Framework.ObjectPool;
 using System.Collections.Generic;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.UI
@@ -26,6 +26,30 @@ namespace Hotfix.Framework.UI
 		/// 对象池管理模块
 		/// </summary>
 		private ObjectPoolModule m_objectPoolModule;
+
+		/// <summary>
+		/// 界面配置提供者（由 Game 层在配置表加载完成后经 SetUIConfigProvider 注入；null = 尚未注入）。
+		/// </summary>
+		private IUIConfigProvider m_uiConfigProvider;
+
+		/// <summary>
+		/// 注入界面配置提供者。
+		/// </summary>
+		/// <param name="provider">界面配置提供者。</param>
+		public void SetUIConfigProvider(IUIConfigProvider provider)
+		{
+			m_uiConfigProvider = provider;
+		}
+
+		/// <summary>
+		/// 按界面名称获取界面配置。
+		/// </summary>
+		/// <param name="winName">界面名称。</param>
+		/// <returns>界面配置；提供者未注入或配置不存在时返回 null。</returns>
+		public IUIConfig GetUIConfig(string winName)
+		{
+			return string.IsNullOrEmpty(winName) ? null : m_uiConfigProvider?.Get(winName);
+		}
 
 		/// <summary>
 		/// 界面实例对象池
@@ -267,6 +291,9 @@ namespace Hotfix.Framework.UI
 
 			// 清空 Loader 静态纹理缓存：模块重启会重建全部界面，旧缓存条目（含 YooAsset 句柄）不得跨生命周期存活
 			CustomLoader.ClearCache();
+
+			// 界面配置提供者随生命周期终结，下次启动由 Game 层重新注入
+			m_uiConfigProvider = null;
 		}
 
 		/// <summary>

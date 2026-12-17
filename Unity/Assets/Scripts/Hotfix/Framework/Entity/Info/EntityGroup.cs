@@ -3,7 +3,6 @@ using UnityEngine;
 using System.Collections.Generic;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.ObjectPool;
-using EntityGroupCfg = Hotfix.Game.Config.EntityGroup;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Entity
@@ -87,7 +86,7 @@ namespace Hotfix.Framework.Entity
 		/// <param name="row">实体组配置行。</param>
 		/// <param name="groupGo">实体组对应的GameObject。</param>
 		/// <param name="objectPoolModule">对象池管理模块。</param>
-		public EntityGroup(EntityGroupCfg row, GameObject groupGo, ObjectPoolModule objectPoolModule)
+		public EntityGroup(IEntityGroupConfig row, GameObject groupGo, ObjectPoolModule objectPoolModule)
 		{
 			if (row is null) throw new InvalidOperationException("[EntityGroup] 构造实体组实例失败，实体组设置信息为空.");
 

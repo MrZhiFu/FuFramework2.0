@@ -20,6 +20,7 @@
 
 using Luban.CodeTarget;
 using Luban.CSharp.TemplateExtensions;
+using Luban.Defs;
 using Scriban;
 
 namespace Luban.CSharp.CodeTarget;
@@ -27,9 +28,22 @@ namespace Luban.CSharp.CodeTarget;
 [CodeTarget("cs-bin")]
 public class CsharpBinCodeTarget : CsharpCodeTargetBase
 {
+    /// <summary>
+    /// 框架共享枚举分组：该组枚举由 framework 目标生成到 Framework 程序集，cs-bin 不再生成副本。
+    /// </summary>
+    private const string FRAMEWORK_ENUM_GROUP = "fw";
+
     protected override void OnCreateTemplateContext(TemplateContext ctx)
     {
         base.OnCreateTemplateContext(ctx);
         ctx.PushGlobal(new CsharpBinTemplateExtension());
+    }
+
+    /// <summary>
+    /// 跳过 fw 组枚举（生成物引用该类型时由 bean.sbn 的 using Hotfix.Framework.Config 解析）。
+    /// </summary>
+    protected override bool ShouldGenerateEnum(DefEnum @enum)
+    {
+        return @enum.Groups == null || !@enum.Groups.Contains(FRAMEWORK_ENUM_GROUP);
     }
 }

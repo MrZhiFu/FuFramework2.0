@@ -1,7 +1,7 @@
 @echo off
 rem ============================================================
 rem Generate the proto message registry:
-rem   Unity/Assets/Scripts/Hotfix/Framework/Network/Generated/ProtoMessageRegistry.g.cs
+rem   Unity/Assets/Scripts/Hotfix/Game/AutoGen/Network/MessageRegistry.gen.cs
 rem
 rem Run this AFTER exporting protos (Protobuf/Proto2CsExport_Client.bat), or
 rem just use the one-shot Protobuf/Proto2CsExport-All.bat which does both in the right order.

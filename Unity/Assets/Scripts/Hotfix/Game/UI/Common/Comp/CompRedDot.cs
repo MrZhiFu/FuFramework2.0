@@ -4,7 +4,7 @@ using Hotfix.Framework.UI;
 using Hotfix.Framework.RedDot;
 using Hotfix.Framework.Event;
 using Hotfix.Framework.Core;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 namespace Hotfix.Game.UI

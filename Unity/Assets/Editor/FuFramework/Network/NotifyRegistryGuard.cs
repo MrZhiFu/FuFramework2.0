@@ -24,7 +24,7 @@ namespace FuFramework.Editor.Network
 		/// <summary>
 		/// 生成物：注册表（gen-proto-registry 的输出）
 		/// </summary>
-		private const string GEN_FILE_PATH = "Assets/Scripts/Hotfix/Framework/Network/Register/AutoGen/MessageRegistry.gen.cs";
+		private const string GEN_FILE_PATH = "Assets/Scripts/Hotfix/Game/AutoGen/Network/MessageRegistry.gen.cs";
 
 		/// <summary>
 		/// 业务源码扫描根（跳过 AutoGen）

@@ -17,7 +17,7 @@ namespace Hotfix.Framework.DeviceProbe
 	/// 协议与 PC 侧 DevicescriptExecutionHandler 共用同一份约定：4 字节大端长度前缀 + UTF-8 JSON。
 	/// 仅在编辑器与 Development 构建中编译，正式包整段剔除。
 	/// </summary>
-	internal static class DeviceProbeServer
+	public static class DeviceProbeServer
 	{
 		/// <summary>
 		/// 监听端口，与 PC 侧 DeviceProbeProtocol.ListenPort 保持一致。

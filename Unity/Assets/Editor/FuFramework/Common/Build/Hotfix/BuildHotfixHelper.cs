@@ -24,9 +24,9 @@ namespace FuFramework.Core.Editor
 		private const string HOT_FIX_ASSEMBLIES_DIR = "HybridCLRData/HotUpdateDlls";
 
 		/// <summary>
-		/// 热更DLL名称数组
+		/// 热更DLL名称数组（框架程序集在前，游戏程序集在后）
 		/// </summary>
-		private static readonly string[] sr_hotfixDlls = { "Hotfix.dll" };
+		private static readonly string[] sr_hotfixDlls = { "HotFix.Framework.dll", "HotFix.Game.dll" };
 
 		/// <summary>
 		/// 热更代码存放位置

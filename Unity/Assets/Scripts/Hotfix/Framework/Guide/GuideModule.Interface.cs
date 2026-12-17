@@ -1,6 +1,6 @@
 using Hotfix.Framework.ActionScheduler;
 using Hotfix.Framework.Core;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide

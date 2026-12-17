@@ -1,5 +1,4 @@
 using AOT.Framework.Core.Log;
-using Hotfix.Game.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
@@ -76,8 +75,7 @@ namespace Hotfix.Framework.Guide
 		/// <returns>成功入队返回 true；配置不存在或入队失败返回 false。</returns>
 		private bool TryTriggerGuide(int guideId)
 		{
-			var table = m_configModule?.GetConfig<TbGuideGroup>();
-			var group = table?.Get(guideId);
+			var group = m_configProvider?.GetGroup(guideId);
 			if (group == null)
 			{
 				FuLogger.LogWarning($"引导组配置不存在：{guideId}");

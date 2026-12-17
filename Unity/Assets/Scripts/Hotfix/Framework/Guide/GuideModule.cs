@@ -4,7 +4,6 @@ using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.ActionScheduler;
-using Hotfix.Game.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
@@ -25,9 +24,9 @@ namespace Hotfix.Framework.Guide
 		private EventModule m_eventModule;
 
 		/// <summary>
-		/// 配置模块。
+		/// 引导配置提供者（Game 层注入；null = 尚未注入）。
 		/// </summary>
-		private ConfigModule m_configModule;
+		private IGuideConfigProvider m_configProvider;
 
 		/// <summary>
 		/// 触发类型分桶索引。
@@ -110,7 +109,6 @@ namespace Hotfix.Framework.Guide
 		protected internal override void OnInit()
 		{
 			m_eventModule = ModuleManager.GetModule<EventModule>();
-			m_configModule = ModuleManager.GetModule<ConfigModule>();
 			m_typedIndex.Clear();
 			m_groupFirstStep.Clear();
 			m_dirtyAccum.Clear();
@@ -128,7 +126,20 @@ namespace Hotfix.Framework.Guide
 			m_stepIssuer?.Dispose();
 			m_stepIssuer = new CancellationTokenIssuer();
 			SubscribeEvents();
+		}
+
+		/// <summary>
+		/// 注入引导配置提供者并重建触发索引（HotfixLauncher 在模块注册后调用）。
+		/// </summary>
+		/// <param name="provider">Game 层注入的配置提供者。</param>
+		public void SetConfigProvider(IGuideConfigProvider provider)
+		{
+			m_configProvider = provider;
+			if (m_configProvider == null) return;
+			m_typedIndex.Clear();
+			m_groupFirstStep.Clear();
 			BuildTriggerIndex();
+			RemoveCompletedFromTriggerIndex();
 		}
 
 		/// <summary>
@@ -173,7 +184,7 @@ namespace Hotfix.Framework.Guide
 			m_persistence?.Dispose();
 			m_persistence = null;
 			m_eventModule = null;
-			m_configModule = null;
+			m_configProvider = null;
 		}
 
 		/// <summary>

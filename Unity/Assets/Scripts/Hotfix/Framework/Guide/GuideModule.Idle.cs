@@ -1,7 +1,7 @@
 using UnityEngine;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.UI;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide

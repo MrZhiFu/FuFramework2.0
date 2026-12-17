@@ -1,4 +1,3 @@
-using Hotfix.Game.Config;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Guide
@@ -11,7 +10,7 @@ namespace Hotfix.Framework.Guide
 		/// <summary>
 		/// 引导组配置行。
 		/// </summary>
-		public GuideGroup Config;
+		public IGuideGroupConfig Config;
 
 		/// <summary>
 		/// 当前步骤 Id。
@@ -32,6 +31,6 @@ namespace Hotfix.Framework.Guide
 		/// <summary>
 		/// 触发条件。
 		/// </summary>
-		public GuideTrigger Trigger;
+		public IGuideTriggerConfig Trigger;
 	}
 }

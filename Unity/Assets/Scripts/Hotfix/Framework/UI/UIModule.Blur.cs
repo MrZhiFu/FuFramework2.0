@@ -7,7 +7,7 @@ using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Core;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 using YooAsset;
 using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 

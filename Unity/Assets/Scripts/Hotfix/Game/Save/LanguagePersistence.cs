@@ -5,7 +5,7 @@ using Cysharp.Threading.Tasks;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Localization;
 using Hotfix.Framework.Save;
-using Hotfix.Game.Config;
+using Hotfix.Framework.Config;
 using Hotfix.Game.LocalData;
 
 // ReSharper disable once CheckNamespace

@@ -61,7 +61,7 @@ MonoBehaviour:
       nodeType:
         _class: ShowDialogueAction
         _ns: Hotfix.Game.Guide.Nodes
-        _asm: Hotfix
+        _asm: HotFix.Game
       serializedData: '{"dialogueId":{"isShared":false,"isGlobal":false,"isExposed":false,"mName":"","value":1011}}'
     blockData: []
   references:
@@ -80,7 +80,7 @@ MonoBehaviour:
         children: []
         abortOnConditionChanged: 1
     - rid: 5332035834683326466
-      type: {class: ShowDialogueAction, ns: Hotfix.Game.Guide.Nodes, asm: Hotfix}
+      type: {class: ShowDialogueAction, ns: Hotfix.Game.Guide.Nodes, asm: HotFix.Game}
       data:
         dialogueId:
           isShared: 0

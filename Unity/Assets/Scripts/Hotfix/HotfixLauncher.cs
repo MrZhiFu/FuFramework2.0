@@ -152,11 +152,15 @@ namespace Hotfix
 			var saveService = ModuleManager.GetModule<SaveModule>()?.Service;
 
 			ModuleManager.RegisterModule<RedDotModule>();
+			ModuleManager.GetModule<RedDotModule>()?.SetConfigProvider(new RedDotConfigProvider(ModuleManager.GetModule<ConfigModule>().GetConfig<TbRedDot>()));
 			if (saveService != null)
 			{
 				ModuleManager.GetModule<RedDotModule>()?.SetPersistence(new RedDotPersistence(saveService));
 			}
 			ModuleManager.RegisterModule<GuideModule>();
+			ModuleManager.GetModule<GuideModule>()?.SetConfigProvider(new GuideConfigProvider(
+				ModuleManager.GetModule<ConfigModule>().GetConfig<TbGuideGroup>(),
+				ModuleManager.GetModule<ConfigModule>().GetConfig<TbGuideStep>()));
 			if (saveService != null)
 			{
 				ModuleManager.GetModule<GuideModule>()?.SetPersistence(new GuidePersistence(saveService));
@@ -164,14 +168,17 @@ namespace Hotfix
 			ModuleManager.RegisterModule<ModelModule>();
 			ModuleManager.RegisterModule<SceneModule>();
 			ModuleManager.RegisterModule<SoundModule>();
+			ModuleManager.GetModule<SoundModule>()?.SetConfigProvider(new SoundConfigProvider(ModuleManager.GetModule<ConfigModule>().GetConfig<TbSoundGroup>()));
 			if (saveService != null)
 			{
 				ModuleManager.GetModule<SoundModule>()?.SetPersistence(new SoundPersistence(saveService));
 			}
 			ModuleManager.RegisterModule<EntityModule>();
+			ModuleManager.GetModule<EntityModule>()?.SetConfigProvider(new EntityConfigProvider(ModuleManager.GetModule<ConfigModule>().GetConfig<TbEntityGroup>()));
 			ModuleManager.RegisterModule<DownloadModule>();
 			ModuleManager.RegisterModule<WebModule>();
 			ModuleManager.RegisterModule<NetworkModule>();
+			ModuleManager.GetModule<NetworkModule>()?.SetRegistryProvider(new MessageRegistry());
 		}
 
 		/// <summary>
@@ -183,6 +190,11 @@ namespace Hotfix
 			// 加载配置表
 			launchView.SetTip(LaunchLocalization.GetL10nText(LaunchL10nKey.aot_res_loading_config));
 			var tableManager = await LoadConfigAsync();
+
+			// 配置表加载完成后注入框架侧配置（Game 适配器包装生成表）
+			var configModule = ModuleManager.GetModule<ConfigModule>();
+			ModuleManager.GetModule<UIModule>().SetUIConfigProvider(new UIConfigProvider(configModule.GetConfig<TbUIConfig>()));
+			ModuleManager.GetModule<LocalizationModule>().SetLocalizationTable(new LocalizationTableAdapter(configModule.GetConfig<TbLocalization>()));
 
 			// 配置表就绪后解析当前分类的服务器列表（默认服/上次选择）
 			ServerSelection.Initialize();
@@ -278,11 +290,11 @@ namespace Hotfix
 		/// <summary>
 		/// 英语兜底表显式加载器（注入 LocalizationModule.EnglishTableLoader）。
 		/// 不走 LanguageModule.Language 路由（兜底场景语言≠English），直取英语文件路径。
-		/// 返回新构造的 TbLocalization 实例（不注册 ConfigModule，模块私有兜底）；
+		/// 返回包装新构造 TbLocalization 实例的适配器（不注册 ConfigModule，模块私有兜底）；
 		/// 失败抛异常（调用方捕获清空在途任务允许重试）。
 		/// </summary>
 		/// <param name="token">取消令牌（由 LocalizationModule 传入模块生命周期令牌，本方法不自持）</param>
-		private static async UniTask<TbLocalization> LoadEnglishTableAsync(CancellationToken token)
+		private static async UniTask<ILocalizationTable> LoadEnglishTableAsync(CancellationToken token)
 		{
 			// 英语 bundle 幂等补齐（本地已有零开销直过；EditorSimulate/Offline 由 AssetModule 内部短路）。
 			// 兜底语种是业务不变量（英语兜底），tag 名取注册表 FallbackName（与文件后缀/资源标签同一事实源）
@@ -303,7 +315,7 @@ namespace Hotfix
 				var loadFunc = CreateEnglishTableLoadFunc(textAsset);
 				var table    = new TbLocalization(loadFunc);
 				await table.LoadAsync();
-				return table;
+				return new LocalizationTableAdapter(table);
 			}
 			finally
 			{

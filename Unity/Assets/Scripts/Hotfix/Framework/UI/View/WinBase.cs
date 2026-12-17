@@ -5,8 +5,6 @@ using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.Config;
 using Hotfix.Framework.Localization;
-using Hotfix.Game.Config;
-using UIConfigRow = Hotfix.Game.Config.UIConfig;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 namespace Hotfix.Framework.UI
@@ -75,7 +73,7 @@ namespace Hotfix.Framework.UI
 		/// <summary>
 		/// UI 配置数据（来自 UIConfig 配置表）。为 null 时使用默认值。
 		/// </summary>
-		public UIConfigRow UIConfig { get; private set; }
+		public IUIConfig UIConfig { get; private set; }
 
 		/// <summary>
 		/// 获取界面所属的层级（仅框架内部使用，外部请读 UIConfig.Layer）。
@@ -160,8 +158,8 @@ namespace Hotfix.Framework.UI
 			m_uiModule = ModuleManager.GetModule<UIModule>();
 			m_isInit   = true;
 
-			// 加载 UI 配置表（通过 Get(string) 方法查表；StrKeyDataDict 为 protected，外部不可直接访问）
-			UIConfig = ModuleManager.GetModule<ConfigModule>()?.GetConfig<TbUIConfig>()?.Get(WinName);
+			// 读取界面配置（由 Game 层注入的提供者按界面名查询）
+			UIConfig = ModuleManager.GetModule<UIModule>()?.GetUIConfig(WinName);
 
 			if (!isNewWin) return;
 

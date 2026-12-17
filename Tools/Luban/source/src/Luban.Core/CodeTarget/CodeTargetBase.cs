@@ -198,6 +198,11 @@ public abstract class CodeTargetBase : ICodeTarget
 
         foreach (var @enum in ctx.ExportEnums)
         {
+            if (!ShouldGenerateEnum(@enum))
+            {
+                continue;
+            }
+
             tasks.Add(Task.Run(() =>
             {
                 var writer = new CodeWriter();
@@ -235,6 +240,12 @@ public abstract class CodeTargetBase : ICodeTarget
         string finalContent = content.ReplaceLineEndings(GetLineEnding());
         return new OutputFile() { File = path, Content = finalContent, Encoding = FileEncoding };
     }
+
+    /// <summary>
+    /// 是否生成本目标的枚举代码文件；默认全部生成。
+    /// 本项目用于 cs-bin 跳过 fw 组枚举（枚举统一由 framework 目标生成到 Framework 程序集）。
+    /// </summary>
+    protected virtual bool ShouldGenerateEnum(DefEnum @enum) => true;
 
     public abstract void GenerateTables(GenerationContext ctx, List<DefTable> tables, CodeWriter writer);
     public abstract void GenerateTable(GenerationContext ctx, DefTable table, CodeWriter writer);

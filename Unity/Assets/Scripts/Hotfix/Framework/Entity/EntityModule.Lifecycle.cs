@@ -1,8 +1,6 @@
 using System;
 using UnityEngine;
 using Hotfix.Framework.Core;
-using Hotfix.Framework.Config;
-using Hotfix.Game.Config;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Event;
@@ -55,16 +53,22 @@ namespace Hotfix.Framework.Entity
 			entityHelperGo.transform.localScale = Vector3.one;
 			var entityHelper = entityHelperGo.AddComponent<EntityHelper>();
 			m_entityHelper = entityHelper;
+		}
 
-			// 获取实体组配置表，并创建添加实体组
-			var tbEntityGroup = ModuleManager.GetModule<ConfigModule>().GetConfig<TbEntityGroup>();
-			if (tbEntityGroup == null || tbEntityGroup.Count == 0)
+		/// <summary>
+		/// 注入实体组配置提供者并添加全部实体组（HotfixLauncher 在模块注册后调用）。
+		/// </summary>
+		/// <param name="provider">Game 层注入的配置提供者。</param>
+		public void SetConfigProvider(IEntityConfigProvider provider)
+		{
+			var allRows = provider?.All;
+			if (allRows == null || allRows.Length == 0)
 			{
-				FuLogger.LogFatal("实体组配置表未加载，EntityModule 初始化失败!");
+				FuLogger.LogFatal("实体组配置不存在或为空，EntityModule 初始化失败!");
 				return;
 			}
 
-			foreach (var row in tbEntityGroup.All)
+			foreach (var row in allRows)
 			{
 				if (AddEntityGroup(row)) continue;
 				FuLogger.LogWarning($"添加实体组 '{row.Id}' 失败.");

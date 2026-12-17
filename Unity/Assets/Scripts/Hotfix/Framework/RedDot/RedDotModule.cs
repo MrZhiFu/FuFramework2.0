@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Event;
 using Hotfix.Framework.Config;
-using Hotfix.Game.Config;
 using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
@@ -71,20 +70,19 @@ namespace Hotfix.Framework.RedDot
 		#region 生命周期
 
 		/// <summary>
-		/// 模块初始化：从 Luban 配置表构建红点树
+		/// 注入红点配置提供者并构建红点树（HotfixLauncher 在模块注册后调用）。
 		/// </summary>
-		protected internal override void OnInit()
+		/// <param name="provider">Game 层注入的配置提供者。</param>
+		public void SetConfigProvider(IRedDotConfigProvider provider)
 		{
-			var tbRedDot = ModuleManager.GetModule<ConfigModule>()?.GetConfig<TbRedDot>();
-			if (tbRedDot == null || tbRedDot.Count == 0)
+			var allRows = provider?.All;
+			if (allRows == null || allRows.Length == 0)
 			{
-				FuLogger.LogWarning("红点配置表不存在或为空，跳过树构建.");
+				FuLogger.LogWarning("红点配置不存在或为空，跳过树构建.");
 				return;
 			}
 
 			sr_nodeDict.Clear();
-
-			var allRows = tbRedDot.All;
 
 			// 阶段一:创建所有节点
 			foreach (var row in allRows)
