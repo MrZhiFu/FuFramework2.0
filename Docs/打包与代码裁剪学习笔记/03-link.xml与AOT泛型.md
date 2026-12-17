@@ -106,10 +106,14 @@ DLL 来源 `HybridCLRData/AssembliesPostIl2CppStrip/<平台>/`（裁剪池，机
 		     UniTask.dll 内部仍有类型级引用，裁剪后一碰即 TypeLoadException -->
 		<type fullname="Cysharp.Threading.Tasks.TaskTracker" preserve="all" />
 	</assembly>
+	<assembly fullname="Kurisu.AkiBT" preserve="all">
+		<!-- 行为树节点经 [SerializeReference] 存于 .asset；Root/Sequence 等内置节点只出现在资产数据、
+		     代码不直接引用，裁剪后真机资产加载报 Unknown managed type referenced -->
+	</assembly>
 </linker>
 ```
 
-维护动作：真机启动崩 `MissingMethodException` / `TypeLoadException` 时，把报错类型补进来再打包验证。
+维护动作：真机报 `MissingMethodException` / `TypeLoadException`（反射/隐式构造被删）或 `Unknown managed type referenced`（`[SerializeReference]` 资产节点类型被删）时，把报错类型/程序集补进来，再跑 `HybridCLR/Generate/All` + 打包验证。
 
 ### 3.5 遗留核查项（名单之外的潜在缺口）
 

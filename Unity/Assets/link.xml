@@ -31,4 +31,8 @@
 		<!-- AOT 启动流程用 Newtonsoft 反序列化；setter 无直接调用点，不保留会得到全默认值对象。 -->
 		<type fullname="AOT.Launch.UpdateConfig.RemoteUpdateConfig" preserve="all" />
 	</assembly>
+	<assembly fullname="Kurisu.AkiBT" preserve="all">
+		<!-- 行为树节点经 [SerializeReference] 存于 .asset，内置节点（Root/Sequence 等）只出现在资产数据、
+		     代码不直接引用；不整程序集保留会被 IL2CPP 裁剪，真机资产加载报 Unknown managed type referenced。 -->
+	</assembly>
 </linker>
