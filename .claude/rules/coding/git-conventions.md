@@ -36,10 +36,10 @@
 
 ## AI 提交标记
 
-**Claude Code 生成的提交，Subject 开头必须加 `[AI]` 前缀**：
+**Claude Code 或 Codex 生成的提交，Subject 开头必须加 `[@]` 前缀**：
 
 ```
-[AI]<type>: <中文简短描述>
+[@]<type>: <中文简短描述>
 ```
 
 人类提交不加此标记，以便区分提交来源。
@@ -48,9 +48,9 @@
 
 ```
 feat: 新增背包道具排序功能
-[AI]fix: 修复登录界面偶发崩溃
+[@]fix: 修复登录界面偶发崩溃
 docs: 更新红点系统README
-[AI]refactor: 拆分 FsmModule 为 partial class
+[@]refactor: 拆分 FsmModule 为 partial class
 ```
 
 ## 冲突处理
