@@ -35,7 +35,7 @@
           {
             "type": "command",
             "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/check-verify-pending.sh\"",
-            "async": true
+            "async": false
           }
         ]
       }

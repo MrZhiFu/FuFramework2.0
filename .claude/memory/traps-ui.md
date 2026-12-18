@@ -46,7 +46,7 @@
 
 - **测试图片必须让 MD5 与工程真实图片不同**：直接从工程复制现有 PNG 当测试源，会与真实条目归入同一「内容重复组」，触发对真实资源的清理。做法：复制后 `File.AppendAllText` 追加标记字节（PNG 解码器忽略 IEND 之后的数据，`GetAsset()` 仍正常）。
 - **同一临时文件重复导入会句柄争用**：`ImportResource` 的源文件被编辑器持有期间，再次 `File.Copy(..., overwrite=true)` 到同名目标会报 `being used by another process`。做法：每次导入用唯一文件名（时间戳+计数），同一组的多份副本由「场景源」各自复制；清理与核对只针对本次记录的文件。
-- **迁移/删除验证后必须核对包状态**：测试条目落盘会改 `package.xml` 并产生物理文件；收尾要删除全部测试条目（按隔离路径/前缀）、删空目录、核对 `git status` 干净，并把临时改过的 MCPBridge 文件 `git checkout` 还原（`git diff --exit-code` 验证）。
+- **迁移/删除验证后必须核对包状态**：测试条目落盘会改 `package.xml` 并产生物理文件；按 `.claude/rules/ui/fgui-workflow.md` 的插件隔离自测流程清理本轮测试条目和空目录。对照测试前基线，仅逆向撤销本轮 MCPBridge 临时补丁，保留用户和并发改动。
 
 ## FuiPkgManager 资源生命周期实测结论（2026-12-02 OfflinePlayMode 二轮复测）
 

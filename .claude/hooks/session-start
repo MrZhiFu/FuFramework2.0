@@ -4,6 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+python "$SCRIPT_DIR/codex-verify.py" --start
 SKILL_FILE="${SCRIPT_DIR}/../skills/fu-using-project-skills/SKILL.md"
 
 skill_content=$(cat "$SKILL_FILE" 2>&1 || echo "Error reading skill file")
@@ -19,7 +20,7 @@ escape_for_json() {
 }
 
 skill_escaped=$(escape_for_json "$skill_content")
-session_context="<EXTREMELY_IMPORTANT>\nYou have project skills.\n\n**Below is the full content of your 'fu-using-project-skills' skill - your introduction to using project skills. For all other skills, use the 'Skill' tool:**\n\n${skill_escaped}\n</EXTREMELY_IMPORTANT>"
+session_context="${skill_escaped}"
 
 printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
 

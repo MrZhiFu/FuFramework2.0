@@ -1,6 +1,6 @@
 # unity-cli
 
-通过 TCP 直接操控 Unity Editor。**本文件无 `paths:`，每次会话常驻。**
+通过 TCP 直接操控 Unity Editor。**本文件无 `paths:`，操作编辑器或跑编译前显式读取。**
 
 **CLI 随仓库提供**：二进制在 `Tools/UnityCli/unity-cli.exe`（**进 git**），**不在 PATH 中**。下文命令均在**项目根**执行，克隆仓库即可用，无需安装。
 
@@ -39,7 +39,11 @@ Tools/UnityCli/unity-cli.exe tool schema <tool>                             # �
 bash .claude/fu-unity-compile.sh
 ```
 
-内部：ping → `clear_console` → `refresh_assets` → 轮询 `get_compilation_state`（看 `isCompiling`/`errorCount`）→ 有错则 `read_console` 列出。exit 0 通过 / 1 有错 / 2 未连接 / 3 超时未完成 / 4 状态读不到 / 5 未检测到域重载。
+改表时主会话在上方命令末尾追加 `--config`，先生成客户端和服务端产物再编译。
+
+会话启动时记录表格和 `Unity/Assets/` 中受 Git 跟踪或未忽略的 C# 文件内容摘要。Stop 会核对摘要，覆盖脚本直接写入、删除等未触发编辑钩子的场景。同一工作区的会话共享验证结果。编译期间再次改动源码时必须重新验证。
+
+内部：ping → `clear_console` → `refresh_assets` → 轮询 `get_compilation_state`（看 `isCompiling`/`errorCount`）→ 有错则 `read_console` 列出。exit 0 通过 / 1 有错 / 2 未连接 / 3 超时未完成 / 4 状态读不到 / 5 未检测到域重载 / 6 生成、刷新或待验状态失败（含验证期间出现新编辑）。
 
 ## 常用命令
 

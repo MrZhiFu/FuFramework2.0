@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "python -c \"import runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip(); runpy.run_path(root+'/.claude/sync-codex.py',run_name='__main__')\" --hook"}]}
+    ],
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python -c \"import runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip(); runpy.run_path(root+'/.claude/sync-codex.py',run_name='__main__')\" --hook"}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "Edit|Write|apply_patch", "hooks": [{"type": "command", "command": "python -c \"import runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip(); runpy.run_path(root+'/.claude/hooks/codex-verify.py',run_name='__main__')\""}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python -c \"import runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel']).decode().strip(); runpy.run_path(root+'/.claude/hooks/codex-verify.py',run_name='__main__')\""}]}
+    ]
+  }
+}

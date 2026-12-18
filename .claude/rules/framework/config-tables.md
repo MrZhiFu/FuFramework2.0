@@ -38,14 +38,22 @@ paths:
 
 ## 生成流程
 
-```bash
-# 改了 Luban 生成格式/模板（源码版模板为准）→ 先重建工具
-cd Tools/Luban && ./build-luban.bat
-# 再生成
-cd Config && ./gen-client-bin.bat
+改表后（含脚本批量写表），主会话从仓库根目录执行以下命令。只有修改了 Luban 源码或模板时才先重建工具。
+
+```powershell
+# 仅源码或模板改动时执行这两行
+.\Tools\Luban\build-luban.bat ci
+if ($LASTEXITCODE -ne 0) { throw "Luban build failed" }
 ```
 
-**改模板后必须重跑 build-luban**，否则用的还是旧 dll。AOT 不是独立脚本，而是 `gen-client-bin` 的第二趟（`-t aot`）；`framework` 趟（`-t framework -c cs-enums`）负责把 `fw` 分组枚举生成到 Framework 程序集。
+```bash
+# 先生成客户端和服务端，再验证 Unity 编译
+bash .claude/fu-unity-compile.sh --config
+```
+
+单独排查生成时，可从仓库根运行 `Config/gen-client-bin.bat ci`、`Config/gen-server-bin.bat ci`。两个脚本自行进入 Config 目录，非零退出立即排查，双击仍会暂停。单独生成不代替主会话验收。
+
+**改模板后必须重跑 build-luban**，否则用的还是旧 dll。`gen-client-bin` 依次生成客户端、框架共享枚举、AOT 数据与代码、AOT 语言注册表，最后同步 YooAsset 收集器。框架枚举通过 `-t framework -c cs-enums` 把 `fw` 分组生成到 Framework 程序集。
 
 - **bin 不入库**（gitignore），gen 脚本检测到 `bin/Luban.dll` 缺失时**自动先构建**——换机/新 clone 直接跑 gen 即可，无前置步骤。
 - **不要手工改 `bin/Templates`**——build-luban 会先清空 `bin/` 再整体构建，模板随构建（csproj 复制）从 source 重新落入 bin，手工改动会被覆盖。模板以 `Tools/Luban/source/src/.../Templates/` 为准。
@@ -57,7 +65,7 @@ Luban 的清理模型是「输出目录 = 本轮生成物的集合」：`LocalFi
 
 - **混居目录必须配 `cleanUpOutputDir=false`**：`Game/AutoGen/Tables/Extension/`（生成 `L10nKey.cs` + 手写 `TableManager.Localization.cs`/`ExternalTypeUtil.cs`）由 `cs-l10n-key` 目标写入，`gen-client-bin.bat` 已显式配 false；AOT 侧 `Launch/Localization/AutoGen/` 三个目标（cs-l10n-key/cs-enums/cs-language-registry）**各自都配了 false**。新目标指向混居目录时同样必须配——漏配一个，该目标一跑就会把目录里其他文件当垃圾删掉（机制见 `Tools/Luban/source/src/Luban.Core/OutputSaver/LocalFileSaver.cs`）。
 - **纯生成目录保持默认清理**：`Tables/Generate/`（cs-bin）无手写文件，清理保证删表后旧生成物不残留。
-- 当前各 false 配置分布在 `Config/gen-client-bin.bat`（27/45/46/66 行）；**改输出目录或新增 target 时逐个核对**，目录属性（混居/纯生成）登记在对应目录的 README。
+- 对照 `Config/gen-client-bin.bat` 和 `.sh` 中的 `cleanUpOutputDir=false`，包括框架枚举目标。**改输出目录或新增 target 时逐个核对**，目录属性（混居/纯生成）登记在对应目录的 README。
 
 ## 表级分组（文件名第 3 段）
 

@@ -14,11 +14,11 @@ tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 
 ## 关键约束
 
-1. **新增组件 XML 编辑器不会自动导入**——必须提醒用户重开工程。
+1. **新增组件 XML 编辑器不会自动导入**。用新实例确认资源库已导入，若需用户重开已有工程则说明原因。
 2. **`InitUIEvent` 在手写层**，不进 Gen 层。
 3. **`GetChild(name)` 不做索引化**；巨型界面拆 Comp 组件。
 4. **API 签名查 `Tools/FairyGUI-Editor-master/plugin/LuaAPI/`**，不要凭记忆。
-5. FGUI 插件行为只能由用户在编辑器内实测，你无法自动验证。
+5. 按 FairyGUI 工作流的「插件隔离自测」用 MCPBridge 验证插件行为，保留用户改动与窗口。记录断言结果，明确仍需人工判断的交互或视觉项。
 6. **禁止手写 `.meta`**：新增/拆分 Unity 文件后不要创建或复制 `.meta`；由主会话刷新资源、让 Unity 自动生成 GUID（见 `rules/architecture/project-structure.md` 的「资源导入与 .meta」）。
 
 ## 工作方式
@@ -34,8 +34,8 @@ tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 ## 改动
 - 文件 — 改了什么
 
-## 需要用户在编辑器执行
-- [ ] 重开工程 / 重新发布 / 重载插件（明确列出）
+## 已验证
+- 发布产物、插件断言与清理结果
 
 ## 待验证
 - 主会话可验证的部分（编译、生成物 diff）

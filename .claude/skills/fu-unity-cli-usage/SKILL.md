@@ -6,7 +6,7 @@ allowed-tools: Bash(Tools/UnityCli/unity-cli.exe:*), Bash(bash:*), Read, Grep, G
 
 # unity-cli 工作流
 
-约束与陷阱全表在 `rules/tooling/unity-cli.md`（该规则常驻加载）。本技能只讲**操作流程**。
+先读 `.claude/rules/tooling/unity-cli.md` 的约束与陷阱全表。本技能只讲**操作流程**。
 
 ## 0. 连接检查
 
@@ -22,7 +22,9 @@ Tools/UnityCli/unity-cli.exe system ping        # 期望 "pong"
 bash .claude/fu-unity-compile.sh
 ```
 
-退出码：`0` 通过 / `1` 有编译错误 / `2` 编辑器未连接 / `3` 编译未在时限内完成 / `4` 状态读不到 / `5` 编译完成但未检测到域重载（改动未生效，不能当作通过）。
+涉及配置表改动时，主会话按项目入口的「验收」要求追加 `--config`。
+
+退出码：`0` 通过 / `1` 有编译错误 / `2` 编辑器未连接 / `3` 编译未在时限内完成 / `4` 状态读不到 / `5` 编译完成但未检测到域重载（改动未生效，不能当作通过） / `6` 生成、刷新或待验状态失败（含验证期间出现新编辑）。
 
 不要自己拼 unity-cli 命令做编译验证——脚本已包含停 Play、清控制台、刷新、轮询、读错误。
 

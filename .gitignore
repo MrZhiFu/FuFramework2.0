@@ -71,3 +71,6 @@ FairyGUIProject/plugins/MCPBridge/bridge/cmd_audit.log
 # B1 构建期生成的启动环境配置（每次构建生成，不入库）
 /Unity/Assets/Resources/EnvironmentConfig/
 /Unity/Assets/Resources/EnvironmentConfig.meta
+
+# Worktree-local validation state
+/.fu-pending/

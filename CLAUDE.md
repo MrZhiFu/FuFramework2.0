@@ -4,6 +4,11 @@
 
 本文件只放**行为准则与跨语言通用原则**。项目细节在 `.claude/rules/`（按文件路径渐进加载），工作流程在 `.claude/skills/`，踩坑在 `.claude/memory/`。项目架构与技术栈详见 `Docs/项目架构与技术栈.md`。
 
+## 读取项目规则
+
+- 不假定宿主已加载规则。无 `paths` 的规则按用途显式读取：Git 写操作前读 `.claude/rules/coding/git-conventions.md`，操作 Unity 编辑器或跑编译前读 `.claude/rules/tooling/unity-cli.md`。
+- 开发前按 `.claude/memory/feature-map/_index.md` 选择域地图和诊断文档，再读目标文件匹配的全部 `.claude/rules/` 规则。跨域取并集，不能直接用域名拼接诊断文件名。
+
 ---
 
 ## 先想清楚，再动手
@@ -155,8 +160,13 @@
 ## 验收
 
 - 改完 `.cs` → `bash .claude/fu-unity-compile.sh`（0 错误才算通过）。
+- 凡改动配置表（包括脚本批量改表），由主会话在仓库根执行 `bash .claude/fu-unity-compile.sh --config`，先生成客户端和服务端产物再编译。任一生成或编译失败均不算通过。
 - Unity 编辑器自动化见 `.claude/rules/tooling/unity-cli.md`。
 
 ## 动手前先查技能
 
 有 `.claude/skills/` 项目技能时，先检查有没有适用于当前任务的，再开工。
+
+## 两端共用的项目配置
+
+只维护 `CLAUDE.md` 和 `.claude/`。改完项目指令、技能、子代理或 Codex 适配脚本后，在仓库根目录执行 `python .claude/sync-codex.py`，再用 `python .claude/sync-codex.py --check` 验证。生成的入口、技能和子代理随源文件一起提交。

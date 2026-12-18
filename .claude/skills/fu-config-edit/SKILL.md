@@ -11,7 +11,7 @@ description: >
 
 **约束以 `rules/framework/config-tables.md` 为准**（目录分工、文件命名、分组、生成流程、`is_code` 约定）。本技能只讲**单元格怎么填**——那些内容是规则里没有的。
 
-规则在碰 `Config/**` 时自动加载；本技能负责操作细节。
+涉及 `Config/**` 时先读 `.claude/rules/framework/config-tables.md` 和 `.claude/memory/traps-config.md`，再按本技能操作。
 
 ## Tools Required
 
@@ -148,7 +148,7 @@ def style_key(c):
 
 ## 操作流程
 
-所有流程都以「跑生成」收尾——命令、目标参数、产物路径见 `rules/framework/config-tables.md` 的「生成流程」。
+改表后（含脚本写表），主会话在仓库根执行 `bash .claude/fu-unity-compile.sh --config`，验收两端生成和 Unity 编译。子代理仅验证生成，回报主会话。工具重建、目标参数和产物路径见 `.claude/rules/framework/config-tables.md` 的「生成流程」。
 
 ### 新增一张配置表
 
@@ -177,7 +177,7 @@ def style_key(c):
 
 ## 低频深水区 → 先读 `Config/README.md`
 
-- 扩语言/删语种（纯数据零代码）：枚举 → 各本地化表加列 → `L-LanguageDef` 加行 → 重跑 `gen-client-bin`（注册表/拆分产物/收集器自动联动）
+- 扩语言/删语种（纯数据零代码）：枚举 → 各本地化表加列 → `L-LanguageDef` 加行 → 执行上述验收（注册表/拆分产物/收集器自动联动）
 - 新增多语言资源类型表：README「扩展：新增多语言资源类型」
 - 改生成格式/模板：动 `Tools/Luban/` → `build-luban.bat` 重建 → 再跑 gen
 - 自动注册/主键/分组实现细节：`Tools/Luban/source/src/Luban.Schema.Builtin/FuFrameworkTableImporter.cs`

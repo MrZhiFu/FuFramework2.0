@@ -27,7 +27,7 @@ description: 提交前同步项目知识：功能结构变了更 feature-map、�
 2. 名称硬否决——含业务组件名/字段名吗？（API 名可留，业务名必剥）
 3. 正确性——与当前代码一致吗？
 
-通过 → 写进对应 `traps-<域>.md`，用「违反：…；必须：…」句式。
+通过时按 `.claude/memory/MEMORY.md` 选择文件，沿用 `traps-authoring.md` 规定的对应体例。
 不通过 → **不写**。
 
 同时更新 `.claude/memory/MEMORY.md` 的索引行。

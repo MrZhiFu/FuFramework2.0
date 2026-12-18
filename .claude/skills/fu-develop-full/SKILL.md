@@ -39,7 +39,7 @@ disable-model-invocation: true
 - UI 层（碰面板时）
 - 配置与协议（碰表/网络时）
 
-派发时给每个子代理：**域、要找什么、`feature-map/_index.md` 的路径、`traps-<域>.md` 的路径**。
+派发时给每个子代理：**域、要找什么、`feature-map/_index.md` 的路径、索引列出的相关诊断文档路径**。
 
 汇总成统一理解，直接进入下一阶段（不需用户确认）。
 
@@ -113,6 +113,8 @@ disable-model-invocation: true
 ```bash
 bash .claude/fu-unity-compile.sh
 ```
+
+涉及配置表改动时由主会话追加 `--config`，生成或编译失败均不算通过。
 
 0 错误才进入下一阶段。有错派修复子代理，主 Agent 不自己修。
 

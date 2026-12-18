@@ -14,7 +14,7 @@ paths:
 
 ## 验证方式
 
-- 插件跑在 FairyGUI 编辑器内，**unity-cli 管不到**——运行时验证只能由用户在编辑器实测（重开编辑器重载插件）。
+- 插件在 FairyGUI 编辑器中运行。用 MCPBridge 验证可观察的插件行为（见下文「插件隔离自测」），仅将无法自动覆盖的交互或视觉判断交给用户。Unity 运行时验收由主会话另做。
 - 产物验证用「发布后 `git diff` 对照」。
 
 ## 运行时截图验收
@@ -37,7 +37,7 @@ bash .claude/fu-fgui-publish.sh Login Main   # 只发布指定包
 bash .claude/fu-fgui-publish.sh --check      # 只自检编辑器链路
 ```
 
-脚本会：拉起编辑器（未开时）→ 等工程就绪 → 发布 → 落盘稳定门禁 → 产物自检（FGUI 魔数 + mtime）→ 关闭自己拉起的编辑器（复用的不关）。
+脚本会拉起或复用编辑器，等工程就绪后发布，待落盘稳定后自检产物（FGUI 魔数 + mtime）。成功收尾时核对本次启动的 PID、启动时间和 bridge 所有权，仅请求正常关闭。复用实例、失败现场和保存提示均保留。
 
 **只读查询（不需要编辑器）**：
 
@@ -94,12 +94,10 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
 
 ### 插件隔离自测（编辑器内跑真实逻辑）
 
-插件无法用 unity-cli 驱动，需要验证真实逻辑（会改包/条目的功能）时，用 MCPBridge 文件队列在编辑器内跑脚本：
-
-1. **临时给 MCPBridge 加 `run_lua_file` 命令**：在 `src/command_handler.lua` 的 handlers 表加一行 + 实现 `loadfile(path)` 执行并返回 table。改完再拉起编辑器（新插件才生效）。
-2. **拉起/关闭编辑器**：PowerShell `Start-Process` 打开 `Game.fairy`；用 bridge 命令（如 `list_components`）探测就绪；收尾 `Stop-Process -Id <PID> -Force`。
-3. **自测脚本**：`require`/`dofile` 生产代码 → 在隔离路径（如 `__atlas_selftest__/`）导入临时资源 → 跑真实流程 → 逐项断言 → 收尾清理。
-4. **收尾三件事**：删测试条目（按隔离路径/文件名前缀）并删空目录；`git checkout` 还原临时改过的 MCPBridge 文件并用 `git diff --exit-code` 验证；`git status --short -- FairyGUIProject/` 确认只剩本次功能改动。
+1. **记录基线**。在自测前记录 `git status --short -- FairyGUIProject/`，保留受影响文件（含 `package.xml`、未跟踪文件）的当前内容和暂存状态。若测试会写入用户正在编辑的包，使用独立工程副本。
+2. **隔离执行**。优先用 MCPBridge 现有命令。若需临时改 `plugins/MCPBridge/src/command_handler.lua`，只在独立工程副本中加入固定测试入口。打开副本的 `Game.fairy`，核对 `bridge/bridge_owner` 与新实例 PID，用 `list_components` 确认就绪。无法确认目标时停止写入。
+3. **验证与清理**。在本次新建的唯一路径（如 `__atlas_selftest__/<本次标识>/`）导入临时资源，执行生产逻辑并断言。无论成功或失败，仅清理本次创建的条目、文件和空目录。只逆向撤销本次临时补丁，对照基线核实原改动仍在。若出现并发修改或补丁冲突，保留现场并报告，禁止整文件回退。
+4. **退出**。仅对可确认由本次启动且无未保存改动的实例请求正常关闭。用户实例、保存提示或关闭超时均保留窗口并报告，禁止强杀。
 
 测试数据与包状态相关的坑（追加标记字节改 MD5、唯一临时文件名、包加载集合可能小于磁盘目录）见 `.claude/memory/traps-ui.md`。
 

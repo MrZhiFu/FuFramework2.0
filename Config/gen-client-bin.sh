@@ -1,3 +1,6 @@
+#!/usr/bin/env bash
+set -e
+cd -- "$(dirname -- "$0")"
 
 #============================================================
 # Client config generation script (.bytes data, cs-bin target)
@@ -5,8 +8,8 @@
 # What it does:
 #   1. Builds Luban automatically if Luban.dll is missing (fresh clone / new machine)
 #   2. Generates config data & code (see passes below)
-# Usage: run under the Config/ directory; ends with a pause
-# Note: rebuild Tools/Luban/build-luban.bat manually after changing Luban source
+# Usage: non-interactive; works from any directory
+# Note: rebuild Tools/Luban/build-luban.sh manually after changing Luban source
 #============================================================
 
 #Luban.dll is built automatically if missing (fresh clone / other machine).
@@ -30,7 +33,7 @@ dotnet ../Tools/Luban/bin/Luban.dll \
     -x l10n.textFile.keyFieldName=key \
     -x l10n.textFile.path=./Excels/Local/ \
     -x dataPostprocess=split-localization \
-    --conf ./Luban.conf
+    --conf ./luban.conf
 
 # Framework-shared enums (fw group, Hotfix.Framework.Config):
 #   enums only; cs-bin skips fw-group enums so only one copy is generated.
@@ -42,7 +45,7 @@ dotnet ../Tools/Luban/bin/Luban.dll \
     -x outputSaver.cs-enums.cleanUpOutputDir=false \
     -x tableImporter.name=fuframework \
     -x tableImporter.target=framework \
-    --conf ./Luban.conf
+    --conf ./luban.conf
 
 dotnet ../Tools/Luban/bin/Luban.dll \
     -t aot \
@@ -61,7 +64,7 @@ dotnet ../Tools/Luban/bin/Luban.dll \
     -x l10n.textFile.keyFieldName=key \
     -x l10n.textFile.path=./Excels/Local/ \
     -x dataPostprocess=split-aot-localization \
-    --conf ./Luban.conf
+    --conf ./luban.conf
 
 # Language registry (short standalone call): LanguageDef is a -c- table,
 #   must be imported with client importer view; -o bypasses group filter to
@@ -80,6 +83,6 @@ dotnet ../Tools/Luban/bin/Luban.dll \
     -x l10n.provider=fuframework \
     -x l10n.textFile.keyFieldName=key \
     -x l10n.textFile.path=./Excels/Local/ \
-    --conf ./Luban.conf
+    --conf ./luban.conf
 
 python sync_localization_yooasset_collectors.py

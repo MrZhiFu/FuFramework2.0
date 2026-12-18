@@ -30,7 +30,7 @@ bash .claude/fu-fgui-publish.sh              # 全部包
 bash .claude/fu-fgui-publish.sh Login Login  # 指定包（可多个）
 ```
 
-脚本会自动拉起 FairyGUI 编辑器、等工程就绪、发布、校验产物（FGUI 魔数 + mtime），跑完关闭它自己拉起的实例。**不需要你手动开编辑器点发布。**
+脚本会自动拉起或复用 FairyGUI 编辑器、等工程就绪、发布、校验产物（FGUI 魔数 + mtime）。仅在成功后请求本次启动的实例正常关闭。若出现保存提示或保留实例的警告，报告给用户并保持窗口打开。
 
 只读查询（连编辑器都不用开）：
 
@@ -42,6 +42,8 @@ FairyGUIProject/fairygui-cli.exe resources list Login
 
 ## 4. 验证
 
+子代理负责产物检查和插件隔离自测，向主会话提供证据与待验项。以下 Unity 编译、运行时和截图验收由主会话执行。
+
 1. **产物 diff**：发布后 `git diff` 看生成的 `*.Gen.cs` 是否符合预期。
 2. **编译**：`bash .claude/fu-unity-compile.sh`。
 3. **运行时验收**：`play_game` → `eval_csharp` 查 FGUI 层级、点按钮、拖拽（见 `rules/tooling/unity-cli.md` 的 FairyGUI 自动化段）。
@@ -50,7 +52,7 @@ FairyGUIProject/fairygui-cli.exe resources list Login
 ## 5. 插件开发
 
 - 插件源码：`FairyGUIProject/plugins/`（含 `MCPBridge`）
-- 改完插件后**重开 FairyGUI 编辑器**重载（`fu-fgui-publish.sh` 自动拉起时即加载最新）
+- 改完插件后用新实例加载，按 `.claude/rules/ui/fgui-workflow.md` 的「插件隔离自测」验证。不得关闭用户实例，报告未覆盖的交互或视觉项。
 - 面板源在 `Tools/FairyGUI-Editor-master/plugin/CustomInspector/UIProject/assets/` 时，注意同步
 
 ## 边界

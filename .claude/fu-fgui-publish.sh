@@ -20,7 +20,7 @@
 #
 # 行为约定：
 #   - 工程已在线（bridge healthy）则复用，脚本结束【不】关闭它
-#   - 只关闭脚本自己拉起的编辑器进程（按 PID 精确关闭）
+#   - 仅在成功收尾时请求本次启动的 bridge 持有者正常关闭，异常时保留现场
 #   - 发布响应先于异步写盘，收尾前必须等「最短保持期 + 连续安静」，否则大包会被截杀
 
 set -uo pipefail
@@ -75,6 +75,7 @@ cd "$ROOT/$PROJECT_DIR_REL" || fail "无法进入 $PROJECT_DIR_REL"
 # --- Step 2: 确保编辑器在线 ---
 LAUNCHED=0
 EDITOR_PID=""
+EDITOR_TICKS=""
 
 # 健康检查：不用 `status` 的 overall——它的 editor_process 检测按窗口/进程特征匹配，
 # 对本工程（Game.fairy）恒 down，会导致误判并重复拉起实例。
@@ -106,21 +107,20 @@ wait_healthy() {
 }
 
 close_launched_editor() {
-    local quiet="${1:-}"
-    [ "$LAUNCHED" = "1" ] && [ -n "$EDITOR_PID" ] || return 0
-    powershell -NoProfile -Command "try { Stop-Process -Id $EDITOR_PID -Force -ErrorAction Stop } catch { }"
-    sleep 2
-    if powershell -NoProfile -Command "if (Get-Process -Id $EDITOR_PID -ErrorAction SilentlyContinue) { exit 1 }"; then
-        [ -n "$quiet" ] || log_ok "编辑器已关闭 (PID $EDITOR_PID)"
-        # 强杀不触发插件 onDestroy，owner 文件会残留死 PID（下次实例可自愈接管）
-        rm -f "plugins/MCPBridge/bridge/bridge_owner"
+    [ "$LAUNCHED" = "1" ] || return 0
+    # PID 可能复用，桥接所有权也可能转移。owner 标记仅由插件释放。
+    if powershell -NoProfile -NonInteractive -Command "
+        \$ErrorActionPreference = 'Stop'
+        \$p = Get-Process -Id $EDITOR_PID
+        if (\$p.StartTime.Ticks -ne $EDITOR_TICKS) { exit 1 }
+        if ((Get-Content -Raw -LiteralPath '$BRIDGE_DIR/bridge_owner').Trim() -ne '$EDITOR_PID') { exit 1 }
+        if (-not \$p.CloseMainWindow() -or -not \$p.WaitForExit(5000)) { exit 1 }
+    "; then
+        log_ok "编辑器已正常关闭 (PID $EDITOR_PID)"
     else
-        [ -n "$quiet" ] || log_fail "编辑器关闭后仍在运行 (PID $EDITOR_PID)"
+        log_fail "未确认关闭 (PID $EDITOR_PID)，请检查实例归属或保存提示，脚本不会强制退出"
     fi
-    LAUNCHED=0; EDITOR_PID=""
 }
-cleanup() { close_launched_editor quiet; }
-trap cleanup EXIT
 
 # 发布响应先返回、异步写盘后开始；必须「过了保持期」且「连续安静」才收尾，否则大包被截杀
 wait_write_settle() {
@@ -186,10 +186,12 @@ elif wait_healthy "$PROBE_PKG" "$REUSE_WAIT_TRIES"; then
     log_ok "编辑器启动中，等待就绪后复用"
 else
     printf "  编辑器不在线，拉起工程: %s\n" "$UI_PROJECT_REL"
-    EDITOR_PID="$(powershell -NoProfile -Command "\$p = Start-Process -FilePath '$(to_win "$EDITOR_EXE")' -ArgumentList '\"$(to_win "$ROOT/$UI_PROJECT_REL")\"' -PassThru; Write-Output \$p.Id")"
-    case "$EDITOR_PID" in ''|*[!0-9]*) fail "拉起编辑器失败（未取得 PID）" ;; esac
+    editor_identity="$(powershell -NoProfile -Command "\$p = Start-Process -FilePath '$(to_win "$EDITOR_EXE")' -ArgumentList '\"$(to_win "$ROOT/$UI_PROJECT_REL")\"' -PassThru; Write-Output (\$p.Id.ToString() + ' ' + \$p.StartTime.Ticks)")" || fail "拉起编辑器失败"
+    read -r EDITOR_PID EDITOR_TICKS <<< "${editor_identity%$'\r'}"
+    [[ "$EDITOR_PID" =~ ^[1-9][0-9]*$ && "$EDITOR_TICKS" =~ ^[1-9][0-9]*$ ]] || fail "无法确认新实例的 PID 和启动时间"
     LAUNCHED=1
     if wait_healthy "$PROBE_PKG" "$LAUNCH_WAIT_TRIES"; then
+        [[ "$(cat "$BRIDGE_DIR/bridge_owner")" = "$EDITOR_PID" ]] || fail "新实例未持有 bridge，停止操作并保留现场"
         log_ok "编辑器已拉起并就绪 (PID $EDITOR_PID)"
     else
         fail "编辑器拉起后 $((LAUNCH_WAIT_TRIES * 3))s 内插件未响应，请确认 MCPBridge 已加载"
@@ -257,13 +259,11 @@ if [ "$MODE" = "check" ]; then
     log_ok "--check 模式，跳过发布"
 elif [ "${#PKGS[@]}" -eq 0 ]; then
     start_ts=$(date +%s)
-    WAS_LAUNCHED=$LAUNCHED
     printf "  原生全包发布（超时 %sms）\n" "$PUBLISH_TIMEOUT_MS"
     resp=$(./fairygui-cli.exe --timeout "$PUBLISH_TIMEOUT_MS" publish all 2>&1)
     if [ $? -ne 0 ] || ! printf '%s' "$resp" | grep -qE '"published":(true|[1-9][0-9]*)'; then
         fail "publish all 失败: $(printf '%s' "$resp" | grep -o '"error":"[^"]*"' | head -1 | cut -c1-120)"
     fi
-    LAUNCHED=0   # 写盘在途，失败路径保留编辑器防截杀
     wait_write_settle || fail "全包产物未落盘稳定（编辑器已保留，请人工核对）"
     mapfile -t ALL_PKGS < <(./fairygui-cli.exe packages list 2>/dev/null | python -c "import json,sys; [print(p['name']) for p in json.load(sys.stdin)]" | tr -d '\r')
     [ "${#ALL_PKGS[@]}" -gt 0 ] || fail "获取包列表失败"
@@ -271,12 +271,10 @@ elif [ "${#PKGS[@]}" -eq 0 ]; then
         check_artifact "$pkg" "$start_ts" "$(pkg_out_dir "$pkg")" || FAILED_PKGS+=("$pkg")
     done
     [ "${#FAILED_PKGS[@]}" -eq 0 ] || fail "产物自检未通过: ${FAILED_PKGS[*]}（编辑器已保留）"
-    LAUNCHED=$WAS_LAUNCHED
     log_ok "全部 ${#ALL_PKGS[@]} 个包发布完成且产物自检通过"
 else
     for pkg in "${PKGS[@]}"; do publish_one "$pkg"; done
     if [ "${#FAILED_PKGS[@]}" -gt 0 ]; then
-        LAUNCHED=0
         fail "发布失败的包: ${FAILED_PKGS[*]}（编辑器已保留）"
     fi
 fi
@@ -286,7 +284,6 @@ log_step 4 4 "收尾"
 if ! wait_write_settle; then
     if [ "$LAUNCHED" = "1" ]; then
         log_fail "编辑器保持运行 (PID $EDITOR_PID)，待写入完成后请人工核对并关闭"
-        LAUNCHED=0
     fi
     exit 1
 fi

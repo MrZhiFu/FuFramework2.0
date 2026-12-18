@@ -12,6 +12,7 @@
 #   2 = Unity 编辑器未连接
 #   3 = 等待超时，编译未结束（不能当作通过）
 #   4 = 读不到编译状态（unity-cli 返回异常）
+#   6 = 配置生成、资源刷新或验证状态检查失败
 #   5 = 编译完成但未检测到域重载（改动未生效，不能当作通过）
 set -u
 
@@ -31,6 +32,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UNITY_CLI_TIMEOUT_MS=15000   # 单条 unity-cli 命令的超时
 POLL_INTERVAL=2              # 轮询编译状态的间隔（秒）
 WAIT_SECONDS=120             # 等待编译完成的上限（秒）
+
+# --config 也覆盖通过脚本改表、没有触发 Edit 钩子的情况。
+gate="$SCRIPT_DIR/hooks/codex-verify.py"
+snapshot=$(python "$gate" --prepare "$@") || exit 6
 
 # ---------- 步骤 1：解析端口并确认编辑器在线 ----------
 # bridge 可能已回退到 6401/6402…，先取本项目实际端口；取不到就明确报错，绝不静默打默认 6400
@@ -74,9 +79,10 @@ fi
 # ---------- 步骤 3：清控制台 + 刷新资源 ----------
 # 必须先清：read_console 是消费式读取，上一次的残留错误会干扰本次判定
 cli tool call clear_console >/dev/null 2>&1
-# refresh_assets 触发重新导入与编译；失败只告警不退出，因为可能编译状态仍可读
+# 刷新失败时读到的可能是上一次的编译状态。
 if ! cli tool call refresh_assets >/dev/null 2>&1; then
-  echo "[fu-unity-compile] WARN: refresh_assets failed; compilation state may be stale."
+  echo "[fu-unity-compile] ERROR: refresh_assets failed; compilation state may be stale."
+  exit 6
 fi
 
 # ---------- 步骤 4：轮询等待编译结束 ----------
@@ -135,7 +141,7 @@ if [ "$errors" = "0" ]; then
   # 域重载确认：编译通过不等于改动生效；后台可能把重载推迟到窗口聚焦。
   if [ -f "$LOG_FILE" ]; then
     if new_log_contains_reload; then
-      echo "[fu-unity-compile] PASS: no compile errors (domain reload confirmed)."
+      pass_message="[fu-unity-compile] PASS: no compile errors (domain reload confirmed)."
     elif [ "$saw_compiling" = "1" ]; then
       reload_wait=0
       reload_ok=0
@@ -152,17 +158,16 @@ if [ "$errors" = "0" ]; then
         echo "[fu-unity-compile] The editor may be deferring the reload until it regains focus; do not treat this as pass."
         exit 5
       fi
-      echo "[fu-unity-compile] PASS: no compile errors (domain reload confirmed)."
+      pass_message="[fu-unity-compile] PASS: no compile errors (domain reload confirmed)."
     else
-      echo "[fu-unity-compile] PASS: no compile errors (no code changes detected; nothing to reload)."
+      pass_message="[fu-unity-compile] PASS: no compile errors (no code changes detected; nothing to reload)."
     fi
   else
     echo "[fu-unity-compile] WARN: cannot verify domain reload (Editor.log not found at $LOG_FILE)."
-    echo "[fu-unity-compile] PASS: no compile errors."
+    pass_message="[fu-unity-compile] PASS: no compile errors."
   fi
-  # 验收护栏：编译通过才清 pending 标记（PostToolUse 设、Stop 钩子查）。
-  # 编译是项目全局状态：一次通过覆盖所有会话的改动，故清全部会话 marker。
-  rm -f /tmp/.claude-cs-verify-pending /tmp/.claude-cs-verify-pending-*
+  printf '%s' "$snapshot" | python "$gate" --finish || exit 6
+  echo "$pass_message"
   exit 0
 fi
 

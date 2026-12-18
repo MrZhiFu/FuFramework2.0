@@ -1,0 +1,4 @@
+.claude/**/*.sh text eol=lf
+.claude/hooks/session-start text eol=lf
+Config/gen-*.sh text eol=lf
+Tools/Luban/build-luban.sh text eol=lf

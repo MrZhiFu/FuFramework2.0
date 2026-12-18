@@ -23,7 +23,7 @@ tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 ## 工作方式
 
 - 改表前先读表头确认列名与顺序。
-- 改完跑一次生成，确认产物出现且无报错。
+- 改完从仓库根依次执行 `Config/gen-client-bin.bat ci`、`Config/gen-server-bin.bat ci`，任一步失败立即报告。检查两端产物并提醒主会话执行带 `--config` 的统一验收。
 - **不要跑 Unity 编译验证**（`fu-unity-compile.sh` / unity-cli）——编译验证收归主会话。
 - **不要提交**；把生成命令与输出摘要报告给主会话。
 
