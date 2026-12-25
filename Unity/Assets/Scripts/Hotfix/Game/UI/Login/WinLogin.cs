@@ -14,7 +14,6 @@ using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 using Hotfix.Framework.UI;
 using Hotfix.Framework.Sound;
 using Hotfix.Framework.Web;
-using Hotfix.Game.Manager_ToDelete;
 using AOT.Framework.ModuleSetting.Runtime;
 using UnityEngine;
 
@@ -23,6 +22,11 @@ namespace Hotfix.Game.UI
 {
 	public partial class WinLogin : WinBase
 	{
+		/// <summary>
+		/// 账号登录、角色列表请求或窗口交接是否正在进行。
+		/// </summary>
+		private bool m_isLoggingIn;
+
 		/// <summary>
 		/// 初始化
 		/// </summary>
@@ -38,7 +42,7 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void InitUIEvent()
 		{
-			AddUIListener(btnLogin.onClick, OnBtnLoginClick);
+			AddUIListener(btnLogin.onClick, OnBtnLoginClickAsync);
 			AddUIListener(inputUserName.onChanged, OnInputUserNameChanged);
 			AddUIListener(inputUserName.onFocusOut, OnInputUserNameFocusOut);
 			AddUIListener(inputPassword.onChanged, OnInputPasswordChanged);
@@ -62,6 +66,7 @@ namespace Hotfix.Game.UI
 		{
 			Refresh();
 			RefreshServerList();
+			SetLoggingIn(m_isLoggingIn);
 			// 登录界面负责确保飞道具常驻层存在（登出后 CloseAll 会关闭该层，重新打开登录界面时补回）
 			UIHelper.EnsureFlyItemLayer();
 		}
@@ -69,7 +74,10 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 界面关闭
 		/// </summary>
-		protected override void OnClose() { }
+		protected override void OnClose()
+		{
+			SetLoggingIn(false);
+		}
 
 		/// <summary>
 		/// 界面销毁
@@ -81,7 +89,18 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void Refresh()
 		{
-			// TODO：刷新逻辑
+			txtError.text = string.Empty;
+		}
+
+		/// <summary>
+		/// 登录期间禁止重复提交和切服，确保两次请求使用同一服务器。
+		/// </summary>
+		/// <param name="isLoggingIn">是否正在登录。</param>
+		private void SetLoggingIn(bool isLoggingIn)
+		{
+			m_isLoggingIn      = isLoggingIn;
+			btnLogin.enabled   = !isLoggingIn;
+			listServer.enabled = !isLoggingIn;
 		}
 
 		#region 交互事件与ListItem渲染回调处理
@@ -92,51 +111,98 @@ namespace Hotfix.Game.UI
 		/// 由 UI 事件适配层统一处理，业务内无需 try/catch、无需 .Forget() 包装方法。
 		/// 与 WinPlayerList.PlayerLoginAsync（角色登录进游戏，TCP）分工：账号层管"你是谁"，进游戏层管"建立会话与数据基线"。
 		/// </summary>
-		private async UniTask OnBtnLoginClick(EventContext ctx)
+		private async UniTask OnBtnLoginClickAsync(EventContext ctx)
 		{
-			if (txtUsername.text.IsNullOrWhiteSpace() || txtPassword.text.IsNullOrWhiteSpace())
+			if (m_isLoggingIn) return;
+
+			var userName = inputUserName.text;
+			var password = inputPassword.text;
+
+			if (userName.IsNullOrWhiteSpace() || password.IsNullOrWhiteSpace())
 			{
 				txtError.text = "用户名或密码不能为空";
 				return;
 			}
+
+			txtError.text = string.Empty;
 
 			// 请求登录
 			var req = new ReqUserLogin
 			{
 				SdkType  = 0,
 				SdkToken = "",
-				UserName = txtUsername.text,
-				Password = txtPassword.text,
+				UserName = userName,
+				Password = password,
 				Device   = SystemInfo.deviceUniqueIdentifier,
 				Platform = UtilityAOT.Application.PlatformName
 			};
 
-			var rspLogin = await ModuleManager.GetModule<WebModule>().PostAsync<RspUserLogin>(GameApiUrl.Combine(nameof(ReqUserLogin)), req, Token);
+			var token = Token;
+			SetLoggingIn(true);
+			try
+			{
+				await LoginAsync(req, token);
+			}
+			finally
+			{
+				// 窗口复用后，旧请求不能解锁新一轮登录。
+				if (!token.IsCancellationRequested) SetLoggingIn(false);
+			}
+		}
+
+		/// <summary>
+		/// 验证账号并获取角色列表，成功后进入角色选择或创建界面。
+		/// </summary>
+		/// <param name="req">账号登录请求。</param>
+		/// <param name="token">本次点击时的窗口生命周期令牌。</param>
+		/// <returns>登录及角色列表请求任务。</returns>
+		private async UniTask LoginAsync(ReqUserLogin req, CancellationToken token)
+		{
+			var rspLogin = await ModuleManager.GetModule<WebModule>().PostAsync<RspUserLogin>(GameApiUrl.Combine(nameof(ReqUserLogin)), req, token);
+			if (token.IsCancellationRequested) return;
 			if (rspLogin.ErrorCode > 0)
 			{
 				FuLogger.LogError("登录失败，错误信息:" + rspLogin.ErrorCode);
 				return;
 			}
 
+			var accountId = rspLogin.Id;
+			if (accountId == default)
+			{
+				txtError.text = "账号信息无效，请重新登录";
+				return;
+			}
+
 			// 获取角色列表
-			var reqPlayerList  = new ReqPlayerList { Id = rspLogin.Id };
-			var rspPlayerList = await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)), reqPlayerList, Token);
+			var reqPlayerList  = new ReqPlayerList { Id = accountId };
+			var rspPlayerList = await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)), reqPlayerList, token);
+			if (token.IsCancellationRequested) return;
+
 			if (rspPlayerList.ErrorCode > 0)
 			{
 				FuLogger.LogError("登录失败，错误信息:" + rspPlayerList.ErrorCode);
 				return;
 			}
 
-			// 将角色列表保存到Manager中
-			AccountManager.Instance.PlayerList = rspPlayerList.PlayerList;
+			var players = rspPlayerList.PlayerList;
+			if (players == null)
+			{
+				txtError.text = "角色列表无效，请重试";
+				return;
+			}
 
-			if (rspPlayerList.PlayerList.Count > 0)
-				ModuleManager.GetModule<UIModule>().Open<WinPlayerList>(); // 有角色，打开角色列表界面
-			else
-				ModuleManager.GetModule<UIModule>().Open<WinPlayerCreate>(); // 无角色，打开角色创建界面
+			var result = players.Count > 0
+				? await LoginWindowTransition.OpenPlayerListAsync(players, token)
+				: await LoginWindowTransition.OpenPlayerCreateAsync(accountId, players, token);
+			if (token.IsCancellationRequested || result == LoginWindowTransition.EResult.Canceled) return;
 
-			// 关闭当前界面
-			CloseSelf();
+			if (result == LoginWindowTransition.EResult.Opened)
+			{
+				CloseSelf();
+				return;
+			}
+
+			txtError.text = result == LoginWindowTransition.EResult.Busy ? "角色界面正在使用，请稍后重试" : "角色界面打开失败，请重试";
 		}
 
 		/// <summary>
@@ -190,6 +256,8 @@ namespace Hotfix.Game.UI
 		/// <param name="ctx">点击事件上下文。</param>
 		private void OnClickServerItem(EventContext ctx)
 		{
+			if (m_isLoggingIn) return;
+
 			var index = listServer.GetChildIndex((GObject)ctx.data);
 			if (listServer.isVirtual) index = listServer.ChildIndexToItemIndex(index);
 			var servers = ServerSelection.Servers;

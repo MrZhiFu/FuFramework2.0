@@ -14,7 +14,7 @@ description: FuFramework 代码评审清单：六关扫描——五条铁律、�
 | 无原生 `Task` | grep `\bTask\b`（排除 `UniTask`），看 `using System.Threading.Tasks` |
 | 无协程 | grep `IEnumerator` / `StartCoroutine` / `yield return` |
 | 无 LINQ | grep `using System.Linq`；`.Where(` / `.Select(` / `.Any(` / `.FirstOrDefault(` |
-| 运行时无反射 | grep `Type.GetType` / `GetMethod` / `Activator.CreateInstance` / `GetField`（Editor 程序集豁免） |
+| 运行时无反射 | grep `Type.GetType` / `GetMethod` / `Activator.CreateInstance` / `GetField` / `Assembly.Load` / `GetAssemblies` / `.GetType` / `Invoke`（Editor 程序集豁免）。按 `.claude/rules/coding/coding-standards.md` 第 4 条逐处核对位置、目标和用途，不跳过启动文件。根据接收者类型区分反射调用与普通委托的 `Invoke`。 |
 | 异步链有所有者 | 每个 `async UniTask` 方法的调用方是否持 Token；API 的 `CancellationToken` 是否必传无默认值 |
 
 **任一违反 = Critical，必须修。**
@@ -22,13 +22,13 @@ description: FuFramework 代码评审清单：六关扫描——五条铁律、�
 ## 第 2 关：三项机械检查（原 check-style.ps1 移交）
 
 1. **私有字段必须 `m_` 前缀**——不是 `_` 前缀。正则：`^\s*(private|protected)\s+\S+\s+(_\w+)`
-2. **`UniTask`/`UniTaskVoid` 方法必须有 `Async` 后缀**。
+2. **`UniTask`/`UniTaskVoid` 方法必须有 `Async` 后缀**。按 `.claude/rules/coding/coding-standards.md`「命名」节的「HandleBaseExtensions.ToUniTask 命名例外」逐一核对签名和用途。不得按目录、文件、方法名或扩展方法类别整体跳过。
 3. **手写枚举必须有 `E` 前缀**（Luban/Proto/FGUI 生成代码豁免）。
 
 ## 第 3 关：风格（rules/coding/coding-standards.md）
 
 - Tab 缩进（不是空格）
-- K&R 括号；空方法体同行
+- 按 `coding-standards.md` 核对 Allman 大括号换行、空方法体同行、相邻赋值列对齐和逻辑段空行
 - 中文 XML 注释，`<summary>` 换行，`<param>`/`<returns>` 完备；成员之间空一行
 - 未使用的 `using` 清理（逐个文件检查，`partial` 各分部文件不共享 `using`）
 - 访问修饰符显式

@@ -50,7 +50,7 @@ Protobuf\Proto2CsExport-All.bat ci
 Protobuf\gen-proto-registry.bat ci
 ```
 
-> `Proto2CsExport_Client/Server.bat/.sh` **不支持**免 pause。
+> Windows 单端导出脚本 `Proto2CsExport_Client.bat` 和 `Proto2CsExport_Server.bat` 仍会暂停。三个 Bash 入口默认无需按键。
 
 ---
 
@@ -88,7 +88,7 @@ bash Protobuf/Proto2CsExport_Client.sh
 bash Protobuf/Proto2CsExport_Server.sh
 bash Protobuf/gen-proto-registry.sh
 ```
-（`.sh` 结尾为 `read -p` 模拟 `pause`，按回车继续。）
+三个脚本按自身位置定位工作目录，切换目录时忽略 `CDPATH`。无参或传入 `ci` 均不等待输入。脚本通过 `exec` 前台执行生成器，生成器返回 37 时调用方也收到 37。串行调用时遇到非零状态应立即停止，避免用旧的客户端代码生成注册表。
 
 ---
 

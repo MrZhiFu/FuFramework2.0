@@ -53,6 +53,13 @@ resharper_wrap_limit = 200
 resharper_outdent_commas = true
 resharper_empty_block_style = together_same_line
 
+# 手写客户端代码使用 Allman，空方法体沿用上方 Rider 的同行设置。
+[Unity/Assets/{Scripts,Editor}/**.cs]
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+
 # ── 命名规则（Roslyn 标准，与 Rider 全局层命名规则一致；顺序即优先级，先匹配先生效）──
 # 仅作用于手写代码目录；Server/ 与 3rdPlugins/ 不受影响。
 

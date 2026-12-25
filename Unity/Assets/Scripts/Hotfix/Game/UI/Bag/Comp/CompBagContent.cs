@@ -85,28 +85,48 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void OnDispose() { }
 
+		/// <summary>
+		/// 重新读取当前背包，仅保留仍然有效的页签。
+		/// </summary>
 		public void Refresh()
 		{
-			listItem.numItems = m_bagItems.Count;
+			var idx = listType.selectedIndex;
 			listType.numItems = m_tabs.Count;
+			RefreshTab(idx);
+		}
+
+		/// <summary>
+		/// 同步页签、道具列表和首项详情。
+		/// </summary>
+		/// <param name="idx">目标页签索引，失效时回到首个页签。</param>
+		private void RefreshTab(int idx)
+		{
+			if (idx < 0 || idx >= m_tabs.Count) idx = m_tabs.Count == 0 ? -1 : 0;
+			listType.selectedIndex = idx;
+
+			m_bagItems.Clear();
+			if (idx >= 0) m_bagItems.AddRange(BagManager.Instance.GetBagItemsByType(m_tabs[idx].Type));
+
+			listItem.numItems      = m_bagItems.Count;
+			listItem.selectedIndex = m_bagItems.Count == 0 ? -1 : 0;
+
+			UpdateSelectItem(m_bagItems.Count == 0 ? null : m_bagItems[0]);
 		}
 
 		/// <summary>
 		/// 背包变化事件
 		/// </summary>
-		/// <param name="e"></param>
-		private void OnBagChangedEventArgs(GameEventArgs e)
-		{
-			listType.GetChildAt(listType.selectedIndex).onClick.Call();
-		}
+		/// <param name="e">背包变化通知。</param>
+		private void OnBagChangedEventArgs(GameEventArgs e) => Refresh();
 
 		/// <summary>
 		/// 更新选中的道具
 		/// </summary>
-		/// <param name="bagItem"></param>
+		/// <param name="bagItem">当前选中道具，空列表传入 null。</param>
 		private void UpdateSelectItem(BagItem bagItem)
 		{
 			m_selectBagItem = bagItem;
+			SetIsSelectedItemCtrl(bagItem == null ? EIsSelectedItem.No : EIsSelectedItem.Yes);
 			compBagItem.SetData(bagItem);
 		}
 
@@ -139,29 +159,8 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 道具页签点击回调
 		/// </summary>
-		/// <param name="ctx"></param>
-		private void OnClickListTypeItem(EventContext ctx)
-		{
-			var idx = listType.GetChildIndex((GObject)ctx.data);
-			var itemTypeData = m_tabs[idx];
-
-			m_bagItems.Clear();
-			m_bagItems.AddRange(BagManager.Instance.GetBagItemsByType(itemTypeData.Type));
-			// 数据填充后必须同步列表条目数，否则 itemRenderer 不会触发、列表空白；须在设置选中项前赋值
-			listItem.numItems = m_bagItems.Count;
-			if (m_bagItems.Count > 0)
-			{
-				listItem.selectedIndex = 0;
-				SetIsSelectedItemCtrl(EIsSelectedItem.Yes);
-				var bagItem = m_bagItems[0];
-				UpdateSelectItem(bagItem);
-			}
-			else
-			{
-				SetIsSelectedItemCtrl(EIsSelectedItem.No);
-				m_selectBagItem = null;
-			}
-		}
+		/// <param name="ctx">包含所点击页签的事件。</param>
+		private void OnClickListTypeItem(EventContext ctx) => RefreshTab(listType.GetChildIndex((GObject)ctx.data));
 
 		/// <summary>
 		/// 道具页签列表渲染回调

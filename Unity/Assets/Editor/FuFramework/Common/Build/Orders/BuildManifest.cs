@@ -207,6 +207,11 @@ namespace FuFramework.Core.Editor
 	public static class BuildManifestWriter
 	{
 		/// <summary>
+		/// 查询 Git 提交号的超时时间（毫秒）。
+		/// </summary>
+		private const int GIT_TIMEOUT_MILLISECONDS = 3 * 1000;
+
+		/// <summary>
 		/// 读取当前 git 提交；失败时返回 unknown。
 		/// </summary>
 		/// <returns>git 提交哈希。</returns>
@@ -222,10 +227,11 @@ namespace FuFramework.Core.Editor
 					RedirectStandardError  = true,
 					CreateNoWindow         = true,
 				};
-				using var process = Process.Start(startInfo);
-				if (process == null) return "unknown";
-				var output = process.StandardOutput.ReadToEnd().Trim();
-				if (!process.WaitForExit(3000) || process.ExitCode != 0) return "unknown";
+
+				var result = ExternalProcessRunner.Run(startInfo, GIT_TIMEOUT_MILLISECONDS, ExternalProcessRunner.EOutputMode.StandardOutput);
+				if (result.Status != ExternalProcessRunner.EStatus.Completed || result.ExitCode != 0 || result.OutputTruncated) return "unknown";
+
+				var output = result.StandardOutput?.Trim();
 				return string.IsNullOrEmpty(output) ? "unknown" : output;
 			}
 			catch (Exception)

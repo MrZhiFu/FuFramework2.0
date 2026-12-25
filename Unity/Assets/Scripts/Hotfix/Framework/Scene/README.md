@@ -142,6 +142,12 @@ public class SceneExample
 m_sceneModule.UnloadScene("Assets/Game/Scenes/Dungeon_01.unity");
 ```
 
+加载成功时，模块按资源路径保存 YooAsset 句柄和 Unity 场景实例。发生 Single 切换或外部卸载时，模块通过 `SceneManager.sceneUnloaded` 对照实例移除旧记录。即使旧句柄已经释放，仍可准确清理。该通知不会重复释放句柄或额外广播主动卸载成功事件。
+
+例如通过模块加载 `Assets/Bundles/Scene/Main.unity` 后，若外部以 Single 模式替换它，旧实例卸载后 `IsLoaded` 和两种路径枚举都不再包含旧记录。新实例若由外部直接创建，模块不会自动登记它。
+
+主动调用 `UnloadScene` 时，模块先保存场景名，再发起卸载。即使完成时句柄已失效，成功事件仍携带原名称和调用方传入的 `userData`。失败时只恢复仍有效、仍加载且未被新请求取代的原实例。模块重启后，旧回调不能清除新请求的同路径记录。
+
 ### 5.3 监听场景事件
 
 ```csharp

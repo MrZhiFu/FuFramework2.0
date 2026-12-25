@@ -8,9 +8,9 @@
 
 ## 2. 核心概念
 
-### 2.1 ActionPriority
+### 2.1 EActionPriority
 
-`ActionPriority`（数值越大优先级越高）：
+`EActionPriority`（数值越大优先级越高）：
 
 | 值 | 含义 |
 |---|---|
@@ -27,10 +27,10 @@
 公开 API：
 
 ```csharp
-bool TryAcquire(ActionPriority priority);
-void Release(ActionPriority priority);
-void Withdraw(ActionPriority priority);
-bool IsHeldBy(ActionPriority priority);
+bool TryAcquire(EActionPriority priority);
+void Release(EActionPriority priority);
+void Withdraw(EActionPriority priority);
+bool IsHeldBy(EActionPriority priority);
 ```
 
 语义：
@@ -51,7 +51,7 @@ bool IsHeldBy(ActionPriority priority);
 | 成员 | 说明 |
 |---|---|
 | `Priority` | 获得槽位的动作优先级 |
-| `Create(ActionPriority priority)` | 从引用池创建 |
+| `Create(EActionPriority priority)` | 从引用池创建 |
 | `Clear()` | 复位字段 |
 
 授权事件经 `EventModule.Broadcast` 广播（按帧排队），监听方在下一帧收到。
@@ -63,7 +63,7 @@ bool IsHeldBy(ActionPriority priority);
 ```csharp
 // 申请槽位：启动引导前申请，失败则重新入队并等待 ActionSlotGrantedEventArgs
 var scheduler = ModuleManager.GetModule<ActionSchedulerModule>();
-if (scheduler != null && !scheduler.TryAcquire(ActionPriority.Guide))
+if (scheduler != null && !scheduler.TryAcquire(EActionPriority.Guide))
 {
     Enqueue(data);
     return false;
@@ -73,14 +73,14 @@ if (scheduler != null && !scheduler.TryAcquire(ActionPriority.Guide))
 m_eventModule.Subscribe<ActionSlotGrantedEventArgs>(OnActionSlotGranted);
 
 // 完成 / 中止时释放槽位
-ModuleManager.GetModule<ActionSchedulerModule>()?.Release(ActionPriority.Guide);
+ModuleManager.GetModule<ActionSchedulerModule>()?.Release(EActionPriority.Guide);
 
 // 登出 / 销毁时先放弃等待，若已持有再释放
 var scheduler = ModuleManager.GetModule<ActionSchedulerModule>();
 if (scheduler != null)
 {
-    scheduler.Withdraw(ActionPriority.Guide);
-    if (scheduler.IsHeldBy(ActionPriority.Guide)) scheduler.Release(ActionPriority.Guide);
+    scheduler.Withdraw(EActionPriority.Guide);
+    if (scheduler.IsHeldBy(EActionPriority.Guide)) scheduler.Release(EActionPriority.Guide);
 }
 ```
 

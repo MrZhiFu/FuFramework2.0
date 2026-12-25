@@ -10,7 +10,7 @@ FuFramework Localization 模块是游戏框架的本地化/多语言管理系统
 - **配置表驱动**：本地化文本存储在 Luban 配置表 `TbLocalization` 中，策划可独立维护
 - **按语种拆分**：产物拆成每语种一个文件（`Bundles/Config/Localization/tblocalization_<语言>.bytes`，文件数随语种清单自动增减），切换语言只加载目标语种，避免全部语种同时驻留内存
 - **英语兜底懒加载**：目标语种译文为空时二段查询英语表（首次 miss 触发异步加载，加载完成后后续查询生效，不阻塞当前调用）
-- **运行时切换**：通过 `SetLanguageAsync` 异步切换语言（确保目标语种资源就绪 → 重填表 → 广播 `LanguageChangeEventArgs`）
+- **运行时切换**：通过 `SetLanguageAsync` 异步切换语言（加载目标语种 → 校验候选表 → 同步提交译文和语言 → 更新偏好 → 广播 `LanguageChangeEventArgs`）
 - **持久化存储**：语言设置通过注入的 `ILocalizationPersistence`（Game 层实现 `LanguagePersistence`，存档键 `SaveKeys.Language`）保存到 `LocalData/Language.data`，下次启动自动恢复
 - **系统语言检测**：系统语言取自 `Application.systemLanguage`，由私有 `FromSystemLanguage()` 经配置生成的语言注册表 `LaunchLanguageRegistry.FromSystemLanguage` 映射为 `ELanguage`
 
@@ -74,11 +74,12 @@ void SetPersistence(ILocalizationPersistence persistence)
 ```
 
 `SetLanguageAsync` 成功（内部 `ApplyLanguageChangeAsync`）后会：
-1. 标记 `ILocalizationPersistence` 脏并 best-effort 落盘语言设置
+1. 调用 `ILocalizationPersistence.MarkDirty` 标记语言设置待保存
 2. **同步语言偏好到 PlayerPrefs**（`LaunchLocalization.LANGUAGE_PREF_KEY`，字符串名）——AOT 启动阶段从 PlayerPrefs 读偏好，两源不同步会导致下次启动 AOT 界面语言与本侧不一致（见第 12 节）
 3. 通过 `EventModule` 广播 `LanguageChangeEventArgs` 事件
+4. 令牌仍有效时尝试 `FlushAsync` 落盘。保存失败或取消不会回滚已经提交的语言和译文。
 
-`OnInit` 读取存档确定语言后，会把最终语言**回写 PlayerPrefs**（启动收敛，修正旧版本仅存档无偏好的漂移）。
+`OnInit` 先读取 PlayerPrefs，将选定的规范语言名称写回偏好。随后 `SetPersistence` 读取语言存档，只有有效的存档语言才会覆盖当前选择并同步偏好。
 
 ### 4.2 取词实现（模块内私有）
 
@@ -149,7 +150,7 @@ public class LocalizationExample
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Localization;
 
-// 切换到英语（加载/下载目标语种资源 → 重填表 → 持久化并广播；失败返回 false 并回滚）
+// 切换到英语（准备失败返回 false，保留原译文，提交前取消抛出 OperationCanceledException）
 var ok = await ModuleManager.GetModule<LocalizationModule>().SetLanguageAsync(ELanguage.English, token);
 
 // 切换到简体中文
@@ -158,7 +159,11 @@ await ModuleManager.GetModule<LocalizationModule>().SetLanguageAsync(ELanguage.C
 // token 由调用方生命周期所有者提供（窗口/模块的 CancellationToken）
 ```
 
-**配置表自动重译**：含 `text` 字段的配置表（如 Achievement/Item）在语言切换时会自动重译——`TableManager`（手写分部 `TableManager.Localization.cs`）订阅 `LanguageChangeEventArgs`，广播前由 `LocalizationModule` 先调 `ReloadLocalizationAsync` 重填本地化表（失败回滚语言），广播后 `RefreshTranslateText` 对全部含 text 字段的表执行全量同步重译。生成层为**条件生成**：无 text 字段的表不生成 `TranslateText` 链（无空转）；重译单次调用是 `TryGetValue + Value 直读`（**无 string.Format**——Format 仅在带 args 的查询时发生，配置表重译不带 args），成本与 text 字段规模线性相关（万行级约 1~2ms，十万行级约 20ms 才有掉帧风险，淹没在切语言本身的 bundle 下载+表重填耗时里）。业务侧取配置表文本是**读时快照**——切语言后已打开的窗口靠监听语言事件重新 SetData 刷新，bean 字段直读的组件在下次读取时自动拿到新译文。
+**只有最后一次有效选择能提交。** `HotfixLauncher` 注入的 `LocalizationReloader` 按目标语言和取消令牌加载资源，调用 `TableManager.PrepareLocalizationAsync` 解析独立候选表。空表、解析异常和提交前取消都保留原表。模块在主线程复核请求序号和取消状态，再以 `CommitFrom` 同步更新原表内容和索引，随后更新当前语言。原表和适配器引用保持不变。
+
+例如当前中文，选择英文后又选中文，重选会使在途英文请求失效。即使英文数据晚到，也不会改写偏好或广播。
+
+**配置表自动重译**　`TableManager` 在手写分部 `TableManager.Localization.cs` 订阅 `LanguageChangeEventArgs`。收到广播后，`RefreshTranslateText` 对全部含 text 字段的表执行全量同步重译。生成层为**条件生成**：无 text 字段的表不生成 `TranslateText` 链（无空转）；重译单次调用是 `TryGetValue + Value 直读`（**无 string.Format**——Format 仅在带 args 的查询时发生，配置表重译不带 args），成本与 text 字段规模线性相关（万行级约 1~2ms，十万行级约 20ms 才有掉帧风险，淹没在切语言本身的 bundle 下载+表重填耗时里）。业务侧取配置表文本是**读时快照**——切语言后已打开的窗口靠监听语言事件重新 SetData 刷新，bean 字段直读的组件在下次读取时自动拿到新译文。
 
 **两种文本消费机制的分工（勿混用，勿互相替代）**：
 
@@ -239,7 +244,7 @@ Localization/
 2. 本地化文本 Key 在配置表中必须唯一
 3. 取不到译文（key 在表中不存在，或目标语种与英语兜底皆为空）时，`GetL10nText` 返回 `[key]` 占位符并输出错误日志
 4. 语言设置存储在本地，卸载游戏后不会丢失
-5. 设置语言为 `ELanguage.Unspecified` 视为非法输入：记错误日志并忽略（`SetLanguageAsync` 返回 false），不抛异常
+5. `SetLanguageAsync` 对 `Unspecified`、未定义或未注册的语种记录错误并返回 false。例如英文加载中传入 `(ELanguage)999`，不会取消英文请求，也不会发起额外下载。
 
 ## 10. 扩展：新增多语言资源类型
 
@@ -296,7 +301,9 @@ Localization/
 | 阶段 | 存储 | 读取方 |
 |---|---|---|
 | AOT（启动期） | PlayerPrefs 键 `AOT_Localization_Language`（**字符串名**，常量 `LaunchLocalization.LANGUAGE_PREF_KEY`） | `LaunchLocalization.LoadLanguagePreference`（字符串名 → 注册表校验；无偏好回落系统语言） |
-| 热更期 | `ILocalizationPersistence` / `LanguagePersistence`（`LanguageSave`，`LocalData/Language.data`，枚举名字符串） | `LocalizationModule.SetPersistence`（读不到时回落系统语言） |
+| 热更期 | `ILocalizationPersistence` / `LanguagePersistence`（`LanguageSave`，`LocalData/Language.data`，枚举名字符串） | `LocalizationModule.SetPersistence`（名称缺失或无效时保留当前选择） |
+
+偏好和存档只接受 `LaunchLanguageRegistry` 中的单个名称，忽略大小写。例如 `english` 解析为 `English`，字符串 `"3"` 和逗号组合均无效。运行时枚举 `(ELanguage)3` 仍表示英语。偏好无效时按系统语言映射，未支持的系统语言回退英语。无效存档不主动改写。
 
 **同步契约**（违反会导致下次启动 AOT 界面语言与本侧不一致）：
 1. 热更侧切换语言（`SetLanguageAsync` 成功后的 `ApplyLanguageChangeAsync`）：标记存档后**必须同步写 PlayerPrefs**

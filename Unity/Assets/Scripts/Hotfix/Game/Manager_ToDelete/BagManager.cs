@@ -1,6 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.Threading;
+using AOT.Framework.Core.Log;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Network;
@@ -38,40 +38,46 @@ namespace Hotfix.Game.Manager_ToDelete
 		[NotifyMessageHandler(typeof(NotifyBagInfoChanged), nameof(OnNotifyBagInfoChanged))]
 		internal void OnNotifyBagInfoChanged(NotifyBagInfoChanged msg)
 		{
-			foreach (var keyValuePair in msg.ItemDic)
+			foreach (var pair in msg.ItemDic)
 			{
-				if (m_itemDic.TryGetValue(keyValuePair.Key, out var item))
-				{
-					item.Count = keyValuePair.Value.Count;
-					if (m_itemDic[keyValuePair.Key].Count <= 0)
-					{
-						m_itemDic.Remove(keyValuePair.Key);
-					}
-				}
+				var count = pair.Value.Count;
+
+				if (count <= 0)
+					m_itemDic.Remove(pair.Key);
+				else if (m_itemDic.TryGetValue(pair.Key, out var item))
+					item.Count = count;
 				else
-				{
-					m_itemDic[keyValuePair.Key] = new BagItem() { ItemId = keyValuePair.Key, Count = keyValuePair.Value.Count };
-				}
+					m_itemDic[pair.Key] = new BagItem { ItemId = pair.Key, Count = count };
 			}
 
 			ModuleManager.GetModule<EventModule>().Broadcast(BagChangedEventArgs.Create());
 		}
 
 		/// <summary>
-		/// 请求背包信息
+		/// 清空当前玩家的背包缓存。
 		/// </summary>
-		public async UniTask RequestGetBagInfoAsync()
-		{
-			var rspBagInfo = await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqBagInfo(), CancellationToken.None); // 旧实现无生命周期所有者，恒不取消
-			if (rspBagInfo.ErrorCode != default)
-			{
-				return;
-			}
+		public void Clear() => m_itemDic.Clear();
 
+		/// <summary>
+		/// 用服务器返回的完整背包替换本地缓存。
+		/// </summary>
+		/// <param name="token">窗口或会话结束时取消。</param>
+		/// <returns>是否成功更新背包。</returns>
+		public async UniTask<bool> RequestGetBagInfoAsync(CancellationToken token)
+		{
+			var rspBagInfo = await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqBagInfo(), token);
+			token.ThrowIfCancellationRequested();
+
+			if (rspBagInfo.ErrorCode != default) return false;
+
+			Clear();
 			foreach (var item in rspBagInfo.ItemDic)
 			{
-				m_itemDic[item.Key] = new BagItem() { ItemId = item.Key, Count = item.Value };
+				if (item.Value > 0)
+					m_itemDic[item.Key] = new BagItem { ItemId = item.Key, Count = item.Value };
 			}
+
+			return true;
 		}
 
 		/// <summary>
@@ -79,24 +85,17 @@ namespace Hotfix.Game.Manager_ToDelete
 		/// </summary>
 		/// <param name="itemId">道具ID</param>
 		/// <param name="count">道具数量</param>
-		public async UniTask RequestUseItemAsync(int itemId, long count = 1)
+		/// <param name="token">组件或会话结束时取消。</param>
+		/// <returns>等待使用请求完成。</returns>
+		public async UniTask RequestUseItemAsync(int itemId, long count, CancellationToken token)
 		{
-			var rspUseItem = await ModuleManager.GetModule<NetworkModule>().CallAsync(new ReqUseItem() { ItemId = itemId, Count = count }, CancellationToken.None); // 旧实现无生命周期所有者，恒不取消
+			var req        = new ReqUseItem { ItemId = itemId, Count = count };
+			var rspUseItem = await ModuleManager.GetModule<NetworkModule>().CallAsync(req, token);
+			token.ThrowIfCancellationRequested();
+
+			// 库存由推送更新，使用回包中的剩余量可能已过期。
 			if (rspUseItem.ErrorCode != default)
-			{
-				return;
-			}
-
-			if (m_itemDic.TryGetValue(rspUseItem.ItemId, out var value))
-			{
-				value.Count -= rspUseItem.Count;
-				if (value.Count <= 0)
-				{
-					m_itemDic.Remove(rspUseItem.ItemId);
-				}
-			}
-
-			ModuleManager.GetModule<EventModule>().Broadcast(BagChangedEventArgs.Create());
+				FuLogger.LogWarning($"使用道具失败，错误码：{rspUseItem.ErrorCode}");
 		}
 
 		/// <summary>

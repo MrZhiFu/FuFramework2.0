@@ -64,90 +64,85 @@ namespace Hotfix.Framework.Localization
 		}
 
 		/// <summary>
-		/// 异步切换语言：确保目标语种资源就绪（必要时下载）→ 重填本地化表 → 才持久化并广播语言切换事件。
-		/// 加载/下载中再次切换会取消旧链路（旧调用抛 OperationCanceledException），以最新目标为准；
-		/// 失败回滚内存语言并返回 false（不广播不存档）。
+		/// 异步切换语言。只有最后一次有效选择可以提交译文，准备失败时继续使用原语言。
 		/// </summary>
-		/// <param name="language">目标语言（Unspecified 视为非法调用）</param>
-		/// <param name="token">取消令牌（必传，调用方生命周期所有者）</param>
-		/// <returns>true = 切换完成（表已重填、事件已广播）；false = 切换失败（语言已回滚，原因见日志）；取消抛 OperationCanceledException</returns>
+		/// <param name="language">目标语言，须为已注册的有效语种。</param>
+		/// <param name="token">调用方生命周期令牌</param>
+		/// <returns>已生效或与当前语言相同时返回 true，语种无效或准备失败返回 false，提交前取消抛 OperationCanceledException</returns>
 		public async UniTask<bool> SetLanguageAsync(ELanguage language, CancellationToken token)
 		{
-			if (language == ELanguage.Unspecified)
+			var name = language.ToString();
+			if (!TryGetLanguageByName(name, out var registered) || registered != language)
 			{
-				FuLogger.LogError("切换本地化语言失败，语言为 Unspecified（未指定），已忽略本次切换");
+				FuLogger.LogError($"切换本地化语言失败，语种 {name} 无效，已忽略本次切换");
 				return false;
 			}
 
-			if (language == m_language) return true; // 同语言幂等直过
+			m_barrier.Token.ThrowIfCancellationRequested();
+			token.ThrowIfCancellationRequested();
 
-			m_barrier.Token.ThrowIfCancellationRequested(); // 模块已销毁则拒绝
-			token.ThrowIfCancellationRequested();           // 调用方已取消则拒绝
+			// 取消回调可能同步发起下一次切换。先摘下旧请求，重入后不能覆盖更新的选择。
+			var version  = ++m_switchVersion;
+			var previous = m_switchCts;
+			m_switchCts = null;
+			previous?.Cancel();
 
-			// 防抖：取消在途旧链路（其 catch OCE 回滚内存语言后抛出，不影响本链路）
-			if (m_switchCts != null)
-			{
-				m_switchCts.Cancel();
-				m_switchCts.Dispose();
-				m_switchCts = null;
-			}
+			if (version != m_switchVersion) throw new OperationCanceledException();
+			m_barrier.Token.ThrowIfCancellationRequested();
+			token.ThrowIfCancellationRequested();
+			if (language == m_language) return true;
 
-			var oldLanguage = m_language;
-			m_language  = language; // 先改内存语言：loader 路由与 AssetModule 按 tag 下载都读它（失败/取消路径须回滚）
-			m_switchCts = new CancellationTokenSource();
-			var switchCts = m_switchCts; // 本链路凭据：finally 清理时识别自己是否仍是最新链路
+			var assetModule = ModuleManager.GetModule<AssetModule>();
 			using (m_barrier.Register())
+			using (var switchCts = CancellationTokenSource.CreateLinkedTokenSource(m_barrier.Token, token, assetModule.Token))
 			{
-				using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(m_barrier.Token, token, switchCts.Token))
+				m_switchCts = switchCts;
+				var switchToken = switchCts.Token;
+				try
 				{
-					try
-					{
-						// 1. 下载目标语种 bundle（本地已有则直过；失败回滚返回）
-						if (!await ModuleManager.GetModule<AssetModule>().EnsureDownloadByTagAsync(language.ToString(), linkedCts.Token))
-						{
-							m_language = oldLanguage;
-							return false;
-						}
+					switchToken.ThrowIfCancellationRequested();
+					var ready = await assetModule.EnsureDownloadByTagAsync(name, switchToken);
+					switchToken.ThrowIfCancellationRequested();
+					if (!ready) return false;
 
-						// 2. 重填本地化表（loader 此时路由到新语言文件）；重填失败（含空表/损坏数据）同样回滚
-						if (LocalizationReloader == null)
-						{
-							FuLogger.LogError("本地化表重填回调未注入，切换语言失败（HotfixLauncher 表加载完成后须注入 LocalizationReloader）");
-							m_language = oldLanguage;
-							return false;
-						}
-
-						if (!await LocalizationReloader())
-						{
-							m_language = oldLanguage;
-							return false;
-						}
-
-						// 3. 表就绪后才持久化 + 广播（TableManager 订阅者此时重译拿到的已是新表）
-						await ApplyLanguageChangeAsync(oldLanguage, language, linkedCts.Token);
-						return true;
-					}
-					catch (OperationCanceledException)
+					if (LocalizationReloader == null)
 					{
-						// 仅当自己仍是最新链路时回滚：被防抖取消的旧链路不得覆盖新链已设置的目标语言
-						if (m_switchCts == switchCts) m_language = oldLanguage;
-						throw;
-					}
-					catch (Exception e)
-					{
-						FuLogger.LogError($"切换本地化语言 {language} 失败：{e.Message}");
-						m_language = oldLanguage;
+						FuLogger.LogError("本地化表加载回调未注入，切换语言失败");
 						return false;
 					}
-					finally
+
+					var commit = await LocalizationReloader(language, switchToken);
+					await UniTask.SwitchToMainThread(switchToken);
+					switchToken.ThrowIfCancellationRequested();
+					if (version != m_switchVersion) throw new OperationCanceledException();
+					if (commit == null)
 					{
-						// 链路收尾：仅当自己仍是最新链路时清空凭据（被防抖取消的旧链路不动新链路的 CTS）
-						if (m_switchCts == switchCts)
-						{
-							m_switchCts.Dispose();
-							m_switchCts = null;
-						}
+						FuLogger.LogError($"本地化表 {language} 数据为空，切换语言失败");
+						return false;
 					}
+
+					// 同步提交，期间不能等待或通知观察者。
+					var oldLanguage = m_language;
+					commit();
+					m_language         = language;
+					m_committedVersion = version;
+
+					await ApplyLanguageChangeAsync(oldLanguage, language, switchToken);
+					return true;
+				}
+				catch (OperationCanceledException)
+				{
+					throw;
+				}
+				catch (Exception e)
+				{
+					switchToken.ThrowIfCancellationRequested();
+					FuLogger.LogError($"切换本地化语言 {language} 失败：{e.Message}");
+					return false;
+				}
+				finally
+				{
+					if (m_switchCts == switchCts) m_switchCts = null;
 				}
 			}
 		}

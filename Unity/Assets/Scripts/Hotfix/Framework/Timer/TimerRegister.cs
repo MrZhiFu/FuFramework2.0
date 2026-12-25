@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.Core;
 using System.Collections.Generic;
@@ -24,11 +25,9 @@ namespace Hotfix.Framework.Timer
 		private readonly HashSet<int> m_timerList = new();
 
 		/// <summary>
-		/// 批量操作（PauseAll/ResumeAll/StopAll）的复用快照缓冲。
-		/// 这些操作会经 m_timerModule 触发 OnTimerFinished → m_timerList.Remove，边遍历边移除会
-		/// 「遍历中修改容器」；先快照到本缓冲再遍历即可。复用实例字段避免每次 ToArray 分配。
+		/// 清理时结束回调可能重入，阻止新建计时器和重复回收注册器。
 		/// </summary>
-		private readonly List<int> m_tempTimerList = new();
+		private bool m_isClearing;
 
 		/// <summary>
 		/// 创建计时器注册器
@@ -53,14 +52,26 @@ namespace Hotfix.Framework.Timer
 		}
 
 		/// <summary>
-		/// 把 m_timerList 快照到复用缓冲（供批量操作遍历；避免 ToArray 分配与遍历中修改容器）
+		/// 结束回调可能嵌套批量操作，每次调用独立租用快照，避免覆盖外层的计时器 ID。
 		/// </summary>
-		private void SnapshotTimerIds()
+		/// <param name="operation">对当前注册器和单个计时器 ID 执行的操作。</param>
+		private void ApplyToAllTimers(Action<TimerRegister, int> operation)
 		{
-			m_tempTimerList.Clear();
-			foreach (var timerId in m_timerList)
+			var count = m_timerList.Count;
+			if (m_timerModule == null || count == 0) return;
+
+			var snapshot = ArrayPool<int>.Shared.Rent(count);
+			try
 			{
-				m_tempTimerList.Add(timerId);
+				m_timerList.CopyTo(snapshot);
+				for (var i = 0; i < count; i++)
+				{
+					operation(this, snapshot[i]);
+				}
+			}
+			finally
+			{
+				ArrayPool<int>.Shared.Return(snapshot);
 			}
 		}
 
@@ -83,6 +94,8 @@ namespace Hotfix.Framework.Timer
 		/// <returns>计时器 Id，失败返回 -1（失败时不加入本注册器；不需要按 id 操作时可忽略返回值，批量清理不受影响）</returns>
 		public int StartCountdownTimer(float duration, Action finishCallBack = null, Action updateCallBack = null, bool ignoreTimeScale = false)
 		{
+			if (m_isClearing) return -1;
+
 			var timerId = m_timerModule.StartCountdownTimer(duration, finishCallBack, updateCallBack, ignoreTimeScale);
 			if (timerId < 0) return -1;
 			m_timerList.Add(timerId); // HashSet 幂等：重复 Id 自动忽略（与原 Contains+Add 等价）
@@ -100,6 +113,8 @@ namespace Hotfix.Framework.Timer
 		/// <returns>计时器 Id，失败返回 -1（失败时不加入本注册器；不需要按 id 操作时可忽略返回值，批量清理不受影响）</returns>
 		public int StartIntervalTimer(float interval, Action intervalCallback, int repeatCount = -1, bool immediate = false, bool ignoreTimeScale = false)
 		{
+			if (m_isClearing) return -1;
+
 			var timerId = m_timerModule.StartIntervalTimer(interval, intervalCallback, repeatCount, immediate, ignoreTimeScale);
 			if (timerId < 0) return -1;
 			m_timerList.Add(timerId); // HashSet 幂等：重复 Id 自动忽略（与原 Contains+Add 等价）
@@ -116,6 +131,8 @@ namespace Hotfix.Framework.Timer
 		/// <returns>计时器 Id，失败返回 -1（失败时不加入本注册器；不需要按 id 操作时可忽略返回值，批量清理不受影响）</returns>
 		public int StartFrameTimer(int frameInterval, Action intervalCallback, int repeatCount = -1, bool immediate = false)
 		{
+			if (m_isClearing) return -1;
+
 			var timerId = m_timerModule.StartFrameTimer(frameInterval, intervalCallback, repeatCount, immediate);
 			if (timerId < 0) return -1;
 			m_timerList.Add(timerId); // HashSet 幂等：重复 Id 自动忽略（与原 Contains+Add 等价）
@@ -166,66 +183,22 @@ namespace Hotfix.Framework.Timer
 		/// <summary>
 		/// 暂停所有计时器
 		/// </summary>
-		public void PauseAllTimers()
-		{
-			if (m_timerModule == null) return;
-
-			SnapshotTimerIds();
-			for (var i = 0; i < m_tempTimerList.Count; i++)
-			{
-				m_timerModule.PauseTimer(m_tempTimerList[i]);
-			}
-
-			m_tempTimerList.Clear();
-		}
+		public void PauseAllTimers() => ApplyToAllTimers(static (register, id) => register.PauseTimer(id));
 
 		/// <summary>
 		/// 恢复所有计时器
 		/// </summary>
-		public void ResumeAllTimers()
-		{
-			if (m_timerModule == null) return;
-
-			SnapshotTimerIds();
-			for (var i = 0; i < m_tempTimerList.Count; i++)
-			{
-				m_timerModule.ResumeTimer(m_tempTimerList[i]);
-			}
-
-			m_tempTimerList.Clear();
-		}
+		public void ResumeAllTimers() => ApplyToAllTimers(static (register, id) => register.ResumeTimer(id));
 
 		/// <summary>
 		/// 停止所有计时器
 		/// </summary>
-		public void StopAllTimers()
-		{
-			if (m_timerModule == null) return;
-
-			SnapshotTimerIds();
-			for (var i = 0; i < m_tempTimerList.Count; i++)
-			{
-				StopTimer(m_tempTimerList[i]);
-			}
-
-			m_tempTimerList.Clear();
-		}
+		public void StopAllTimers() => ApplyToAllTimers(static (register, id) => register.StopTimer(id));
 
 		/// <summary>
 		/// 重置所有计时器进度
 		/// </summary>
-		public void ResetAllTimers()
-		{
-			if (m_timerModule == null) return;
-
-			SnapshotTimerIds();
-			for (var i = 0; i < m_tempTimerList.Count; i++)
-			{
-				ResetTimer(m_tempTimerList[i]);
-			}
-
-			m_tempTimerList.Clear();
-		}
+		public void ResetAllTimers() => ApplyToAllTimers(static (register, id) => register.ResetTimer(id));
 
 		/// <summary>
 		/// 检查计时器是否存在
@@ -246,20 +219,34 @@ namespace Hotfix.Framework.Timer
 		/// </summary>
 		public void Clear()
 		{
-			if (m_timerModule != null)
-			{
-				StopAllTimers();
-				m_timerModule.OnTimerFinished -= OnTimerFinished;
-				m_timerModule                 =  null;
-			}
+			if (m_isClearing) return;
 
-			m_timerList.Clear();
-			m_tempTimerList.Clear();
+			m_isClearing = true;
+			try
+			{
+				if (m_timerModule != null)
+				{
+					StopAllTimers();
+					m_timerModule.OnTimerFinished -= OnTimerFinished;
+					m_timerModule                 =  null;
+				}
+
+				m_timerList.Clear();
+			}
+			finally
+			{
+				m_isClearing = false;
+			}
 		}
 
 		/// <summary>
 		/// 将引用归还引用池-释放资源
 		/// </summary>
-		public void Release() => ReferencePool.Recycle(this);
+		public void Release()
+		{
+			if (m_isClearing) return;
+
+			ReferencePool.Recycle(this);
+		}
 	}
 }

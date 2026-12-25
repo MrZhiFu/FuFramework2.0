@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
+using Hotfix.Framework.Core;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Network
@@ -13,20 +14,25 @@ namespace Hotfix.Framework.Network
 	public sealed partial class NetworkModule
 	{
 		/// <summary>
+		/// 本轮网络模块的调试重发令牌签发器，重发窗口关闭后仍需等待响应。
+		/// </summary>
+		private CancellationTokenIssuer m_debugResendIssuer;
+
+		/// <summary>
 		/// 发起重发（调试专用）：经非泛型 CallForDebugAsync 走完整 RPC 链路（Send + 挂表等待配对回包）。
-		/// 频道不存在时记日志放弃；未连接由 CallForDebugAsync 内的 IsOpen 守卫快速失败（protected 不可外部判）。
+		/// 模块未初始化或频道不存在时放弃重发，连接状态由频道检查。
 		/// </summary>
 		/// <param name="msgObj">已由 JSON 反序列化出的请求消息对象（UniqueId 保持新分配值）</param>
 		internal void ResendForDebug(MessageObject msgObj)
 		{
-			if (m_networkChannel == null)
+			if (m_debugResendIssuer == null || m_networkChannel == null)
 			{
-				FuLogger.LogWarning("NetworkDebug: 重发放弃，当前无网络频道。");
+				FuLogger.LogWarning("NetworkDebug: 重发放弃，网络模块未初始化或无网络频道。");
 				NetworkDebug.ResetResendMark(); // 此路径不会产生发送埋点消费标记，防泄漏（审查 M-2）
 				return;
 			}
 
-			m_networkChannel.CallForDebugAsync(msgObj).Forget();
+			m_networkChannel.CallForDebugAsync(msgObj, m_debugResendIssuer.Token).Forget();
 		}
 
 		/// <summary>

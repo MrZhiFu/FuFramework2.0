@@ -59,51 +59,74 @@ namespace Hotfix.Framework.Save
 		/// <returns>是否读取到可用载荷。</returns>
 		public bool Read(string key, string slotId, out SaveFileHeader header, out byte[] payload, out ELoadStatus status)
 		{
+			if (!ReadCandidate(key, slotId, out header, out payload, out status)) return false;
+			if (status != ELoadStatus.LoadedFromBackup || TryQuarantineMain(key, slotId)) return true;
+
+			header  = default;
+			payload = null;
+			status  = ELoadStatus.Corrupt;
+			return false;
+		}
+
+		/// <summary>
+		/// 选出通过文件校验的存档，调用方确认备份内容可用后再隔离坏主档。
+		/// </summary>
+		/// <param name="key">存档键。</param>
+		/// <param name="slotId">存档槽标识（可为空）。</param>
+		/// <param name="header">成功时输出文件头。</param>
+		/// <param name="payload">成功时输出解密后的载荷。</param>
+		/// <param name="status">读取结果状态。</param>
+		/// <returns>是否找到通过文件校验的存档。</returns>
+		internal bool ReadCandidate(string key, string slotId, out SaveFileHeader header, out byte[] payload, out ELoadStatus status)
+		{
 			header  = default;
 			payload = null;
 
 			var path       = GetPath(key, slotId);
 			var backupPath = path + SaveModule.BACKUP_SUFFIX;
-
-			if (File.Exists(path))
+			var hasMain    = File.Exists(path);
+			if (hasMain && TryReadFile(path, out header, out payload))
 			{
-				if (TryReadFile(path, out header, out payload))
-				{
-					status = ELoadStatus.Loaded;
-					return true;
-				}
-
-				// 主文件损坏：回退上一份备份，并把坏主档隔离，避免下次写入时覆盖掉可用的 .bak
-				if (File.Exists(backupPath) && TryReadFile(backupPath, out header, out payload))
-				{
-					TryQuarantine(path);
-					status = ELoadStatus.LoadedFromBackup;
-					return true;
-				}
-
-				// 主备双坏：隔离后返回损坏
-				TryQuarantine(path);
-				TryQuarantine(backupPath);
-				status = ELoadStatus.Corrupt;
-				return false;
+				status = ELoadStatus.Loaded;
+				return true;
 			}
 
-			// 主文件不存在
-			if (!File.Exists(backupPath))
-			{
-				status = ELoadStatus.Missing;
-				return false;
-			}
-
-			if (TryReadFile(backupPath, out header, out payload))
+			var hasBackup = File.Exists(backupPath);
+			if (hasBackup && TryReadFile(backupPath, out header, out payload))
 			{
 				status = ELoadStatus.LoadedFromBackup;
 				return true;
 			}
 
-			TryQuarantine(backupPath);
-			status = ELoadStatus.Corrupt;
+			if (hasMain) TryQuarantine(path);
+			if (hasBackup) TryQuarantine(backupPath);
+			status = hasMain || hasBackup ? ELoadStatus.Corrupt : ELoadStatus.Missing;
 			return false;
+		}
+
+		/// <summary>
+		/// 主档内容解析失败时单独校验备份，保留两份原件。
+		/// </summary>
+		/// <param name="key">存档键。</param>
+		/// <param name="slotId">存档槽标识（可为空）。</param>
+		/// <param name="payload">成功时输出解密后的载荷。</param>
+		/// <returns>是否成功读取并校验备份。</returns>
+		internal bool TryReadBackup(string key, string slotId, out byte[] payload)
+		{
+			var path = GetPath(key, slotId) + SaveModule.BACKUP_SUFFIX;
+			payload  = null;
+			return File.Exists(path) && TryReadFile(path, out _, out payload);
+		}
+
+		/// <summary>
+		/// 隔离主档，避免下一次保存时用坏主档覆盖可用备份。
+		/// </summary>
+		/// <param name="key">存档键。</param>
+		/// <param name="slotId">存档槽标识（可为空）。</param>
+		/// <returns>主档已隔离或原本就不存在时返回 true。</returns>
+		internal bool TryQuarantineMain(string key, string slotId)
+		{
+			return TryQuarantine(GetPath(key, slotId));
 		}
 
 		/// <summary>
@@ -404,25 +427,30 @@ namespace Hotfix.Framework.Save
 		}
 
 		/// <summary>
-		/// 把损坏的存档改名为 .corrupt 隔离；已存在同名隔离文件则先删除。
+		/// 隔离损坏的存档，保留已有的隔离副本。
 		/// </summary>
 		/// <param name="path">损坏文件路径。</param>
-		private static void TryQuarantine(string path)
+		/// <returns>文件已隔离或原本就不存在时返回 true。</returns>
+		private static bool TryQuarantine(string path)
 		{
 			try
 			{
-				if (!File.Exists(path))
-					return;
-
+				// File.Exists 在无权访问时也会返回 false，不能据此认定主档不存在。
+				File.GetAttributes(path);
 				var corruptPath = path + SaveModule.CORRUPT_SUFFIX;
 				if (File.Exists(corruptPath))
-					File.Delete(corruptPath);
+					corruptPath += $".{Guid.NewGuid():N}";
 
 				File.Move(path, corruptPath);
+				return true;
+			}
+			catch (FileNotFoundException)
+			{
+				return true;
 			}
 			catch (Exception)
 			{
-				// 隔离失败不影响原本的损坏判定
+				return false;
 			}
 		}
 

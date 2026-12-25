@@ -49,6 +49,8 @@ namespace Hotfix.Framework.Download
 			if (m_owner == null || m_owner.m_Disposed || m_owner.m_UnityWebRequest == null || dataLength <= 0)
 				return base.ReceiveData(datas, dataLength);
 
+			if (!ReferenceEquals(m_owner.Handler, this) || !m_owner.TryAcceptData(dataLength)) return false;
+
 			// 发送更新数据流事件
 			// 注意：Unity 的 DownloadHandlerScript(byte[]) 使用预分配缓冲区，该缓冲区跨调用复用且每次从下标 0 开始写入；
 			// 而事件经 Broadcast 要到下一帧才被 DownloadAgent 消费并写盘。若事件按引用持有该缓冲区，

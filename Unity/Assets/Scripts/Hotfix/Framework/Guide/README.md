@@ -109,7 +109,7 @@ Framework/Guide/
 
 ### 3.3 初始扫描
 
-`NotifyLoginComplete()` 在登录进入主界面完成后调用（`WinPlayerList` 与重连成功路径）：若全局跳过引导则直接返回；否则 `CheckInitialTriggers()` 扫描 `IGuideConfigProvider.Groups`，跳过已完成不可重复、当前运行、已在队列、无条件组，触发条件成立则入队，最后 `TryDequeueNext()`。
+`NotifyLoginComplete()` 仅在初登或重连打开主界面返回非空窗口且本轮事务仍有效时调用：若全局跳过引导则直接返回；否则 `CheckInitialTriggers()` 扫描 `IGuideConfigProvider.Groups`，跳过已完成不可重复、当前运行、已在队列、无条件组，触发条件成立则入队，最后 `TryDequeueNext()`。
 
 ### 3.4 PlayerIdle 门控
 
@@ -143,7 +143,7 @@ Framework/Guide/
 ### 4.3 启动引导 StartGuide
 
 1. 场景加载中（`SceneModule.GetAllLoadingSceneAssetPaths().Length > 0`）则重新入队并返回 false；
-2. 向 `ActionSchedulerModule.TryAcquire(ActionPriority.Guide)` 申请槽位，失败则重新入队并返回 false；
+2. 向 `ActionSchedulerModule.TryAcquire(EActionPriority.Guide)` 申请槽位，失败则重新入队并返回 false；
 3. 计算起始步骤 `GetStartStepId(group)`：`PerStep` 存档组从首步骤沿 `NextId` 跳过已完成步骤，带成环保护（遍历次数超过步骤表行数记警告并返回 0）；其他存档类型直接返回首步骤；
 4. 起始步骤 <= 0 时记警告并按完成收尾 `OnGuideComplete`；
 5. 设置当前引导、`m_stepIssuer.Recreate()`、清空步骤等待源、重置空闲计时，广播 `GuideGroupStartedEventArgs`，以 `ExecuteCurrentStepAsync(m_stepIssuer.Token).Forget()` 启动首步。
@@ -176,7 +176,7 @@ Framework/Guide/
 
 触发中止的入口：`GuidanceTargetLostEventArgs`（`WinGuidance` 查找目标超时）、`ForceStopCurrentGuide()`、强打断弱、`OnLogout()`/`OnDispose()`（不广播）。
 
-`OnLogout()`：中止当前引导（不广播）、`ActionSchedulerModule.Withdraw(ActionPriority.Guide)` 并在持有时 `Release`、清空待执行队列/脏双缓冲/计数器、重置空闲计时。`GameSessionFlow.LogoutFlowAsync()` 与 `ReconnectManager` 重连成功路径在 `UIModule.CloseAll()` 前调用，避免 `CloseAll` 关窗触发节点回调把未完成步骤误记为完成。
+`OnLogout()`：中止当前引导（不广播）、`ActionSchedulerModule.Withdraw(EActionPriority.Guide)` 并在持有时 `Release`、清空待执行队列/脏双缓冲/计数器、重置空闲计时。`GameSessionFlow.LogoutFlowAsync()` 与 `ReconnectManager` 重连成功路径在 `UIModule.CloseAll()` 前调用，避免 `CloseAll` 关窗触发节点回调把未完成步骤误记为完成。
 
 `OnDispose()`：退订事件、中止当前引导、撤回并释放槽位、清空全部状态、Dispose Runner/步骤签发器/持久化。
 
@@ -203,7 +203,9 @@ Framework/Guide/
 | `WaitSecondsAction` | `seconds` | 按 `Time.unscaledTime` 等待；强制引导且当前无 `WinGuidance` 时打开 `WinWaitSecondsMask` 阻挡下层点击，结束/中止/释放时关闭 |
 | `WaitForClickAction` | `targetWindow`、`componentPath` | 轮询查找目标组件并订阅 `onClick`，点击后完成；中止/释放时解绑 |
 
-异步节点均自持 `CancellationTokenIssuer`，用 `m_started`/`m_done`/`m_success` 状态机在 `OnUpdate` 中返回 `Running/Success/Failure`，并在 `Abort()`/`Dispose()` 中取消异步与清理资源。节点在打开 `WinGuidance` 前会关闭已存在的 `WinGuidance`，并写入 `GuidanceData.IsWeak = GuideModule.IsCurrentGuideWeak`。
+三个手指引导节点在每轮开始时创建独立的 `FingerGuidanceRun`，由它持有 `CancellationTokenIssuer`、引导参数和本轮状态。首帧返回 `Running`，随后在 `OnUpdate` 中读取本轮结果。打开 `WinGuidance` 前会写入 `GuidanceData.IsWeak` 并关闭已有提示。当前轮开窗失败仍返回 `Failure`。
+
+`Abort()`、`Dispose()` 或取走终态时，节点先解除对本轮的引用，再取消任务、解绑回调并释放取消源。例如同一节点中断后立即重启，关闭旧窗口不会让新一轮提前成功。若旧开窗延迟返回，只有登记的窗口实例和 `UserData` 都仍属于旧轮时才关闭它。
 
 ### 5.3 WaitSecondsAction 遮挡约定
 

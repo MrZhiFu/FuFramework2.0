@@ -21,9 +21,9 @@ namespace Hotfix.Game.Network
 	public static class GameSessionFlow
 	{
 		/// <summary>
-		/// 是否正在执行登录事务（同一时间只允许一个登录事务）
+		/// 登录调用方的令牌。取消后仍需等本次登录收尾，才能开始下一次登录。
 		/// </summary>
-		private static bool s_isEntering;
+		private static CancellationToken? s_enteringToken;
 
 		/// <summary>
 		/// 是否正在执行登出事务（重入守卫：清理链路只跑一遍，避免重复卸载场景/关窗）
@@ -43,6 +43,11 @@ namespace Hotfix.Game.Network
 		public static CancellationToken TransactionToken => sr_transactionIssuer.Token;
 
 		/// <summary>
+		/// 登录回包可能晚于同帧的顶号通知，此时调用方和登录事务都未取消才算正在登录。
+		/// </summary>
+		internal static bool IsEntering => s_enteringToken is { IsCancellationRequested: false } && !TransactionToken.IsCancellationRequested;
+
+		/// <summary>
 		/// 进游戏：执行登录事务。
 		/// </summary>
 		/// <param name="playerId">角色 ID</param>
@@ -50,9 +55,10 @@ namespace Hotfix.Game.Network
 		/// <returns>登录响应（含 PlayerInfo）</returns>
 		public static async UniTask<RspPlayerLogin> LoginFlowAsync(long playerId, CancellationToken cancellationToken)
 		{
-			if (s_isEntering) throw new InvalidOperationException("已有登录事务进行中，请勿重入。");
-			s_isEntering = true;
+			if (s_enteringToken.HasValue) throw new InvalidOperationException("已有登录事务进行中，请勿重入。");
+			s_enteringToken = cancellationToken;
 			sr_transactionIssuer.Recreate(); // 新事务开启新生命周期：旧事务未完成的后续链路随之取消
+			var transactionToken = TransactionToken;
 
 			// 挂起推送派发：全量基线建立前的增量推送进缓冲
 			ModuleManager.GetModule<NetworkModule>().SuspendNotifyDispatch();
@@ -61,6 +67,14 @@ namespace Hotfix.Game.Network
 			{
 				var reqPlayerLogin  = new ReqPlayerLogin { Id = playerId };
 				var rspPlayerLogin = await ModuleManager.GetModule<NetworkModule>().CallAsync(reqPlayerLogin, cancellationToken);
+
+				cancellationToken.ThrowIfCancellationRequested();
+				transactionToken.ThrowIfCancellationRequested();
+				if (rspPlayerLogin.ErrorCode != 0 || rspPlayerLogin.PlayerInfo == null)
+				{
+					throw new System.IO.InvalidDataException($"[GameSessionFlow] 角色登录失败，错误码：{rspPlayerLogin.ErrorCode}，角色信息为空：{rspPlayerLogin.PlayerInfo == null}。");
+				}
+
 				PlayerManager.Instance.PlayerInfo = rspPlayerLogin.PlayerInfo;
 
 				// 基线就绪：恢复派发，缓冲推送按到达顺序回放
@@ -76,7 +90,7 @@ namespace Hotfix.Game.Network
 			}
 			finally
 			{
-				s_isEntering = false;
+				s_enteringToken = null;
 			}
 		}
 
@@ -84,10 +98,17 @@ namespace Hotfix.Game.Network
 		/// 登出：取消进游戏事务 → 终止重连 → 清玩家状态 → 清推送缓冲 → 关频道（Active，不触发自动重连）→ 卸载主场景 → 关全部窗口 → 回登录界面。
 		/// 【返回登录】/ 被顶号 / 主动登出共用。重入时直接返回，清理链路只跑一遍。
 		/// </summary>
-		public static async UniTask LogoutFlowAsync()
+		/// <param name="kickedContent">顶号后在登录页显示的提示，普通登出不传。</param>
+		/// <returns>登出和可选提示开窗任务。</returns>
+		public static async UniTask LogoutFlowAsync(string kickedContent = null)
 		{
-			// 重入守卫：登出进行中再次触发（被顶弹窗与断线分流并发等）直接忽略，避免重复清理
 			if (s_isExiting) return;
+
+			UIModule ui;
+			WinLogin login;
+
+			var transactionToken = TransactionToken;
+
 			s_isExiting = true;
 
 			try
@@ -95,6 +116,7 @@ namespace Hotfix.Game.Network
 				// 作废进游戏事务：取消「登录成功→加载场景→打开主界面」的后续链。
 				// 场景加载中触发登出时，链上以 TransactionToken 取消的加载 await 点随即中止，不再继续开主界面。
 				sr_transactionIssuer.Cancel();
+				BagManager.Instance.Clear();
 
 				// 终止可能进行中的重连事务（否则断线判定可能抢先新建频道）
 				ReconnectManager.Instance.CancelReconnect();
@@ -118,14 +140,30 @@ namespace Hotfix.Game.Network
 				ModuleManager.GetModule<GuideModule>()?.OnLogout();
 
 				// 关闭全部窗口（含主界面），回账号登录界面
-				ModuleManager.GetModule<UIModule>().CloseAll();
-
-				// 打开账号登录界面
-				await ModuleManager.GetModule<UIModule>().OpenAsync<WinLogin>();
+				ui = ModuleManager.GetModule<UIModule>();
+				ui.CloseAll();
+				login = await ui.OpenAsync<WinLogin>();
 			}
 			finally
 			{
 				s_isExiting = false;
+			}
+
+			if (kickedContent == null || login == null) return;
+
+			// 登出会取消旧令牌，新登录才替换令牌。窗口池复用则通过开窗序号区分。
+			var loginSerialId = login.SerialId;
+			bool IsCurrentLogin() => transactionToken == TransactionToken && ReferenceEquals(ui.Get(loginSerialId), login);
+			if (!IsCurrentLogin()) return;
+
+			var dialogData = new WinDialogMessageBox.DialogMessageBoxData(kickedContent, null, null, WinDialogMessageBox.EBtnType.ShowOk);
+			var dialog     = await ui.OpenAsync<WinDialogMessageBox>(dialogData);
+			if (dialog == null || IsCurrentLogin()) return;
+
+			// 同名窗口可能被其他流程打开，只清理这次迟到的提示。
+			if (ReferenceEquals(dialog.UserData, dialogData) && ReferenceEquals(ui.Get(dialog.SerialId), dialog))
+			{
+				ui.CloseNow(dialog);
 			}
 		}
 	}

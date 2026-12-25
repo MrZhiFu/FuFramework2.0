@@ -275,13 +275,17 @@ namespace Hotfix
 				FuLogger.LogError($"[HotfixLauncher] 启动期下载语言资源失败：{langTag}，配置表加载可能失败");
 
 			// 加载 bin 配置表（唯一数据变体：.bytes + ByteBuf）
-			await tableManager.LoadAsync(ConfigLoader);
+			await tableManager.LoadAsync(ConfigLoaderAsync);
 
 			// 订阅语言切换事件并登记实例（退订/覆盖次序固定，勿在别处重复登记）
 			tableManager.SubscribeLanguageChange();
 
-			// 注入语言切换重填回调：SetLanguageAsync 先重填表后广播事件的时序依赖此钩子
-			ModuleManager.GetModule<LocalizationModule>().LocalizationReloader = tableManager.ReloadLocalizationAsync;
+			// 切换期间全局语言仍对应旧表，候选表必须按本次请求的目标语种加载。
+			ModuleManager.GetModule<LocalizationModule>().LocalizationReloader = async (language, token) =>
+			{
+				var buffer = await LoadLocalizationAsync(language.ToString(), token);
+				return await tableManager.PrepareLocalizationAsync(buffer, token);
+			};
 
 			s_tableManager = tableManager;
 			return tableManager;
@@ -347,27 +351,12 @@ namespace Hotfix
 		/// </summary>
 		/// <param name="file"></param>
 		/// <returns></returns>
-		private static async UniTask<ByteBuf> ConfigLoader(string file)
+		private static async UniTask<ByteBuf> ConfigLoaderAsync(string file)
 		{
-			// 本地化表路由：tblocalization 按当前语言加载拆分文件（表名拦截点全仓唯一: TableManager.cs:88）
-			// 语言来源: LocalizationModule.OnInit 先于本加载执行（RegisterBaseModules 先于 LoadConfigAsync），恒已确定
 			if (file == LOCALIZATION_TABLE_NAME)
 			{
-				var lang = ModuleManager.GetModule<LocalizationModule>().Language.ToString();
-				var localPath = UtilityAOT.AssetPath.GetLocalizationPath($"{LOCALIZATION_TABLE_NAME}_{lang}", ".bytes");
-				var assetHandle = await ModuleManager.GetModule<AssetModule>().LoadAssetAsync<TextAsset>(localPath, ModuleManager.GetModule<AssetModule>().Token);
-				try
-				{
-					var textAsset = assetHandle.GetAssetObject<TextAsset>();
-					if (textAsset == null)
-						throw new InvalidOperationException($"[HotfixLauncher] 本地化表加载失败：{localPath}");
-					return ByteBuf.Wrap(textAsset.bytes);
-				}
-				finally
-				{
-					assetHandle.Release();
-					ModuleManager.GetModule<AssetModule>().UnloadAsset(localPath);
-				}
+				var language = ModuleManager.GetModule<LocalizationModule>().Language;
+				return await LoadLocalizationAsync(language.ToString(), ModuleManager.GetModule<AssetModule>().Token);
 			}
 
 			var configPath = UtilityAOT.AssetPath.GetConfigPath(file);
@@ -388,5 +377,31 @@ namespace Hotfix
 			}
 		}
 
+		/// <summary>
+		/// 加载指定语言的拆分表，读取字节后释放资源句柄。
+		/// </summary>
+		/// <param name="language">语种文件后缀</param>
+		/// <param name="token">启动或切换请求的取消令牌</param>
+		/// <returns>待解析的表数据</returns>
+		private static async UniTask<ByteBuf> LoadLocalizationAsync(string language, CancellationToken token)
+		{
+			var path        = UtilityAOT.AssetPath.GetLocalizationPath($"{LOCALIZATION_TABLE_NAME}_{language}", ".bytes");
+			var assetModule = ModuleManager.GetModule<AssetModule>();
+			var handle      = await assetModule.LoadAssetAsync<TextAsset>(path, token);
+			try
+			{
+				token.ThrowIfCancellationRequested();
+				var textAsset = handle.GetAssetObject<TextAsset>();
+				if (textAsset == null)
+					throw new InvalidOperationException($"[HotfixLauncher] 本地化表加载失败：{path}");
+
+				return ByteBuf.Wrap(textAsset.bytes);
+			}
+			finally
+			{
+				handle.Release();
+				assetModule.UnloadAsset(path);
+			}
+		}
 	}
 }

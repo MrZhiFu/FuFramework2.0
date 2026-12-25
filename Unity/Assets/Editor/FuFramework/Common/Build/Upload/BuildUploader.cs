@@ -384,7 +384,7 @@ namespace FuFramework.Core.Editor
 			}
 			catch (Exception e)
 			{
-				return $"发布版本指针（线上版本号）失败：{e.Message}";
+				return $"发布版本指针（线上版本号）失败（错误码 0x{e.HResult:X8}）。";
 			}
 			finally
 			{
@@ -398,7 +398,7 @@ namespace FuFramework.Core.Editor
 				}
 			}
 
-			FuLogger.LogInfo($"发布完成（外部命令）：资源版本 {resourceVersion}，模板：{template}");
+			FuLogger.LogInfo("发布完成（外部命令）。");
 			return null;
 		}
 

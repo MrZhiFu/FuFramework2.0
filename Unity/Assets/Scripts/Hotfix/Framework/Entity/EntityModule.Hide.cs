@@ -61,11 +61,17 @@ namespace Hotfix.Framework.Entity
 		{
 			while (m_entityDict.Count > 0)
 			{
+				EntityInfo pending = null;
 				foreach (var (_, entityInfo) in m_entityDict)
 				{
-					InternalHideEntity(entityInfo, userData);
+					if (entityInfo.Status >= EEntityStatus.WillHide) continue;
+
+					pending = entityInfo;
 					break;
 				}
+
+				if (pending is null) return;
+				InternalHideEntity(pending, userData);
 			}
 		}
 
@@ -93,19 +99,24 @@ namespace Hotfix.Framework.Entity
 		/// <param name="userData">用户自定义数据。</param>
 		private void InternalHideEntity(EntityInfo entityInfo, object userData)
 		{
-			while (entityInfo.ChildEntityCount > 0)
+			if (entityInfo.Status >= EEntityStatus.WillHide) return;
+
+			var entity         = entityInfo.Entity;
+			var previousStatus = entityInfo.Status;
+			entityInfo.Status = EEntityStatus.WillHide;
+			try
 			{
-				var childEntity = entityInfo.GetChildEntity();
-				HideEntity(childEntity.Id, userData);
+				ProcessChildEntities(entityInfo, userData, true);
+				DetachEntity(entity.Id, userData);
+				entity.OnHide(m_isShutdown, userData);
+			}
+			catch
+			{
+				// 允许调用方在回调异常后重新发起隐藏。
+				entityInfo.Status = previousStatus;
+				throw;
 			}
 
-			if (entityInfo.Status == EEntityStatus.Hidden) return;
-
-			var entity = entityInfo.Entity;
-			DetachEntity(entity.Id, userData);
-			entityInfo.Status = EEntityStatus.WillHide;
-
-			entity.OnHide(m_isShutdown, userData);
 			entityInfo.Status = EEntityStatus.Hidden;
 
 			entity.EntityGroup.RemoveEntity(entity);

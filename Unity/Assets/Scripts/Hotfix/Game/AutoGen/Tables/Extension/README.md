@@ -9,7 +9,7 @@
 | 文件 | 属性 | 说明 |
 |---|---|---|
 | `L10nKey.cs` | **生成** | 多语言 key 常量类（`is_code=true` 的 key），由 `cs-l10n-key` 目标产出 |
-| `TableManager.Localization.cs` | **手写** | `TableManager` 的本地化分部（partial）：订阅语言切换事件、重载本地化表（`ReloadLocalizationAsync`）、翻译委托。依赖生成代码但本身不参与生成 |
+| `TableManager.Localization.cs` | **手写** | `TableManager` 的本地化分部（partial）：订阅语言切换事件、准备候选表（`PrepareLocalizationAsync`）、同步更新原表（`TbLocalization.CommitFrom`）、翻译委托。依赖生成代码但本身不参与生成 |
 | `ExternalTypeUtil.cs` | **手写** | 外部类型扩展工具 |
 
 ## 约定

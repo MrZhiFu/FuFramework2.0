@@ -127,30 +127,24 @@ function GenComp:Gen(pkgName, compClsArray, AllClsMap, unityDataPath)
         end
     end -- if compClsArray
 
-    -- 清理已删除组件的残留代码文件（FGUI 中移除组件后自动同步删除本地代码）
     GenComp:CleanupOrphanedComps(targetGenDir, targetCsDir, compClsArray)
 end
 
---- 清理已从 FGUI 删除的组件对应的代码文件
+--- 清理失效的组件生成文件，列出待核对的手写代码
 ---@param targetGenDir  string  Gen 文件所在目录（.Gen.cs）
 ---@param targetCsDir   string  手写 .cs 文件所在目录
----@param compClsArray  table   当前 FGUI 中存在的组件列表
+---@param compClsArray   table   当前 FGUI 中存在的组件列表
 function GenComp:CleanupOrphanedComps(targetGenDir, targetCsDir, compClsArray)
-    -- 构建当前有效组件名集合
+    if not compClsArray then
+        return
+    end
+
     local currentComps = {}
-    if compClsArray then
-        for _, cls in ipairs(compClsArray) do
-            currentComps[cls.resName] = true
-        end
+    for _, cls in ipairs(compClsArray) do
+        currentComps[cls.resName] = true
     end
 
-    -- 清理 Gen 目录中的孤儿 Comp 文件（.Gen.cs 和 .cs）
-    GenCommon:CleanupOrphanedFiles(targetGenDir, { "^(Comp.+)%.Gen%.cs$", "^(Comp.+)%.cs$" }, currentComps, "组件代码", true)
-
-    -- 清理手写代码目录中的孤儿 .cs 文件（若与 Gen 目录不同）
-    if targetCsDir ~= targetGenDir then
-        GenCommon:CleanupOrphanedFiles(targetCsDir, { "^(Comp.+)%.cs$" }, currentComps, "组件手写代码", true)
-    end
+    GenCommon:CleanupOrphanedFiles(targetGenDir, targetCsDir, "Comp", currentComps, "组件代码")
 end
 
 return GenComp

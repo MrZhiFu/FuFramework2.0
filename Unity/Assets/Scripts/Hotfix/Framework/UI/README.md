@@ -870,7 +870,7 @@ public class EventExampleWin : WinBase
 
 ```
 玩家点击 → FairyGUI 总线同步调包装回调 Invoke(ctx)
-  → InvokeCore 挂起，await 业务处理器
+  → InvokeCoreAsync 调用并等待业务处理器，处理器未完成时才挂起
       → 处理器里 await WebModule.PostAsync<T>(url, req, Token)   ← 取消挂在这里
   → 处理器跑完：结果被完整消化（OCE 静默吞 / 其他异常 LogError）
 
@@ -895,12 +895,12 @@ UI 交互事件处理器支持同步（`void`）与异步（`async UniTask`）�
 protected override void OnInit()
 {
     // 同步与异步处理器写法一致，按方法签名自动匹配重载
-    AddUIListener(btnLogin.onClick, OnBtnLoginClick);   // async UniTask 版本
-    AddUIListener(inputName.onChanged, OnInputChanged); // void 版本
+    AddUIListener(btnLogin.onClick, OnBtnLoginClickAsync); // async UniTask 版本
+    AddUIListener(inputName.onChanged, OnInputChanged);    // void 版本
 }
 
 // 异步处理器：直接 await，无需"void 包装方法 + UniTaskVoid 主体 + .Forget()"三件套，无需 try/catch
-private async UniTask OnBtnLoginClick(EventContext ctx)
+private async UniTask OnBtnLoginClickAsync(EventContext ctx)
 {
     var rsp = await ModuleManager.GetModule<WebModule>().PostAsync<RspLogin>(url, req, Token); // Token 必传（铁律）
     // ...后续逻辑
@@ -1183,6 +1183,14 @@ Hotfix.Framework/UI/
 9. **模糊冻结帧特性**：模糊背景为界面打开前的静态画面，若背后有高频动画（如加载转圈），模糊后该动画静止属正常现象
 10. **模糊性能**：背景模糊有渲染开销（半分辨率 25 次采样/像素），仅弹窗等需要视觉聚焦的界面开启 `Blur`；非捕获帧 `BlurCaptureComp` 禁用，零额外开销
 11. **取消与重启**：见 §3.1「可取消异步」——销毁取消在途模糊加载（句柄释放、不写回状态）、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
+
+### 外部图片加载与复用
+
+`CustomLoader` 按完整网络地址共享同一次下载。控件销毁只取消自己的等待，其他控件仍可接收图片。即使所有控件都已离开，下载仍可完成并写入缓存。UI 模块销毁时调用 `CustomLoader.ClearCache()`，取消旧批次下载并清理内存缓存。旧结果不能覆盖新批次的同址请求。
+
+控件回池时保留当前图片。复用时若数据已变化，先清空或换成目标图片。加载完成时，控件会核对地址、请求序号、缓存批次和销毁状态。例如从 A 切到 B 后又切回 A，只有最后一次请求能更新画面。旧请求失败也不会显示错误图标。本地资源使用独立句柄，过期或重复的句柄由加载器释放。
+
+缓存和使用图片的控件分别持有 `NTexture` 引用。缓存替换、驱逐或清空时只归还缓存的引用。比如两个控件显示同一张图，第 65 个地址使首图被淘汰时，两处仍能显示。一个控件换图后，另一个仍可用原图。最后一份引用归零后，旧条目释放自己的纹理及本地资源句柄。同地址重新加载的新条目不受影响。缓存容量只限制缓存条目数，仍被控件持有的纹理可在缓存外继续存活。
 
 ## 10. 常见问题
 

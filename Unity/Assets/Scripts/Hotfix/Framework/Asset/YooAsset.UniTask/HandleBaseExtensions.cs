@@ -17,6 +17,7 @@
 //         completed 判定直接返回，不再把池中实例的 core 置为已完成（否则下次复用「出生即完成」：
 //         await 不等待、取消被吞）。详见 Asset/README.md §8；
 //   5. 补充中文 XML 文档注释。
+//   6. 将必传的取消令牌移至句柄之后，禁用两个无令牌重载，防止编译器改选 IEnumerator 的通用扩展。
 // 其余逻辑与上游一致；标识符沿用上游命名，便于与上游比对同步。
 
 using System;
@@ -35,16 +36,22 @@ namespace Cysharp.Threading.Tasks
 	public static class HandleBaseExtensions
 	{
 		/// <summary>
+		/// 漏传取消令牌时的编译错误提示。
+		/// </summary>
+		private const string MISSING_TOKEN_MESSAGE = "请传入 cancellationToken";
+
+		/// <summary>
 		/// 将资源句柄的加载过程转换为可等待的 UniTask，支持进度上报与取消。
+		/// 旧的位置参数调用请将令牌移到进度回调之前，例如 handle.ToUniTask(token, progress, timing)。
 		/// </summary>
 		/// <param name="handle">资源句柄（AssetHandle / SceneHandle 等 HandleBase 派生类型）。</param>
+		/// <param name="cancellationToken">调用方的生命周期令牌。已取消时优先返回已取消任务。</param>
 		/// <param name="progress">加载进度回调（0~1），由 PlayerLoop 每帧上报一次；不需要进度时传 null。</param>
 		/// <param name="timing">进度上报与完成检测所挂载的 PlayerLoop 时机。</param>
-		/// <param name="cancellationToken">调用方生命周期取消令牌；令牌已取消时立即返回已取消任务。</param>
-		/// <param name="cancelImmediately">为 true 时令牌取消会立即完成 await 并抛 OperationCanceledException，不等 YooAsset 加载结束。</param>
-		/// <returns>句柄加载完成或被取消后可等待的任务；句柄已失效或已完成时返回已完成任务。</returns>
-		public static UniTask ToUniTask(this HandleBase handle, IProgress<float> progress = null, PlayerLoopTiming timing = PlayerLoopTiming.Update, CancellationToken cancellationToken = default,
-										bool cancelImmediately = false)
+		/// <param name="cancelImmediately">为 true 时立即响应取消，否则在下一次轮询时检查取消状态。</param>
+		/// <returns>等待句柄加载的任务。令牌未取消且句柄已失效或已完成时返回已完成任务。</returns>
+		public static UniTask ToUniTask(this HandleBase handle, CancellationToken cancellationToken, IProgress<float> progress = null,
+										PlayerLoopTiming timing = PlayerLoopTiming.Update, bool cancelImmediately = false)
 		{
 			if (cancellationToken.IsCancellationRequested)
 				return UniTask.FromCanceled(cancellationToken);
@@ -53,6 +60,30 @@ namespace Cysharp.Threading.Tasks
 				return UniTask.CompletedTask;
 
 			return new UniTask(HandleBaseConfiguredSource.Create(handle, timing, progress, cancellationToken, cancelImmediately, out var token), token);
+		}
+
+		/// <summary>
+		/// 阻止无参或仅指定轮询时机的调用退回 IEnumerator 的等待逻辑。
+		/// </summary>
+		/// <param name="handle">资源句柄。</param>
+		/// <param name="timing">轮询时机。</param>
+		/// <returns>此重载禁止调用，不返回任务。</returns>
+		[Obsolete(MISSING_TOKEN_MESSAGE, true)]
+		public static UniTask ToUniTask(this HandleBase handle, PlayerLoopTiming timing = PlayerLoopTiming.Update)
+		{
+			throw new NotSupportedException(MISSING_TOKEN_MESSAGE);
+		}
+
+		/// <summary>
+		/// 阻止旧调用中的 null 进度参数被当成 IEnumerator 扩展的协程宿主。
+		/// </summary>
+		/// <param name="handle">资源句柄。</param>
+		/// <param name="coroutineRunner">通用扩展接收的协程宿主。</param>
+		/// <returns>此重载禁止调用，不返回任务。</returns>
+		[Obsolete(MISSING_TOKEN_MESSAGE, true)]
+		public static UniTask ToUniTask(this HandleBase handle, UnityEngine.MonoBehaviour coroutineRunner)
+		{
+			throw new NotSupportedException(MISSING_TOKEN_MESSAGE);
 		}
 
 		/// <summary>

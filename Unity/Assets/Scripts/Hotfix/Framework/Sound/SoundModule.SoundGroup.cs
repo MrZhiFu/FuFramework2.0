@@ -247,21 +247,21 @@ namespace Hotfix.Framework.Sound
 				// 遍历所有声音播放代理，找到合适的代理播放声音
 				foreach (var soundAgent in m_soundAgents)
 				{
-					// 1.如果存在没有在播放声音的代理，则将其作为候选代理，并跳出查找。
-					if (!soundAgent.IsPlaying)
+					// 1.优先使用空闲代理，暂停和待播仍占用代理。
+					if (!soundAgent.IsOccupied)
 					{
 						candidateAgent = soundAgent;
 						break;
 					}
 
-					// 2.所有的代理都在播放声音，则找到优先级较低的代理，将其设置为候选代理
+					// 2.所有代理均被占用，则找到优先级较低的代理，将其设置为候选代理
 					// 不移除 break：须扫描全部代理以选出优先级最低者替换，否则首个较低优先级代理会截断后续更高优先级的声音
 					if (soundAgent.Priority < targetPriority)
 					{
 						if (lowerPriorityCandidate == null || soundAgent.Priority < lowerPriorityCandidate.Priority)
 							lowerPriorityCandidate = soundAgent;
 					}
-					// 3.所有的代理都在播放声音，且找不到优先级较低的代理，则判断声音组中的声音是否设置了允许被同优先级声音替换，如果允许，则使用同优先级的代理作为候选代理。
+					// 3.所有代理均被占用，且找不到优先级较低的代理，则判断声音组中的声音是否设置了允许被同优先级声音替换，如果允许，则使用同优先级的代理作为候选代理。
 					else if (AllowBeReplacedBySamePriority && soundAgent.Priority == targetPriority)
 					{
 						if (samePriorityCandidate == null || soundAgent.SetSoundAssetTime < samePriorityCandidate.SetSoundAssetTime)
@@ -306,6 +306,21 @@ namespace Hotfix.Framework.Sound
 			}
 
 			/// <summary>
+			/// 空闲代理重置为序号 0，不能遮挡显式使用该序号的声音。
+			/// </summary>
+			/// <param name="serialId">声音序列编号。</param>
+			/// <returns>持有该声音的代理。</returns>
+			private SoundAgent FindOccupiedAgent(int serialId)
+			{
+				foreach (var soundAgent in m_soundAgents)
+				{
+					if (soundAgent.SerialId == serialId && soundAgent.IsOccupied) return soundAgent;
+				}
+
+				return null;
+			}
+
+			/// <summary>
 			/// 停止播放声音。
 			/// </summary>
 			/// <param name="serialId">要停止播放声音的序列编号。</param>
@@ -313,16 +328,11 @@ namespace Hotfix.Framework.Sound
 			/// <returns>是否停止播放声音成功。</returns>
 			public bool StopSound(int serialId, float fadeOutSeconds)
 			{
-				foreach (var soundAgent in m_soundAgents)
-				{
-					if (soundAgent.SerialId == serialId)
-					{
-						soundAgent.Stop(fadeOutSeconds);
-						return true;
-					}
-				}
+				var soundAgent = FindOccupiedAgent(serialId);
+				if (!soundAgent) return false;
 
-				return false;
+				soundAgent.Stop(fadeOutSeconds);
+				return true;
 			}
 
 			/// <summary>
@@ -333,16 +343,11 @@ namespace Hotfix.Framework.Sound
 			/// <returns>是否暂停播放声音成功。</returns>
 			public bool PauseSound(int serialId, float fadeOutSeconds)
 			{
-				foreach (var soundAgent in m_soundAgents)
-				{
-					if (soundAgent.SerialId == serialId)
-					{
-						soundAgent.Pause(fadeOutSeconds);
-						return true;
-					}
-				}
+				var soundAgent = FindOccupiedAgent(serialId);
+				if (!soundAgent) return false;
 
-				return false;
+				soundAgent.Pause(fadeOutSeconds);
+				return true;
 			}
 
 			/// <summary>
@@ -353,16 +358,23 @@ namespace Hotfix.Framework.Sound
 			/// <returns>是否恢复播放声音成功。</returns>
 			public bool ResumeSound(int serialId, float fadeInSeconds)
 			{
+				var soundAgent = FindOccupiedAgent(serialId);
+				if (!soundAgent) return false;
+
+				soundAgent.Resume(fadeInSeconds);
+				return true;
+			}
+
+			/// <summary>
+			/// 同步组内所有声音代理的应用暂停状态。
+			/// </summary>
+			/// <param name="paused">应用是否暂停。</param>
+			internal void SetApplicationPaused(bool paused)
+			{
 				foreach (var soundAgent in m_soundAgents)
 				{
-					if (soundAgent.SerialId == serialId)
-					{
-						soundAgent.Resume(fadeInSeconds);
-						return true;
-					}
+					if (soundAgent != null) soundAgent.SetApplicationPaused(paused);
 				}
-
-				return false;
 			}
 
 			/// <summary>
@@ -373,7 +385,7 @@ namespace Hotfix.Framework.Sound
 			{
 				foreach (var soundAgent in m_soundAgents)
 				{
-					if (soundAgent.IsPlaying)
+					if (soundAgent.IsOccupied)
 						soundAgent.Stop(fadeOutSeconds);
 				}
 			}

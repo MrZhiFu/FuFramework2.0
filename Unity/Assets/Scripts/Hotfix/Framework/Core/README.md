@@ -329,9 +329,9 @@ public sealed class MyModule : ModuleBase
 
 | 类 | 说明 |
 |---|---|
-| `FuBidirectionalDictionary<T1, T2>` | 双向字典，支持键值互查 |
+| `FuBidirectionalDictionary<TKey, TValue>` | 支持键值互查。`TryAdd` 遇到重复键或重复值返回 `false`。空键或新键对应空值时抛出 `ArgumentNullException`，映射和计数不变。已有键传入空值仍返回 `false` |
 | `FuLinkedList<T>` / `FuLinkedListRange<T>` | `FuLinkedList<T>` 为带节点缓存的优化链表；`FuLinkedListRange<T>` 为 readonly struct 链表区间视图（`IEnumerable<T>`） |
-| `FuLRUCache<TKey, TValue>` | 泛型 LRU 缓存，容量满自动淘汰最少使用项 |
+| `FuLRUCache<TKey, TValue>` | 满容量时淘汰最久未访问的项。新增淘汰、覆盖、删除和清空均先更新缓存，再同步通知旧项。清空只通知本次快照内的项。单项回调异常交给 `FuLogger.LogError`，不向外传播、不自动重试，也不中断后续通知 |
 | `FuMultiDictionary<TKey, TValue>` | 多值字典，一键对应多个值 |
 | `TypeNamePair` | 类型 + 名称的组合值结构体 |
 

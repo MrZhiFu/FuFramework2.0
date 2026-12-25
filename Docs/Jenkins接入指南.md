@@ -60,7 +60,7 @@ Unity/                 ← Unity 工程
 Tools/                 ← 渠道 SDK、Keystore、本地 CDN 等
 ```
 
-`Jenkinsfile` 中的路径都相对于工作区根目录。
+Unity 工程位于工作区根目录下的 `Unity/`。Jenkins 写入请求文件和归档产物时使用工作区相对路径。启动 Unity 时，流水线将工程目录、请求文件和日志文件的绝对路径分别放入构建阶段的局部环境变量 `FU_UNITY_PROJECT`、`FU_UNITY_REQUEST` 和 `FU_UNITY_LOG`。每个路径参数都用双引号包围，工作区名称可以包含空格。
 
 ## 2. 创建 Jenkins Job
 
@@ -153,23 +153,27 @@ FU_KEYALIAS_PASS
 | `UPLOAD` | `upload` | 构建后上传资源 |
 | `PUBLISH` | `publish` | 上传后切版本指针/灰度配置 |
 | `PUBLISH_STATUS` | `publishStatus` | `release` 切主指针 / `gray` 只写灰度配置 / `disabled` 记录并禁止再次发布 |
+| `GRAY_RATIO` | `grayRatio` | 灰度发布必填，整数 0–100 |
+| `GRAY_SALT` | `graySalt` | 比例大于 0 时必填，不能全为空白 |
+| `GRAY_WHITELIST` | `grayWhitelist` | 可选，设备 ID 用分号或逗号分隔 |
 | `FIRST_PACKAGE_PARTIAL` | `firstPackagePartial` | 仅 `PkgAndRes`：部分首包 |
 | `FIRST_PACKAGE_TAGS` | `firstPackageTags` | 分号分隔的收集组 tag，如 `core` |
 | `RESOURCE_ENCRYPTION_CREDENTIAL_ID` | — | Jenkins Secret text ID（资源加密密钥）；留空则不注入 |
 | `SAVE_ENCRYPTION_CREDENTIAL_ID` | — | Jenkins Secret text ID（存档加密密钥）；留空则不注入 |
 
-> 当前模板**未暴露** `grayRatio / graySalt / grayWhitelist`。需要 CI 灰度时，按附录 B 增加三个参数并把它们写进请求 JSON；否则 `PUBLISH_STATUS=gray` 会以 `grayRatio=0` 发布，普通玩家不会进入灰度。
+请求通过 `JsonOutput.toJson` 序列化。标签等文本直接填写原文，无需手动转义引号或反斜杠。`CHANNEL_ID` 和 `BUILD_NUMBER_LOCK` 必须能转换为 32 位整数。参数校验失败时，流水线会在写入请求前提示字段名。
 
 ## 5. 管线行为
 
-`Jenkinsfile` 实际执行的命令：
+以 Windows 代理上的工作区 `D:\ci\Build Agents\Fu Framework` 和构建标签 `jenkins-fu-17` 为例，Jenkins 将请求写入 `Unity/Builds/Requests/jenkins-fu-17.json`。构建 Android 时，变量展开后的命令等效于以下批处理命令。
 
-```text
-Unity.exe -batchmode -nographics \
-  -buildTarget <映射后的目标> \
-  -executeMethod FuFramework.Core.Editor.BuildEntry.BuildFromCommandLine \
-  -buildRequest Unity/Builds/Requests/<BUILD_TAG>.json \
-  -logFile <WORKSPACE>/unity-build.log
+```bat
+"%UNITY_PATH%" -batchmode -nographics ^
+  -buildTarget Android ^
+  -executeMethod FuFramework.Core.Editor.BuildEntry.BuildFromCommandLine ^
+  -projectPath "D:/ci/Build Agents/Fu Framework/Unity" ^
+  -buildRequest "D:/ci/Build Agents/Fu Framework/Unity/Builds/Requests/jenkins-fu-17.json" ^
+  -logFile "D:/ci/Build Agents/Fu Framework/unity-build.log"
 ```
 
 关键点：
@@ -223,11 +227,9 @@ Unity/Builds/**/manifest.json
 
 ### 7.3 灰度参数
 
-当前模板未直接暴露，推荐通过附录 B 扩展：
+仅在勾选 `PUBLISH` 且 `PUBLISH_STATUS=gray` 时校验并写入三个灰度字段。其他情况会忽略表单残留的灰度参数。发布仍需勾选 `UPLOAD`。
 
-- `GRAY_RATIO`：0-100；0 表示对普通设备急停（白名单仍生效）；
-- `GRAY_SALT`：比例 > 0 时必填，灰度周期内不变；
-- `GRAY_WHITELIST`：设备 ID，分号/逗号分隔，白名单优先于比例。
+比例留空会中止请求。显式填写 `0` 时，普通设备暂停灰度，白名单设备仍可进入。比例大于 0 时请在整个灰度周期内保持盐值不变，首尾空格也会参与分桶。操作示例见附录 B。
 
 ## 8. 发布冒烟
 
@@ -304,31 +306,17 @@ if (credentials) {
 - `fu-keystore-pass` → `FU_KEYSTORE_PASS`
 - `fu-keyalias-pass` → `FU_KEYALIAS_PASS`
 
-## 附录 B：增加灰度参数
+## 附录 B：灰度发布示例
 
-`Jenkinsfile` 的 `parameters` 增加：
+勾选 `UPLOAD` 和 `PUBLISH`，选择 `PUBLISH_STATUS=gray`。灰度版本须与正式版本位于同一 `v{主.次}` 目录。
 
-```groovy
-string(name: 'GRAY_RATIO', defaultValue: '0', description: '灰度比例 0-100；0 表示对普通设备急停')
-string(name: 'GRAY_SALT', defaultValue: '', description: '灰度分桶盐值；比例>0 时必填')
-string(name: 'GRAY_WHITELIST', defaultValue: '', description: '灰度白名单设备 ID，分号/逗号分隔')
-```
+| 目标 | GRAY_RATIO | GRAY_SALT | GRAY_WHITELIST |
+|---|---|---|---|
+| 只允许两台测试设备 | `0` | 留空 | `DevA;DevB` |
+| 白名单优先，其余设备按 10% 分流 | `10` | `release-01` | `DevA;DevB` |
+| 暂停所有设备的灰度 | `0` | 留空 | 清空 |
 
-请求 JSON 增加：
-
-```groovy
-"grayRatio": ${(params.GRAY_RATIO ?: '0').toInteger()},
-"graySalt": "${params.GRAY_SALT}",
-"grayWhitelist": "${params.GRAY_WHITELIST}"
-```
-
-注意：
-
-- `grayRatio > 0` 时 `graySalt` 必填；
-- 白名单优先于比例，但 `grayRatio=0` 对普通设备急停（白名单仍可进入）；
-- 灰度版本必须与正式版本在同一个 `v{主.次}` 目录；
-- 转正 = `PUBLISH_STATUS=release` 发布同一版本；
-- 急停 = `PUBLISH_STATUS=gray` + `GRAY_RATIO=0`。
+转正时选择 `PUBLISH_STATUS=release` 发布同一版本。
 
 ## 附录 C：参考文档
 

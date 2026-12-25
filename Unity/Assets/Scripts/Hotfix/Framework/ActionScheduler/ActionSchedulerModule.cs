@@ -13,12 +13,12 @@ namespace Hotfix.Framework.ActionScheduler
 		/// <summary>
 		/// 当前持有者。
 		/// </summary>
-		private ActionPriority? m_holder;
+		private EActionPriority? m_holder;
 
 		/// <summary>
 		/// 等待队列（去重，按优先级降序）。
 		/// </summary>
-		private readonly List<ActionPriority> m_waiters = new();
+		private readonly List<EActionPriority> m_waiters = new();
 
 		/// <summary>
 		/// 事件模块。
@@ -40,7 +40,7 @@ namespace Hotfix.Framework.ActionScheduler
 		/// </summary>
 		/// <param name="priority">申请的优先级。</param>
 		/// <returns>成功占用槽位或已由同优先级持有返回 true；被其他优先级占用返回 false 并进入等待队列。</returns>
-		public bool TryAcquire(ActionPriority priority)
+		public bool TryAcquire(EActionPriority priority)
 		{
 			if (m_holder == null)
 			{
@@ -60,7 +60,7 @@ namespace Hotfix.Framework.ActionScheduler
 		/// 释放槽位（仅持有者可释放）；有等待者时把槽位授给最高优先级并广播授权事件。
 		/// </summary>
 		/// <param name="priority">释放槽位的优先级。</param>
-		public void Release(ActionPriority priority)
+		public void Release(EActionPriority priority)
 		{
 			if (m_holder == null || m_holder.Value != priority) return;
 			m_holder = null;
@@ -75,7 +75,7 @@ namespace Hotfix.Framework.ActionScheduler
 		/// 撤回该优先级在等待队列中的申请（业务放弃等待时调用）。
 		/// </summary>
 		/// <param name="priority">要撤回申请的优先级。</param>
-		public void Withdraw(ActionPriority priority)
+		public void Withdraw(EActionPriority priority)
 		{
 			// 移除后顺序仍保持，无需重排
 			m_waiters.Remove(priority);
@@ -86,7 +86,7 @@ namespace Hotfix.Framework.ActionScheduler
 		/// </summary>
 		/// <param name="priority">要检查的优先级。</param>
 		/// <returns>当前槽位由该优先级持有返回 true。</returns>
-		public bool IsHeldBy(ActionPriority priority) => m_holder.HasValue && m_holder.Value == priority;
+		public bool IsHeldBy(EActionPriority priority) => m_holder.HasValue && m_holder.Value == priority;
 
 		/// <summary>
 		/// 销毁：清空状态。

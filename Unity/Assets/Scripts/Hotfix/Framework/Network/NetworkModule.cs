@@ -42,6 +42,10 @@ namespace Hotfix.Framework.Network
 			// 先 Reset 保证「注册失败后重试」不残留半成品；注册数据由 Game 层在模块注册后经 SetRegistryProvider 写入
 			MessageIdRegistry.Reset();
 			NotifyMessageHandlerRegistry.Reset();
+
+#if UNITY_EDITOR
+			m_debugResendIssuer ??= new CancellationTokenIssuer();
+#endif
 		}
 
 		/// <summary>
@@ -71,8 +75,24 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		protected internal override void OnDispose()
 		{
+#if UNITY_EDITOR
+			// 销毁频道时取消等待可能同步触发重新初始化，只释放本轮签发器。
+			var issuer          = m_debugResendIssuer;
+			m_debugResendIssuer = null;
+			m_registryProvider  = null;
+
+			try
+			{
+				DestroyChannel();
+			}
+			finally
+			{
+				issuer?.Dispose();
+			}
+#else
 			DestroyChannel();
 			m_registryProvider = null;
+#endif
 		}
 
 		/// <summary>
@@ -94,7 +114,7 @@ namespace Hotfix.Framework.Network
 		private void OnNetworkChannelClosed(NetworkChannelBase networkChannel, ENetworkCloseReason closeReason)
 		{
 			FuLogger.LogInfo($"网络连接关闭（{closeReason}）");
-			var networkClosedEventArgs = NetworkClosedEventArgs.Create(networkChannel, closeReason);
+			var networkClosedEventArgs = NetworkClosedEventArgs.Create(networkChannel, closeReason, networkChannel.DispatchingCloseVersion);
 			m_eventModule.Broadcast(networkClosedEventArgs);
 		}
 

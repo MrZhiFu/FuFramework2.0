@@ -76,7 +76,7 @@ TimerRegister (计时器注册器)
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | m_timerDict | Dictionary<int, TimerBase> | 计时器字典，Key为计时器ID |
-| m_updateSnapshot | List<TimerBase> | 帧驱动遍历用的复用快照缓冲 |
+| m_updateSnapshot | `List<KeyValuePair<int, TimerBase>>` | 帧开始时保存原登记 ID 和实例引用，逐帧复用列表 |
 | m_nextTimerId | int | 下一个计时器ID（自增） |
 
 **核心属性：**
@@ -134,7 +134,8 @@ public TimerModuleStatistics GetStatistics()
 1. **OnUpdate 统一帧驱动**：由 GameDriven.Update → ModuleManager.Update 每帧调用
    - 每帧一次遍历（复用快照缓冲防回调中修改容器）驱动所有计时器，无每计时器独立异步链
    - 暂停状态直接跳过 tick（标志位），恢复后天然无暂停时间泄漏
-   - 有效性校验（Id 仍映射到本实例）防快照悬空；单计时器回调异常隔离回收
+   - 处理快照项前，以及立即回调、常规更新和完成回调返回后，按原 ID 和实例引用核对登记。回调中停止自身只计停止。若旧回调抛错，仍记录原 ID 和异常次数，只清理仍有效的原登记。
+   - `StopAllTimers()` 单独记录调用开始时的登记。若停止 1 的事件中停止了 2 并复用其对象创建 3，外层只统计两次停止，3 留到下一帧更新。
    - 限制最大 deltaTime（0.1s）防止时间跳跃
    - 自动清理完成/异常的计时器并派发 OnTimerFinished
 
@@ -236,15 +237,18 @@ public static IntervalTimer Create(int timerId, float interval, Action intervalC
 **抗时间跳跃机制：**
 
 ```csharp
-// 累计时间增量
+if (IsPaused) return;
+
 AccumulatedTime += deltaTime;
 
-// 使用while循环确保在卡顿情况下也能正确执行所有遗漏的回调
+var timerId = Id;
 while (AccumulatedTime >= Interval && ExecutedCount < MaxCount)
 {
     AccumulatedTime -= Interval;
     ExecutedCount++;
     IntervalCallback?.Invoke();
+
+    if (Id != timerId || IsPaused) return;
 }
 ```
 
@@ -285,7 +289,11 @@ public static FrameTimer Create(int timerId, int frameInterval, Action intervalC
 |------|------|------|
 | m_timerModule | TimerModule | 计时器管理模块（实例字段） |
 | m_timerList | HashSet<int> | 记录所有计时器ID的集合（O(1) 增删查） |
-| m_tempTimerList | List<int> | 批量操作复用快照缓冲 |
+| m_isClearing | bool | 清理期间阻止同一注册器新建、重复清理和重复归池 |
+
+批量暂停、恢复、停止和重置各自从 `ArrayPool<int>.Shared` 租用数组，复制调用开始时的 ID，按原数量遍历，在 `finally` 中归还。结束事件中再次调用批量操作不会覆盖外层快照。
+
+普通 `StopAllTimers()` 保留结束事件中新建的计时器。`Clear()` 和 `Release()` 清理期间，同一注册器的三种启动方法都返回 `-1`，不向模块登记。其他注册器可正常启动，归池后重新取得的注册器也可正常使用。
 
 **核心方法：**
 
@@ -490,7 +498,7 @@ TimerModule override OnUpdate，每帧一次遍历驱动所有计时器，无每
 
 ### 7.3 暂停机制
 
-暂停计时器在帧驱动遍历中被标志位跳过（不累计时间），恢复后继续驱动，天然无暂停时间泄漏。
+暂停期间跳过常规更新，不累计时间。首帧配置的立即回调仍先于暂停检查执行。间隔回调返回时若仍暂停，本轮停止补触发，保留余量。以 20ms 间隔为例，推进 90ms 后首次回调暂停，余 70ms。恢复后推进 1ms 可补触发 3 次，余约 11ms。若已达最大次数，仍按正常完成处理。
 
 ### 7.4 对象池管理
 

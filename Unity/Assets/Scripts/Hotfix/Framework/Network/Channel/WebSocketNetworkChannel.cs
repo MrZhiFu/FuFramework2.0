@@ -23,7 +23,7 @@ namespace Hotfix.Framework.Network
 		/// 取消令牌源。每次连接都会重建（见 OnConnectEndPointReady），
 		/// 原实现为 readonly 且只 Cancel 不重建，导致 Cancel 之后频道永远无法重连。
 		/// </summary>
-		private CancellationTokenSource m_cancellationTokenSource = new();
+		private CancellationTokenSource m_cancellationTokenSource;
 
 		/// <summary>
 		/// 初始化网络频道的新实例。
@@ -52,40 +52,20 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		protected override void OnConnectEndPointReady()
 		{
-			// 旧 CTS 可能已在 Close 中被 Cancel，这里必须重建，否则新连接会立刻被判定为已取消。
-			m_cancellationTokenSource?.Dispose();
+			WebSocketNetSocket socket = null;
+			socket = new WebSocketNetSocket(m_lastAddress.ToString(), buffer => ReceiveCallback(socket, buffer), _ => CloseLost(socket));
+			m_Socket                  = socket;
 			m_cancellationTokenSource = new CancellationTokenSource();
-
-			m_Socket = new WebSocketNetSocket(m_lastAddress.ToString(), ReceiveCallback, CloseCallback);
-			if (m_Socket == null)
-			{
-				const string errorMessage = "初始化网络频道失败。";
-				if (m_NetworkChannelError == null) throw new InvalidOperationException(errorMessage);
-				EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
-				                      errorCode: ENetworkErrorCode.SocketError,
-				                      socketError: SocketError.Success,
-				                      errorMessage: errorMessage);
-				return;
-			}
 
 			PrepareForConnecting();
 			ConnectAsync().Forget();
 		}
 
 		/// <summary>
-		/// 底层连接关闭回调，触发频道关闭
+		/// 关闭时仅摘出当前连接的令牌源，避免取消回调中重建的连接。
 		/// </summary>
-		/// <param name="errorMessage">关闭原因</param>
-		private void CloseCallback(string errorMessage) => Close(ENetworkCloseReason.Lost);
-
-		/// <summary>
-		/// 关闭频道并取消进行中的连接
-		/// </summary>
-		public override void Close(ENetworkCloseReason reason)
-		{
-			base.Close(reason);
-			m_cancellationTokenSource?.Cancel();
-		}
+		/// <returns>当前连接的令牌源</returns>
+		protected override CancellationTokenSource DetachConnectionToken() => Interlocked.Exchange(ref m_cancellationTokenSource, null);
 
 		/// <summary>
 		/// 判断频道是否已关闭
@@ -93,7 +73,7 @@ namespace Hotfix.Framework.Network
 		/// <returns>Socket 断开且连接令牌已取消时返回 true</returns>
 		private bool IsClose()
 		{
-			return m_Socket != null && !m_Socket.IsConnected && m_cancellationTokenSource != null && m_cancellationTokenSource.IsCancellationRequested;
+			return m_Socket is { IsConnected: false } && m_cancellationTokenSource?.IsCancellationRequested == true;
 		}
 
 		/// <summary>
@@ -187,6 +167,8 @@ namespace Hotfix.Framework.Network
 		private async UniTaskVoid ConnectAsync()
 		{
 			var cancellationTokenSource = m_cancellationTokenSource;
+			if (cancellationTokenSource == null) return;
+
 			try
 			{
 				m_IsConnecting = true;
@@ -196,32 +178,49 @@ namespace Hotfix.Framework.Network
 				cancellationTokenSource.CancelAfter(NetworkModule.CONNECT_TIMEOUT_MILLISECONDS);
 
 				await socketClient.ConnectAsync(cancellationTokenSource.Token);
-				ConnectCallback(new ConnectState(m_Socket));
+				lock (m_SendPacketPool)
+				{
+					lock (CloseLock)
+					{
+						if (!ReferenceEquals(cancellationTokenSource, m_cancellationTokenSource)) return;
+						ConnectCallback(new ConnectState(socketClient));
+					}
+				}
 			}
 			catch (OperationCanceledException)
 			{
-				m_IsConnecting = false;
-				IsOpen         = false;
-				EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
-				                      errorCode: ENetworkErrorCode.ConnectError,
-				                      socketError: SocketError.TimedOut,
-				                      errorMessage: $"WebSocket 连接已取消或超时（{NetworkModule.CONNECT_TIMEOUT_MILLISECONDS}ms）。");
+				lock (CloseLock)
+				{
+					if (!ReferenceEquals(cancellationTokenSource, m_cancellationTokenSource)) return;
+
+					m_IsConnecting = false;
+					IsOpen         = false;
+					EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
+					                      errorCode: ENetworkErrorCode.ConnectError,
+					                      socketError: SocketError.TimedOut,
+					                      errorMessage: $"WebSocket 连接已取消或超时（{NetworkModule.CONNECT_TIMEOUT_MILLISECONDS}ms）。");
+				}
 			}
 			catch (Exception exception)
 			{
-				m_IsConnecting = false;
-				var socketException = exception as SocketException;
-				if (m_NetworkChannelError == null)
+				lock (CloseLock)
 				{
-					// UniTaskVoid 中禁止抛出，否则异常无人接管。
-					FuLogger.LogError(exception.ToString());
-					return;
-				}
+					if (!ReferenceEquals(cancellationTokenSource, m_cancellationTokenSource)) return;
 
-				EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
-				                      errorCode: ENetworkErrorCode.ConnectError,
-				                      socketError: socketException?.SocketErrorCode ?? SocketError.Success,
-				                      errorMessage: exception.ToString());
+					m_IsConnecting = false;
+					var socketException = exception as SocketException;
+					if (m_NetworkChannelError == null)
+					{
+						// UniTaskVoid 中禁止抛出，否则异常无人接管。
+						FuLogger.LogError(exception.ToString());
+						return;
+					}
+
+					EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
+					                      errorCode: ENetworkErrorCode.ConnectError,
+					                      socketError: socketException?.SocketErrorCode ?? SocketError.Success,
+					                      errorMessage: exception.ToString());
+				}
 			}
 		}
 
@@ -256,7 +255,7 @@ namespace Hotfix.Framework.Network
 
 			m_SendState.Reset();
 
-			lock (m_SendPacketPool) m_SendPacketPool.Clear();
+			m_SendPacketPool.Clear();
 			lock (m_HeartBeatLock) m_HeartBeatState.Reset(true);
 			EnqueueLifecycleEvent(EChannelLifecycleEventType.Connected);
 			IsOpen = true;
@@ -265,8 +264,23 @@ namespace Hotfix.Framework.Network
 		/// <summary>
 		/// 底层消息回调：投递数据到接收缓冲并驱动心跳重置
 		/// </summary>
+		/// <param name="source">本次接收所属的连接</param>
 		/// <param name="buffer">收到的原始字节</param>
-		private void ReceiveCallback(byte[] buffer)
+		private void ReceiveCallback(WebSocketNetSocket source, byte[] buffer)
+		{
+			lock (CloseLock)
+			{
+				if (!ReferenceEquals(source, m_Socket)) return;
+				ProcessReceivedBytes(source, buffer);
+			}
+		}
+
+		/// <summary>
+		/// 解析当前连接收到的完整消息。
+		/// </summary>
+		/// <param name="source">本次接收所属的连接</param>
+		/// <param name="buffer">收到的原始字节</param>
+		private void ProcessReceivedBytes(WebSocketNetSocket source, byte[] buffer)
 		{
 			try
 			{
@@ -318,11 +332,7 @@ namespace Hotfix.Framework.Network
 					DebugReceiveLog(msgObj, header.MessageId);
 #endif
 
-				// 将收到的消息加入到链表最后（与主线程消费互斥）
-				lock (m_handleMsgLock)
-				{
-					m_waitingHandleMsgLkList.AddLast(msgObj);
-				}
+				EnqueueReceived(source, msgObj);
 			}
 			catch (Exception e)
 			{

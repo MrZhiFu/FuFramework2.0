@@ -165,8 +165,8 @@ namespace Hotfix.Framework.Guide
 			var scheduler = ModuleManager.GetModule<ActionSchedulerModule>();
 			if (scheduler != null)
 			{
-				scheduler.Withdraw(ActionPriority.Guide);
-				if (scheduler.IsHeldBy(ActionPriority.Guide)) scheduler.Release(ActionPriority.Guide);
+				scheduler.Withdraw(EActionPriority.Guide);
+				if (scheduler.IsHeldBy(EActionPriority.Guide)) scheduler.Release(EActionPriority.Guide);
 			}
 			m_pendingQueue.Clear();
 			m_dirtyAccum.Clear();

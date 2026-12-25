@@ -20,8 +20,20 @@ namespace Hotfix.Game.UI
 {
 	public partial class WinPlayerList : WinBase
 	{
-		 private List<PlayerInfo> playerList = new();
-		 private PlayerInfo       m_selectedPlayerInfo;
+		/// <summary>
+		/// 当前窗口展示的角色列表。
+		/// </summary>
+		private List<PlayerInfo> playerList;
+
+		/// <summary>
+		/// 玩家在本次打开的窗口中选择的角色。
+		/// </summary>
+		private PlayerInfo m_selectedPlayerInfo;
+
+		/// <summary>
+		/// 角色在数据列表中的下标，虚拟列表的子项下标不能用于校验角色归属。
+		/// </summary>
+		private int m_selectedIndex;
 
 		/// <summary>
 		/// 是否已由用户点击登录、正在等待网络连上后发起角色登录。
@@ -65,9 +77,19 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		protected override void OnOpen()
 		{
-			playerList = AccountManager.Instance.PlayerList;
-			listPlayer.numItems = playerList.Count;
-			Refresh();
+			// 切换语言也会重新打开窗口，只保留仍属于当前列表的选择。
+			if (!HasValidSelection()) ClearSelection();
+			playerList          = AccountManager.Instance.PlayerList;
+			listPlayer.numItems = playerList?.Count ?? 0;
+		}
+
+		/// <summary>
+		/// 界面关闭后不再持有上次登录的角色数据。
+		/// </summary>
+		protected override void OnClose()
+		{
+			ClearSelection();
+			playerList = null;
 		}
 
 		/// <summary>
@@ -76,11 +98,30 @@ namespace Hotfix.Game.UI
 		protected override void OnDispose() { }
 
 		/// <summary>
-		/// 刷新界面
+		/// 检查当前选择是否仍属于正在展示的账号角色列表。
 		/// </summary>
-		private void Refresh()
+		/// <returns>列表、下标及角色实例均有效时返回真。</returns>
+		private bool HasValidSelection()
 		{
-			// TODO：刷新逻辑
+			return m_selectedPlayerInfo != null && m_selectedPlayerInfo.Id > 0
+				&& playerList != null && ReferenceEquals(playerList, AccountManager.Instance.PlayerList)
+				&& m_selectedIndex >= 0 && m_selectedIndex < playerList.Count
+				&& ReferenceEquals(playerList[m_selectedIndex], m_selectedPlayerInfo);
+		}
+
+		/// <summary>
+		/// 清除角色详情及尚未发出的登录意图，恢复首次打开时的未选中状态。
+		/// </summary>
+		private void ClearSelection()
+		{
+			m_pendingLogin          = false;
+			m_selectedPlayerInfo    = null;
+			m_selectedIndex         = default;
+			loaderSelectedIcon.icon = null;
+			txtSelectedName.text    = string.Empty;
+			txtSelectedLevel.text   = string.Empty;
+			listPlayer.ClearSelection();
+			SetCtrlSelectedCtrl(ECtrlSelected.No);
 		}
 
 		/// <summary>
@@ -91,27 +132,42 @@ namespace Hotfix.Game.UI
 		private async UniTaskVoid PlayerLoginAsync()
 		{
 			// 未选中角色（或数据不完整）不得发起登录，避免空引用与非法 Id 请求
-			if (m_selectedPlayerInfo == null || m_selectedPlayerInfo.Id <= 0)
+			if (!HasValidSelection())
 			{
+				ClearSelection();
 				FuLogger.LogWarning("[角色登录] 未选中角色，已取消登录");
 				return;
 			}
 
-			//进入游戏事务
-			await GameSessionFlow.LoginFlowAsync(m_selectedPlayerInfo.Id, Token);
+			var windowToken = Token;
+			try
+			{
+				await GameSessionFlow.LoginFlowAsync(m_selectedPlayerInfo.Id, windowToken);
+			}
+			catch (OperationCanceledException)
+			{
+				return;
+			}
+			catch (System.IO.InvalidDataException)
+			{
+				if (!windowToken.IsCancellationRequested) await ShowSelectPlayerTipAsync("角色登录失败，请重试");
+				return;
+			}
+
+			// 关窗会取消窗口令牌，后续只使用本轮登录事务的令牌。
+			var transactionToken = GameSessionFlow.TransactionToken;
+			if (windowToken.IsCancellationRequested || transactionToken.IsCancellationRequested) return;
 
 			// 关闭当前界面
 			ModuleManager.GetModule<UIModule>().Close(this);
 
-			// 加载主场景。注意不用窗口 Token：Close(this) 已取消它，此后的链路（场景加载/开主界面）
-			// 寿命比选角窗口长，归"进游戏事务"所有（GameSessionFlow.TransactionToken）。
-			await ModuleManager.GetModule<SceneModule>().LoadSceneByNameAsync("Main", GameSessionFlow.TransactionToken);
-
-			// 场景加载完成到开窗之间可能已被登出取消，开窗前再确认一次，避免登出后又弹出主界面
-			GameSessionFlow.TransactionToken.ThrowIfCancellationRequested();
+			// 加载主场景
+			await ModuleManager.GetModule<SceneModule>().LoadSceneByNameAsync("Main", transactionToken);
+			if (transactionToken.IsCancellationRequested) return;
 
 			// 打开主界面
-			await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
+			var main = await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
+			if (main == null || transactionToken.IsCancellationRequested) return;
 
 			// 主界面打开后触发引导初始扫描与调度
 			ModuleManager.GetModule<GuideModule>().NotifyLoginComplete();
@@ -147,33 +203,51 @@ namespace Hotfix.Game.UI
 
 		#region 交互事件与ListItem渲染回调处理
 
+		/// <summary>
+		/// 点击角色列表项，记录实际数据下标并刷新选中详情。
+		/// </summary>
+		/// <param name="ctx">点击事件上下文。</param>
 		private void OnClickListPlayerItem(EventContext ctx)
 		{
 			var idx = listPlayer.GetChildIndex((GObject)ctx.data);
+			if (idx < 0) return;
 			if (listPlayer.isVirtual) idx = listPlayer.ChildIndexToItemIndex(idx);
+			if (playerList == null || idx < 0 || idx >= playerList.Count) return;
 
-			m_selectedPlayerInfo  = playerList[idx];
-			// var data = xxxModel:GetListDataByIdx(idx);
-			loaderSelectedIcon.icon  = UIPackage.GetItemURL("Common", "wrap_1");
-			txtSelectedName.text  = playerList[idx].Name;
-			txtSelectedLevel.text = "当前等级:" + playerList[idx].Level;
+			if (!ReferenceEquals(m_selectedPlayerInfo, playerList[idx])) m_pendingLogin = false;
+			m_selectedIndex      = idx;
+			m_selectedPlayerInfo = playerList[idx];
+			if (!HasValidSelection())
+			{
+				ClearSelection();
+				return;
+			}
+
+			loaderSelectedIcon.icon = UIPackage.GetItemURL("Common", "wrap_1");
+			txtSelectedName.text    = m_selectedPlayerInfo.Name;
+			txtSelectedLevel.text   = "当前等级:" + m_selectedPlayerInfo.Level;
 			SetCtrlSelectedCtrl(ECtrlSelected.Yes);
 		}
 
+		/// <summary>
+		/// 用当前列表渲染角色项，忽略窗口关闭后才到达的刷新。
+		/// </summary>
+		/// <param name="idx">角色下标。</param>
+		/// <param name="item">列表项。</param>
 		private void OnRenderListPlayerItem(int idx, GObject item)
 		{
+			if (playerList == null || idx < 0 || idx >= playerList.Count) return;
 			if (item is not CompPlayerListItem compItem) return;
-			//var data = xxxModel:GetListPlayerDataByIdx(idx);
-			var playerInfo       = playerList[idx];
-			compItem.SetData(playerInfo);
+			compItem.SetData(playerList[idx]);
 		}
 
 		private void OnBtnLoginClick(EventContext ctx)
 		{
 			// 未选中角色不得建连，先提示玩家选择角色
-			if (m_selectedPlayerInfo == null || m_selectedPlayerInfo.Id <= 0)
+			if (!HasValidSelection())
 			{
-				ShowSelectPlayerTip();
+				ClearSelection();
+				ShowSelectPlayerTipAsync("请先选择角色").Forget();
 				return;
 			}
 
@@ -205,13 +279,24 @@ namespace Hotfix.Game.UI
 		}
 
 		/// <summary>
-		/// 提示玩家先选择角色再登录
+		/// 显示选角或角色登录提示。
 		/// </summary>
-		private void ShowSelectPlayerTip()
+		/// <param name="message">提示内容。</param>
+		/// <returns>提示窗口打开及过期清理任务。</returns>
+		private async UniTask ShowSelectPlayerTipAsync(string message)
 		{
-			var dialogData = new WinDialogMessageBox.DialogMessageBoxData(
-				"请先选择角色", null, null, WinDialogMessageBox.EBtnType.ShowOk);
-			ModuleManager.GetModule<UIModule>().Open<WinDialogMessageBox>(dialogData);
+			var windowToken      = Token;
+			var transactionToken = GameSessionFlow.TransactionToken;
+			var ui               = ModuleManager.GetModule<UIModule>();
+			var dialogData       = new WinDialogMessageBox.DialogMessageBoxData(message, null, null, WinDialogMessageBox.EBtnType.ShowOk);
+			var dialog           = await ui.OpenAsync<WinDialogMessageBox>(dialogData);
+			if (dialog == null || (!windowToken.IsCancellationRequested && transactionToken == GameSessionFlow.TransactionToken)) return;
+
+			// 关闭选角或重新登录后，只清理本次迟到的弹窗。
+			if (ReferenceEquals(dialog.UserData, dialogData) && ReferenceEquals(ui.Get(dialog.SerialId), dialog))
+			{
+				ui.CloseNow(dialog);
+			}
 		}
 
 		#endregion

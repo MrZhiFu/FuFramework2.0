@@ -14,24 +14,10 @@ using Hotfix.Game.Manager_ToDelete;
 namespace Hotfix.Game.Network
 {
 	/// <summary>
-	/// 网络重连编排者（游戏侧）：监听断线事件分流 + 被顶标记 + 重连事务入口。
-	/// 分流顺序（敏感）：
-	///     非 Lost（主动关闭）→ 忽略；未进游戏（PlayerInfo 为空）→ 忽略；
-	///     被顶标记 → 弹提示回登录（不自动重连）；
-	///     否则 → 启动重连事务（StartReconnectFlowAsync，Task 7 填充完整实现）。
+	/// 登录中或已登录的玩家收到顶号通知时直接登出，只有当前连接的异常断线才启动自动重连。
 	/// </summary>
 	public class ReconnectManager : Singleton<ReconnectManager>
 	{
-		/// <summary>
-		/// 被顶标记：收到 NotifyPrompt(Type=5) 置位，随后到达的 Closed(Lost) 不触发自动重连（防顶号乒乓）
-		/// </summary>
-		private bool m_isKickedByTopLogin;
-
-		/// <summary>
-		/// 被顶提示内容（服务器随 NotifyPrompt 下发，兜底文案见下）
-		/// </summary>
-		private string m_kickContent = string.Empty;
-
 		/// <summary>
 		/// 是否正处于重连事务中（重入防护：重连过程中再次断线不再开新事务）
 		/// </summary>
@@ -61,13 +47,10 @@ namespace Hotfix.Game.Network
 				ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkClosedEventArgs>(OnNetworkClosed);
 			}
 
+			NotifyMessageHandlerRegistry.SetTerminalFilter(IsKickedPrompt);
 			ModuleManager.GetModule<EventModule>().Subscribe<NetworkClosedEventArgs>(OnNetworkClosed);
-			m_initialized = true;
-
-			// 复位重启前的分流状态：避免上一轮重连/被顶标记让新生命周期首断线被误判为「重连中」或「被顶」
-			m_isReconnecting     = false;
-			m_isKickedByTopLogin = false;
-			m_kickContent        = string.Empty;
+			m_initialized    = true;
+			m_isReconnecting = false;
 
 			FuLogger.LogInfo(nameof(ReconnectManager) + " 已初始化。");
 		}
@@ -77,18 +60,37 @@ namespace Hotfix.Game.Network
 		/// </summary>
 		public void CancelReconnect() => m_reconnectIssuer.Cancel();
 
+		/// <summary>
+		/// 收包时只检查协议类型，玩家状态留到主线程派发时判断。
+		/// </summary>
+		/// <param name="msg">已解析的消息。</param>
+		/// <returns>服务端要求返回登录页时返回 true。</returns>
+		private static bool IsKickedPrompt(MessageObject msg) => msg is NotifyPrompt { Type: 5 };
+
 		#region 事件处理
 
 		/// <summary>
-		/// 被顶提示：Type=5（弹窗并回登录）。仅置标记，随后的 Closed 由 OnNetworkClosed 读取标记分流。
-		/// 其余 Type（提示/跑马灯等）本模块不处理（留给专门的提示系统）。
+		/// 登出后仍可能收到旧会话的提示或断线事件。
 		/// </summary>
+		/// <returns>当前玩家已有有效角色时返回 true。</returns>
+		private static bool HasActivePlayer()
+		{
+			var playerInfo = PlayerManager.Instance?.PlayerInfo;
+			return playerInfo != null && playerInfo.Id > 0;
+		}
+
+		/// <summary>
+		/// 顶号后直接登出，登录页打开后再显示原因，不等待服务器断开连接。
+		/// </summary>
+		/// <param name="msg">服务器下发的提示。</param>
 		[NotifyMessageHandler(typeof(NotifyPrompt), nameof(OnNotifyPrompt))]
 		internal void OnNotifyPrompt(NotifyPrompt msg)
 		{
-			if (msg.Type != 5) return;
-			m_isKickedByTopLogin = true;
-			m_kickContent        = msg.Content ?? string.Empty;
+			if (!IsKickedPrompt(msg)) return;
+			if (!HasActivePlayer() && !GameSessionFlow.IsEntering) return;
+
+			var content = string.IsNullOrEmpty(msg.Content) ? "您的账号已在其他设备登录。" : msg.Content;
+			GameSessionFlow.LogoutFlowAsync(content).Forget();
 		}
 
 		/// <summary>
@@ -102,33 +104,14 @@ namespace Hotfix.Game.Network
 		}
 
 		/// <summary>
-		/// 网络关闭事件分流（见类注释的顺序）
+		/// 只处理当前频道本次连接的异常断线，忽略延迟送达的旧事件。
 		/// </summary>
+		/// <param name="e">网络连接关闭事件。</param>
 		private void OnNetworkClosed(GameEventArgs e)
 		{
-			if (e is not NetworkClosedEventArgs ne) return;
-			if (ne.CloseReason                       != ENetworkCloseReason.Lost) return; // 主动关闭（登出/销毁）不重连
-
-			// 登出流程会把 PlayerInfo 置 null，而断线事件可能在其后一帧才派发；此时判空直接返回，避免解引用 NRE
-			var playerInfo = PlayerManager.Instance?.PlayerInfo;
-			if (playerInfo == null || playerInfo.Id <= 0) return; // 空 / Id<=0 视为未进游戏（登录期或已登出），不自动重连，由按钮兜底
-
-			if (m_isKickedByTopLogin)
-			{
-				// 被顶：不自动重连，弹提示回登录界面
-				m_isKickedByTopLogin = false;
-
-				var content = string.IsNullOrEmpty(m_kickContent)
-					? "您的账号已在其他设备登录。"
-					: m_kickContent;
-
-				m_kickContent = string.Empty;
-
-				ShowKickedPrompt(content);
-				GameSessionFlow.LogoutFlowAsync().Forget();
-				return;
-			}
-
+			if (e is not NetworkClosedEventArgs ne || ne.CloseReason != ENetworkCloseReason.Lost) return;
+			if (!ne.IsCurrentConnection || !ReferenceEquals(ne.NetworkChannel, ModuleManager.GetModule<NetworkModule>().Channel)) return;
+			if (!HasActivePlayer()) return;
 			if (m_isReconnecting) return; // 重入防护：已有重连事务在跑
 
 			// 服务器地址来自当前选中的服务器；缺失/非法时放弃本轮自动重连（原因由 TryGetTcpUri 记录）。
@@ -159,11 +142,18 @@ namespace Hotfix.Game.Network
 					await ModuleManager.GetModule<NetworkModule>().ReconnectAsync(new ReconnectOptions { Address = address }, m_reconnectIssuer.Token);
 					await GameSessionFlow.LoginFlowAsync(playerId, m_reconnectIssuer.Token);
 
+					var transactionToken = GameSessionFlow.TransactionToken;
+					if (transactionToken.IsCancellationRequested) return;
+
 					// 原地复活：关全部窗口（含转圈框）重建主界面——不弹回选角界面
 					// 中止当前引导，避免 CloseAll 关窗触发节点回调把未完成步骤误记为完成
 					ModuleManager.GetModule<GuideModule>()?.OnLogout();
 					ModuleManager.GetModule<UIModule>().CloseAll();
-					await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
+					if (transactionToken.IsCancellationRequested) return;
+
+					var main = await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
+					if (main == null || transactionToken.IsCancellationRequested) return;
+
 					ModuleManager.GetModule<GuideModule>()?.NotifyLoginComplete();
 				}
 				catch (OperationCanceledException)
@@ -185,16 +175,6 @@ namespace Hotfix.Game.Network
 			{
 				m_isReconnecting = false;
 			}
-		}
-
-		/// <summary>
-		/// 被顶提示框：确认即回登录（复用现成两按钮对话框，确认按钮=返回登录，取消按钮=仅关窗）
-		/// </summary>
-		private void ShowKickedPrompt(string content)
-		{
-			// 被顶是强制离开：仅显示「确定」单按钮，"回登录"是唯一出口（取消只关窗会留玩家在断线死局）
-			var dialogData = new WinDialogMessageBox.DialogMessageBoxData(content, () => GameSessionFlow.LogoutFlowAsync().Forget(), null, WinDialogMessageBox.EBtnType.ShowOk);
-			ModuleManager.GetModule<UIModule>().Open<WinDialogMessageBox>(dialogData);
 		}
 	}
 }

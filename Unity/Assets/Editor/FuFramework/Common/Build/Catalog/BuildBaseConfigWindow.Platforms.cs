@@ -42,6 +42,7 @@ namespace FuFramework.Core.Editor
 					EditorGUILayout.PropertyField(buildTargetProperty);
 					if (EditorGUI.EndChangeCheck())
 					{
+						ResetCommandVisibility();
 						var newPlatformId = MakeUniquePlatformId(platforms, i, PlatformIdForTarget((BuildTarget)buildTargetProperty.intValue));
 						platformIdProperty.stringValue = newPlatformId;
 						if (!string.Equals(previousPlatformId, newPlatformId, StringComparison.Ordinal))
@@ -161,7 +162,11 @@ namespace FuFramework.Core.Editor
 		private void DrawEnvironments()
 		{
 			m_environmentsExpanded = BuildEditorGui.DrawFoldoutHeader(m_environmentsExpanded, "环境");
-			if (!m_environmentsExpanded) return;
+			if (!m_environmentsExpanded)
+			{
+				ResetCommandVisibility();
+				return;
+			}
 
 			var environments = m_serializedBaseConfig.FindProperty("m_environments");
 
@@ -174,7 +179,12 @@ namespace FuFramework.Core.Editor
 
 				EditorGUILayout.BeginVertical("box");
 				EditorGUILayout.BeginHorizontal();
-				element.isExpanded = EditorGUILayout.Foldout(element.isExpanded, $"环境 {i} - {name}", true, ItemFoldoutStyle());
+				var expanded = EditorGUILayout.Foldout(element.isExpanded, $"环境 {i} - {name}", true, ItemFoldoutStyle());
+				if (expanded != element.isExpanded)
+				{
+					ResetCommandVisibility();
+					element.isExpanded = expanded;
+				}
 				if (GUILayout.Button("删除", GUILayout.Width(60f))) m_deleteEnvironmentIndex = i;
 				EditorGUILayout.EndHorizontal();
 
@@ -183,18 +193,26 @@ namespace FuFramework.Core.Editor
 					if (IsDuplicateEnvironmentId(environments, i, id))
 						EditorGUILayout.HelpBox($"环境编号 {id} 与其他环境重复；构建请求按编号查找只会命中第一个。", MessageType.Warning);
 
+					EditorGUI.BeginChangeCheck();
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_environmentId"));
+					if (EditorGUI.EndChangeCheck()) ResetCommandVisibility();
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_displayName"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_cdnRoot"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_selectionPolicy"));
-					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_bundleUploadMode"));
+					var modeProperty = element.FindPropertyRelative("m_bundleUploadMode");
+					var previousMode = (EBundleUploadMode)modeProperty.intValue;
+					EditorGUI.BeginChangeCheck();
+					EditorGUILayout.PropertyField(modeProperty);
+					if (EditorGUI.EndChangeCheck()) OnUploadModeChanged(i, element, previousMode);
 					DrawUploadTargetField(element);
+					if (i < m_uploadDrafts.Count && m_uploadDrafts[i].id == id)
+						EditorGUILayout.HelpBox("保存时只保留当前上传方式的目标。", MessageType.Info);
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_forceUpdate"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_showUpdateTips"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_updateAnnouncement"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_appDownloadUrl"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_resDownloadBackupCdnRoot"));
-					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_bundlePurgeCommand"));
+					DrawPurgeCommandField(element);
 				}
 
 				EditorGUILayout.EndVertical();
@@ -204,66 +222,11 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 绘制上传目标输入框：为空时按上传方式叠加灰色示例占位，提示该填什么。
-		/// </summary>
-		/// <param name="element">环境序列化元素。</param>
-		private static void DrawUploadTargetField(SerializedProperty element)
-		{
-			var targetProperty = element.FindPropertyRelative("m_bundleUploadTarget");
-			var modeProperty   = element.FindPropertyRelative("m_bundleUploadMode");
-
-			var rect  = EditorGUILayout.GetControlRect();
-			var label = new GUIContent(targetProperty.displayName, targetProperty.tooltip);
-
-			EditorGUI.BeginChangeCheck();
-			var value = EditorGUI.TextField(rect, label, targetProperty.stringValue);
-			if (EditorGUI.EndChangeCheck()) targetProperty.stringValue = value;
-
-			// 有值或正在输入时不叠加占位，避免盖住光标与已输入文本。
-			if (!string.IsNullOrEmpty(targetProperty.stringValue) || EditorGUIUtility.editingTextField) return;
-
-			var placeholder   = UploadTargetPlaceholder((EBundleUploadMode)modeProperty.enumValueIndex);
-			var hintWidth     = Mathf.Max(0f, rect.width - EditorGUIUtility.labelWidth - 4f);
-			var hintRect      = new Rect(rect.x + EditorGUIUtility.labelWidth + 2f, rect.y, hintWidth, rect.height);
-			var previousColor = GUI.color;
-			GUI.color = new Color(1f, 1f, 1f, 0.45f);
-			GUI.Label(hintRect, placeholder, EditorStyles.label);
-			GUI.color = previousColor;
-
-			// 外部命令模式的占位符较多，放在字段下方用固定宽度展示，避免 tooltip 按屏幕宽度乱折行。
-			if ((EBundleUploadMode)modeProperty.enumValueIndex == EBundleUploadMode.ExternalCommand)
-			{
-				EditorGUILayout.HelpBox(
-					"占位符：{file} 单个文件路径；{source} 资源目录；{target} 平台/v主.次；" +
-					"{platform} 平台；{version} 完整 App 版本；{app} 主.次。\n" +
-					"示例：ossutil cp \"{file}\" oss://bucket/CDN/{target}/",
-					MessageType.None);
-			}
-		}
-
-		/// <summary>
-		/// 按上传方式返回上传目标的灰色示例文本。
-		/// </summary>
-		/// <param name="mode">上传方式。</param>
-		/// <returns>示例文本。</returns>
-		private static string UploadTargetPlaceholder(EBundleUploadMode mode)
-		{
-			switch (mode)
-			{
-				case EBundleUploadMode.LocalDirectory:
-					return "例如 D:/cdn 或 //nas/cdn";
-				case EBundleUploadMode.ExternalCommand:
-					return "例如 ossutil cp \"{file}\" oss://bucket/CDN/{target}/";
-				default:
-					return "（先选择上传方式）";
-			}
-		}
-
-		/// <summary>
 		/// 新增一个平台并填入默认值。
 		/// </summary>
 		private void AddPlatform()
 		{
+			ResetCommandVisibility();
 			var platforms = m_serializedBaseConfig.FindProperty("m_platforms");
 			platforms.InsertArrayElementAtIndex(platforms.arraySize);
 			var element = platforms.GetArrayElementAtIndex(platforms.arraySize - 1);
@@ -284,6 +247,7 @@ namespace FuFramework.Core.Editor
 		/// <param name="index">平台下标。</param>
 		private void DeletePlatform(int index)
 		{
+			ResetCommandVisibility();
 			var platforms = m_serializedBaseConfig.FindProperty("m_platforms");
 			if (index < 0 || index >= platforms.arraySize) return;
 
@@ -305,6 +269,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void AddEnvironment()
 		{
+			ResetCommandVisibility();
 			var environments = m_serializedBaseConfig.FindProperty("m_environments");
 			environments.InsertArrayElementAtIndex(environments.arraySize);
 			var element = environments.GetArrayElementAtIndex(environments.arraySize - 1);
@@ -329,9 +294,11 @@ namespace FuFramework.Core.Editor
 		/// <param name="index">环境下标。</param>
 		private void DeleteEnvironment(int index)
 		{
+			ResetCommandVisibility();
 			var environments = m_serializedBaseConfig.FindProperty("m_environments");
 			if (index < 0 || index >= environments.arraySize) return;
 
+			if (index < m_uploadDrafts.Count) m_uploadDrafts.RemoveAt(index);
 			var sizeBefore = environments.arraySize;
 			environments.DeleteArrayElementAtIndex(index);
 			if (environments.arraySize == sizeBefore) environments.DeleteArrayElementAtIndex(index);

@@ -112,7 +112,7 @@
 1. **禁止原生 `Task`**——一律 `UniTask`。
 2. **禁止 Unity 协程 `Coroutine`**——一律 `UniTask`。
 3. **禁止 LINQ**——手写循环与缓存。
-4. **运行时禁止反射**——Editor 程序集除外。
+4. **运行时禁止反射**——Editor 程序集除外。DeviceProbe、HybridCLR 程序集加载及启动入口桥接仅在 `.claude/rules/coding/coding-standards.md` 第 4 条限定范围内豁免。
 5. **每个异步链必须有生命周期所有者**——顶层对象持 `CancellationTokenIssuer` 并在生命周期结束 `Cancel`；helper 透传调用方的 `CancellationToken` 不自持；网络/资源类异步 API 的 `CancellationToken` 必传无默认值。
 
 细节见 `.claude/rules/framework/uni-task-async.md` 与 `.claude/rules/coding/coding-standards.md`。
@@ -159,6 +159,7 @@
 
 ## 验收
 
+- 所有验收、测试生成的文件统一放在仓库根目录下的 `Unity/.unity/`，包括截图、日志、测试结果、临时脚本、备份和测试数据。按任务分目录存放，不提交 Git。项目文档引用本地证据时注明路径，不复制产物。
 - 改完 `.cs` → `bash .claude/fu-unity-compile.sh`（0 错误才算通过）。
 - 凡改动配置表（包括脚本批量改表），由主会话在仓库根执行 `bash .claude/fu-unity-compile.sh --config`，先生成客户端和服务端产物再编译。任一生成或编译失败均不算通过。
 - Unity 编辑器自动化见 `.claude/rules/tooling/unity-cli.md`。

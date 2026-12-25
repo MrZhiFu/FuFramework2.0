@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
@@ -57,9 +56,7 @@ namespace Hotfix.Framework.Download
 		{
 			await m_barrier.CancelAsync(); // 触发取消（下载任务无 await 型在途操作，计数为 0 时立即返回）
 
-			// 完成任务池已移除后的全部在途 Tcs：否则 await AddDownloadAsync 的调用方永久挂起，
-			// DownloadData 亦随字典跨生命周期泄漏。幂等：字典已空时为空操作。
-			CompleteAndClearAllDownloads();
+			RemoveAllDownloads();
 		}
 
 		/// <summary>
@@ -89,7 +86,7 @@ namespace Hotfix.Framework.Download
 				// 逐项隔离：单个续体抛出的异常不得中断整轮完成，否则其余在途 Tcs 将永久挂起。
 				try
 				{
-					downloadData.Tcs.TrySetResult(false);
+					downloadData.Complete(false);
 				}
 				catch (Exception e)
 				{
@@ -147,10 +144,7 @@ namespace Hotfix.Framework.Download
 		{
 			m_barrier.Cancel(); // 随模块销毁触发取消（排水等待由 CancelAsync 负责）
 
-			// 先关任务池：其同步移除全部任务，此后不会再有任何成功/失败回调来完成任务 Tcs（代理 Reset 只中止
-			// UWR，不派发事件）；且池内代理被全部 Shutdown 后 TotalAgentCount 为 0，销毁期间续体再调 AddDownload
-			// 会被既有「可用下载代理个数为 0」守卫直接拒绝，不会产生无人完成的残留条目。
-			// 放在 finally 前是为了保证即便任务清理抛异常，下面的 Tcs 收尾仍会执行（否则 await AddDownloadAsync 永久挂起）。
+			// 先关任务池再唤醒等待方，退出期间由模块令牌拒绝新任务。
 			try
 			{
 				m_taskPool.Shutdown();
@@ -230,11 +224,16 @@ namespace Hotfix.Framework.Download
 				return;
 			}
 
-			var downloadSuccessEventArgs = DownloadSuccessEventArgs.Create(sender.Task.SerialId, sender.Task.DownloadedFullPath, sender.Task.DownloadUri, sender.CurrentLength, sender.Task.UserData);
-			m_eventModule.Broadcast(downloadSuccessEventArgs);
-			if (m_downloadingTaskDict.TryRemove(sender.Task.SerialId, out var downloadData))
+			if (!m_downloadingTaskDict.TryRemove(sender.Task.SerialId, out var downloadData)) return;
+
+			try
 			{
-				downloadData.Tcs.TrySetResult(true);
+				var downloadSuccessEventArgs = DownloadSuccessEventArgs.Create(sender.Task.SerialId, sender.Task.DownloadedFullPath, sender.Task.DownloadUri, sender.CurrentLength, sender.Task.UserData);
+				m_eventModule.Broadcast(downloadSuccessEventArgs);
+			}
+			finally
+			{
+				downloadData.Complete(true);
 			}
 		}
 
@@ -250,38 +249,17 @@ namespace Hotfix.Framework.Download
 				return;
 			}
 
-			// 检查是否为416 Range Not Satisfiable错误
-			if (errorMessage.Contains("416") || errorMessage.Contains("Range Not Satisfiable"))
+			if (!m_downloadingTaskDict.TryRemove(sender.Task.SerialId, out var downloadData)) return;
+
+			try
 			{
-				FuLogger.LogWarning($"检测到416 Range Not Satisfiable错误，将重新从头开始下载。下载任务序列编号 '{sender.Task.SerialId}', 下载后存放全路径 '{sender.Task.DownloadedFullPath}', 下载地址 '{sender.Task.DownloadUri}'.");
-
-				// 删除损坏的下载文件
-				var downloadFile = $"{sender.Task.DownloadedFullPath}.download";
-				if (File.Exists(downloadFile))
-				{
-					File.Delete(downloadFile);
-				}
-
-				// 从当前任务中移除，但保留任务信息以便重新添加
-				if (m_downloadingTaskDict.TryRemove(sender.Task.SerialId, out var downloadData01))
-				{
-					// 重新添加下载任务，从头开始下载
-					var newSerialId = AddDownload(sender.Task.DownloadedFullPath, sender.Task.DownloadUri, sender.Task.Tag, sender.Task.Priority, sender.Task.UserData);
-					FuLogger.LogInfo($"已重新添加下载任务，新的序列编号为 '{newSerialId}'。");
-
-					// 完成原任务（返回false表示失败，但新任务会继续）
-					downloadData01.Tcs.TrySetResult(false);
-				}
-
-				return;
+				FuLogger.LogError($"下载失败! 下载任务序列编号 '{sender.Task.SerialId}', 下载路径 '{sender.Task.DownloadedFullPath}', 下载地址 '{sender.Task.DownloadUri}', 错误信息 '{errorMessage}'.");
+				var downloadFailureEventArgs = DownloadFailureEventArgs.Create(sender.Task.SerialId, sender.Task.DownloadedFullPath, sender.Task.DownloadUri, errorMessage, sender.Task.UserData);
+				m_eventModule.Broadcast(downloadFailureEventArgs);
 			}
-
-			FuLogger.LogError($"下载失败! 下载任务序列编号 '{sender.Task.SerialId}', 下载路径 '{sender.Task.DownloadedFullPath}', 下载地址 '{sender.Task.DownloadUri}', 错误信息 '{errorMessage}'.");
-			var downloadFailureEventArgs = DownloadFailureEventArgs.Create(sender.Task.SerialId, sender.Task.DownloadedFullPath, sender.Task.DownloadUri, errorMessage, sender.Task.UserData);
-			m_eventModule.Broadcast(downloadFailureEventArgs);
-			if (m_downloadingTaskDict.TryRemove(sender.Task.SerialId, out var downloadData02))
+			finally
 			{
-				downloadData02.Tcs.TrySetResult(false);
+				downloadData.Complete(false);
 			}
 		}
 

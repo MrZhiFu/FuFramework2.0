@@ -1,10 +1,21 @@
 using UnityEditor;
+using UnityEngine;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Editor
 {
 	public sealed partial class BuildWindow
 	{
+		/// <summary>
+		/// 仅允许主动展开的环境显示上传模板。
+		/// </summary>
+		[System.NonSerialized] private BuildEnvironmentDefinition m_visibleUploadEnvironment;
+
+		/// <summary>
+		/// 展开模板时选择的平台。
+		/// </summary>
+		[System.NonSerialized] private string m_visibleUploadPlatform;
+
 		/// <summary>
 		/// 绘制只读摘要：模式设置、环境、渠道、范围与平台一致性。
 		/// </summary>
@@ -34,6 +45,13 @@ namespace FuFramework.Core.Editor
 
 			EditorGUILayout.Space(6f);
 			var environment = CurrentEnvironment;
+			if (environment == null || environment.BundleUploadMode != EBundleUploadMode.ExternalCommand ||
+			    !ReferenceEquals(m_visibleUploadEnvironment, environment) || m_visibleUploadPlatform != m_request.Platform)
+			{
+				m_visibleUploadEnvironment = null;
+				m_visibleUploadPlatform    = null;
+			}
+
 			EditorGUILayout.LabelField("环境", environment == null
 				                           ? "(未找到)"
 				                           : $"{environment.DisplayName}({environment.EnvironmentId})");
@@ -43,7 +61,7 @@ namespace FuFramework.Core.Editor
 				DrawWrappedField("CDN 根", string.IsNullOrEmpty(environment.CdnRoot) ? "(空)" : environment.CdnRoot);
 				DrawWrappedField("选服策略",  SelectionPolicyText(environment.SelectionPolicy));
 				DrawWrappedField("上传方式",  UploadModeText(environment.BundleUploadMode));
-				DrawWrappedField("上传目标",  ResolveUploadTargetText(environment));
+				DrawUploadTarget(environment);
 				EditorGUI.indentLevel--;
 			}
 
@@ -69,5 +87,30 @@ namespace FuFramework.Core.Editor
 			DrawWrappedField("预计输出", BuildExpectedOutputPreview());
 		}
 
+		/// <summary>
+		/// 本地目录直接展示，外部命令只在用户展开时显示原文。
+		/// </summary>
+		/// <param name="environment">当前构建环境。</param>
+		private void DrawUploadTarget(BuildEnvironmentDefinition environment)
+		{
+			if (environment.BundleUploadMode != EBundleUploadMode.ExternalCommand || string.IsNullOrEmpty(environment.BundleUploadTarget))
+			{
+				DrawWrappedField("上传目标", ResolveUploadTargetText(environment));
+				return;
+			}
+
+			var visible = ReferenceEquals(m_visibleUploadEnvironment, environment);
+			EditorGUILayout.BeginHorizontal();
+			EditorGUILayout.LabelField("上传目标", visible ? "已配置" : ResolveUploadTargetText(environment));
+			if (GUILayout.Button(visible ? "隐藏" : "显示", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+			{
+				m_visibleUploadEnvironment = visible ? null : environment;
+				m_visibleUploadPlatform    = visible ? null : m_request.Platform;
+				Repaint();
+			}
+			EditorGUILayout.EndHorizontal();
+
+			if (visible) DrawWrappedField("命令模板", ResolveUploadTargetText(environment));
+		}
 	}
 }

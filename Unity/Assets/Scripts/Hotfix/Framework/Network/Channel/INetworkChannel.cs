@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 
 // ReSharper disable once CheckNamespace
@@ -75,15 +76,17 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		/// <typeparam name="TResponse">响应消息类型，从请求实现的 IRequestMessage&lt;TResponse&gt; 自动推断，无需显式指定。</typeparam>
 		/// <param name="msgObj">请求消息对象（须为生成器产出的、实现映射接口的 Req 消息）。</param>
+		/// <param name="cancellationToken">调用方的取消令牌，取消时移除本次等待。</param>
 		/// <returns>服务器响应消息；响应类型与 TResponse 不符时抛出异常（而非返回 null）。</returns>
 		/// <example>
 		/// <code>
-		/// // 一问一答：响应类型自动推断（示例取自 WinPlayerList.PlayerLoginAsync）
+		/// // 登录请求使用登录事务的取消令牌，响应类型自动推断
 		/// var reqPlayerLogin  = new ReqPlayerLogin { Id = 1 };
-		/// var rspPlayerLogin = await channel.CallAsync(reqPlayerLogin);
+		/// var rspPlayerLogin = await channel.CallAsync(reqPlayerLogin, cancellationToken);
 		/// PlayerManager.Instance.PlayerInfo = rspPlayerLogin.PlayerInfo;
 		/// </code>
 		/// </example>
-		UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj) where TResponse : MessageObject, IResponseMessage;
+		UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj, CancellationToken cancellationToken)
+			where TResponse : MessageObject, IResponseMessage;
 	}
 }

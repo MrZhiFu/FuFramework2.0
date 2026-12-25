@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 // ReSharper disable once InconsistentNaming 禁用命名风格检查
@@ -78,7 +79,7 @@ namespace Hotfix.Framework.Core
 		/// 初始化 LRU 缓存器的新实例。
 		/// </summary>
 		/// <param name="capacity">最大容量，默认为 64，必须大于 0</param>
-		/// <param name="onEvict">驱逐回调，当缓存项被淘汰或替换时触发。参数为（Key, Value），由调用方在此回调中释放资源。</param>
+		/// <param name="onEvict">缓存更新后用旧键值通知调用方释放资源。单项回调异常会记录日志，不向外传播或中断后续通知。</param>
 		/// <exception cref="ArgumentOutOfRangeException">maxCapacity 小于等于 0 时抛出</exception>
 		public FuLRUCache(int capacity = DEFAULT_CAPACITY, Action<TKey, TValue> onEvict = null)
 		{
@@ -128,7 +129,7 @@ namespace Hotfix.Framework.Core
 		/// <summary>
 		/// 添加或更新缓存项。
 		/// 如果 Key 已存在，则先更新为新值并移到最近使用位置，最后再触发旧值的 onEvict。
-		/// 如果 Key 不存在且缓存已满，则淘汰最少使用的项（触发 onEvict）再添加新项。
+		/// 如果 Key 不存在且缓存已满，则先移除最少使用的项并添加新项，最后再触发被移除项的 onEvict。
 		/// </summary>
 		/// <param name="key">缓存键</param>
 		/// <param name="value">缓存值</param>
@@ -143,24 +144,25 @@ namespace Hotfix.Framework.Core
 				cacheItem.m_Value = value;
 				m_lruList.Remove(existingNode);
 				m_lruList.AddFirst(existingNode);
-				m_onEvict?.Invoke(key, oldValue);
+				NotifyEvicted(key, oldValue);
 			}
 			else
 			{
-				// 如果超过最大数量，则移除最少使用的项
+				// 回调可能重入 Put，必须等新项入缓存后再通知。
+				CacheItem evicted = null;
 				if (m_cacheDict.Count >= m_capacity)
 				{
 					var lastNode = m_lruList.Last;
-					var lastItem = lastNode.Value;
+					evicted = lastNode.Value;
 					m_lruList.Remove(lastNode);
-					m_cacheDict.Remove(lastItem.m_Key);
-					m_onEvict?.Invoke(lastItem.m_Key, lastItem.m_Value);
+					m_cacheDict.Remove(evicted.m_Key);
 				}
 
 				// 添加新项
 				var newItem = new CacheItem(key, value);
 				var newNode = m_lruList.AddFirst(newItem);
 				m_cacheDict[key] = newNode;
+				if (evicted != null) NotifyEvicted(evicted.m_Key, evicted.m_Value);
 			}
 		}
 
@@ -177,7 +179,7 @@ namespace Hotfix.Framework.Core
 			var cacheItem = node.Value;
 			m_lruList.Remove(node);
 			m_cacheDict.Remove(key);
-			m_onEvict?.Invoke(cacheItem.m_Key, cacheItem.m_Value);
+			NotifyEvicted(cacheItem.m_Key, cacheItem.m_Value);
 			return true;
 		}
 
@@ -203,7 +205,24 @@ namespace Hotfix.Framework.Core
 
 			for (var i = 0; i < snapshot.Length; i++)
 			{
-				m_onEvict.Invoke(snapshot[i].m_Key, snapshot[i].m_Value);
+				NotifyEvicted(snapshot[i].m_Key, snapshot[i].m_Value);
+			}
+		}
+
+		/// <summary>
+		/// 隔离单项驱逐回调异常，避免中断后续通知。
+		/// </summary>
+		/// <param name="key">驱逐键。</param>
+		/// <param name="value">驱逐前的值。</param>
+		private void NotifyEvicted(TKey key, TValue value)
+		{
+			try
+			{
+				m_onEvict?.Invoke(key, value);
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"缓存驱逐回调异常：{e}");
 			}
 		}
 	}

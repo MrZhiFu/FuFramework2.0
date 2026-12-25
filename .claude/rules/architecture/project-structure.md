@@ -36,7 +36,7 @@ ActionScheduler · Asset · Config · Download · Entity · Event · FSM · Guid
 ## 引导系统（Guide）
 
 - 配置表：`Config/Excels/Tables/G-GuideGroup-c-引导组表.xlsx`（`TbGuideGroup`、枚举 `EGuideType`/`EGuideSaveType`/`EGuideTriggerType`、bean `GuideTrigger`）、`G-GuideStep-c-引导步骤表.xlsx`（`TbGuideStep`）、`G-Dialogue-c-对话表.xlsx`（`TbDialogue`、枚举 `EDialoguePosition`）。
-- 框架：`Hotfix/Framework/Guide/`（`GuideModule` 触发/排队/调度、`GuideRunner` 行为树运行时、`IGuidePersistence` 持久化接口、`Event/` 事件参数）；全局动作槽位在 `Hotfix/Framework/ActionScheduler/`（`ActionSchedulerModule`、`ActionPriority`、`ActionSlotGrantedEventArgs`）。
+- 框架：`Hotfix/Framework/Guide/`（`GuideModule` 触发/排队/调度、`GuideRunner` 行为树运行时、`IGuidePersistence` 持久化接口、`Event/` 事件参数）；全局动作槽位在 `Hotfix/Framework/ActionScheduler/`（`ActionSchedulerModule`、`EActionPriority`、`ActionSlotGrantedEventArgs`）。
 - Game 层：`Hotfix/Game/Guide/Data/`（`GuidanceData`/`DialogueData`）、`Hotfix/Game/Guide/GuiPathFinder.cs`、`Hotfix/Game/Guide/Nodes/`（AkiBT 节点）、`Hotfix/Game/UI/Guide/`（`WinGuidance`/`WinDialogue`/`WinWaitSecondsMask`）、`Hotfix/Game/Save/GuidePersistence.cs`、`SaveKeys.Guide`、`LocalData/Guide.proto`（`GuideSave`）。
 - 行为树：`Unity/Assets/Bundles/BT/Guide_*.asset`（YooAsset 收集组 `BT`）；`HotFix.Framework` 与 `HotFix.Game` 两个 asmdef 均引用 `Kurisu.AkiBT`。
 

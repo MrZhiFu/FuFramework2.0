@@ -1,8 +1,9 @@
-﻿using Cysharp.Threading.Tasks;
+﻿using System.Threading;
+using Cysharp.Threading.Tasks;
 using FairyGUI;
 using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
-using Hotfix.Game.UI;
+using Hotfix.Game.Network;
 using Hotfix.Game.Config;
 using Hotfix.Game.Proto;
 using Hotfix.Framework.Config;
@@ -14,6 +15,11 @@ namespace Hotfix.Game.UI
 	public partial class CompBagItemInfo
 	{
 		private BagItem m_selectBagItem;
+
+		/// <summary>
+		/// 当前使用道具的请求，防止连续点击重复提交。
+		/// </summary>
+		private CancellationTokenSource m_useItemCts;
 
 		/// <summary>
 		/// 初始化
@@ -28,7 +34,7 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void InitUIEvent()
 		{
-			AddUIListener(btnUse.onClick, OnBtnUseClick);
+			AddUIListener(btnUse.onClick, OnBtnUseClickAsync);
 			AddUIListener(btnGet.onClick, OnBtnGetClick);
 		}
 
@@ -50,11 +56,17 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 设置数据
 		/// </summary>
-		/// <param name="selectBagItem"></param>
+		/// <param name="selectBagItem">当前道具，无选择时传空。</param>
 		public void SetData(BagItem selectBagItem)
 		{
-			if (selectBagItem.IsNull()) return;
 			m_selectBagItem = selectBagItem;
+
+			if (selectBagItem.IsNull())
+			{
+				SetIsCanUseCtrl(EIsCanUse.No);
+				return;
+			}
+
 			var itemConfig = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>().Get(selectBagItem.ItemId);
 			txtName.text = itemConfig.Name;
 			txtDesc.text = itemConfig.Desc;
@@ -67,10 +79,26 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 使用道具按钮点击：发起使用请求。生命周期取消与异常由组件异步事件适配层统一处理。
 		/// </summary>
-		private async UniTask OnBtnUseClick(EventContext ctx)
+		/// <param name="ctx">点击事件。</param>
+		/// <returns>等待使用道具完成。</returns>
+		private async UniTask OnBtnUseClickAsync(EventContext ctx)
 		{
-			if (m_selectBagItem.IsNull()) return;
-			await BagManager.Instance.RequestUseItemAsync(m_selectBagItem.ItemId, m_selectBagItem.Count);
+			if (m_selectBagItem.IsNull() || m_selectBagItem.Count <= 0) return;
+			if (m_useItemCts != null && !m_useItemCts.IsCancellationRequested) return;
+
+			using var linked = CancellationTokenSource.CreateLinkedTokenSource(Token, GameSessionFlow.TransactionToken);
+			linked.Token.ThrowIfCancellationRequested();
+
+			m_useItemCts = linked;
+
+			try
+			{
+				await BagManager.Instance.RequestUseItemAsync(m_selectBagItem.ItemId, m_selectBagItem.Count, linked.Token);
+			}
+			finally
+			{
+				if (m_useItemCts == linked) m_useItemCts = null;
+			}
 		}
 
 		private void OnBtnGetClick(EventContext ctx)

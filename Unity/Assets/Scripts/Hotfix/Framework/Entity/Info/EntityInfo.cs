@@ -18,7 +18,25 @@ namespace Hotfix.Framework.Entity
 		/// <summary>
 		/// 父实体。
 		/// </summary>
-		public Entity ParentEntity { get; set; }
+		private Entity m_parentEntity;
+
+		/// <summary>
+		/// 父实体。
+		/// </summary>
+		public Entity ParentEntity
+		{
+			get => m_parentEntity;
+			set
+			{
+				m_parentEntity = value;
+				AttachmentVersion++;
+			}
+		}
+
+		/// <summary>
+		/// 挂接关系版本。回池时继续递增，防止复用后命中旧关系。
+		/// </summary>
+		internal long AttachmentVersion { get; private set; }
 
 		/// <summary>
 		/// 实体状态。
@@ -65,6 +83,12 @@ namespace Hotfix.Framework.Entity
 		/// 获取第一个子实体。
 		/// </summary>
 		public Entity GetChildEntity() => m_childEntities.Count > 0 ? m_childEntities[0] : null;
+
+		/// <summary>
+		/// 获取指定位置的子实体。
+		/// </summary>
+		/// <param name="index">子实体索引。</param>
+		internal Entity GetChildEntity(int index) => m_childEntities[index];
 
 		/// <summary>
 		/// 获取所有子实体。

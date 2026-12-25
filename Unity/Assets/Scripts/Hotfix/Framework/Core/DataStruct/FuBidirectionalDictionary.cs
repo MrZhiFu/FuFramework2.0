@@ -66,11 +66,19 @@ namespace Hotfix.Framework.Core
 		/// <summary>
 		/// 尝试添加键值对。
 		/// </summary>
-		/// <param name="key"></param>
-		/// <param name="value"></param>
-		/// <returns></returns>
+		/// <param name="key">要添加的键。</param>
+		/// <param name="value">与键对应的值。</param>
+		/// <returns>添加成功返回 true，键或值已存在时返回 false。</returns>
+		/// <exception cref="System.ArgumentNullException">键为 null，或键不存在且值为 null。</exception>
 		public bool TryAdd(TKey key, TValue value)
 		{
+			if (value is null)
+			{
+				if (m_forwardDict.ContainsKey(key)) return false;
+
+				throw new System.ArgumentNullException(nameof(value), "[FuBidirectionalDictionary] 值不能为空。");
+			}
+
 			if (!m_forwardDict.TryAdd(key, value)) return false;
 
 			// 反向字典可能已被其它 key 占用同一 value：用 TryAdd 而非 Add（不抛异常），

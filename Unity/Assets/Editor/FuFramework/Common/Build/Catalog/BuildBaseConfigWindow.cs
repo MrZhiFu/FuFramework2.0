@@ -137,6 +137,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void OnDisable()
 		{
+			ResetCommandState();
 			Undo.undoRedoPerformed -= HandleUndoRedo;
 		}
 
@@ -145,8 +146,10 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void HandleUndoRedo()
 		{
+			ResetCommandVisibility();
 			if (m_serializedBaseConfig == null) return;
 			m_serializedBaseConfig.Update();
+			if (m_uploadDrafts.Count > m_baseConfig.Environments.Count) m_uploadDrafts.Clear();
 			RefreshDirtyState();
 			Repaint();
 		}
@@ -164,6 +167,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private void Reload()
 		{
+			ResetCommandState();
 			m_asset = BuildBaseConfig.EnsureBaseConfig();
 			m_baseConfig = Instantiate(m_asset);
 			m_baseConfig.name = m_asset.name;
@@ -297,6 +301,7 @@ namespace FuFramework.Core.Editor
 			EditorUtility.CopySerialized(m_baseConfig, m_asset);
 			EditorUtility.SetDirty(m_asset);
 			AssetDatabase.SaveAssets();
+			ResetCommandState();
 			m_snapshot = EditorJsonUtility.ToJson(m_baseConfig);
 			m_dirty    = false;
 		}
@@ -307,6 +312,7 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		private new void DiscardChanges()
 		{
+			ResetCommandState();
 			if (!string.IsNullOrEmpty(m_snapshot)) EditorJsonUtility.FromJsonOverwrite(m_snapshot, m_baseConfig);
 			m_serializedBaseConfig.Update();
 			m_dirty = false;

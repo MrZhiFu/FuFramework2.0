@@ -44,6 +44,32 @@ namespace Hotfix.Framework.Scene
 		}
 
 		/// <summary>
+		/// 已加载场景的实例快照，YooAsset 可能在框架收到卸载通知前释放句柄。
+		/// </summary>
+		private readonly struct LoadedSceneData
+		{
+			/// <summary>
+			/// 主动卸载使用的场景句柄。
+			/// </summary>
+			public readonly SceneHandle m_SceneHandle;
+
+			/// <summary>
+			/// 用于匹配卸载通知的 Unity 场景实例。
+			/// </summary>
+			public readonly UnityEngine.SceneManagement.Scene m_Scene;
+
+			/// <summary>
+			/// 记录加载成功时的场景实例。
+			/// </summary>
+			/// <param name="sceneHandle">已完成加载的句柄。</param>
+			public LoadedSceneData(SceneHandle sceneHandle)
+			{
+				m_SceneHandle = sceneHandle;
+				m_Scene       = sceneHandle.SceneObject;
+			}
+		}
+
+		/// <summary>
 		/// 正在加载中的场景路径集合（await 前置位）。
 		/// m_loadingSceneDict 需在 await 完成后拿到 SceneHandle 才登记，await 期间无法拦截并发同路径加载；
 		/// 此集合在 await 前占位，杜绝并发重复加载导致 Dictionary.Add 抛重复 key。
@@ -51,9 +77,9 @@ namespace Hotfix.Framework.Scene
 		private readonly HashSet<string> m_loadingSceneSet = new();
 
 		/// <summary>
-		/// 已加载的场景字典，Key为场景资源路径，Value为场景加载句柄
+		/// 按场景资源路径登记已加载的句柄和实例。
 		/// </summary>
-		private readonly Dictionary<string, SceneHandle> m_loadedSceneDict = new();
+		private readonly Dictionary<string, LoadedSceneData> m_loadedSceneDict = new();
 
 		/// <summary>
 		/// 正在加载的场景字典，Key为场景资源路径，Value为场景加载句柄数据
@@ -94,12 +120,12 @@ namespace Hotfix.Framework.Scene
 		/// </summary>
 		protected internal override void OnInit()
 		{
-			m_barrier       = new CancellationBarrier(); // 新生命周期 = 新 Token
+			m_barrier     = new CancellationBarrier(); // 新生命周期 = 新 Token
 			EventRegister = EventRegister.Create();
 			m_assetModule = ModuleManager.GetModule<AssetModule>();
 
-			// 转播 Unity 的活动场景变化（Single 加载 / 业务调用 SetActiveScene 都会触发）
 			SceneManager.activeSceneChanged += OnActiveSceneChanged;
+			SceneManager.sceneUnloaded      += OnSceneUnloaded;
 		}
 
 		/// <summary>
@@ -109,6 +135,7 @@ namespace Hotfix.Framework.Scene
 		{
 			// 先退订：下方卸载场景会触发 activeSceneChanged，teardown 期间不得再广播业务事件
 			SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+			SceneManager.sceneUnloaded      -= OnSceneUnloaded;
 
 			m_barrier.Cancel(); // 随模块销毁取消在途场景加载
 

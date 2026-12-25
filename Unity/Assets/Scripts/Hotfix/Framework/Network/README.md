@@ -77,11 +77,11 @@ IHeartBeatMessage → 心跳消息
 ```
 WinLogin（HTTP）:      账号+密码 → token → 角色列表 → WinPlayerList
 WinPlayerList（TCP）:  选角色 → CreateChannel → SuspendNotifyDispatch（挂阀门）
-                       → CallAsync(ReqPlayerLogin) 建立全量基线 → ResumeNotifyDispatch（回放缓冲）→ WinMain
+                       → CallAsync(ReqPlayerLogin) → 校验 ErrorCode 和 PlayerInfo → 建立全量基线 → ResumeNotifyDispatch（回放缓冲）→ WinMain
 ```
 
 为什么登录不用 TCP：登录洪峰不该挤占游戏服的会话内存（无状态服务加机器即可扩容）；HTTPS 传密码是行业标准；登录服重启不影响在线玩家。一句话：**HTTP 管"你是谁"，TCP 管"你在游戏里发生了什么"**。
-推送增量只存在于 TCP 会话中（HTTP 一问一答不存在推送），因此派发阀门（`SuspendNotifyDispatch`/`ResumeNotifyDispatch`/`ClearNotifyBuffer`）挂载在 `WinPlayerList.PlayerLoginAsync` 的基线窗口，而非 `WinLogin`。
+TCP 和 WebSocket 的普通推送由初登和重连共用的 `GameSessionFlow.LoginFlowAsync` 管理派发阀门（`SuspendNotifyDispatch`/`ResumeNotifyDispatch`/`ClearNotifyBuffer`）。终止通知单独处理，见 4.8。ErrorCode 非零或 PlayerInfo 为空时保留旧玩家，清空挂起缓冲后恢复派发。初登留在选角界面提示重试，重连沿用失败处理。Code 表示玩家状态。
 
 ## 4. 核心类说明
 
@@ -128,10 +128,12 @@ public interface INetworkChannel
 
     // 消息发送
     void Send<T>(T msgObj) where T : MessageObject;                  // 单向消息（发完即忘）
-    UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj)  // RPC 调用（Req→Resp 编译期配对）
+    UniTask<TResponse> CallAsync<TResponse>(IRequestMessage<TResponse> msgObj, CancellationToken cancellationToken)
         where TResponse : MessageObject, IResponseMessage;
 }
 ```
+
+直接使用频道时，将旧调用 `channel.CallAsync(req)` 改为 `channel.CallAsync(req, token)`。自定义频道实现须同步更新签名，预编译调用方须重新编译。令牌由请求所属的窗口、会话或事务提供。预取消的调用不会入队，受理后取消会移除本次等待，无法撤回已排队或已发出的消息。
 
 ### 4.3 消息注册（生成期静态表，无运行时反射）
 
@@ -267,7 +269,15 @@ NetworkChannelHelper.RegisterExtPacketHandler(channel =>
 | 可等待拨号 | `ConnectAsync(address, cancellationToken)` | 创建频道 + 连接 + 等待结果；超时/失败以异常返回——替代"Connect 发完即忘 + 业务手写事件桥" |
 | 退避重拨 | `ReconnectAsync(options, cancellationToken)` | `ReconnectOptions` 定目标地址与退避序列（默认 `{2,3,5,8,13}s`）；每轮销毁重建 + 拨号，耗尽抛 `TimeoutException` |
 
-业务侧编排见 Game 层 `ReconnectManager`：订阅 `Closed(Lost)` → 弹"重连中"转圈框 → `ReconnectAsync` → 静默重登（`GameSessionFlow`）→ 关窗回主界面原地复活；重试耗尽弹"重连失败"框交玩家手选；被顶号（`NotifyPrompt Type=5` 标记）不自动重连。
+普通掉线时，`ReconnectManager` 检查频道引用和 `NetworkClosedEventArgs.IsCurrentConnection`。当前连接发生 Lost 且有有效玩家时，显示重连提示，执行 `ReconnectAsync` 和静默重登。重试耗尽后交由玩家选择。旧拨号失败或取消时只能销毁本次拨号的连接。
+
+注册表重置后，`ReconnectManager.Initialize` 通过 `SetTerminalFilter` 注册对 `NotifyPrompt(Type=5)` 的判定。TCP 和 WebSocket 将已解析的顶号通知放入生命周期队列，主线程在随后到达的 Lost 之前派发，即使普通推送仍被挂起。仅合并等待派发中的重复通知，换连接后旧通知失效。
+
+如果终止通知已排队，随后发生异常断线，频道先摘出在途 RPC，等主线程派发完通知再取消这些请求。提前取消可能同步结束登录，使通知被误判为登录前消息。若派发前主动关闭、销毁或重连，频道立即取消旧请求。没有终止通知时，异常断线仍立即取消请求。
+
+已有有效玩家或登录仍在进行时，收到顶号通知立即执行 `GameSessionFlow.LogoutFlowAsync`，取消登录和重连，等登录页打开后提示一次。服务端未提供文案时显示“您的账号已在其他设备登录。”。点击确认后保留登录页。若弹窗加载期间开始新事务或重新打开登录窗，流程按事务令牌身份和开窗序号识别过期结果。
+
+例如登录成功回包和顶号通知在同一帧等待派发，顶号通知可能先执行。此时即使尚未写入玩家信息，只要登录调用方和会话的令牌都未取消，也会终止正在进行的登录。无有效玩家且未发起登录或登录已取消时，忽略该通知。
 
 ### 4.9 网络调试面板
 
@@ -284,6 +294,8 @@ Play 模式下实时查看 TCP 链路的收发历史，支撑联调排错。菜�
 | 触发断线 | 工具栏按钮：模拟一次意外断线（`Close(Lost)`）→ 自动重连编排——测试断线重连无需真实停服/断网 |
 | 连接状态 | 工具栏最右 `●` 指示：绿=已连接（含远端地址）/ 红=已断开 / 灰=未连接（判活走传输层 `Socket.IsConnected`） |
 | Editor-only | 采集层与面板全部 Editor-only，Build 后零残留；面板代码经 `HotfixReflection` 反射访问 Hotfix 侧（Editor 程序集不引用热更程序集的既定模式） |
+
+调试面板的 RPC 重发由网络模块管理。重发弹窗关闭后仍等待响应。断线会结束旧频道的等待，重连后可再次发送。编辑器下同一生命周期内重复初始化会复用令牌签发器，销毁时先取走旧签发器，再清理频道并释放旧签发器。热重启复用模块实例时，新一轮请求使用新令牌。
 
 ## 5. 使用示例
 
@@ -452,19 +464,27 @@ Network/
 
 1. **消息 ID 管理**：使用 Proto 文件统一定义消息 ID 和结构
 2. **消息处理器注册**：在游戏启动流程中集中注册所有消息处理器
-3. **RPC 超时处理**：所有 RPC 调用应设置合理的超时时间并处理超时异常
+3. **RPC 结束条件**：调用前令牌已取消时优先返回取消。频道未连接时调用立即以 `InvalidOperationException` 失败，不登记等待。已受理的请求在频道关闭或销毁时取消，即使底层连接已清空。调用方还应处理正常的超时异常。
 4. **断线重连**：监听 `NetworkClosedEventArgs` 事件，实现自动重连逻辑
 5. **消息压缩**：包体超过 512 字节（`NetworkModule.LIMIT_COMPRESS_LENGTH`）即启用压缩，减少网络传输量
 
 ## 9. 注意事项
 
 1. **主线程限制**：网络回调（数据包消息与 Connected/Closed/Error 生命周期事件）均在主线程执行——
-   Socket 回调线程只入队，主线程 channel.Update 排水后触发；消息处理器中避免阻塞操作
+   数据包与生命周期事件入队后由主线程派发，消息处理器中避免阻塞操作。底层断线清理可能在 Socket 回调线程执行，取消在途 RPC 时可能同步唤醒等待方。
 2. **生命周期事件的销毁语义**：频道销毁（DestroyChannel 内部会调频道 Dispose）后 Update 不再被调用，未派发的生命周期事件将随频道对象一并丢弃（不入池、无泄漏）
 3. **消息序列化**：消息类必须有无参构造函数，且字段必须可序列化
 4. **内存管理**：接收缓冲区大小需根据消息大小合理配置
 5. **心跳间隔**：根据服务器配置设置合理的心跳间隔（通常 5-30 秒）
 6. **重连策略**：避免无限重连，设置最大重连次数和指数退避
+
+### RPC 登记与超时
+
+主线程调用直接登记。后台调用先记住当前连接，切回主线程后再登记和入队。切换期间如果连接已替换，旧请求以 `InvalidOperationException` 结束，不会投递给新连接。
+
+从登记时起按 `Time.realtimeSinceStartupAsDouble` 计算总耗时，默认超时 5 秒。频道每轮先处理回包，再检查剩余请求。即使 `timeScale = 0`，只要频道仍在更新，超时检查就会继续。若频道停止更新，恢复首轮按时钟读数判断。例如恢复时已过 8 秒，已处理的匹配回包仍然有效，未收到响应的默认请求触发 `TimeoutException`。
+
+断线时调试面板使用最近一次主线程采样的耗时。登记后尚未更新就断线，可能显示 0 毫秒。
 
 ## 10. 调试：网络消息日志
 

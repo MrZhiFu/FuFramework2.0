@@ -82,14 +82,16 @@ namespace Hotfix.Framework.Scene
 			try
 			{
 				var sceneName            = GetSceneName(sceneAssetPath);
-				var sceneOperationHandle = await m_assetModule.LoadSceneAsync(sceneAssetPath, sceneMode, token, onProgress: p => OnLoadSceneProgress(sceneName, p, userData));
+				var sceneOperationHandle = await m_assetModule.LoadSceneAsync(sceneAssetPath, sceneMode, token, onProgress: p => OnLoadSceneProgress(sceneName, p, userData, capturedToken));
 				// 模块已销毁/生命周期变更/调用方取消（重启期间在途加载）：释放句柄、不登记，抛 OperationCanceledException
 				if (capturedToken.IsCancellationRequested || capturedToken != m_barrier.Token || token.IsCancellationRequested)
 				{
 					// 此刻场景已加载成功：SceneHandle.Release() 不会卸载 Unity 场景，必须显式卸载，
 					// 否则场景既不进 m_loadedSceneDict（IsLoaded 为 false，无法再走 UnloadScene）又真实驻留，成为不可回收的孤儿场景。
-					// 卸载完成后释放句柄：成功卸载时 YooAsset 的 sceneUnloaded 钩子已自动释放，此处为幂等兜底（卸载失败时仍需释放）。
-					sceneOperationHandle.UnloadSceneAsync().Completed += _ => sceneOperationHandle.Release();
+					sceneOperationHandle.UnloadSceneAsync().Completed += _ =>
+					{
+						if (sceneOperationHandle.IsValid) sceneOperationHandle.Release();
+					};
 					throw new OperationCanceledException(capturedToken);
 				}
 
@@ -105,7 +107,7 @@ namespace Hotfix.Framework.Scene
 			catch (Exception e)
 			{
 				// AssetModule 以异常表达加载失败：先转播失败事件，再原样抛出（调用方仍按异常契约处理）
-				if (EventRegister != null)
+				if (!capturedToken.IsCancellationRequested && capturedToken == Token && EventRegister != null)
 				{
 					var failureArgs = LoadSceneFailureEventArgs.Create(GetSceneName(sceneAssetPath), EOperationStatus.Failed, e.Message, userData);
 					EventRegister.Broadcast(failureArgs);
@@ -115,7 +117,8 @@ namespace Hotfix.Framework.Scene
 			}
 			finally
 			{
-				m_loadingSceneSet.Remove(sceneAssetPath); // 成功/异常均移除占位
+				// 重启后同路径可能已被新请求占用。
+				if (capturedToken == Token) m_loadingSceneSet.Remove(sceneAssetPath);
 			}
 		}
 
@@ -129,10 +132,10 @@ namespace Hotfix.Framework.Scene
 		/// <param name="sceneName">场景名称。</param>
 		/// <param name="progress">加载进度（0~1）。</param>
 		/// <param name="userData">用户自定义数据。</param>
-		private void OnLoadSceneProgress(string sceneName, float progress, object userData)
+		/// <param name="capturedToken">加载发起时的模块生命周期令牌。</param>
+		private void OnLoadSceneProgress(string sceneName, float progress, object userData, CancellationToken capturedToken)
 		{
-			// 模块已销毁（热更/卸载，EventRegister 已置 null）：不再广播进度，避免 NRE
-			if (Token.IsCancellationRequested) return;
+			if (capturedToken.IsCancellationRequested || capturedToken != Token) return;
 			var loadSceneUpdateEventArgs = LoadSceneUpdateEventArgs.Create(sceneName, progress, userData);
 			EventRegister.Broadcast(loadSceneUpdateEventArgs);
 		}
@@ -149,9 +152,7 @@ namespace Hotfix.Framework.Scene
 				return;
 			}
 
-			var assetPath = sceneHandle.GetAssetInfo().AssetPath;
-			m_loadingSceneDict.Remove(assetPath, out var sceneHandleData);
-
+			if (!sceneHandle.IsValid) return;
 			// 模块已销毁（OnDispose 已清空字典）：不登记，释放句柄避免泄漏
 			if (Token.IsCancellationRequested)
 			{
@@ -159,7 +160,9 @@ namespace Hotfix.Framework.Scene
 				return;
 			}
 
-			if (sceneHandleData == null) return;
+			var assetPath = sceneHandle.GetAssetInfo().AssetPath;
+			if (!m_loadingSceneDict.TryGetValue(assetPath, out var sceneHandleData) || sceneHandleData.m_SceneHandle != sceneHandle) return;
+			m_loadingSceneDict.Remove(assetPath);
 
 			// 失败句柄由 AssetModule 的异常契约拦截（LoadSceneAsync 的 catch 中广播失败事件并重抛），
 			// 正常不会进入本回调；保留防御兜底，避免契约变化时把失败句柄登记为已加载。
@@ -170,7 +173,7 @@ namespace Hotfix.Framework.Scene
 			}
 
 			// 加载成功：登记已加载字典（失败不登记，否则 IsLoaded 恒 true 导致无法重试）
-			m_loadedSceneDict.Add(assetPath, sceneHandle);
+			m_loadedSceneDict.Add(assetPath, new LoadedSceneData(sceneHandle));
 			FuLogger.LogInfo($"加载场景 '{sceneHandle.SceneName}' 成功！");
 			var loadSceneSuccessEventArgs = LoadSceneSuccessEventArgs.Create(sceneHandle.SceneName, sceneHandleData.m_UserData);
 			EventRegister.Broadcast(loadSceneSuccessEventArgs);

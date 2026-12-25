@@ -69,11 +69,14 @@ namespace Hotfix.Framework.Timer
 			AccumulatedTime += deltaTime;
 
 			// 处理可能的时间跳跃（如卡顿）
+			var timerId = Id;
 			while (AccumulatedTime >= Interval && ExecutedCount < MaxCount)
 			{
 				AccumulatedTime -= Interval;
 				ExecutedCount++;
 				IntervalCallback?.Invoke();
+
+				if (Id != timerId || IsPaused) return;
 			}
 		}
 

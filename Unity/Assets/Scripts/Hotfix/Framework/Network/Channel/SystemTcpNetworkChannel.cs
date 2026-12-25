@@ -45,16 +45,6 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
-		/// 关闭连接：先取消尚在进行的域名解析（解析阶段没有 Socket，基类 Close 会早退拦不住），再走原有关闭流程。
-		/// </summary>
-		/// <param name="reason">关闭原因</param>
-		public override void Close(ENetworkCloseReason reason)
-		{
-			CancelResolveHost();
-			base.Close(reason);
-		}
-
-		/// <summary>
 		/// 目标地址解析完成（或确认解析失败）后创建 Socket 并发起连接。
 		/// </summary>
 		protected override void OnConnectEndPointReady()
@@ -72,6 +62,14 @@ namespace Hotfix.Framework.Network
 
 			if (m_IsVerifyAddress)
 			{
+				if (m_systemNetSocket != null)
+				{
+					// 旧连接未完成的异步读仍持有原数组，重连时改用独立缓冲区。
+					m_ReceiveState.Dispose();
+					m_ReceiveState = new ReceiveState();
+					m_ReceiveState.PrepareForPacketHeader();
+				}
+
 				m_systemNetSocket = new SystemNetSocket(m_ConnectEndPoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
 				m_Socket          = m_systemNetSocket;
 			}
@@ -108,18 +106,41 @@ namespace Hotfix.Framework.Network
 		/// <summary>
 		/// 发起异步接收（写入接收缓冲区）
 		/// </summary>
-		private void ReceiveAsync()
+		/// <param name="source">本次接收所属的连接</param>
+		private void ReceiveAsync(SystemNetSocket source)
 		{
 			try
 			{
-				var position = (int)m_ReceiveState.Stream.Position;
-				var length   = (int)(m_ReceiveState.Stream.Length - m_ReceiveState.Stream.Position);
-				m_systemNetSocket.BeginReceive(m_ReceiveState.Stream.GetBuffer(), position, length, SocketFlags.None, ReceiveCallback, m_systemNetSocket);
+				byte[] buffer;
+				int position, length;
+				lock (CloseLock)
+				{
+					if (!ReferenceEquals(source, m_Socket) || !IsOpen) return;
+					var stream = m_ReceiveState.Stream;
+					buffer     = stream.GetBuffer();
+					position   = (int)stream.Position;
+					length     = (int)(stream.Length - stream.Position);
+				}
+
+				source.BeginReceive(buffer, position, length, SocketFlags.None, ReceiveCallback, source);
 			}
 			catch (Exception exception)
 			{
+				HandleReceiveError(source, exception);
+			}
+		}
+
+		/// <summary>
+		/// 迟到的接收错误不能关闭新连接的收发闸门。
+		/// </summary>
+		/// <param name="source">报错的连接</param>
+		/// <param name="exception">接收异常</param>
+		private void HandleReceiveError(SystemNetSocket source, Exception exception)
+		{
+			lock (CloseLock)
+			{
+				if (!ReferenceEquals(source, m_Socket)) return;
 				IsOpen = false;
-				if (m_NetworkChannelError == null) throw;
 				var socketException = exception as SocketException;
 				EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
 				                      errorCode: ENetworkErrorCode.ReceiveError,
@@ -134,69 +155,53 @@ namespace Hotfix.Framework.Network
 		/// <param name="asyncResult">异步操作结果</param>
 		private void ReceiveCallback(IAsyncResult asyncResult)
 		{
-			var systemNetSocket = (SystemNetSocket)asyncResult.AsyncState;
-			if (!systemNetSocket.IsConnected) return;
-
+			var source = (SystemNetSocket)asyncResult.AsyncState;
 			int bytesReceived;
 			try
 			{
-				bytesReceived = systemNetSocket.EndReceive(asyncResult);
+				bytesReceived = source.EndReceive(asyncResult);
 			}
 			catch (Exception exception)
 			{
-				IsOpen = false;
-				if (m_NetworkChannelError == null) throw;
-				var socketException = exception as SocketException;
-				EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
-				                      errorCode: ENetworkErrorCode.ReceiveError,
-				                      socketError: socketException?.SocketErrorCode ?? SocketError.Success,
-				                      errorMessage: exception.ToString());
+				HandleReceiveError(source, exception);
 				return;
 			}
 
 			if (bytesReceived <= 0)
 			{
-				Close(ENetworkCloseReason.Lost);
+				CloseLost(source);
 				return;
 			}
 
-			lock (m_HeartBeatLock)
+			lock (CloseLock)
 			{
-				// 收包仅清零丢失计数，不重置流逝时长
-				m_HeartBeatState.Reset(false);
-			}
+				if (!ReferenceEquals(source, m_Socket)) return;
+				lock (m_HeartBeatLock) m_HeartBeatState.Reset(false);
 
-			try
-			{
-				// 处理本次收到的字节
-				ProcessReceivedBytes(bytesReceived);
-			}
-			catch (Exception exception)
-			{
-				// 回包处理（畸形包头、未注册 messageId 等）抛出的异常绝不能在**线程池线程**上逃逸：
-				// 原实现只包住了 EndReceive，解析阶段的异常会直接抛出，且抛出前没有续接 ReceiveAsync，
-				// 连接会静默卡死。这里统一转为 NetworkChannelError 事件（封送主线程触发）。
-				var socketException = exception as SocketException;
-				EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
-				                      errorCode: ENetworkErrorCode.DeserializePacketError,
-				                      socketError: socketException?.SocketErrorCode ?? SocketError.Success,
-				                      errorMessage: exception.ToString());
-			}
-			finally
-			{
-				// 无论成功、解析失败还是异常，都必须续接接收，避免连接静默卡死。
-				if (IsOpen && m_Socket != null)
+				try
 				{
-					ReceiveAsync();
+					ProcessReceivedBytes(bytesReceived, source);
+				}
+				catch (Exception exception)
+				{
+					// 解析失败也要续收，避免线程池回调因坏包退出。
+					var socketException = exception as SocketException;
+					EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
+					                      errorCode: ENetworkErrorCode.DeserializePacketError,
+					                      socketError: socketException?.SocketErrorCode ?? SocketError.Success,
+					                      errorMessage: exception.ToString());
 				}
 			}
+
+			ReceiveAsync(source);
 		}
 
 		/// <summary>
 		/// 处理本次收到的字节。
 		/// </summary>
 		/// <param name="bytesReceived">本次收到的字节数</param>
-		private void ProcessReceivedBytes(int bytesReceived)
+		/// <param name="source">本次接收所属的连接</param>
+		private void ProcessReceivedBytes(int bytesReceived, SystemNetSocket source)
 		{
 			m_ReceiveState.Stream.Position += bytesReceived;
 
@@ -209,7 +214,7 @@ namespace Hotfix.Framework.Network
 			if (m_ReceiveState.IsAwaitingBody)
 			{
 				// 解析包体
-				processSuccess = ProcessPackBody();
+				processSuccess = ProcessPackBody(source);
 			}
 			else
 			{
@@ -219,14 +224,13 @@ namespace Hotfix.Framework.Network
 				{
 					// 空消息（包体长度 = 0）：包头即整条消息，没有包体可等攒，
 					// 当帧调 ProcessPackBody 解析入队并复位状态机后再返回（不能省略，否则消息丢失且状态机残留错位）。
-					ProcessPackBody();
+					ProcessPackBody(source);
 					return;
 				}
 			}
 
 			if (!processSuccess)
 			{
-				// 兼容原有语义：解析失败不抛异常，只记录日志（接收续接由调用方的 finally 保证）。
 				FuLogger.LogWarning("数据包解析失败，已丢弃。");
 			}
 		}
@@ -264,8 +268,9 @@ namespace Hotfix.Framework.Network
 		/// <summary>
 		/// 解析消息体
 		/// </summary>
-		/// <returns></returns>
-		private bool ProcessPackBody()
+		/// <param name="source">本次接收所属的连接</param>
+		/// <returns>是否成功解析</returns>
+		private bool ProcessPackBody(SystemNetSocket source)
 		{
 			var bodyLength = (int)m_ReceiveState.Stream.Length;
 			var buffer     = new byte[bodyLength];
@@ -298,12 +303,7 @@ namespace Hotfix.Framework.Network
 			DebugReceiveLog(msgObj, m_currentPacketHeader.MessageId);
 #endif
 
-			// 将收到的消息加入到链表最后（接收回调在线程池线程，需与主线程消费互斥）
-			lock (m_handleMsgLock)
-			{
-				m_waitingHandleMsgLkList.AddLast(msgObj);
-			}
-
+			EnqueueReceived(source, msgObj);
 			m_ReceiveState.PrepareForPacketHeader();
 			return true;
 		}
@@ -363,8 +363,20 @@ namespace Hotfix.Framework.Network
 		private void SendCallback(IAsyncResult asyncResult)
 		{
 			var systemNetSocket = (SystemNetSocket)asyncResult.AsyncState;
-			if (!systemNetSocket.IsConnected) return;
+			lock (CloseLock)
+			{
+				if (!ReferenceEquals(systemNetSocket, m_Socket) || !systemNetSocket.IsConnected) return;
+				CompleteSend(systemNetSocket, asyncResult);
+			}
+		}
 
+		/// <summary>
+		/// 更新当前连接的发送进度。
+		/// </summary>
+		/// <param name="systemNetSocket">发送数据的连接</param>
+		/// <param name="asyncResult">异步发送结果</param>
+		private void CompleteSend(SystemNetSocket systemNetSocket, IAsyncResult asyncResult)
+		{
 			// 这次发送实际发出字节数
 			int bytesSent;
 			try
@@ -428,7 +440,6 @@ namespace Hotfix.Framework.Network
 		/// <param name="asyncResult">异步操作结果</param>
 		private void ConnectCallback(IAsyncResult asyncResult)
 		{
-			m_IsConnecting = false;
 			var connectState    = (ConnectState)asyncResult.AsyncState;
 			var systemNetSocket = (SystemNetSocket)connectState.Socket;
 			try
@@ -441,23 +452,35 @@ namespace Hotfix.Framework.Network
 			}
 			catch (Exception exception)
 			{
-				var socketException = exception as SocketException;
-				EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
-				                      errorCode: ENetworkErrorCode.ConnectError,
-				                      socketError: socketException?.SocketErrorCode ?? SocketError.Success,
-				                      errorMessage: exception.ToString());
-				Close(ENetworkCloseReason.Lost);
+				lock (CloseLock)
+				{
+					if (!ReferenceEquals(systemNetSocket, m_Socket)) return;
+					var socketException = exception as SocketException;
+					EnqueueLifecycleEvent(EChannelLifecycleEventType.Error,
+					                      errorCode: ENetworkErrorCode.ConnectError,
+					                      socketError: socketException?.SocketErrorCode ?? SocketError.Success,
+					                      errorMessage: exception.ToString());
+				}
+
+				CloseLost(systemNetSocket);
 				return;
 			}
 
-			m_SendState.Reset();
+			lock (m_SendPacketPool)
+			{
+				lock (CloseLock)
+				{
+					if (!ReferenceEquals(systemNetSocket, m_Socket)) return;
+					m_IsConnecting = false;
+					m_SendState.Reset();
+					m_SendPacketPool.Clear();
+					lock (m_HeartBeatLock) m_HeartBeatState.Reset(true);
+					EnqueueLifecycleEvent(EChannelLifecycleEventType.Connected);
+					IsOpen = true;
+				}
+			}
 
-			lock (m_SendPacketPool) m_SendPacketPool.Clear();
-			lock (m_HeartBeatLock) m_HeartBeatState.Reset(true);
-
-			EnqueueLifecycleEvent(EChannelLifecycleEventType.Connected);
-			IsOpen = true;
-			ReceiveAsync();
+			ReceiveAsync(systemNetSocket);
 		}
 
 		#endregion

@@ -201,7 +201,7 @@ public static object MyCommand(string code, int timeout_ms = 0) { ... }
 
 ## 运行时实测（插桩套路）
 
-1. **快照**：`cp 文件 /tmp/x` 并记 `md5sum`。
+1. **快照**：在 `Unity/.unity/` 下新建本次测试的独立目录，备份原文件并记录校验值。截图、日志和其他测试产物也放在 `Unity/.unity/` 下。
 2. **插桩**：改动点用 `// ==== 临时探针（用完删） ====` 包裹；日志用 `public static bool ProbeEnabled` 门控。
 3. **触发**：在热更程序集（`HotFix.Framework` 或 `HotFix.Game`）加 `#if UNITY_EDITOR` 的 `[MenuItem]`，用 `execute_menu_item` 执行（**菜单名用 ASCII**，中文不稳）。探针放热更程序集可免改 asmdef（可直接访问热更类型；`Unity.Editor.asmdef` 已引用 `UniTask`）。
 4. **还原**：从快照逐字节还原并用 `md5sum` 比对。

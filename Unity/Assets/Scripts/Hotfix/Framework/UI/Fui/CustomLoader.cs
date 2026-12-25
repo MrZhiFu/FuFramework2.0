@@ -2,6 +2,7 @@ using System;
 using FairyGUI;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using UnityEngine;
 using Hotfix.Framework.Web;
 using Hotfix.Framework.Asset;
@@ -29,35 +30,30 @@ namespace Hotfix.Framework.UI
 		/// <summary>
 		/// Loader纹理LRU缓存
 		/// </summary>
-		private static readonly FuLRUCache<string, TextureCacheEntry> Cache = new(onEvict: OnCacheEvict);
+		private static FuLRUCache<string, TextureCacheEntry> s_cache = new(onEvict: OnCacheEvict);
 
 		/// <summary>
-		/// 正在加载中的任务字典，用于避免同一URL并发重复下载。
-		/// 值为 SharedLoad 包装而非裸 UniTask：便于按引用判断字典中登记的仍是本次任务——
-		/// 发起者被取消后其它消费者会重新登记新任务，无条件 Remove 会把新任务摘掉。
+		/// 每个地址只登记一次下载，所有控件共享其完成源。
 		/// </summary>
-		private static readonly Dictionary<string, SharedLoad> sr_loadingTasks = new();
+		private static readonly Dictionary<string, UniTaskCompletionSource<NTexture>> sr_loadingTasks = new();
 
 		/// <summary>
-		/// 共享下载任务包装。
+		/// 共享下载的生命周期由整批缓存持有。
 		/// </summary>
-		private sealed class SharedLoad
-		{
-			/// <summary>
-			/// 共享的网络纹理加载任务。
-			/// </summary>
-			public UniTask<Texture2D> m_Task;
-		}
+		private static readonly CancellationTokenIssuer sr_batchIssuer = new();
 
 		/// <summary>
-		/// 加载器令牌签发器：Dispose（被移除）时取消，在途纹理加载随之中止。
+		/// 本控件的外图请求序号，用于区分切换后又回到同地址的请求。
+		/// </summary>
+		private long m_sequence;
+
+		/// <summary>
+		/// 控件销毁时取消本地加载及对网络图片的等待。
 		/// </summary>
 		private readonly CancellationTokenIssuer m_issuer = new();
 
 		/// <summary>
 		/// 本加载器是否已被释放。
-		/// CancellationTokenIssuer.Dispose 之后 Token 会退化为 default(None)（不再可观察取消），
-		/// 故不能用 Token 判断"本 loader 已销毁"，需显式标记。
 		/// </summary>
 		private bool m_isDisposed;
 
@@ -73,12 +69,16 @@ namespace Hotfix.Framework.UI
 
 		/// <summary>
 		/// 清空静态纹理缓存与加载任务登记（UIModule 销毁时调用）：
-		/// 缓存条目经 LRU 驱逐回调释放 NTexture 与 YooAsset 句柄，避免跨重启持有纹理/句柄。
+		/// 仍有控件使用的图片等最后一份引用归还后再释放。
 		/// </summary>
 		public static void ClearCache()
 		{
-			Cache.Clear();
+			// 取消回调可能立即发起同地址的新请求，必须先隔离旧缓存。
+			var previous = s_cache;
+			s_cache      = new FuLRUCache<string, TextureCacheEntry>(onEvict: OnCacheEvict);
 			sr_loadingTasks.Clear();
+			sr_batchIssuer.Recreate();
+			previous.Clear();
 		}
 
 		/// <summary>
@@ -95,24 +95,86 @@ namespace Hotfix.Framework.UI
 			/// YooAsset 资源句柄（非 YooAsset 资源时为 null）
 			/// </summary>
 			public AssetHandle m_AssetHandle;
+
+			/// <summary>
+			/// 缓存与显示图片的控件各持有一份引用。
+			/// </summary>
+			/// <param name="texture">本条目创建的纹理。</param>
+			/// <param name="handle">本地资源句柄，网络图片为空。</param>
+			public TextureCacheEntry(NTexture texture, AssetHandle handle = null)
+			{
+				m_Texture     = texture;
+				m_AssetHandle = handle;
+				texture.onRelease += OnRelease;
+				texture.AddRef();
+			}
+
+			/// <summary>
+			/// 同地址可能已重新加载，只释放本条目接管的资源。
+			/// </summary>
+			/// <param name="texture">引用归零的纹理。</param>
+			private void OnRelease(NTexture texture)
+			{
+				if (!ReferenceEquals(texture, m_Texture)) return;
+
+				texture.onRelease -= OnRelease;
+				var handle = m_AssetHandle;
+				m_Texture     = null;
+				m_AssetHandle = null;
+				try
+				{
+					texture.Dispose();
+				}
+				catch (Exception e)
+				{
+					FuLogger.LogError(e);
+				}
+
+				if (handle == null) return;
+
+				try
+				{
+					string assetPath;
+					try
+					{
+						assetPath = handle.GetAssetInfo().AssetPath;
+					}
+					finally
+					{
+						handle.Release();
+					}
+
+					ModuleManager.GetModule<AssetModule>()?.UnloadAsset(assetPath);
+				}
+				catch (Exception e)
+				{
+					FuLogger.LogError(e);
+				}
+			}
 		}
 
 		/// <summary>
-		/// LRU 缓存驱逐回调：释放 NTexture 原生纹理和 YooAsset 资源句柄
+		/// 缓存驱逐时只归还缓存持有的引用。
 		/// </summary>
 		/// <param name="key">被淘汰的缓存键</param>
 		/// <param name="entry">被淘汰的缓存条目</param>
-		private static void OnCacheEvict(string key, TextureCacheEntry entry)
-		{
-			if (entry == null) return;
+		private static void OnCacheEvict(string key, TextureCacheEntry entry) => entry?.m_Texture?.ReleaseRef();
 
-			// NTexture.Dispose() 内部已调用 DestroyImmediate 销毁 native 纹理
-			entry.m_Texture?.Dispose();
-			if (entry.m_AssetHandle != null)
+		/// <summary>
+		/// 入库失败时没有驱逐通知，需要主动归还缓存引用。
+		/// </summary>
+		/// <param name="address">图片地址。</param>
+		/// <param name="entry">已持有缓存引用的新条目。</param>
+		private static void PutTexture(string address, TextureCacheEntry entry)
+		{
+			try
 			{
-				var assetPath = entry.m_AssetHandle.GetAssetInfo().AssetPath; // 释放前取路径
-				entry.m_AssetHandle.Release();
-				ModuleManager.GetModule<AssetModule>()?.UnloadAsset(assetPath); // 淘汰后显式卸载，避免 bundle 残留
+				s_cache.Put(address, entry);
+			}
+			catch
+			{
+				entry.m_Texture.ReleaseRef();
+				throw;
 			}
 		}
 
@@ -136,162 +198,196 @@ namespace Hotfix.Framework.UI
 		}
 
 		/// <summary>
-		/// Loader使用外部加载的纹理资源
+		/// 记录当前地址和请求序号，命中缓存也要让旧请求失效。
 		/// </summary>
-		protected override async void LoadExternal()
+		protected override void LoadExternal()
+		{
+			if (m_isDisposed) return;
+
+			LoadExternalAsync(url, ++m_sequence, sr_batchIssuer.Token).Forget();
+		}
+
+		/// <summary>
+		/// 清空地址和切换包内图不会再次进入外图入口，必须同时核对地址。
+		/// </summary>
+		/// <param name="address">请求发起时的地址。</param>
+		/// <param name="sequence">控件请求序号。</param>
+		/// <param name="batchToken">缓存批次令牌。</param>
+		/// <returns>当前控件是否仍等待该请求。</returns>
+		private bool IsCurrent(string address, long sequence, CancellationToken batchToken)
+		{
+			return !m_isDisposed && !batchToken.IsCancellationRequested && sequence == m_sequence && address == url;
+		}
+
+		/// <summary>
+		/// 加载外图，仅向仍匹配本次请求的控件回填结果。
+		/// </summary>
+		/// <param name="address">请求发起时的地址。</param>
+		/// <param name="sequence">控件请求序号。</param>
+		/// <param name="batchToken">缓存批次令牌。</param>
+		/// <returns>本次控件加载任务。</returns>
+		private async UniTask LoadExternalAsync(string address, long sequence, CancellationToken batchToken)
 		{
 			AssetHandle assetHandle = null;
+			NTexture    pending     = null;
 			try
 			{
-				if (url.IsNullOrWhiteSpace())
+				if (address.IsNullOrWhiteSpace())
 				{
 					onExternalLoadFailed();
 					return;
 				}
 
-				// 1.优先从FairyGUI资源包中加载
-				if (url.StartsWithFast("ui://"))
+				if (address.StartsWithFast("ui://"))
 				{
 					LoadContent();
 					return;
 				}
 
-				// 2.看缓存中是否有，如果有则直接使用缓存的纹理
-				if (Cache.TryGet(url, out var cachedEntry))
+				if (s_cache.TryGet(address, out var cachedEntry))
 				{
 					onExternalLoadSuccess(cachedEntry.m_Texture);
 					return;
 				}
 
-				// 根据URL类型加载纹理
-				Texture2D texture2D = null;
-				if (url.StartsWithFast("http://") || url.StartsWithFast("https://"))
+				var token = m_issuer.Token;
+				NTexture texture;
+				if (address.StartsWithFast("http://") || address.StartsWithFast("https://"))
 				{
-					// 3.从网络加载（同一URL并发请求复用同一个下载任务）
-					texture2D = await LoadOrGetLoadingTask(url);
+					// 控件仅取消自己的等待，共享下载由缓存批次负责取消。
+					texture = await GetSharedTextureAsync(address, batchToken).AttachExternalCancellation(token);
 				}
 				else
 				{
-					// 4.从资源管理模块加载
-					assetHandle = await LoadTextureFromAsset(url);
-					if (assetHandle.IsNotNull() && assetHandle.IsDone)
+					assetHandle = await LoadTextureFromAssetAsync(address, token);
+					if (!IsCurrent(address, sequence, batchToken)) return;
+
+					if (s_cache.TryGet(address, out var existing))
 					{
-						texture2D = assetHandle.GetAssetObject<Texture2D>();
-						if (texture2D.IsNull())
+						texture = existing.m_Texture;
+					}
+					else
+					{
+						if (assetHandle == null || !assetHandle.IsDone)
 						{
-							// 资源存在但不是Texture2D类型：bundle 已加载，释放句柄并显式卸载避免残留
-							var assetPath = assetHandle.GetAssetInfo().AssetPath;
-							assetHandle.Release();
-							m_assetModule.UnloadAsset(assetPath);
-							assetHandle = null;
+							onExternalLoadFailed();
+							return;
 						}
-					}
-					else if (assetHandle.IsNotNull())
-					{
-						// 句柄未完成，释放并标记失败
-						assetHandle.Release();
+
+						var asset = assetHandle.GetAssetObject<Texture2D>();
+						if (asset == null)
+						{
+							var path = assetHandle.GetAssetInfo().AssetPath;
+							assetHandle.Release();
+							assetHandle = null;
+							m_assetModule.UnloadAsset(path);
+							if (IsCurrent(address, sequence, batchToken)) onExternalLoadFailed();
+							return;
+						}
+
+						// 本地纹理归资源提供方所有，缓存只接管句柄。
+						texture = new NTexture(asset) { destroyMethod = DestroyMethod.None };
+						var entry = new TextureCacheEntry(texture, assetHandle);
 						assetHandle = null;
+						pending     = texture;
+						pending.AddRef();
+						PutTexture(address, entry);
 					}
 				}
 
-				// 创建纹理并缓存
-				if (texture2D.IsNotNull())
-				{
-					// asset 路径并发加载去重：期间他人已缓存同 URL 则直接复用，释放本次加载的句柄，
-					// 避免二次 Cache.Put 驱逐首个仍显示的纹理（显示问题）；网络路径已由 LoadingTasks 去重
-					if (assetHandle != null && Cache.TryGet(url, out var existingEntry))
-					{
-						assetHandle.Release();
-						onExternalLoadSuccess(existingEntry.m_Texture);
-						return;
-					}
+				if (!IsCurrent(address, sequence, batchToken)) return;
 
-					// 按来源区分纹理归属：
-					//  - asset 路径（assetHandle != null）的纹理归 YooAsset provider 所有，生命周期由句柄决定：
-					//    此处仅引用，禁止在缓存淘汰时销毁（destroyMethod 默认 Destroy 会对 provider 缓存的纹理执行
-					//    DestroyImmediate，导致其它仍显示该纹理的 GLoader 破图）。
-					//  - 网络/本地文件路径（assetHandle == null）的纹理由 LoadTextureFromNetwork/LoadTextureFromFile
-					//    new Texture2D + LoadImage 创建，无他人持有，必须在 LRU 淘汰时销毁，
-					//    否则原生 Texture2D 永久泄漏（DestroyMethod.None 只解引用、不销毁 native 纹理）。
-					var destroyMethod = assetHandle != null ? DestroyMethod.None : DestroyMethod.Destroy;
-					var targetTexture = new NTexture(texture2D) { destroyMethod = destroyMethod };
-					Cache.Put(url, new TextureCacheEntry { m_Texture            = targetTexture, m_AssetHandle = assetHandle });
-					assetHandle = null; // 所有权已转移给缓存条目，catch 不再误释放已归属缓存的句柄
-					onExternalLoadSuccess(targetTexture);
-				}
+				if (texture != null && !texture.disposed && texture.nativeTexture != null)
+					onExternalLoadSuccess(texture);
 				else
-				{
 					onExternalLoadFailed();
-				}
 			}
 			catch (OperationCanceledException)
 			{
-				// 加载器被移除/销毁（Dispose）时取消在途下载：预期关停，静默释放句柄即可，不回调不刷错误日志
-				assetHandle?.Release();
+				// 控件或缓存结束生命周期时不显示错误图。
 			}
 			catch (Exception e)
 			{
-				// 异常时确保释放资源句柄
-				if (assetHandle != null)
-				{
-					assetHandle.Release();
-					assetHandle = null;
-				}
-
-				onExternalLoadFailed();
+				if (IsCurrent(address, sequence, batchToken)) onExternalLoadFailed();
 				FuLogger.LogError(e);
-			}
-		}
-
-		/// <summary>
-		/// 获取或创建网络纹理加载任务，避免同一URL并发重复下载
-		/// </summary>
-		/// <param name="textureURL">纹理URL地址。</param>
-		/// <returns>加载完成的Texture2D。</returns>
-		private async UniTask<Texture2D> LoadOrGetLoadingTask(string textureURL)
-		{
-			if (!sr_loadingTasks.TryGetValue(textureURL, out var existing))
-				return await StartSharedLoad(textureURL);
-
-			try
-			{
-				// 等待他人发起的共享下载：附加本 loader 的取消，Dispose 时及时放弃等待，
-				// 避免续体在 loader 已销毁后仍回调 onExternalLoadSuccess。
-				return await existing.m_Task.AttachExternalCancellation(m_issuer.Token);
-			}
-			catch (OperationCanceledException)
-			{
-				// 本 loader 自身被移除（Dispose）：预期关停，静默上抛由 LoadExternal 的 catch 处理。
-				// 注意不能用 m_issuer.Token 判断——Dispose 后它已退化为 default(None)。
-				if (m_isDisposed) throw;
-
-				// 否则是共享下载任务随其发起者（第一个 loader）Dispose 被取消：不能静默返回，
-				// 否则本次消费者会无声失去加载结果。为本次等待重新发起一次独立（仍共享）下载。
-				return await StartSharedLoad(textureURL);
-			}
-		}
-
-		/// <summary>
-		/// 发起（或复用）共享的网络纹理加载任务：同一 URL 的并发请求共用同一个下载任务。
-		/// 任务绑定首个发起者的令牌——其 Dispose 会取消任务，但等待中的其它消费者会在
-		/// LoadOrGetLoadingTask 的取消分支重新发起，不会静默失去结果。
-		/// </summary>
-		/// <param name="textureURL">纹理URL地址。</param>
-		/// <returns>加载完成的Texture2D。</returns>
-		private async UniTask<Texture2D> StartSharedLoad(string textureURL)
-		{
-			var sharedLoad = new SharedLoad { m_Task = LoadTextureFromNetwork(textureURL) };
-			sr_loadingTasks[textureURL] = sharedLoad;
-			try
-			{
-				return await sharedLoad.m_Task.AttachExternalCancellation(m_issuer.Token);
 			}
 			finally
 			{
-				// 仅当字典中登记的仍是本次任务时才移除：发起者被取消期间，其它消费者可能已重新登记新任务，
-				// 无条件 Remove 会把新任务摘掉，使后续消费者重复下载。
-				if (sr_loadingTasks.TryGetValue(textureURL, out var current) && current == sharedLoad)
-					sr_loadingTasks.Remove(textureURL);
+				pending?.ReleaseRef();
+				assetHandle?.Release();
+			}
+		}
+
+		/// <summary>
+		/// 同地址的控件共享一个可多次等待的完成源。
+		/// </summary>
+		/// <param name="address">网络图片地址。</param>
+		/// <param name="batchToken">缓存批次令牌。</param>
+		/// <returns>缓存持有的纹理，失败返回空。</returns>
+		private static UniTask<NTexture> GetSharedTextureAsync(string address, CancellationToken batchToken)
+		{
+			if (sr_loadingTasks.TryGetValue(address, out var existing)) return existing.Task;
+
+			var source = new UniTaskCompletionSource<NTexture>();
+			sr_loadingTasks.Add(address, source);
+			StartSharedLoadAsync(address, source, batchToken).Forget();
+			return source.Task;
+		}
+
+		/// <summary>
+		/// 仅由下载方写缓存，在唤醒控件前移除本次登记，允许失败后立即重试。
+		/// </summary>
+		/// <param name="address">网络图片地址。</param>
+		/// <param name="source">当前下载的完成源。</param>
+		/// <param name="batchToken">缓存批次令牌。</param>
+		/// <returns>共享下载任务。</returns>
+		private static async UniTask StartSharedLoadAsync(string address, UniTaskCompletionSource<NTexture> source, CancellationToken batchToken)
+		{
+			Texture2D downloaded = null;
+			NTexture  texture    = null;
+			NTexture  pending    = null;
+			try
+			{
+				downloaded = await LoadTextureFromNetworkAsync(address, batchToken);
+				if (!batchToken.IsCancellationRequested && downloaded != null &&
+				    sr_loadingTasks.TryGetValue(address, out var registered) && ReferenceEquals(registered, source))
+				{
+					// 首个等待者的回调可能驱逐图片，临时引用要保留到所有同步等待者收到结果。
+					var target = new NTexture(downloaded) { destroyMethod = DestroyMethod.Destroy };
+					var entry  = new TextureCacheEntry(target);
+					downloaded = null;
+					pending    = target;
+					pending.AddRef();
+					PutTexture(address, entry);
+					texture = pending;
+				}
+			}
+			catch (OperationCanceledException) when (batchToken.IsCancellationRequested)
+			{
+				// 由下方统一结束所有等待。
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError(e);
+			}
+			finally
+			{
+				try
+				{
+					if (sr_loadingTasks.TryGetValue(address, out var current) && ReferenceEquals(current, source))
+						sr_loadingTasks.Remove(address);
+
+					if (downloaded != null) Object.Destroy(downloaded);
+
+					if (batchToken.IsCancellationRequested)
+						source.TrySetCanceled(batchToken);
+					else
+						source.TrySetResult(texture);
+				}
+				finally
+				{
+					pending?.ReleaseRef();
+				}
 			}
 		}
 
@@ -299,8 +395,9 @@ namespace Hotfix.Framework.UI
 		/// 从网络加载纹理
 		/// </summary>
 		/// <param name="textureURL">纹理URL地址。</param>
+		/// <param name="token">缓存批次令牌。</param>
 		/// <returns>加载完成的Texture2D。</returns>
-		private async UniTask<Texture2D> LoadTextureFromNetwork(string textureURL)
+		private static async UniTask<Texture2D> LoadTextureFromNetworkAsync(string textureURL, CancellationToken token)
 		{
 			var textureHashName = Utility.Hash.MD5.Hash(textureURL);
 			var texturePath     = $"{sr_cachePath}{textureHashName}.png";
@@ -308,52 +405,70 @@ namespace Hotfix.Framework.UI
 			// 本地文件存在，直接读取(从StreamingAssets或persistentDataPath下)
 			if (UtilityAOT.File.IsExists(texturePath))
 			{
-				return LoadTextureFromFile(texturePath);
+				return LoadTextureFromFile(texturePath, token);
 			}
 
 			// 从网络下载并保存到本地缓存(persistentDataPath)
 			if (!Directory.Exists(sr_cachePath))
 				Directory.CreateDirectory(sr_cachePath);
 
-			var webBufferResult = await ModuleManager.GetModule<WebModule>().GetToBytesAsync(textureURL, m_issuer.Token);
+			var webBufferResult = await ModuleManager.GetModule<WebModule>().GetToBytesAsync(textureURL, token);
+			token.ThrowIfCancellationRequested();
 			if (webBufferResult.IsNull() || webBufferResult.Result.IsNull() || webBufferResult.Result.Length == 0)
 			{
 				FuLogger.LogError($"网络图片下载失败: {textureURL}");
 				return null;
 			}
 
-			// 创建临时2x2纹理(占位)，LoadImage 内部重新分配为实际图片尺寸
-			var tempTexture = new Texture2D(2, 2);
-			if (!tempTexture.LoadImage(webBufferResult.Result))
-			{
-				FuLogger.LogError($"加载图片数据失败: {textureURL}");
-				Object.Destroy(tempTexture);
-				return null;
-			}
+			return DecodeTexture(webBufferResult.Result, texturePath, token);
+		}
 
-			// 图片解析成功后才写入本地缓存，避免缓存损坏文件
-			UtilityAOT.File.WriteAllBytes(texturePath, webBufferResult.Result);
-			return tempTexture;
+		/// <summary>
+		/// 解析图片，成功且缓存批次仍有效时才写入磁盘。
+		/// </summary>
+		/// <param name="bytes">图片内容。</param>
+		/// <param name="cachePath">网络图片的缓存路径，读取本地文件时为空。</param>
+		/// <param name="token">缓存批次令牌。</param>
+		/// <returns>解析成功的纹理。</returns>
+		private static Texture2D DecodeTexture(byte[] bytes, string cachePath, CancellationToken token)
+		{
+			// LoadImage 会按图片尺寸重新分配纹理。
+			var texture = new Texture2D(2, 2);
+			try
+			{
+				if (!texture.LoadImage(bytes)) throw new InvalidDataException("图片解码失败");
+
+				token.ThrowIfCancellationRequested();
+				if (cachePath != null) UtilityAOT.File.WriteAllBytes(cachePath, bytes);
+				return texture;
+			}
+			catch
+			{
+				Object.Destroy(texture);
+				throw;
+			}
 		}
 
 		/// <summary>
 		/// 从资源管理模块加载纹理
 		/// </summary>
 		/// <param name="textureURL">资源路径。</param>
-		/// <returns>加载完成的Texture2D。</returns>
-		private async UniTask<AssetHandle> LoadTextureFromAsset(string textureURL)
+		/// <param name="token">控件令牌。</param>
+		/// <returns>加载完成的资源句柄。</returns>
+		private async UniTask<AssetHandle> LoadTextureFromAssetAsync(string textureURL, CancellationToken token)
 		{
 			var assetInfo = m_assetModule.GetAssetInfo(textureURL);
 			if (assetInfo == null) return null;
-			return await m_assetModule.LoadAssetAsync<Texture2D>(textureURL, m_issuer.Token);
+			return await m_assetModule.LoadAssetAsync<Texture2D>(textureURL, token);
 		}
 
 		/// <summary>
 		/// 从本地文件加载纹理
 		/// </summary>
 		/// <param name="path">文件路径。</param>
+		/// <param name="token">缓存批次令牌。</param>
 		/// <returns>加载完成的Texture2D，失败返回null。</returns>
-		private Texture2D LoadTextureFromFile(string path)
+		private static Texture2D LoadTextureFromFile(string path, CancellationToken token)
 		{
 			try
 			{
@@ -364,16 +479,7 @@ namespace Hotfix.Framework.UI
 					return null;
 				}
 
-				// 创建临时2x2纹理(占位)，LoadImage方法内部会重新分配为实际图片尺寸
-				var tempTexture = new Texture2D(2, 2);
-				if (!tempTexture.LoadImage(buffer))
-				{
-					FuLogger.LogError($"加载图片数据失败: {path}");
-					Object.Destroy(tempTexture);
-					return null;
-				}
-
-				return tempTexture;
+				return DecodeTexture(buffer, null, token);
 			}
 			catch (Exception e)
 			{

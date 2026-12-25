@@ -461,7 +461,7 @@ namespace Hotfix.Framework.UI
 			/// 异常不会进入全局未观察通道，业务侧无需感知。
 			/// </summary>
 			/// <param name="context">FairyGUI 事件上下文</param>
-			private async UniTaskVoid InvokeCore(EventContext context)
+			private async UniTaskVoid InvokeCoreAsync(EventContext context)
 			{
 				try
 				{
@@ -481,7 +481,7 @@ namespace Hotfix.Framework.UI
 			/// FairyGUI 总线入口（同步）：转交异步核心后立即返回，不阻塞事件派发。
 			/// </summary>
 			/// <param name="context">FairyGUI 事件上下文</param>
-			private void Invoke(EventContext context) => InvokeCore(context).Forget();
+			private void Invoke(EventContext context) => InvokeCoreAsync(context).Forget();
 		}
 	}
 }

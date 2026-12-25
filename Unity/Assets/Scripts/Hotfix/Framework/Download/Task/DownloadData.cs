@@ -1,3 +1,4 @@
+using System.Threading;
 using Cysharp.Threading.Tasks;
 
 // ReSharper disable once CheckNamespace
@@ -8,6 +9,11 @@ namespace Hotfix.Framework.Download
 	/// </summary>
 	internal sealed class DownloadData
 	{
+		/// <summary>
+		/// 当前下载的取消注册，任务结束时释放。
+		/// </summary>
+		private CancellationTokenRegistration m_registration;
+
 		/// <summary>
 		/// 下载任务的标签。
 		/// </summary>
@@ -48,6 +54,27 @@ namespace Hotfix.Framework.Download
 			SerialId = serialId;
 			UserData = userData;
 			Tcs      = new UniTaskCompletionSource<bool>();
+		}
+
+		/// <summary>
+		/// 取消可能来自工作线程，延后到主线程再移除任务。
+		/// </summary>
+		/// <param name="token">调用方的取消令牌。</param>
+		/// <param name="module">登记此任务的下载模块。</param>
+		internal void RegisterCancellation(CancellationToken token, DownloadModule module)
+		{
+			if (token.CanBeCanceled)
+				m_registration = token.Register(() => UniTask.Post(() => module.CancelDownload(this)));
+		}
+
+		/// <summary>
+		/// 唤醒等待方前释放取消注册，避免同步续体再次触发旧任务的取消通知。
+		/// </summary>
+		/// <param name="success">下载是否成功。</param>
+		internal void Complete(bool success)
+		{
+			m_registration.Dispose();
+			Tcs.TrySetResult(success);
 		}
 	}
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using Hotfix.Framework.Core;
 
@@ -18,7 +19,7 @@ namespace Hotfix.Framework.Download
 		/// 暂停后仅停止每帧调用下载代理的 Update（任务起停调度、完成判定与超时计时一并冻结），
 		/// 不暂停引擎驱动的网络收发：DownloadHandler.ReceiveData 仍持续接收数据、写盘并广播进度事件，
 		/// 因此暂停期间带宽占用与磁盘写入照常发生。
-		/// 如需真正中断网络传输，应移除任务以中止 UnityWebRequest，再按断点续传重新发起（主动中止接口当前未实现）。
+		/// 如需真正中断网络传输，应移除任务以中止 UnityWebRequest，再按断点续传重新发起。
 		/// </summary>
 		public bool Paused
 		{
@@ -95,14 +96,15 @@ namespace Hotfix.Framework.Download
 		/// </summary>
 		/// <param name="downloadPath">存储路径</param>
 		/// <param name="downloadUri">下载地址</param>
+		/// <param name="token">调用方的取消令牌。</param>
 		/// <param name="taskTag">下载任务的标签。</param>
 		/// <param name="priority">下载任务的优先级。</param>
 		/// <param name="userData">用户自定义数据。</param>
-		/// <returns>返回是否下载成功</returns>
-		public UniTask<bool> AddDownloadAsync(string downloadPath, string downloadUri, string taskTag = null, int priority = DEFAULT_PRIORITY, object userData = null)
+		/// <returns>下载成功返回 true，失败或取消返回 false。</returns>
+		public UniTask<bool> AddDownloadAsync(string downloadPath, string downloadUri, CancellationToken token, string taskTag = null, int priority = DEFAULT_PRIORITY, object userData = null)
 		{
-			var serialId = AddDownload(downloadPath, downloadUri, taskTag, priority, userData);
-			return m_downloadingTaskDict.TryGetValue(serialId, out var downloadData) ? downloadData.Tcs.Task : default;
+			var serialId = AddDownload(downloadPath, downloadUri, token, taskTag, priority, userData);
+			return m_downloadingTaskDict.TryGetValue(serialId, out var downloadData) ? downloadData.Tcs.Task : UniTask.FromResult(false);
 		}
 
 		/// <summary>
@@ -110,30 +112,45 @@ namespace Hotfix.Framework.Download
 		/// </summary>
 		/// <param name="downloadedFullPath">下载后存放全路径。</param>
 		/// <param name="downloadUri">原始下载地址。</param>
+		/// <param name="token">调用方的取消令牌。</param>
 		/// <param name="taskTag">下载任务的标签。</param>
 		/// <param name="priority">下载任务的优先级。</param>
 		/// <param name="userData">用户自定义数据。</param>
-		/// <returns>新增下载任务的序列编号。</returns>
-		public int AddDownload(string downloadedFullPath, string downloadUri, string taskTag = null, int priority = DEFAULT_PRIORITY, object userData = null)
+		/// <returns>新增下载任务的序列编号，已取消时返回 -1。</returns>
+		public int AddDownload(string downloadedFullPath, string downloadUri, CancellationToken token, string taskTag = null, int priority = DEFAULT_PRIORITY, object userData = null)
 		{
+			if (token.IsCancellationRequested || Token.IsCancellationRequested) return -1;
+
 			if (string.IsNullOrEmpty(downloadedFullPath)) throw new InvalidOperationException("下载路径不能为空.");
 			if (string.IsNullOrEmpty(downloadUri)) throw new InvalidOperationException("下载地址不能为空.");
 
 			if (TotalAgentCount <= 0) throw new InvalidOperationException("可用的下载代理个数为0.");
 
 			// 创建下载任务
-			var downloadTask = DownloadTask.Create(downloadedFullPath, downloadUri, taskTag, priority, userData);
+			var downloadTask = DownloadTask.Create(downloadedFullPath, downloadUri, token, taskTag, priority, userData);
 			m_taskPool.AddTask(downloadTask);
 
 			// 记录下载任务信息
 			var downloadData = new DownloadData(downloadUri, taskTag, downloadTask.SerialId, userData);
-			m_downloadingTaskDict.TryAdd(downloadTask.SerialId, downloadData);
+			if (m_downloadingTaskDict.TryAdd(downloadTask.SerialId, downloadData))
+				downloadData.RegisterCancellation(token, this);
+
 			return downloadTask.SerialId;
 		}
 
 		#endregion
 
 		#region 移除下载任务
+
+		/// <summary>
+		/// 取消通知可能晚于任务结束，仅移除原登记对应的任务。
+		/// </summary>
+		/// <param name="data">注册取消通知时的下载数据。</param>
+		internal void CancelDownload(DownloadData data)
+		{
+			if (m_downloadingTaskDict.TryGetValue(data.SerialId, out var current) && ReferenceEquals(current, data))
+				RemoveDownload(data.SerialId);
+		}
 
 		/// <summary>
 		/// 根据下载任务的序列编号移除下载任务。
@@ -148,7 +165,7 @@ namespace Hotfix.Framework.Download
 			{
 				// 条目被丢弃即完成其 Tcs（false = 未成功，与模块既有失败语义一致），
 				// 否则 await AddDownloadAsync 的调用方将永久挂起。
-				downloadData.Tcs.TrySetResult(false);
+				downloadData.Complete(false);
 			}
 
 			return removed;
@@ -179,7 +196,7 @@ namespace Hotfix.Framework.Download
 				foreach (var serialId in serialIds)
 				{
 					if (!m_downloadingTaskDict.TryRemove(serialId, out var downloadData)) continue;
-					downloadData.Tcs.TrySetResult(false); // 与 RemoveDownload 一致：丢弃条目即完成 Tcs
+					downloadData.Complete(false); // 与 RemoveDownload 一致：丢弃条目即完成 Tcs
 				}
 			}
 

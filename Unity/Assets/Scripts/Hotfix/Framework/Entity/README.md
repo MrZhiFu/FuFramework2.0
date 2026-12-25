@@ -173,6 +173,16 @@ void DetachChildEntities(Entity parentEntity)
 void DetachChildEntities(Entity parentEntity, object userData)
 ```
 
+**挂接约束与回调**
+
+六个 `AttachEntity` 重载都在解绑前检查目标父级的祖先链。例如 2 属于 1、3 属于 2 时，将 1 挂到 3 下会抛出 `InvalidOperationException`，原关系保持不变。检查有步数上限，遇到已有环会拒绝本次操作，不负责修复旧关系。
+
+解绑回调可能同步换父。若回调将子实体挂到第三方，或重挂后又解绑，外层换父会抛出 `InvalidOperationException` 并保留回调结果。父回调返回后，框架核对实例和子实体的 `AttachmentVersion`，跳过过期通知。例如父实体回调把挂点从左手改成右手，外层不会再把子实体挂回左手。回池时版本继续递增。
+
+`DetachChildEntities` 只处理调用开始时存在且轮到时仍有效的关系。解绑 A 的回调若将 B 改挂到同一父实体的其他挂点，本轮保留 B 的新关系。嵌套调用各自持有独立快照。
+
+隐藏实体时，框架先标记 `WillHide`，禁止向正在隐藏的实体回挂。递归隐藏遇到正在隐藏的子实体时只解除旧关系，由原调用完成隐藏。模块销毁期间禁止新增挂接。
+
 **父实体/子实体查询：**
 
 ```csharp

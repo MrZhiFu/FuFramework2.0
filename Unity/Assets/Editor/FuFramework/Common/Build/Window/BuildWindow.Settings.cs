@@ -448,7 +448,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 解析并展示上传目标：本地模式显示实际目标目录，外部命令模式显示命令模板。
+		/// 解析并展示上传目标：本地模式显示实际目标目录，外部命令模式默认隐藏命令模板。
 		/// </summary>
 		/// <param name="environment">环境定义。</param>
 		/// <returns>上传目标文本。</returns>
@@ -457,7 +457,12 @@ namespace FuFramework.Core.Editor
 			if (environment            == null) return "(未找到环境)";
 			if (environment.BundleUploadMode == EBundleUploadMode.None) return "(未配置)";
 			if (environment.BundleUploadMode == EBundleUploadMode.ExternalCommand)
-				return string.IsNullOrEmpty(environment.BundleUploadTarget) ? "(命令模板为空)" : environment.BundleUploadTarget;
+			{
+				if (string.IsNullOrEmpty(environment.BundleUploadTarget)) return "未配置";
+				return ReferenceEquals(m_visibleUploadEnvironment, environment) && m_visibleUploadPlatform == m_request.Platform
+					? environment.BundleUploadTarget
+					: "已配置（已隐藏）";
+			}
 
 			var appVersion = string.IsNullOrEmpty(m_request.Version) ? PlayerSettings.bundleVersion : m_request.Version;
 			var platformId = CurrentPlatform != null ? CurrentPlatform.PlatformId : m_request.Platform;

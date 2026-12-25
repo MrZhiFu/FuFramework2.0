@@ -1,12 +1,6 @@
 using System;
-using Cysharp.Threading.Tasks;
-using Hotfix.Framework.Core;
-using Hotfix.Framework.Guide;
 using Hotfix.Framework.UI;
-using Hotfix.Game.Guide;
-using Hotfix.Game.UI;
 using Kurisu.AkiBT;
-using AOT.Framework.Core.Log;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Game.Guide.Nodes
@@ -40,29 +34,14 @@ namespace Hotfix.Game.Guide.Nodes
 		public SharedFloat holeCornerRadius;
 
 		/// <summary>
-		/// 是否已启动。
+		/// 当前轮的引导，结束或中止后释放。
 		/// </summary>
-		private bool m_started;
+		[NonSerialized] private FingerGuidanceRun m_run;
 
 		/// <summary>
-		/// 是否完成。
+		/// 缓存参数创建委托，避免每帧创建。
 		/// </summary>
-		private bool m_done;
-
-		/// <summary>
-		/// 是否成功完成。
-		/// </summary>
-		private bool m_success;
-
-		/// <summary>
-		/// 是否被中止。
-		/// </summary>
-		private bool m_aborted;
-
-		/// <summary>
-		/// 节点级异步生命周期签发器。
-		/// </summary>
-		private CancellationTokenIssuer m_issuer;
+		[NonSerialized] private Func<UIModule, GuidanceData> m_createData;
 
 		/// <summary>
 		/// 节点驱动。
@@ -70,63 +49,19 @@ namespace Hotfix.Game.Guide.Nodes
 		/// <returns>节点状态。</returns>
 		protected override Status OnUpdate()
 		{
-			if (m_started)
-			{
-				if (!m_done) return Status.Running;
-				var success = m_success;
-				ResetState();
-				return success ? Status.Success : Status.Failure;
-			}
-			m_started = true;
-			m_done = false;
-			m_success = false;
-			m_aborted = false;
-			m_issuer?.Dispose();
-			m_issuer = new CancellationTokenIssuer();
-			OpenAsync().Forget();
-			return Status.Running;
+			return FingerGuidanceRun.Tick(ref m_run, m_createData ??= CreateData);
 		}
 
 		/// <summary>
-		/// 打开手指引导界面。
+		/// 按节点配置创建本轮引导参数。
 		/// </summary>
-		/// <returns>无返回值的异步任务。</returns>
-		private async UniTaskVoid OpenAsync()
+		/// <param name="uiModule">界面模块。</param>
+		/// <returns>本轮引导参数。</returns>
+		private GuidanceData CreateData(UIModule uiModule)
 		{
-			try
-			{
-				var data = GuidanceData.FromViewURLPath(targetWindow.Value, componentPath.Value);
-				ApplyHoleShape(data);
-				data.IsWeak = ModuleManager.GetModule<GuideModule>()?.IsCurrentGuideWeak ?? false;
-				data.OnGuidanceCompleted = OnGuidanceCompleted;
-				var uiModule = ModuleManager.GetModule<UIModule>();
-				if (uiModule == null)
-				{
-					m_success = false;
-					m_done = true;
-					return;
-				}
-				var existing = uiModule.Get<WinGuidance>();
-				if (existing != null) uiModule.CloseNow<WinGuidance>();
-				var win = await uiModule.OpenAsync<WinGuidance>(data);
-				if (m_aborted || m_issuer == null || m_issuer.Token.IsCancellationRequested)
-				{
-					if (win != null) uiModule.Close(win);
-					return;
-				}
-				if (win == null)
-				{
-					FuLogger.LogWarning("打开 WinGuidance 失败");
-					m_success = false;
-					m_done = true;
-				}
-			}
-			catch (Exception e)
-			{
-				FuLogger.LogError($"UI 手指引导打开异常：{e.Message}");
-				m_success = false;
-				m_done = true;
-			}
+			var data = GuidanceData.FromViewURLPath(targetWindow.Value, componentPath.Value);
+			ApplyHoleShape(data);
+			return data;
 		}
 
 		/// <summary>
@@ -143,42 +78,20 @@ namespace Hotfix.Game.Guide.Nodes
 		}
 
 		/// <summary>
-		/// 界面完成回调。
-		/// </summary>
-		private void OnGuidanceCompleted()
-		{
-			m_success = true;
-			m_done = true;
-		}
-
-		/// <summary>
-		/// 中止：取消异步并复位。
+		/// 中止本轮引导。
 		/// </summary>
 		public override void Abort()
 		{
-			m_aborted = true;
-			m_issuer?.Cancel();
-			ResetState();
+			FingerGuidanceRun.Stop(ref m_run);
 		}
 
 		/// <summary>
-		/// 释放：取消并释放签发器。
+		/// 释放节点及本轮引导。
 		/// </summary>
 		public override void Dispose()
 		{
-			m_issuer?.Dispose();
-			m_issuer = null;
+			FingerGuidanceRun.Stop(ref m_run);
 			base.Dispose();
-		}
-
-		/// <summary>
-		/// 复位状态机。
-		/// </summary>
-		private void ResetState()
-		{
-			m_started = false;
-			m_done = false;
-			m_success = false;
 		}
 	}
 }

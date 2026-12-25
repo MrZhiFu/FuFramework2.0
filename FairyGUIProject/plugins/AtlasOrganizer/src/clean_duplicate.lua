@@ -319,17 +319,12 @@ function M.clean()
         end
     end
 
-    local pkgList = {}
-    for pkg in pairs(stats.touchedPkgs) do pkgList[#pkgList + 1] = pkg end
-    for _, pkg in ipairs(pkgList) do
-        pcall(function() pkg:Save() end)
-    end
-
+    local saved, failed = utils.saveTouchedPackages(stats.touchedPkgs)
     fprint(string.format(
-        "[AtlasOrganizer] ======== 完成: 清理 %d 组 / 删除 %d 张 / 改写 %d 处引用 / 移动 %d 张 / 导入 %d 张 / 设导出 %d 张 / 迁移九宫格 %d 张 / 跳过 %d 组 / 保存 %d 个包 ========",
-        stats.mergedGroups, stats.deletedItems, stats.rewrittenRefs,
+        "[AtlasOrganizer] ======== %s: 清理 %d 组 / 删除 %d 张 / 改写 %d 处引用 / 移动 %d 张 / 导入 %d 张 / 设导出 %d 张 / 迁移九宫格 %d 张 / 跳过 %d 组 / 保存成功 %d 个包 / 保存失败 %d 个包 ========",
+        failed > 0 and "保存失败" or "完成", stats.mergedGroups, stats.deletedItems, stats.rewrittenRefs,
         stats.movedItems, stats.importedItems, stats.exportedItems,
-        stats.migratedNineSlice, stats.skippedGroups, #pkgList))
+        stats.migratedNineSlice, stats.skippedGroups, saved, failed))
 end
 
 return M

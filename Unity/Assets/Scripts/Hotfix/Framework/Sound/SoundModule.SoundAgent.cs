@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using UnityEngine;
 using UnityEngine.Audio;
-using Cysharp.Threading.Tasks;
 using YooAsset;
 using Hotfix.Framework.Asset;
 using Hotfix.Framework.Core;
@@ -59,26 +58,6 @@ namespace Hotfix.Framework.Sound
 			/// 声音绑定的实体
 			/// </summary>
 			private EntityLogic m_bindingEntityLogic;
-
-			/// <summary>
-			/// 暂停时音量
-			/// </summary>
-			private float m_volumeWhenPause;
-
-			/// <summary>
-			/// 当前是否处于暂停状态（true=已暂停，false=未暂停）。用于避免重复暂停覆盖暂停记录音量，以及未暂停时误恢复音量。
-			/// </summary>
-			private bool m_isPaused;
-
-			/// <summary>
-			/// 应用是否处于暂停状态
-			/// </summary>
-			private bool m_isAppPause;
-
-			/// <summary>
-			/// 正常播放完成的回调
-			/// </summary>
-			private Action m_onPlayEnd;
 
 			/// <summary>
 			/// 在途音量渐变的取消源。每次发起渐变时重建；被新的渐变/停止/暂停/重置/销毁打断时取消并释放。
@@ -144,7 +123,11 @@ namespace Hotfix.Framework.Sound
 			public float Volume
 			{
 				get => m_audioSource.volume;
-				set => m_audioSource.volume = value;
+				set
+				{
+					m_audioSource.volume = value;
+					m_targetVolume       = m_audioSource.volume;
+				}
 			}
 
 			/// <summary>
@@ -238,6 +221,7 @@ namespace Hotfix.Framework.Sound
 			{
 				soundGroup.NotNull(nameof(soundGroup));
 				m_assetModule = ModuleManager.GetModule<AssetModule>();
+				m_isAppPause  = ModuleManager.GetModule<SoundModule>()?.IsApplicationPaused ?? false;
 
 				m_soundGroup       = soundGroup;
 				SerialId           = 0;
@@ -266,17 +250,19 @@ namespace Hotfix.Framework.Sound
 
 			private void Update()
 			{
-				// 应用没有暂停，且声音没有播放，且声音资源存在，且播放位置大于等于声音长度，说明播放完成，则重置声音相关设置
-				if (!m_isAppPause && !IsPlaying && m_audioSource.clip && Time >= Length)
+				// 只有已开始播放的声音可以自然结束，待播和暂停不触发完成回调。
+				if (m_playbackState == EPlaybackState.Playing && !IsPlaying && m_audioSource.clip && Time >= Length)
 				{
 					FuLogger.LogInfo($"声音 '{m_audioSource.clip.name}' 播放完成!");
+					m_playbackState = EPlaybackState.Idle;
 					try
 					{
 						m_onPlayEnd?.Invoke();
 					}
 					finally
 					{
-						Reset(); // 回调抛异常也必须释放句柄/资源，否则句柄泄漏且每帧重复回调
+						// 完成回调可能已在本代理播放新声音。
+						if (m_playbackState == EPlaybackState.Idle) Reset();
 					}
 
 					return;
@@ -345,87 +331,11 @@ namespace Hotfix.Framework.Sound
 			public void SetWorldPosition(Vector3 wPos) => transform.position = wPos;
 
 			/// <summary>
-			/// 播放声音。
-			/// </summary>
-			/// <param name="assetPath">声音资源路径。</param>
-			/// <param name="fadeInSeconds">声音淡入时间，以秒为单位。</param>
-			/// <param name="onPlayEnd">正常播放完成回调。</param>
-			public void Play(string assetPath, float fadeInSeconds, Action onPlayEnd = null)
-			{
-				var fadeToken = BeginFade();
-				m_audioSource.Play();
-				SoundAssetPath = assetPath;
-				m_onPlayEnd    = onPlayEnd;
-
-				// 声音淡入
-				if (fadeInSeconds <= 0f) return;
-				var volume = m_audioSource.volume;
-				m_audioSource.volume = 0f;
-				FadeInAsync(volume, fadeInSeconds, fadeToken).Forget();
-			}
-
-			/// <summary>
-			/// 停止播放声音。
-			/// </summary>
-			/// <param name="fadeOutSeconds">声音淡出时间，以秒为单位。</param>
-			public void Stop(float fadeOutSeconds)
-			{
-				var fadeToken = BeginFade();
-				if (fadeOutSeconds > 0f && gameObject.activeInHierarchy)
-					FadeOutThenStopAsync(fadeOutSeconds, fadeToken).Forget();
-				else
-				{
-					m_audioSource.Stop();
-					Reset(); // 停止后释放资源句柄，避免 bundle 残留（否则句柄持有到 agent 复用）
-				}
-			}
-
-			/// <summary>
-			/// 暂停播放声音。
-			/// </summary>
-			/// <param name="fadeOutSeconds">声音淡出时间，以秒为单位。</param>
-			public void Pause(float fadeOutSeconds)
-			{
-				var fadeToken = BeginFade();
-				// 仅在首次暂停时记录音量：重复暂停（如淡出到 0 后再被 OnApplicationPause 调 Pause(0)）不得把记录值覆盖为 0
-				if (!m_isPaused)
-				{
-					m_volumeWhenPause = m_audioSource.volume;
-					m_isPaused        = true;
-				}
-
-				if (fadeOutSeconds > 0f && gameObject.activeInHierarchy)
-					FadeOutThenPauseAsync(fadeOutSeconds, fadeToken).Forget();
-				else
-					m_audioSource.Pause();
-			}
-
-			/// <summary>
-			/// 恢复播放声音。
-			/// </summary>
-			/// <param name="fadeInSeconds">声音淡入时间，以秒为单位。</param>
-			public void Resume(float fadeInSeconds)
-			{
-				// 未处于暂停状态时直接返回：避免把正在播放的声音音量写成暂停记录值（可能为 0）而导致静音
-				if (!m_isPaused) return;
-
-				var fadeToken = BeginFade();
-				m_audioSource.UnPause();
-				if (fadeInSeconds > 0f)
-					FadeInAsync(m_volumeWhenPause, fadeInSeconds, fadeToken).Forget();
-				else
-					m_audioSource.volume = m_volumeWhenPause;
-				m_isPaused = false;
-			}
-
-			/// <summary>
 			/// 重置声音代理。
 			/// </summary>
 			public void Reset()
 			{
-				// 取消在途音量渐变：否则其续体会在 Reset 之后继续写 AudioSource.volume
-				// （原协程由 StopAllCoroutines 保证，改写为 UniTask 后需显式取消）
-				CancelFade();
+				ResetPlayback();
 
 				// 先释放句柄再卸载资源（托管操作，即使组件已被 Unity teardown 销毁也执行）：
 				// 句柄不释放则 provider.RefCount 不为 0，UnloadAsset 的 TryUnloadUnusedAsset 永不生效
@@ -449,9 +359,6 @@ namespace Hotfix.Framework.Sound
 				transform.localPosition = Vector3.zero;
 				m_audioSource.clip      = null;
 				m_bindingEntityLogic    = null;
-				m_volumeWhenPause       = 0f;
-				m_isPaused              = false;
-				m_onPlayEnd             = null;
 
 				SetSoundAssetTime  = DateTime.MinValue;
 				Time               = 0;
@@ -476,20 +383,6 @@ namespace Hotfix.Framework.Sound
 			/// 刷新音量设置。
 			/// </summary>
 			internal void RefreshVolume() => Volume = m_soundGroup.Volume * m_volumeInSoundGroup;
-
-
-			/// <summary>
-			/// 应用暂停/恢复时(进入后台/回到前台)时，设置标志位，暂停/恢复播放声音。
-			/// </summary>
-			/// <param name="isPause">是否暂停（true=进入后台，false=回到前台）。</param>
-			private void OnApplicationPause(bool isPause)
-			{
-				m_isAppPause = isPause;
-				if (isPause)
-					Pause(0);
-				else
-					Resume(0);
-			}
 		}
 	}
 }

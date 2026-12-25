@@ -28,7 +28,8 @@
 | 下载 | `Download/DownloadModule*.cs`、`Download/Agent/`、`Download/Task/` |
 | 实体 | `Entity/EntityModule*.cs`、`Entity/Info/` |
 | 引导 | Framework：`Guide/GuideModule*.cs`（含 `.Const/.Types/.Save/.TriggerIndex/.TriggerFlush/.TriggerCounter/.InitialCheck/.Idle/.Events/.Interface/.Queue/.Scheduling`）、`Guide/GuideRunner.cs`、`Guide/IGuidePersistence.cs`、`Guide/Event/`；Game：`Game/Guide/Data/{GuidanceData,DialogueData}.cs`、`Game/Guide/GuiPathFinder.cs`、`Game/Guide/Nodes/`、`Game/UI/Guide/{WinGuidance,WinGuidance.Hole,WinDialogue,WinWaitSecondsMask}.cs`、`Game/Save/GuidePersistence.cs`、`Game/Save/SaveKeys.cs`（`Guide`）、`LocalData/Guide.proto`；配置表 `Config/Excels/Tables/G-GuideGroup-c-引导组表.xlsx`、`G-GuideStep-c-引导步骤表.xlsx`、`G-Dialogue-c-对话表.xlsx`；行为树 `Unity/Assets/Bundles/BT/` |
-| 动作调度（全局互斥槽位） | `ActionScheduler/ActionSchedulerModule.cs`、`ActionScheduler/ActionPriority.cs`、`ActionScheduler/Event/ActionSlotGrantedEventArgs.cs` |
+| 动作调度（全局互斥槽位） | `ActionScheduler/ActionSchedulerModule.cs`、`ActionScheduler/EActionPriority.cs`、`ActionScheduler/Event/ActionSlotGrantedEventArgs.cs` |
+| 红点调试面板 | `Unity/Assets/Editor/FuFramework/RedDot/RedDotDebugWindow*.cs` |
 | 红点 | `RedDot/RedDotModule*.cs`、`RedDot/RedDotNode.cs`、`RedDot/RedDotKey.cs` |
 | 数据模型基类 | `Model/ModelModule.cs`、`Model/BaseModel.cs` |
 | AOT 工具（日志/扩展/工具类） | `Unity/Assets/Scripts/AOT/Framework/{Log,Extension,Utility}/` |

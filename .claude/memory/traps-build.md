@@ -4,6 +4,8 @@
 
 | 症状 | 先查 |
 |---|---|
+| CI 参数含引号或反斜杠时，请求 JSON 解析失败或值改变 | 检查是否把输入直接插值到 JSON 文本。按接收端字段类型构造 Map，使用 `JsonOutput.toJson` 序列化，再用含引号、反斜杠和换行的输入验证解析后的内容与类型 |
+| CI 写出请求后 Unity 找不到文件，或日志路径在空格处截断 | 比对代理工作区、写入位置和命令解析后的参数。启动时分别传入加引号的工程、请求和日志绝对路径。用带空格的工作区验证从仓库根和工程根读取同一请求 |
 | 资源包构建后 bundle 文件名不带内容哈希，新版本直接覆盖旧文件 | `BuildProductHelper.Resource.cs` 的 `FileNameStyle` 必须是显式 `BundleName_HashName`；不要读本机 EditorPrefs（`BundleBuilderSetting.GetPackageFileNameStyle` 的 key 按机器存），否则不同机器 / CI 产物命名不一致 |
 | 回滚后客户端校验失败或反复重新下载 | 回滚依赖旧 bundle 文件仍在 CDN。稳定名命名（`BundleName`）会被新版本覆盖；必须内容寻址（`BundleName_HashName`），且上传不得清空目标目录 |
 | 改了 AOT 代码或 `link.xml` 后，资源包里的 AOT 补充元数据与主包不一致 | AOT 补充元数据（裁剪池）只在 Player 构建后更新，而资源构建在 Player 之前。构建管线 `aot` 步骤会自动检查（对比 `Assets/link.xml`、`Assets/Scripts/AOT/**/*.cs`、`ProjectSettings/HybridCLRSettings.asset` 的 mtime）并在缺失/过期时执行 `HybridCLR/Generate/All` |

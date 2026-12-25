@@ -17,6 +17,26 @@ namespace Hotfix.Framework.Sound
 	public sealed partial class SoundModule
 	{
 		/// <summary>
+		/// 应用是否暂停，供晚于暂停通知创建的代理同步状态。
+		/// </summary>
+		internal bool IsApplicationPaused { get; private set; }
+
+		/// <summary>
+		/// 将应用暂停状态同步到已创建的声音组。
+		/// </summary>
+		/// <param name="pauseStatus">应用是否暂停。</param>
+		protected internal override void OnApplicationPause(bool pauseStatus)
+		{
+			if (IsApplicationPaused == pauseStatus) return;
+
+			IsApplicationPaused = pauseStatus;
+			foreach (var (_, soundGroup) in m_soundGroupDict)
+			{
+				if (soundGroup != null) soundGroup.SetApplicationPaused(pauseStatus);
+			}
+		}
+
+		/// <summary>
 		/// 触发取消并等待在途操作完成清理后才返回。供框架重启取消清理。
 		/// </summary>
 		public async UniTask CancelAsync()

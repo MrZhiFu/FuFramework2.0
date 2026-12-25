@@ -7,10 +7,18 @@ FairyGUI 编辑器插件，**发布（Publish）时自动启用**（`onPublish` 
 | 生成物 | 层级 | 输出目录（Hotfix） |
 | ------ | ---- | ------------------ |
 | 界面 WinXXX | .Gen.cs（自动生成层）/ .cs（逻辑层） | AutoGen/UI/{pkg}/ 与 UI/{pkg}/ |
-| 组件 CompXXX | 自定义组件代码 | AutoGen/UI/{pkg}/Comp/ |
+| 组件 CompXXX | .Gen.cs（自动生成层）/ .cs（逻辑层） | AutoGen/UI/{pkg}/Comp/ 与 UI/{pkg}/Comp/ |
 | 统一绑定 CustomCompBind | 组件绑定代码 | AutoGen/UI/ |
 
 **Launcher 包（AOT）特殊处理**：仅生成 `WinLauncher.Gen.cs` → `Launch/UI/`，不生成组件与绑定。
+
+## 发布清理
+
+插件按包和类型检查生成目录。清单获取失败时跳过清理，有效空清单则按该类型已全部移除处理。插件仅删除失效的 `Win*.Gen.cs`、`Comp*.Gen.cs` 和对应的 `.meta`，保留手写文件、分部文件及目录。
+
+例如从 Login 包移除 `CompPlayerListItem` 后，插件清理 `CompPlayerListItem.Gen.cs` 和它的 `.meta`，将 `CompPlayerListItem.cs` 的路径记为待核对。再次发布时即使生成文件已不存在，仍能列出手写文件。
+
+单独在编辑器发布不会启动 AI。AI 执行发布或接手结果时，按 [FairyGUI 编辑流程](../../../.claude/skills/fu-fgui-edit/SKILL.md) 核对改动前后资源、文件及引用，完成迁移或废弃清理，修复编译错误并验证行为。
 
 ## 命名规范
 

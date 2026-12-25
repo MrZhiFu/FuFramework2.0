@@ -51,10 +51,14 @@ namespace Hotfix.Framework.Network
 		/// <param name="address">远程主机的地址。</param>
 		public virtual void Connect(Uri address)
 		{
-			if (m_Socket != null)
+			var generation = CloseConnection(ENetworkCloseReason.Active, null, beforeConnect: true);
+			lock (m_closeLock)
 			{
-				Close();
-				m_Socket = null;
+				// 关闭时取消旧 RPC 可能同步发起新连接，外层不能覆盖它。
+				if (m_disposed || generation != m_connectionVersion) return;
+				m_connectionVersion++;
+				m_closedActively = false;
+				m_terminalQueued = false;
 			}
 
 			m_IsVerifyAddress = true;
@@ -76,8 +80,7 @@ namespace Hotfix.Framework.Network
 
 			// 域名解析（Dns.GetHostEntry）是同步阻塞调用，放在主线程会卡帧，
 			// 因此丢到线程池执行，解析完成后再回到主线程继续连接流程。
-			// 解析期间没有 Socket，Close 会因 m_Socket == null 早退拦不住，
-			// 所以此处先置 m_IsConnecting（挡住并发重复建连），并挂上可取消的令牌源（Close/Destroy 时取消）。
+			// 解析期间还没有 Socket，关闭时通过本轮令牌源取消。
 			m_IsConnecting = true;
 			var resolveHostCts = PrepareResolveHostToken();
 			ResolveHostAsync(address, resolveHostCts, resolveHostCts.Token).Forget();
@@ -131,7 +134,6 @@ namespace Hotfix.Framework.Network
 					FuLogger.LogError($"IP 地址无效。{host}");
 					m_IsVerifyAddress = false;
 					Close(ENetworkCloseReason.Lost);
-					m_Socket = null;
 				}
 			}
 			catch (OperationCanceledException)
@@ -146,7 +148,6 @@ namespace Hotfix.Framework.Network
 				FuLogger.LogError($"IP 地址无效。{host} {e.Message}");
 				m_IsVerifyAddress = false;
 				Close(ENetworkCloseReason.Lost);
-				m_Socket = null;
 			}
 
 			// 解析失败：先复位连接标记，再沿用原有失败上报路径（无 Socket 时会上报错误事件）
@@ -174,19 +175,6 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
-		/// 取消并释放进行中的域名解析（关闭/销毁时调用）。
-		/// 先置空字段再取消，使解析回填结果时通过身份校验判定为过期。
-		/// </summary>
-		protected void CancelResolveHost()
-		{
-			var current = m_resolveHostCts;
-			if (current == null) return;
-			m_resolveHostCts = null;
-			current.Cancel();
-			current.Dispose();
-		}
-
-		/// <summary>
 		/// 判断本次解析是否已被新一轮连接取代（旧结果应作废）。
 		/// </summary>
 		/// <param name="source">发起解析时持有的令牌源</param>
@@ -194,7 +182,7 @@ namespace Hotfix.Framework.Network
 		private bool HasNewerResolveAttempt(CancellationTokenSource source)
 		{
 			var current = m_resolveHostCts;
-			return current != null && !ReferenceEquals(current, source);
+			return !ReferenceEquals(current, source);
 		}
 
 		/// <summary>

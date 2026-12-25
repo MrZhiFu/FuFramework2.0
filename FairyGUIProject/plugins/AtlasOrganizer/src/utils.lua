@@ -168,6 +168,25 @@ function M.deleteItemKeepFile(pi, filePath)
     return true
 end
 
+--- 保存本轮涉及的包，使用快照避免保存回调改变遍历范围
+---@param touchedPkgs table<CS.FairyEditor.FPackage, boolean>
+---@return integer 成功包数
+---@return integer 失败包数
+function M.saveTouchedPackages(touchedPkgs)
+    local pkgList = {}
+    for pkg in pairs(touchedPkgs) do pkgList[#pkgList + 1] = pkg end
+
+    local failed = 0
+    for _, pkg in ipairs(pkgList) do
+        local ok, err = pcall(function() pkg:Save() end)
+        if not ok then
+            failed = failed + 1
+            fprint(string.format("[AtlasOrganizer] 保存失败: [%s] %s", pkg.name, tostring(err)))
+        end
+    end
+    return #pkgList - failed, failed
+end
+
 --- 按 sortKey 排序后输出结果列表
 ---@param title string 标题
 ---@param rows table[] {sortKey, text}

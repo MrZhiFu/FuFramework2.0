@@ -511,63 +511,44 @@ function GenCommon:SplitCompDefine(dataDict)
     dataDict['#CompDefine#'] = {} -- 拆分后原占位符不再使用
 end
 
---- 清理目录中不再存在于有效名称集合内的孤儿代码文件（连同 .meta）
----@param dir string 目标目录
----@param patterns string[] 文件名匹配模式数组（每个模式需含一个捕获组返回类名，如 "^(Win.+)%.Gen%.cs$"）
+--- 只删除生成目录中失效的 .Gen.cs 及其 .meta，手写代码留待迁移或确认废弃
+---@param targetGenDir string 生成目录
+---@param targetCsDir string 手写目录
+---@param classPrefix string 类名前缀（Win 或 Comp）
 ---@param currentSet table 当前有效类名集合 {类名=true}
----@param logLabel string 日志标签（如 "界面代码" / "组件手写代码"）
----@param deleteDirIfEmpty boolean|nil 清理后目录为空时是否删除目录及其 .meta
----@return table 被删除的类名列表
-function GenCommon:CleanupOrphanedFiles(dir, patterns, currentSet, logLabel, deleteDirIfEmpty)
-    local deleted = {}
-    if not CS.System.IO.Directory.Exists(dir) then
-        return deleted
-    end
+---@param logLabel string 日志标签
+function GenCommon:CleanupOrphanedFiles(targetGenDir, targetCsDir, classPrefix, currentSet, logLabel)
+    local genPattern = "^(" .. classPrefix .. "[^.]+)%.Gen%.cs$"
+    local csPattern = "^(" .. classPrefix .. "[^.]+)%."
 
-    local files = CS.System.IO.Directory.GetFiles(dir)
-    if files and files.Length > 0 then
+    local function scan(dir)
+        if not dir or not CS.System.IO.Directory.Exists(dir) then
+            return
+        end
+
+        local files = CS.System.IO.Directory.GetFiles(dir)
         for i = 0, files.Length - 1 do
             local filePath = files[i]
             local fileName = filePath:match("([^/\\]+)$")
-            if fileName then
-                local clsName = nil
-                for _, pattern in ipairs(patterns) do
-                    clsName = fileName:match(pattern)
-                    if clsName then break end
-                end
-
-                if clsName and not currentSet[clsName] then
-                    Tool:Log("[清理] 删除已移除%s: %s", logLabel, clsName)
+            local genName = fileName:match(genPattern)
+            if genName then
+                if dir == targetGenDir and not currentSet[genName] then
                     Tool:DeleteFileWithMeta(filePath)
-                    table.insert(deleted, clsName)
+                    Tool:Log("[清理] 已删除失效%s: %s", logLabel, filePath)
+                end
+            elseif fileName:match("%.cs$") then
+                -- WinXxx.Interaction.cs 等分部文件跟随主类判断，不能依赖生成文件仍存在。
+                local clsName = fileName:match(csPattern)
+                if clsName and not currentSet[clsName] then
+                    Tool:Log("[待核对] 保留手写%s: %s", logLabel, filePath)
                 end
             end
         end
     end
 
-    if deleteDirIfEmpty then
-        GenCommon:DeleteDirIfEmpty(dir)
-    end
-
-    return deleted
-end
-
---- 如果目录为空（无任何文件/子目录），删除目录及其 .meta
----@param dirPath string 目录路径
-function GenCommon:DeleteDirIfEmpty(dirPath)
-    if not CS.System.IO.Directory.Exists(dirPath) then
-        return
-    end
-
-    local remainingFiles = CS.System.IO.Directory.GetFiles(dirPath)
-    local remainingDirs = CS.System.IO.Directory.GetDirectories(dirPath)
-    if (not remainingFiles or remainingFiles.Length == 0) and (not remainingDirs or remainingDirs.Length == 0) then
-        CS.System.IO.Directory.Delete(dirPath)
-        Tool:Log("[清理] 目录为空，已删除: %s", dirPath)
-        local metaPath = dirPath .. ".meta"
-        if Tool:IsFileExists(metaPath) then
-            CS.System.IO.File.Delete(metaPath)
-        end
+    scan(targetGenDir)
+    if targetCsDir ~= targetGenDir then
+        scan(targetCsDir)
     end
 end
 

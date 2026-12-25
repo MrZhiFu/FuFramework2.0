@@ -203,7 +203,6 @@ namespace Hotfix.Framework.Event
 			else
 			{
 				snapshot = m_cachedActionHandlerSnapshot;
-				snapshot.Clear();
 				m_isHandlingEvent = true;
 			}
 
@@ -235,7 +234,10 @@ namespace Hotfix.Framework.Event
 			finally
 			{
 				if (ReferenceEquals(snapshot, m_cachedActionHandlerSnapshot))
+				{
+					snapshot.Clear();
 					m_isHandlingEvent = false;
+				}
 			}
 		}
 	}

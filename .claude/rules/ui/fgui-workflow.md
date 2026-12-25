@@ -107,7 +107,8 @@ fairygui-cli editor start-test <包> <组件> --device <设备>
   **不能放回 Gen 层**——存量手写 `WinXxx.cs` 的 `OnInit` 调用它，Gen 层条件生成会让新增控件静默漏接线。
 - **事件白名单**在 `GenCommon.lua` 的 `COMP_EVENT_CONFIG`（数据驱动，加类型 = 加一行）。未收录类型（GImage 等纯展示）不生成事件。
 - 包级开关：未勾选「为本包生成代码」（`publishSettings.genCode`）则跳过生成。
-- 手写文件只在首次生成时创建，**之后永不覆盖**；孤儿文件由 `CleanupOrphanedFiles` 自动清理。
+- 手写文件只在首次生成时创建，插件之后不覆盖、不删除。`CleanupOrphanedFiles` 仅在本包生成目录清理已失效的窗口和组件 `.Gen.cs` 及配套 `.meta`。清单读取失败时跳过清理。手写候选只记录路径。
+- AI 执行发布或接手发布结果时，按 `fu-fgui-edit` 对照快照、日志和磁盘清单，主动迁移有效逻辑、更新引用，确认废弃后清理失效手写文件与配套 `.meta`。有歧义时保留现场并确认。AI 负责修复发布导致的编译问题并验证行为。
 - **控制器 Set/Get 命名规则**（详见 `FairyGUIProject/plugins/CSharpCodeGen/README.md`）：控制器页名转方法遵循去重规则（如 `BtnCtrl` → `SetBtnCtrl`、`CtrlSelected` → `SetCtrlSelectedCtrl`），以实际生成产物为准，勿凭名字猜。
 - **包依赖校验**：发布链要求被引用包必须在 Common 包或当前发布包内，发布前自动检查。
 - **自定义组件/Loader 注册必须用构造委托，禁止 `typeof`**：`SetPackageItemExtension(X.URL, () => new X())`、`SetLoaderExtension(() => new CustomLoader())`；`Type` 重载已标 `[Obsolete("反射方法已废弃")]`，创建时走 `Activator`。注册模板在 `GenBinder.lua` 的 `GenBindMethod`，改模板后必须跑一次 `fu-fgui-publish.sh <包>` 验证生成产物幂等（`CustomCompBind.cs` 不应再出现 diff）。

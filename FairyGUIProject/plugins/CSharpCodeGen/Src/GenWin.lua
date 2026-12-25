@@ -163,34 +163,24 @@ function GenWin:Gen(pkgName, winClsArray, AllClsMap, unityDataPath)
         end
     end -- if winClsArray
 
-    -- 清理已删除界面的残留代码文件（FGUI 中移除界面后自动同步删除本地代码）
     GenWin:CleanupOrphanedWins(targetGenDir, targetCsDir, winClsArray)
 end
 
---- 清理已从 FGUI 删除的界面对应的代码文件
+--- 清理失效的界面生成文件，列出待核对的手写代码
 ---@param targetGenDir  string  Gen 文件所在目录（.Gen.cs）
 ---@param targetCsDir   string  手写 .cs 文件所在目录
 ---@param winClsArray   table   当前 FGUI 中存在的界面列表
 function GenWin:CleanupOrphanedWins(targetGenDir, targetCsDir, winClsArray)
-    -- 构建当前有效界面名集合
+    if not winClsArray then
+        return
+    end
+
     local currentWins = {}
-    if winClsArray then
-        for _, winCls in ipairs(winClsArray) do
-            currentWins[winCls.resName] = true
-        end
+    for _, cls in ipairs(winClsArray) do
+        currentWins[cls.resName] = true
     end
 
-    -- 清理 Gen 目录中的孤儿界面文件
-    local orphanedWins = GenCommon:CleanupOrphanedFiles(targetGenDir, { "^(Win.+)%.Gen%.cs$" }, currentWins, "界面代码")
-
-    -- 连带删除对应的手写 .cs 文件（如含自定义逻辑请从 git 恢复）
-    for _, winName in ipairs(orphanedWins) do
-        local csPath = targetCsDir .. "/" .. winName .. ".cs"
-        if Tool:IsFileExists(csPath) then
-            Tool:Log("[清理] 删除已移除界面的手写代码: %s.cs", winName)
-            Tool:DeleteFileWithMeta(csPath)
-        end
-    end
+    GenCommon:CleanupOrphanedFiles(targetGenDir, targetCsDir, "Win", currentWins, "界面代码")
 end
 
 return GenWin

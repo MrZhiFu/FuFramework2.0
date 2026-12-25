@@ -25,6 +25,9 @@ pipeline {
         booleanParam(name: 'UPLOAD', defaultValue: false, description: '构建后上传资源')
         booleanParam(name: 'PUBLISH', defaultValue: false, description: '上传后切版本指针')
         choice(name: 'PUBLISH_STATUS', choices: ['release', 'gray', 'disabled'], description: '发布状态：release 切主指针 / gray 只写灰度配置 / disabled 记录并禁止再次发布')
+        string(name: 'GRAY_RATIO', defaultValue: '', description: '灰度发布必填，整数 0–100，0 仅放行白名单')
+        string(name: 'GRAY_SALT', defaultValue: '', description: '比例大于 0 时必填，灰度期间保持不变')
+        string(name: 'GRAY_WHITELIST', defaultValue: '', description: '可选，设备 ID 白名单（分号或逗号分隔）')
         booleanParam(name: 'FIRST_PACKAGE_PARTIAL', defaultValue: false, description: '部分首包（仅 PkgAndRes）')
         string(name: 'FIRST_PACKAGE_TAGS', defaultValue: '', description: '首包标签（分号分隔，如 core）')
         string(name: 'RESOURCE_ENCRYPTION_CREDENTIAL_ID', defaultValue: 'fu-resource-encryption-key', description: 'Jenkins Secret text 凭据 ID（资源加密密钥）；未启用加密时留空')
@@ -46,22 +49,49 @@ pipeline {
                     }
 
                     def requestFile = "Unity/Builds/Requests/${env.BUILD_TAG}.json"
-                    def requestJson = """{
-  "platform": "${params.PLATFORM}",
-  "scope": "${params.SCOPE}",
-  "variant": "${params.VARIANT}",
-  "environmentId": "${params.ENVIRONMENT}",
-  "channelId": ${params.CHANNEL_ID},
-  "version": "${params.APP_VERSION}",
-  "buildNumber": ${params.BUILD_NUMBER_LOCK},
-  "outputKind": "",
-  "outputRoot": "Builds",
-  "upload": ${params.UPLOAD},
-  "publish": ${params.PUBLISH},
-  "publishStatus": "${params.PUBLISH_STATUS}",
-  "firstPackagePartial": ${params.FIRST_PACKAGE_PARTIAL},
-  "firstPackageTags": "${params.FIRST_PACKAGE_TAGS}"
-}"""
+                    def parseIntField = { String name, String raw ->
+                        try {
+                            return Integer.parseInt((raw ?: '').trim())
+                        } catch (NumberFormatException ignored) {
+                            error("${name} 必须是 32 位整数")
+                        }
+                    }
+                    def request = [
+                        platform: params.PLATFORM,
+                        scope: params.SCOPE,
+                        variant: params.VARIANT,
+                        environmentId: params.ENVIRONMENT,
+                        channelId: parseIntField('CHANNEL_ID', params.CHANNEL_ID),
+                        version: params.APP_VERSION,
+                        buildNumber: parseIntField('BUILD_NUMBER_LOCK', params.BUILD_NUMBER_LOCK),
+                        outputKind: '',
+                        outputRoot: 'Builds',
+                        upload: params.UPLOAD,
+                        publish: params.PUBLISH,
+                        publishStatus: params.PUBLISH_STATUS,
+                        firstPackagePartial: params.FIRST_PACKAGE_PARTIAL,
+                        firstPackageTags: params.FIRST_PACKAGE_TAGS
+                    ]
+
+                    if (params.PUBLISH && params.PUBLISH_STATUS == 'gray') {
+                        def raw = (params.GRAY_RATIO ?: '').trim()
+                        if (!(raw ==~ /[0-9]+/)) {
+                            error('GRAY_RATIO 必须填写 0–100 的整数')
+                        }
+                        def ratio = parseIntField('GRAY_RATIO', raw)
+                        if (ratio > 100) {
+                            error('GRAY_RATIO 不能超过 100')
+                        }
+                        def salt = params.GRAY_SALT ?: ''
+                        if (ratio > 0 && (salt ==~ /(?U)\s*/)) {
+                            error('GRAY_SALT 在灰度比例大于 0 时必填')
+                        }
+                        request.grayRatio = ratio
+                        request.graySalt = salt
+                        request.grayWhitelist = params.GRAY_WHITELIST ?: ''
+                    }
+
+                    def requestJson = groovy.json.JsonOutput.toJson(request)
                     writeFile file: requestFile, text: requestJson
                     env.FU_BUILD_REQUEST = requestFile
                 }
@@ -78,15 +108,21 @@ pipeline {
                         '-nographics',
                         "-buildTarget", unityTarget,
                         '-executeMethod', 'FuFramework.Core.Editor.BuildEntry.BuildFromCommandLine',
-                        '-buildRequest', env.FU_BUILD_REQUEST,
-                        '-logFile', "${WORKSPACE}/unity-build.log",
                     ].join(' ')
 
                     def runUnity = {
-                        if (isUnix()) {
-                            sh "\"${env.UNITY_PATH}\" ${unityArgs}"
-                        } else {
-                            bat "\"${env.UNITY_PATH}\" ${unityArgs}"
+                        def unix = isUnix()
+                        def workspace = unix ? env.WORKSPACE : env.WORKSPACE.replace('\\', '/')
+                        withEnv([
+                            "FU_UNITY_PROJECT=${workspace}/Unity",
+                            "FU_UNITY_REQUEST=${workspace}/${env.FU_BUILD_REQUEST}",
+                            "FU_UNITY_LOG=${workspace}/unity-build.log"
+                        ]) {
+                            if (unix) {
+                                sh('"$UNITY_PATH" ' + unityArgs + ' -projectPath "$FU_UNITY_PROJECT" -buildRequest "$FU_UNITY_REQUEST" -logFile "$FU_UNITY_LOG"')
+                            } else {
+                                bat('"%UNITY_PATH%" ' + unityArgs + ' -projectPath "%FU_UNITY_PROJECT%" -buildRequest "%FU_UNITY_REQUEST%" -logFile "%FU_UNITY_LOG%"')
+                            }
                         }
                     }
 

@@ -47,55 +47,67 @@ namespace Hotfix.Framework.Scene
 				return;
 			}
 
-			if (!IsLoaded(sceneAssetPath))
+			if (!m_loadedSceneDict.TryGetValue(sceneAssetPath, out var loadedScene))
 			{
 				FuLogger.LogError($"场景 '{sceneAssetPath}' 未加载，已忽略本次卸载");
 				return;
 			}
 
-			if (!m_loadedSceneDict.TryGetValue(sceneAssetPath, out var sceneOperationHandle)) return;
-
-			var unloadHandle = sceneOperationHandle.UnloadSceneAsync();
+			// YooAsset 可能先释放句柄，完成事件必须使用卸载前的名称。
+			var capturedToken = Token;
+			var sceneHandle   = loadedScene.m_SceneHandle;
+			var sceneName     = sceneHandle.SceneName;
+			var unloadHandle  = sceneHandle.UnloadSceneAsync();
 			m_loadedSceneDict.Remove(sceneAssetPath);
-			m_unloadingSceneDict.Add(sceneAssetPath, sceneOperationHandle);
+			m_unloadingSceneDict.Add(sceneAssetPath, sceneHandle);
 
-			unloadHandle.Completed += OnUnloadSceneOperationHandleOnCompleted;
-			return;
+			unloadHandle.Completed += OnUnloadCompleted;
 
-			// 卸载场景资源完成回调
-			void OnUnloadSceneOperationHandleOnCompleted(AsyncOperationBase asyncOperationBase)
+			void OnUnloadCompleted(AsyncOperationBase operation)
 			{
-				if (asyncOperationBase.Error.IsNullOrEmpty())
+				if (capturedToken.IsCancellationRequested || capturedToken != Token)
 				{
-					// 卸载成功
-					m_unloadingSceneDict.TryGetValue(sceneAssetPath, out var sceneHandle);
-					if (sceneHandle == null) return;
-					FuLogger.LogInfo($"卸载场景 '{sceneHandle.SceneName}' 成功！");
-					var unloadSceneSuccessEventArgs = UnloadSceneSuccessEventArgs.Create(sceneHandle.SceneName, userData);
-					m_unloadingSceneDict.Remove(sceneAssetPath);
-					m_loadedSceneDict.Remove(sceneAssetPath);
-					EventRegister.Broadcast(unloadSceneSuccessEventArgs);
+					if (!operation.Error.IsNullOrEmpty() && sceneHandle.IsValid) sceneHandle.Release();
+					return;
 				}
-				else
+
+				if (!m_unloadingSceneDict.TryGetValue(sceneAssetPath, out var currentHandle) || currentHandle != sceneHandle) return;
+				m_unloadingSceneDict.Remove(sceneAssetPath);
+
+				if (operation.Error.IsNullOrEmpty())
 				{
-					// 卸载失败：场景仍已加载，恢复登记以便重试卸载（不释放句柄——场景仍存在，YooAsset 的 sceneUnloaded 钩子不会触发，句柄仍有效）
-					m_unloadingSceneDict.TryGetValue(sceneAssetPath, out var sceneHandle);
-					if (sceneHandle == null) return;
-					FuLogger.LogError($"卸载场景 '{sceneHandle.SceneName}' 失败!, 加载状态 '{sceneHandle.Status}', 错误信息 '{sceneHandle.Error}'.");
-					m_unloadingSceneDict.Remove(sceneAssetPath);
-
-					// 模块已销毁（OnDispose 已清空登记字典）：不再恢复登记（避免残留），显式释放句柄兜底，防卸载失败句柄泄漏
-					if (Token.IsCancellationRequested)
-					{
-						sceneHandle.Release();
-						return;
-					}
-
-					m_loadedSceneDict.Add(sceneAssetPath, sceneHandle);
-					var unloadSceneFailureEventArgs = UnloadSceneFailureEventArgs.Create(sceneHandle.SceneName, userData);
-					EventRegister.Broadcast(unloadSceneFailureEventArgs);
+					FuLogger.LogInfo($"卸载场景 '{sceneName}' 成功！");
+					EventRegister.Broadcast(UnloadSceneSuccessEventArgs.Create(sceneName, userData));
+					return;
 				}
+
+				// 失败期间也可能发生外部卸载，只恢复仍驻留的原实例。
+				if (sceneHandle.IsValid && loadedScene.m_Scene.isLoaded && !IsLoading(sceneAssetPath) && !IsLoaded(sceneAssetPath))
+				{
+					m_loadedSceneDict.Add(sceneAssetPath, loadedScene);
+				}
+
+				FuLogger.LogError($"卸载场景 '{sceneName}' 失败，错误信息 '{operation.Error}'。");
+				EventRegister.Broadcast(UnloadSceneFailureEventArgs.Create(sceneName, userData));
 			}
+		}
+
+		/// <summary>
+		/// 同步 Single 切换或外部卸载，句柄释放由 YooAsset 负责。
+		/// </summary>
+		/// <param name="scene">已卸载的场景实例。</param>
+		private void OnSceneUnloaded(UnityEngine.SceneManagement.Scene scene)
+		{
+			string unloadedPath = null;
+			foreach (var pair in m_loadedSceneDict)
+			{
+				if (pair.Value.m_Scene != scene) continue;
+
+				unloadedPath = pair.Key;
+				break;
+			}
+
+			if (unloadedPath != null) m_loadedSceneDict.Remove(unloadedPath);
 		}
 
 		#endregion

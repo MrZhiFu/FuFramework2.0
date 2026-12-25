@@ -1,3 +1,4 @@
+using System.Threading;
 using Hotfix.Framework.Core;
 
 // ReSharper disable once CheckNamespace
@@ -28,6 +29,11 @@ namespace Hotfix.Framework.Download
 		public string DownloadUri { get; private set; }
 
 		/// <summary>
+		/// 获取调用方的取消令牌。
+		/// </summary>
+		public CancellationToken Token { get; private set; }
+
+		/// <summary>
 		/// 获取下载任务的描述。
 		/// </summary>
 		public override string Description => DownloadedFullPath;
@@ -41,6 +47,7 @@ namespace Hotfix.Framework.Download
 
 			DownloadedFullPath = null;
 			DownloadUri        = null;
+			Token              = default;
 			Status             = EDownloadTaskStatus.Todo;
 		}
 
@@ -49,16 +56,18 @@ namespace Hotfix.Framework.Download
 		/// </summary>
 		/// <param name="downloadedFullPath">下载后存放全路径。</param>
 		/// <param name="downloadUri">原始下载地址。</param>
+		/// <param name="token">调用方的取消令牌。</param>
 		/// <param name="tag">下载任务的标签。</param>
 		/// <param name="priority">下载任务的优先级。</param>
 		/// <param name="userData">用户自定义数据。</param>
 		/// <returns>创建的下载任务。</returns>
-		public static DownloadTask Create(string downloadedFullPath, string downloadUri, string tag, int priority, object userData)
+		public static DownloadTask Create(string downloadedFullPath, string downloadUri, CancellationToken token, string tag, int priority, object userData)
 		{
 			var downloadTask = ReferencePool.Acquire<DownloadTask>();
 			downloadTask.Initialize(++s_serial, tag, priority, userData);
 			downloadTask.DownloadedFullPath = downloadedFullPath;
 			downloadTask.DownloadUri        = downloadUri;
+			downloadTask.Token              = token;
 			return downloadTask;
 		}
 	}

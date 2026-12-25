@@ -4,6 +4,7 @@ using System.Text;
 using AOT.Framework.Core.Log;
 using UnityEngine;
 using UnityEditor;
+using ExternalProcessRunner = FuFramework.Core.Editor.ExternalProcessRunner;
 using FuMenuPriority = FuFramework.Core.Editor.FuMenuPriority;
 
 // ReSharper disable once CheckNamespace
@@ -15,10 +16,15 @@ namespace FuFramework.Localization.Editor
 	///     1. 预览：执行清理脚本（报告模式），列出所有 代码/配置数据/FGUI 中未引用的多语言 key。
 	///     2. 执行：删除 Excel 中未引用 key 行（仅修改 Excel，不导表）。
 	/// 动态拼接 key（如 "common_" + x）静态分析不可检测，执行前须先预览人工确认。
-	/// 说明：不走 BatchRunner——它会吞掉子进程 stdout（仅喂进度条），而清理报告需要完整打印到控制台。
+	/// 控制台分别保留标准输出和标准错误的末尾内容，完整报告可通过「打开现存问题报告」查看。
 	/// </summary>
 	public static class L10nKeysCleaner
 	{
+		/// <summary>
+		/// 单次预览或清理脚本的超时时间（毫秒）。
+		/// </summary>
+		private const int SCRIPT_TIMEOUT_MILLISECONDS = 5 * 60 * 1000;
+
 		/// <summary>
 		/// 预览未引用的多语言 key（只输出报告，不修改 Excel）
 		/// </summary>
@@ -63,7 +69,7 @@ namespace FuFramework.Localization.Editor
 		}
 
 		/// <summary>
-		/// 执行清理批处理脚本，并把脚本完整输出打印到 Unity 控制台。
+		/// 执行清理批处理脚本，并把执行结果打印到 Unity 控制台。
 		/// </summary>
 		/// <param name="scriptName">Tools 目录下的脚本文件名</param>
 		/// <param name="isPreview">是否为预览模式，预览模式下脚本会输出报告而不修改 Excel</param>
@@ -91,40 +97,39 @@ namespace FuFramework.Localization.Editor
 		}
 
 		/// <summary>
-		/// 运行批处理脚本并收集完整输出。
+		/// 运行批处理脚本并标明哪些输出已被截断。
 		/// stdout/stderr 与脚本约定为 UTF-8（脚本侧对管道输出 reconfigure 为 UTF-8，控制台直跑仍为系统编码）。
 		/// </summary>
 		/// <param name="scriptPath">脚本完整路径</param>
 		/// <param name="workDir">工作目录</param>
-		/// <returns>(是否成功退出, 合并后的完整输出)</returns>
+		/// <returns>(是否成功退出, 合并后的输出)</returns>
 		private static (bool success, string output) RunScript(string scriptPath, string workDir)
 		{
+			var startInfo = new ProcessStartInfo("cmd.exe", "/C \"" + scriptPath + "\"")
+			{
+				UseShellExecute        = false,
+				CreateNoWindow         = true,
+				WorkingDirectory       = workDir,
+				RedirectStandardOutput = true,
+				RedirectStandardError  = true,
+				RedirectStandardInput  = true, // 执行器关闭输入，跳过批处理末尾的 pause。
+				StandardOutputEncoding = Encoding.UTF8,
+				StandardErrorEncoding  = Encoding.UTF8,
+			};
+
+			var result  = ExternalProcessRunner.Run(startInfo, SCRIPT_TIMEOUT_MILLISECONDS, ExternalProcessRunner.EOutputMode.Both);
 			var builder = new StringBuilder();
+			if (result.OutputTruncated) builder.AppendLine("[标准输出已截断，仅保留末尾内容]");
+			if (!string.IsNullOrEmpty(result.StandardOutput)) builder.AppendLine(result.StandardOutput);
+			if (result.ErrorTruncated) builder.AppendLine("[标准错误已截断，仅保留末尾内容]");
+			if (!string.IsNullOrEmpty(result.StandardError)) builder.AppendLine(result.StandardError);
 
-			using var process = new Process();
-			process.StartInfo.FileName               = "cmd.exe";
-			process.StartInfo.Arguments              = "/C \"" + scriptPath + "\"";
-			process.StartInfo.UseShellExecute        = false;
-			process.StartInfo.CreateNoWindow         = true;
-			process.StartInfo.WorkingDirectory       = workDir;
-			process.StartInfo.RedirectStandardOutput = true;
-			process.StartInfo.RedirectStandardError  = true;
-			process.StartInfo.RedirectStandardInput  = true; // bat 以 pause 结尾：关闭 stdin 让其立即返回
-			process.StartInfo.StandardOutputEncoding = Encoding.UTF8;
-			process.StartInfo.StandardErrorEncoding  = Encoding.UTF8;
+			if (result.Status == ExternalProcessRunner.EStatus.TimedOut)
+				builder.AppendLine("脚本执行超时，可能已部分写入，请检查执行结果。");
+			if (result.Status != ExternalProcessRunner.EStatus.Completed)
+				builder.AppendLine(result.ErrorMessage);
 
-			process.Start();
-			process.StandardInput.Close();
-
-			// 报告输出量小（几十行），同步读到 EOF 不会死锁
-			var stdout = process.StandardOutput.ReadToEnd();
-			var stderr = process.StandardError.ReadToEnd();
-			process.WaitForExit();
-
-			builder.AppendLine(stdout);
-			if (!string.IsNullOrWhiteSpace(stderr)) builder.AppendLine(stderr);
-
-			return (process.ExitCode == 0, builder.ToString().TrimEnd());
+			return (result.Status == ExternalProcessRunner.EStatus.Completed && result.ExitCode == 0, builder.ToString().TrimEnd());
 		}
 
 		/// <summary>

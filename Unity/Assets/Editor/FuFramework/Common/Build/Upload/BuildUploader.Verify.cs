@@ -67,7 +67,7 @@ namespace FuFramework.Core.Editor
 			var error = RunExternalCommand(env.BundlePurgeCommand, string.Empty, string.Empty, platform, platform, appVersion);
 			if (!string.IsNullOrEmpty(error)) return $"发布后 CDN 清理失败：{error}";
 
-			FuLogger.LogInfo($"发布后 CDN 清理完成：{env.BundlePurgeCommand}");
+			FuLogger.LogInfo("发布后 CDN 清理完成。");
 			return null;
 		}
 	}

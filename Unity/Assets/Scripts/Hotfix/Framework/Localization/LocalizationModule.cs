@@ -6,7 +6,6 @@ using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
 using AOT.Launch.Localization;
 using Hotfix.Framework.Event;
-using Hotfix.Framework.Config;
 using ELanguage = Hotfix.Framework.Config.ELanguage;
 
 namespace Hotfix.Framework.Localization
@@ -47,10 +46,19 @@ namespace Hotfix.Framework.Localization
 		private CancellationTokenSource m_switchCts;
 
 		/// <summary>
-		/// 本地化表重填回调（由 HotfixLauncher 在表加载完成后注入，指向 TableManager.ReloadLocalizationAsync）。
-		/// 语言切换先重填表、后广播事件的时序由本回调保证；返回 false 表示重填失败（空表/损坏数据），SetLanguageAsync 须回滚。
+		/// 语言选择序号，重选当前语种也会使旧请求失效。
 		/// </summary>
-		public Func<UniTask<bool>> LocalizationReloader { get; set; }
+		private int m_switchVersion;
+
+		/// <summary>
+		/// 最近成功提交的序号，区分回调中切走又切回同一语言的情况。
+		/// </summary>
+		private int m_committedVersion;
+
+		/// <summary>
+		/// 按目标语种准备候选表，返回同步提交操作，空表返回 null。
+		/// </summary>
+		public Func<ELanguage, CancellationToken, UniTask<Action>> LocalizationReloader { get; set; }
 
 		/// <summary>
 		/// 英语兜底表加载器（由 HotfixLauncher 在表加载完成后注入）。
@@ -93,11 +101,8 @@ namespace Hotfix.Framework.Localization
 			m_eventModule = ModuleManager.GetModule<EventModule>();
 
 			// 读不到已保存的语言偏好时退化为系统语言
-			var value = PlayerPrefs.GetString(LaunchLocalization.LANGUAGE_PREF_KEY, string.Empty);
-			if (value.IsNotNullOrWhiteSpace() && Enum.TryParse(value, true, out ELanguage result))
-				m_language = result;
-			else
-				m_language = FromSystemLanguage();
+			var value  = PlayerPrefs.GetString(LaunchLocalization.LANGUAGE_PREF_KEY, string.Empty);
+			m_language = TryGetLanguageByName(value, out var result) ? result : FromSystemLanguage();
 
 			// 启动收敛：把本侧最终语言回写 PlayerPrefs（字符串名），修正 AOT 偏好缺失/漂移（如旧版本仅存档无偏好）的情况
 			PlayerPrefs.SetString(LaunchLocalization.LANGUAGE_PREF_KEY, m_language.ToString());
@@ -109,11 +114,10 @@ namespace Hotfix.Framework.Localization
 		/// </summary>
 		protected internal override void OnDispose()
 		{
-			m_barrier.Cancel(); // 随模块销毁取消语言切换等在途异步操作
-
-			// 在途切换凭据随生命周期终结（barrier.Cancel 已令其链路取消，此处防泄漏）
-			m_switchCts?.Dispose();
+			// 在途请求自行释放取消源，销毁时仅失效请求并取消模块栅栏。
+			m_committedVersion = ++m_switchVersion;
 			m_switchCts = null;
+			m_barrier.Cancel();
 
 			// 表缓存随生命周期终结（指向旧表实例，重启后不可复用）
 			m_tbLocalization    = null;
@@ -142,13 +146,29 @@ namespace Hotfix.Framework.Localization
 		public void SetPersistence(ILocalizationPersistence persistence)
 		{
 			m_persistence = persistence;
-			var saved = m_persistence?.Load();
-			if (string.IsNullOrEmpty(saved)) return;
-			if (Enum.TryParse<ELanguage>(saved, true, out var language))
-			{
-				m_language = language;
-				PlayerPrefs.SetString(LaunchLocalization.LANGUAGE_PREF_KEY, language.ToString());
-			}
+			if (!TryGetLanguageByName(m_persistence?.Load(), out var language)) return;
+
+			m_language = language;
+			PlayerPrefs.SetString(LaunchLocalization.LANGUAGE_PREF_KEY, language.ToString());
+		}
+
+		/// <summary>
+		/// 先按注册表匹配名称，避免枚举解析接受数字或多个语种的组合。
+		/// </summary>
+		/// <param name="name">待匹配的语言名称，忽略大小写。</param>
+		/// <param name="language">对应的热更语种，匹配失败时为 Unspecified。</param>
+		/// <returns>名称是否对应已注册的有效语种。</returns>
+		private static bool TryGetLanguageByName(string name, out ELanguage language)
+		{
+			language = ELanguage.Unspecified;
+			if (!LaunchLanguageRegistry.TryGetByName(name, out var aotLanguage)) return false;
+
+			var canonicalName = aotLanguage.ToString();
+			if (!Enum.TryParse(canonicalName, out ELanguage result) || result == ELanguage.Unspecified) return false;
+			if (!Enum.IsDefined(typeof(ELanguage), result) || result.ToString() != canonicalName) return false;
+
+			language = result;
+			return true;
 		}
 
 		/// <summary>
@@ -235,20 +255,43 @@ namespace Hotfix.Framework.Localization
 		/// <param name="token">取消令牌（由调用方透传，模块销毁/调用方取消时中止落盘）。</param>
 		private async UniTask ApplyLanguageChangeAsync(ELanguage oldLanguage, ELanguage newLanguage, CancellationToken token)
 		{
-			// 先标记保存实现需要写入新语言（未注入时跳过，语言切换本身仍生效）
-			m_persistence?.MarkDirty(newLanguage.ToString());
+			var version = m_committedVersion;
+			var value   = newLanguage.ToString();
+			try
+			{
+				m_persistence?.MarkDirty(value);
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogWarning($"[Localization] 标记语言存档失败：{e.Message}");
+			}
 
-			// 同步语言偏好到 PlayerPrefs：下次启动 AOT 阶段（LaunchLocalization）从 PlayerPrefs 读取，
-			// 两阶段偏好不同源会导致 AOT 界面文本语言与本侧不一致
-			PlayerPrefs.SetString(LaunchLocalization.LANGUAGE_PREF_KEY, newLanguage.ToString());
-			PlayerPrefs.Save();
+			// 回调可同步切换语言。仅当本次提交仍生效时继续同步启动偏好和界面。
+			if (version != m_committedVersion || m_barrier.Token.IsCancellationRequested) return;
 
-			// 发送本地化语言改变事件（订阅者如 TableManager 在事件回调中重译全表）
-			var languageChangeEventArgs = LanguageChangeEventArgs.Create(oldLanguage, newLanguage);
-			m_eventModule.Broadcast(languageChangeEventArgs);
+			try
+			{
+				PlayerPrefs.SetString(LaunchLocalization.LANGUAGE_PREF_KEY, value);
+				PlayerPrefs.Save();
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogWarning($"[Localization] 保存启动语言偏好失败：{e.Message}");
+			}
 
-			// 最后 best-effort 落盘：内存/偏好/事件已提交，落盘失败或取消不得向上抛以免调用方回滚 m_language
-			if (m_persistence != null)
+			if (version != m_committedVersion || m_barrier.Token.IsCancellationRequested) return;
+
+			try
+			{
+				var languageChangeEventArgs = LanguageChangeEventArgs.Create(oldLanguage, newLanguage);
+				m_eventModule.Broadcast(languageChangeEventArgs);
+			}
+			catch (Exception e)
+			{
+				FuLogger.LogError($"[Localization] 广播语言切换事件失败：{e.Message}");
+			}
+
+			if (m_persistence != null && !token.IsCancellationRequested)
 			{
 				try
 				{

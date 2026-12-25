@@ -45,7 +45,7 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 | `Loaded` | 主档读取并校验成功 |
 | `LoadedFromBackup` | 主档不可用，从 `.bak` 恢复成功（主档已隔离为 `.corrupt` 或不存在） |
 | `Missing` | 主档与 `.bak` 都不存在 |
-| `Corrupt` | 主备均不可用或无法解密，坏文件已尽力隔离 |
+| `Corrupt` | 主备均不可用或无法安全隔离主档。服务拒绝该键写入，直至重新加载成功 |
 
 ## 4. 核心类说明
 
@@ -65,7 +65,7 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 
 | 方法 | 说明 |
 |---|---|
-| `Load<TDto>(string key, out ELoadStatus status)` | 同步读取并反序列化；失败返回 null，反序列化异常置 `Corrupt` 并记日志 |
+| `Load<TDto>(string key, out ELoadStatus status)` | 同步读取并解析。主档校验或解析失败时尝试备份，安全恢复后返回备份数据和 `LoadedFromBackup`，未能加载时返回 null |
 | `Register(string key, Func<object> provider, Func<object, bool> applyDto = null)` | 注册脏键写盘时的数据快照提供者；可选同时注册数据写回运行时回调（调试面板手动修改用，返回 false 表示拒绝） |
 | `Unregister(string key)` | 注销提供者与写回回调并清除脏标记（调用方需先落盘） |
 | `TryApplyDto(string key, object dto)` | 把已编辑的数据写回该键的运行时持有者（调用注册的写回回调）；无回调或回调拒绝返回 false |
@@ -75,14 +75,16 @@ FuFramework Save 模块是本地存档服务：按字符串存档键管理 DTO �
 | `SaveAsync(key, dto, token)` / `FlushDirtyAsync(token)` | 线程池序列化并写盘；批量版逐个落盘，取消时保留未写脏键 |
 | `WaitIdleAsync(token)` | 等待在途异步写盘计数归零（重启排水用） |
 
-- 写盘顺序：`AllocateWriteSequence` 分配递增序号，`CommitPayload` 在提交锁内按 key 比较 `m_lastCommittedSequences` 后写盘
+- `Load` 与 `CommitPayload` 共用提交锁。同一个服务实例按键保护存档。发生 `Corrupt` 后，注销再注册或重读得到 `Missing` 都不会解除保护。重新读到有效主档或安全恢复备份才允许新写入。
+- `AllocateWriteSequence` 分配递增序号。提交时先拒绝受保护键以及恢复前已领号但尚未提交的旧写入，保留待保存标记，再按 `m_lastCommittedSequences` 判断普通写入顺序。其他键可继续保存。
 - 异步成功清除脏标记时只在该键版本未变化时生效（`ClearDirtyIfVersion`）
 
 ### 4.3 SaveFileStore
 
 - 构造时接收根路径、加密开关与密钥（主线程传入，后台线程只读）；`enableEncrypt = true` 且密钥为空时抛 `ArgumentException`
 - 加密配置来自构建期：平台开关 `BuildPlatformDefinition.EncryptSaves` + 环境变量 `FU_SAVE_ENCRYPTION_KEY`，构建时烘焙进临时 `EnvironmentConfig.SaveEncryptionKey`（为空不加密）；编辑器 Play 未烘焙时不加密
-- `Read(key, slotId, out header, out payload, out status)`：头/长度/CRC/解密校验；失败自动回退 `.bak`、隔离坏档
+- 公开的 `Read` 只检查文件头、长度、CRC 和解密。服务用 `ReadCandidate` 选档，主档内容解析失败时再用 `TryReadBackup` 单独读取备份。备份解析成功后才隔离坏主档。已有 `.corrupt` 时给新副本追加唯一后缀。
+- 例如主档通过 CRC 但 protobuf 内容被截断，若备份也无法解析，两份原件都留在原处。若两份文件均未通过文件层校验，仍按原规则尝试隔离。
 - `Write(key, slotId, payload)`：可选 AES 加密 → 组头与 CRC → 原子写（`.tmp` + `Flush(true)` + `File.Replace` / 降级改名）
 - `Exists(key, slotId)`；键与槽标识字符校验（字母/数字/下划线）
 - 设计为可被后台线程调用：内部不记日志，失败通过返回值与状态表达

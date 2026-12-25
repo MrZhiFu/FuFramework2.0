@@ -82,13 +82,13 @@ namespace AOT.Framework.Core.Utility
 			/// </summary>
 			/// <param name="srcDir">源路径</param>
 			/// <param name="targetDir">目标路径</param>
-			/// <exception cref="Exception"></exception>
+			/// <exception cref="Exception">目标是源目录本身或其子目录。</exception>
 			public static void CopyDirectory(string srcDir, string targetDir)
 			{
 				var source = new DirectoryInfo(srcDir);
 				var target = new DirectoryInfo(targetDir);
 
-				if (target.FullName.StartsWith(source.FullName, StringComparison.CurrentCultureIgnoreCase))
+				if (IsSameOrChildDirectory(source.FullName, target.FullName))
 					throw new Exception("父目录不能拷贝到子目录！");
 
 				if (!source.Exists) return;
@@ -105,6 +105,34 @@ namespace AOT.Framework.Core.Utility
 				{
 					CopyDirectory(dir.FullName, System.IO.Path.Combine(target.FullName, dir.Name));
 				}
+			}
+
+			/// <summary>
+			/// 判断目标目录是否与源目录相同或位于其下。
+			/// </summary>
+			/// <param name="source">源目录的绝对路径。</param>
+			/// <param name="target">目标目录的绝对路径。</param>
+			/// <returns>目标是源目录本身或其子目录时返回 true。</returns>
+			private static bool IsSameOrChildDirectory(string source, string target)
+			{
+				var length = source.Length;
+				while (length > 0 && IsDirectorySeparator(source[length - 1]))
+				{
+					length--;
+				}
+
+				if (target.Length < length || string.Compare(source, 0, target, 0, length, StringComparison.OrdinalIgnoreCase) != 0) return false;
+				return target.Length == length || IsDirectorySeparator(target[length]);
+			}
+
+			/// <summary>
+			/// 只识别当前系统的目录分隔符，避免误判 Unix 文件名中的反斜杠。
+			/// </summary>
+			/// <param name="value">路径中的字符。</param>
+			/// <returns>是否为目录分隔符。</returns>
+			private static bool IsDirectorySeparator(char value)
+			{
+				return value == System.IO.Path.DirectorySeparatorChar || value == System.IO.Path.AltDirectorySeparatorChar;
 			}
 
 			/// <summary>

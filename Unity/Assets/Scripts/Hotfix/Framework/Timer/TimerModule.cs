@@ -24,7 +24,7 @@ namespace Hotfix.Framework.Timer
 		/// 直接遍历字典会「遍历中修改容器」抛异常，故每帧先快照到本缓冲再遍历。
 		/// 复用实例字段避免每帧分配。
 		/// </summary>
-		private readonly List<TimerBase> m_updateSnapshot = new();
+		private readonly List<KeyValuePair<int, TimerBase>> m_updateSnapshot = new();
 
 		/// <summary>
 		/// 下一个计时器ID
@@ -47,7 +47,7 @@ namespace Hotfix.Framework.Timer
 		private int m_stoppedCount;
 
 		/// <summary>
-		/// 累计异常终止数（回调抛异常被隔离回收）
+		/// 累计更新异常数（包括回调主动停止后抛出的异常）
 		/// </summary>
 		private int m_errorCount;
 
@@ -77,11 +77,9 @@ namespace Hotfix.Framework.Timer
 			// 快照：遍历前先快照到本缓冲，避免用户回调内修改 m_timerDict 时字典遍历抛异常。
 			SnapshotTimers();
 
-			foreach (var timer in m_updateSnapshot)
+			foreach (var (timerId, timer) in m_updateSnapshot)
 			{
-				// 有效性校验：快照中的实例可能已在本次遍历期间被用户回调 Stop/回收（引用池同槽位复用
-				// 会让旧引用指向新计时器）。以「Id 仍映射到本实例」为准，失效条目直接跳过，不触碰。
-				if (!m_timerDict.TryGetValue(timer.Id, out var mapped) || mapped != timer) continue;
+				if (!IsCurrentTimer(timerId, timer)) continue;
 
 				try
 				{
@@ -89,11 +87,9 @@ namespace Hotfix.Framework.Timer
 				}
 				catch (Exception e)
 				{
-					// 单计时器回调异常只终结它自己（与其余计时器隔离，同原异步链「异常只终结本链」的行为），
-					// 回收后继续驱动其余计时器。
-					FuLogger.LogError($"计时器{timer.Id}({timer.GetType().Name})更新异常，已终止: {e.Message}\n{e.StackTrace}");
+					FuLogger.LogError($"计时器{timerId}({timer.GetType().Name})更新异常: {e.Message}\n{e.StackTrace}");
 					m_errorCount++;
-					ReleaseTimer(timer.Id);
+					if (IsCurrentTimer(timerId, timer)) ReleaseTimer(timerId);
 				}
 			}
 		}
@@ -332,20 +328,20 @@ namespace Hotfix.Framework.Timer
 		}
 
 		/// <summary>
-		/// 停止所有计时器
+		/// 停止调用时已登记的所有计时器，保留结束回调中新建的计时器。
 		/// </summary>
 		public void StopAllTimers()
 		{
-			// 快照到局部列表再逐个 ReleaseTimer：ReleaseTimer 会从字典移除，直接遍历字典会「遍历中修改容器」。
-			// 帧驱动遍历途中（回调内）调用本方法也安全：本帧外层快照的失效条目会被有效性校验跳过，
-			// 局部快照不会被外层复用缓冲干扰。此调用低频，局部列表的一次分配可接受。
 			if (m_timerDict.Count == 0) return;
 
-			var timerSnapshot = new List<TimerBase>(m_timerDict.Values);
-			m_stoppedCount += timerSnapshot.Count;
-			for (var i = 0; i < timerSnapshot.Count; i++)
+			// 结束回调可能嵌套停止计时器，局部快照不能与外层遍历共用。
+			var timerSnapshot = new List<KeyValuePair<int, TimerBase>>(m_timerDict);
+			foreach (var (id, timer) in timerSnapshot)
 			{
-				ReleaseTimer(timerSnapshot[i].Id);
+				if (!IsCurrentTimer(id, timer)) continue;
+
+				m_stoppedCount++;
+				ReleaseTimer(id);
 			}
 		}
 
@@ -382,8 +378,16 @@ namespace Hotfix.Framework.Timer
 		private void SnapshotTimers()
 		{
 			m_updateSnapshot.Clear();
-			m_updateSnapshot.AddRange(m_timerDict.Values);
+			m_updateSnapshot.AddRange(m_timerDict);
 		}
+
+		/// <summary>
+		/// 回调可能停止计时器并复用同一实例，需按回调前的 ID 核对归属。
+		/// </summary>
+		/// <param name="timerId">原计时器ID</param>
+		/// <param name="timer">原计时器实例</param>
+		/// <returns>原登记是否仍有效</returns>
+		private bool IsCurrentTimer(int timerId, TimerBase timer) => m_timerDict.TryGetValue(timerId, out var mapped) && ReferenceEquals(mapped, timer);
 
 		/// <summary>
 		/// 驱动单个计时器一次更新
@@ -393,19 +397,20 @@ namespace Hotfix.Framework.Timer
 		/// <param name="unscaledDeltaTime">无缩放的帧间隔</param>
 		private void UpdateTimer(TimerBase timer, float deltaTime, float unscaledDeltaTime)
 		{
+			var timerId = timer.Id;
+
 			// 首帧「立即」回调：在计时器已入字典、被帧驱动遍历到时执行。先于暂停判断——
 			// immediate 语义是「启动即执行一次」，不受启动后、首个驱动帧前的暂停影响。
 			if (timer.Immediate)
 			{
 				timer.Immediate = false;
 				timer.RunImmediate();
+				if (!IsCurrentTimer(timerId, timer)) return;
 
 				// immediate 可能把次数打满（如 repeatCount=1），此时直接完成
 				if (timer.IsCompleted)
 				{
-					timer.OnComplete();
-					m_finishedCount++;
-					ReleaseTimer(timer.Id);
+					FinishTimer(timerId, timer);
 					return;
 				}
 			}
@@ -419,14 +424,23 @@ namespace Hotfix.Framework.Timer
 
 			// 统一帧驱动每帧恰好遍历一次，帧增量恒为 1
 			timer.OnUpdate(dt, 1);
+			if (!IsCurrentTimer(timerId, timer)) return;
 
-			// 检查计时器是否完成，调用完成回调
-			if (timer.IsCompleted)
-			{
-				timer.OnComplete();
-				m_finishedCount++;
-				ReleaseTimer(timer.Id);
-			}
+			if (timer.IsCompleted) FinishTimer(timerId, timer);
+		}
+
+		/// <summary>
+		/// 完成回调中主动停止的计时器不再计入自然完成。
+		/// </summary>
+		/// <param name="timerId">原计时器ID</param>
+		/// <param name="timer">原计时器实例</param>
+		private void FinishTimer(int timerId, TimerBase timer)
+		{
+			timer.OnComplete();
+			if (!IsCurrentTimer(timerId, timer)) return;
+
+			m_finishedCount++;
+			ReleaseTimer(timerId);
 		}
 
 		/// <summary>

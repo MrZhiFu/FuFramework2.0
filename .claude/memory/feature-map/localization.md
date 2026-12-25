@@ -3,6 +3,7 @@
 | 功能 | 路径 |
 |---|---|
 | 本地化模块 | `Hotfix/Framework/Localization/LocalizationModule.cs`、`LocalizationModule.API.cs` |
+| 冗余语言键预览与清理 | `Unity/Assets/Editor/FuFramework/Localization/L10nKeysCleaner.cs`、`Unity/Assets/Editor/FuFramework/Common/Misc/ExternalProcessRunner.cs` |
 | 语言变更事件 | `Localization/LanguageChangeEventArgs.cs` |
 | 表多语言刷新接线 | `Hotfix/Game/AutoGen/Tables/Extension/TableManager.Localization.cs` |
 | 生成的语言 key（热更） | `Hotfix/Game/AutoGen/Tables/Extension/L10nKey.cs` |

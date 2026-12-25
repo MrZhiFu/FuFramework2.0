@@ -1,6 +1,7 @@
 using System;
+using System.Threading;
 using Cysharp.Threading.Tasks;
-using Hotfix.Framework.Core;
+using UnityEngine;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Network
@@ -16,9 +17,23 @@ namespace Hotfix.Framework.Network
 		public int TimeoutTime { get; }
 
 		/// <summary>
-		/// 消耗的时间
+		/// 登记请求时的实时秒数。
 		/// </summary>
-		public long ElapseTime { get; private set; }
+		private readonly double m_startTime;
+
+		/// <summary>
+		/// 最近一次主线程采样的耗时，供后台断线回调读取。
+		/// </summary>
+		private long m_elapseTime;
+
+		/// <summary>
+		/// 请求已等待的毫秒数。
+		/// </summary>
+		public long ElapseTime
+		{
+			get => Volatile.Read(ref m_elapseTime);
+			private set => Volatile.Write(ref m_elapseTime, value);
+		}
 
 		/// <summary>
 		/// 请求消息
@@ -43,6 +58,7 @@ namespace Hotfix.Framework.Network
 		{
 			RequestMessage = requestMessage;
 			TimeoutTime    = NetworkModule.RPC_TIMEOUT_DEFAULT;
+			m_startTime    = Time.realtimeSinceStartupAsDouble;
 			m_tcs          = new UniTaskCompletionSource<IResponseMessage>();
 		}
 
@@ -74,16 +90,24 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
-		/// 增加时间。如果超时返回true
+		/// 按登记起点判断超时，仅调试读数取整。
 		/// </summary>
-		/// <param name="time"></param>
-		/// <returns></returns>
-		internal bool IncrementalElapseTime(long time)
+		/// <param name="now">主线程本轮采样的实时秒数。</param>
+		/// <returns>是否已到超时期限。</returns>
+		internal bool UpdateElapsed(double now)
 		{
-			ElapseTime += time;
-			if (ElapseTime < TimeoutTime) return false;
+			// 同步续体可能在本轮采样后登记新请求。
+			var elapsedMs = Math.Max(0d, now - m_startTime) * 1000d;
+			ElapseTime    = (long)elapsedMs;
+			return elapsedMs >= TimeoutTime;
+		}
+
+		/// <summary>
+		/// 以超时异常终结已摘出的等待。
+		/// </summary>
+		internal void Timeout()
+		{
 			m_tcs.TrySetException(new TimeoutException("RPC 调用超时。消息为：" + RequestMessage));
-			return true;
 		}
 	}
 }

@@ -25,7 +25,7 @@ Jenkinsfile → BuildEntry ─┘   prepare → channelSdk → aot → hotfix �
 |---|---|
 | 日常出包 / 发布 | 菜单 `FuFramework/Build` 窗口（`BuildWindow`）→ 「开始构建」 |
 | 脚本 / 自动化（编辑器在线或 batchmode） | `BuildEntry.BuildFromCommandLine -buildRequest <json>`；回滚 / 指定版本发布 `BuildEntry.PublishFromCommandLine` |
-| CI | `Jenkinsfile` → 拼请求 JSON 调 `BuildEntry.BuildFromCommandLine`；参数、凭据与排障见 `Docs/Jenkins接入指南.md` |
+| CI | `Jenkinsfile` 用 `JsonOutput.toJson` 生成请求并调用 `BuildEntry.BuildFromCommandLine`。参数、凭据与排障见 `Docs/Jenkins接入指南.md` |
 
 ## 发起前必查
 
@@ -105,7 +105,7 @@ Unity.exe -batchmode \
 - 资源加密密钥：Jenkins Secret text 凭据（默认 ID `fu-resource-encryption-key`）→ `withCredentials` 注入 `FU_RESOURCE_ENCRYPTION_KEY`（日志掩码）；未启用加密的 Job 把 `RESOURCE_ENCRYPTION_CREDENTIAL_ID` 留空。
 - 签名密码 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`：Agent 服务账户环境变量，或按指南附录 A 用 `withCredentials`。
 - `Jenkinsfile` 内部把 `Windows` 映射为 `StandaloneWindows64` 传给 `-buildTarget`。
-- 当前模板**未暴露** `grayRatio / graySalt / grayWhitelist`：CI 灰度按指南附录 B 加参数。
+- 仅当 `PUBLISH=true` 且 `PUBLISH_STATUS=gray` 时校验并写入灰度参数。`GRAY_RATIO` 须显式填写 0–100 的整数，大于 0 时 `GRAY_SALT` 不能留空或全为空白。`GRAY_WHITELIST` 可选。要暂停所有设备的灰度，填 `0` 并清空白名单。示例见接入指南附录 B。
 - 构建后用 `Tools/BuildSmoke/verify-release.ps1` 做发布冒烟（见下文）。
 
 ## 上传 → 发布 → 灰度 → 回滚 语义

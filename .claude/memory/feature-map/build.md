@@ -21,6 +21,8 @@
 | Android 签名 | `Catalog/BuildBaseConfig.Signing.cs` |
 | 渠道 SDK 注入、校验与回滚 | `Channel/BuildChannelSdk.cs`、`Channel/BuildChannelSdk.Validate.cs`、`Orders/BuildRunner.ChannelSdk.cs` |
 | 上传与回读 | `Upload/BuildUploader.cs`、`Upload/BuildUploader.Upload.cs`、`Upload/BuildUploader.Verify.cs` |
+| 环境上传命令、CDN 清理配置与构建摘要 | `Catalog/BuildBaseConfigWindow.Platforms.cs`、`Catalog/BuildBaseConfigWindow.Commands.cs`、`Window/BuildWindow.Summary.cs` |
+| 编辑器外部命令执行 | `Unity/Assets/Editor/FuFramework/Common/Misc/ExternalProcessRunner.cs` |
 | 发布、版本与回滚 | `Upload/BuildUploader.Versions.cs`、`Upload/BuildUploader.PublishHistory.cs`、`Window/BuildWindow.Rollback.cs` |
 | 灰度与远端配置 | `Upload/BuildUploader.Gray.cs`、`Upload/BuildUploader.RemoteConfig.cs` |
 | 构建工具说明 | `README.md` |

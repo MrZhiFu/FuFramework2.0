@@ -122,6 +122,8 @@ void SetPersistence(ISoundPersistence persistence)
 - 3D 空间设置（跟随实体位置、衰减模式）
 - 渐入渐出（FadeIn/FadeOut）
 
+手动暂停和应用暂停独立生效。例如，调用 `PauseSound` 后切后台再返回，声音仍保持暂停，调用 `ResumeSound` 才继续。若在后台调用 `ResumeSound`，则等回到前台再继续。后台新请求的声音也会延后起播。暂停和待播期间，代理仍占用播放名额。
+
 ### 4.3 SoundGroup
 
 声音组，管理一组 `SoundAgent` 实例。
@@ -292,6 +294,7 @@ Sound/
 ├── SoundModule.Play.cs                   # 播放分部（播放编排/加载回调/加载状态）
 ├── SoundModule.Const.cs                  # 声音管理模块常量分部（资源路径/声音参数，单一事实源）
 ├── SoundModule.SoundAgent.cs             # 声音播放代理 (AudioSource 封装)
+├── SoundModule.SoundAgent.Playback.cs    # 起播、暂停、恢复与停止
 ├── SoundModule.SoundAgent.Fade.cs        # 声音播放代理渐入渐出分部
 ├── SoundModule.SoundGroup.cs             # 声音组
 ├── SoundModule.PlaySoundInfo.cs          # 播放声音信息 (引用池)

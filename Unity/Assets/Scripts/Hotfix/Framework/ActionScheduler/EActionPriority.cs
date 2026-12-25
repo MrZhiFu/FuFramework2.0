@@ -4,7 +4,7 @@ namespace Hotfix.Framework.ActionScheduler
 	/// <summary>
 	/// 全局动作优先级：数值越大优先级越高。
 	/// </summary>
-	public enum ActionPriority
+	public enum EActionPriority
 	{
 		/// <summary>
 		/// 等待型 UI

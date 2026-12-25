@@ -58,7 +58,7 @@ namespace Hotfix.Framework.Guide
 				return false;
 			}
 			var scheduler = ModuleManager.GetModule<ActionSchedulerModule>();
-			if (scheduler != null && !scheduler.TryAcquire(ActionPriority.Guide))
+			if (scheduler != null && !scheduler.TryAcquire(EActionPriority.Guide))
 			{
 				Enqueue(data);
 				return false;
@@ -226,7 +226,7 @@ namespace Hotfix.Framework.Guide
 			}
 			ClearCountersForGuide(guideId);
 			m_currentGuide = null;
-			ModuleManager.GetModule<ActionSchedulerModule>()?.Release(ActionPriority.Guide);
+			ModuleManager.GetModule<ActionSchedulerModule>()?.Release(EActionPriority.Guide);
 			MarkTriggerDirty(EGuideTriggerType.GuideCompleted, guideId.ToString());
 			BroadcastEvent(GuideGroupCompletedEventArgs.Create(guideId));
 		}
@@ -265,7 +265,7 @@ namespace Hotfix.Framework.Guide
 			CloseGuideRelatedUIs();
 			ResetIdleTimer();
 			m_currentGuide = null;
-			ModuleManager.GetModule<ActionSchedulerModule>()?.Release(ActionPriority.Guide);
+			ModuleManager.GetModule<ActionSchedulerModule>()?.Release(EActionPriority.Guide);
 			if (notifyEvent)
 			{
 				BroadcastEvent(GuideGroupAbortedEventArgs.Create(guideId));

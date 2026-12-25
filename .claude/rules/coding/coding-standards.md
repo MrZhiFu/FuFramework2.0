@@ -12,7 +12,7 @@ paths:
 1. **禁止原生 `Task`**——一律 `UniTask`。
 2. **禁止 Unity 协程 `Coroutine`**——一律 `UniTask`。
 3. **禁止 LINQ**——手写循环 + 缓存（`foreach`/`for` 替代 `Where/Select/Any`；频繁查用 `Dictionary` 缓存）。
-4. **运行时禁止反射**——Editor 程序集除外。**DeviceProbe 豁免**：`Hotfix/Framework/DeviceProbe/`（真机探针，功能定义本身就是 `Assembly.Load` + `Invoke`；整目录被 `#if UNITY_EDITOR || DEVELOPMENT_BUILD` 包裹，正式包不含这些代码）。**枚举元数据边界**：`Enum.IsDefined` / `Enum.TryParse` / `Enum.Parse` 不调用 `System.Reflection`，仅做枚举名称/数值解析（IL2CPP 支持），**不属于本铁律**（2026-12-05 明确豁免）。新增豁免需重新评估，不得扩大范围。
+4. **运行时禁止反射**——Editor 程序集除外。**DeviceProbe 豁免**：`Hotfix/Framework/DeviceProbe/`（真机探针，功能定义本身就是 `Assembly.Load` + `Invoke`；整目录被 `#if UNITY_EDITOR || DEVELOPMENT_BUILD` 包裹，正式包不含这些代码）。**枚举元数据边界**：`Enum.IsDefined` / `Enum.TryParse` / `Enum.Parse` 不调用 `System.Reflection`，仅做枚举名称/数值解析（IL2CPP 支持），**不属于本铁律**（2026-12-05 明确豁免）。**HybridCLR 启动桥接豁免**仅适用于 `Unity/Assets/Scripts/AOT/Launch/LaunchProcess.cs` 在启动、启动重试或热重启时，为移交控制权而定位、复用或加载 `HotFix.Framework` 和 `HotFix.Game` 程序集，以及在 `HotFix.Game` 中定位并调用静态入口 `HotfixLauncher.MainAsync(ILaunchView)`、等待返回的 `UniTask`。逐处核对位置、目标和用途，不豁免整个文件、目录或同名方法。业务逻辑和模块注册仍禁止运行时反射。新增豁免需重新评估，不得扩大范围。
 5. **异步链必须有生命周期所有者**——顶层对象持 `CancellationTokenIssuer` 并在生命周期结束 `Cancel`；helper 透传调用方的 `CancellationToken` 不自持；网络/资源类异步 API 的 `CancellationToken` 必须传且无默认值。详见 `framework/uni-task-async.md`。
 
 违反以上任一条即为阻塞性缺陷，不接受"以后再改"。
@@ -37,6 +37,11 @@ paths:
 | 参数 | camelCase | `itemId` |
 
 - **异步方法必须加 `Async` 后缀**（`UniTask` 与 `UniTaskVoid` 都要）。
+  - **HandleBaseExtensions.ToUniTask 命名例外**仅适用于 `Unity/Assets/Scripts/Hotfix/Framework/Asset/YooAsset.UniTask/HandleBaseExtensions.cs` 中 `Cysharp.Threading.Tasks.HandleBaseExtensions` 的以下三个 `public static UniTask` 扩展重载。仅豁免后缀，生命周期、取消和其他风格要求不变。
+    - `ToUniTask(this HandleBase, CancellationToken, IProgress<float>, PlayerLoopTiming, bool)` 等待资源句柄，`CancellationToken` 必传。
+    - `ToUniTask(this HandleBase, PlayerLoopTiming)` 保留默认值 `PlayerLoopTiming.Update`，拦截无参或仅传时序的调用。
+    - `ToUniTask(this HandleBase, UnityEngine.MonoBehaviour)` 拦截仅传协程运行器的调用。
+  - 后两个保护重载必须保留 `[Obsolete(MISSING_TOKEN_MESSAGE, true)]`，使上述缺令牌调用触发编译错误，防止回退到 `IEnumerator` 的通用扩展。
 - 事件处理 `On` + 事件名；渲染回调 `OnRenderList` + 控件名；生命周期 `OnInit/OnOpen/OnClose/OnDispose`；分部初始化 `InitUIComp → InitUIEvent → InitEvent`（红点由 `CompRedDot` 自动解析订阅，无 `InitRedDot`）。
 - 存量代码为旧风格（`m_` + PascalCase），**修改存量文件时局部跟随现状**避免无关 diff；新文件/新字段按上表。
 
@@ -49,7 +54,8 @@ paths:
 ## 格式（含用户拍板的隐性约定）
 
 - **缩进：Tab**，全项目统一。
-- **括号：K&R**——左大括号与声明同行，右大括号独占一行；空方法体同行 `{ }`；极简卫语句可省大括号，稍复杂必加。
+- **括号采用 Allman 风格**。类型、非空方法、控制语句和多行初始化器的左大括号另起一行，右大括号独占一行。`else`、`catch`、`finally` 各自另起一行。空方法体同行写成 `{ }`。极简卫语句可省大括号，稍复杂必加。
+- **逻辑分段**。校验、请求、状态更新等不同步骤之间留一个空行，同组连续赋值保持紧凑。修改已有文件时参考相邻手写代码和 Rider 的排版，避免重排无关代码。
 - **文件末尾保留换行符**（`insert_final_newline = true`，2026-12-02 拍板对齐全库现状）。Rider 保存时删掉末尾换行产生的"末尾无换行" diff **不是事故，禁止当成事故去删或反复拉扯**；新写文件一律带末尾换行。
 - **列对齐是约定**：`.editorconfig` 的 `resharper_int_align_*` 全开，相邻赋值会被格式化器对齐 `=` 并补值侧空格。**禁止判定为格式事故并改回单空格**。
 - 行尾符 CRLF。BOM 在仓库内混用（Unity 与 Server 目录都有少部分文件带 BOM）——新文件跟随所在目录现状，**不要批量统一**。
@@ -91,5 +97,5 @@ Luban 生成（`Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`）、Proto 生
 以下三项原由 `.claude/hooks/check-style.ps1` 自动检查，现移交评审流程：
 
 1. 私有字段必须是 `m_` 前缀（不是 `_` 前缀）。
-2. `UniTask`/`UniTaskVoid` 方法必须有 `Async` 后缀。
+2. `UniTask`/`UniTaskVoid` 方法必须有 `Async` 后缀。仅按「命名」节的「HandleBaseExtensions.ToUniTask 命名例外」逐一核对签名和用途。
 3. 手写枚举必须有 `E` 前缀（生成代码豁免）。

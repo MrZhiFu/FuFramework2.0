@@ -1,4 +1,5 @@
-﻿using Hotfix.Game.UI;
+﻿using System.Threading;
+using Hotfix.Game.Network;
 using Hotfix.Game.Config;
 using Hotfix.Game.Proto;
 using Cysharp.Threading.Tasks;
@@ -12,6 +13,11 @@ namespace Hotfix.Game.UI
 {
 	public partial class WinMain : WinBase
 	{
+		/// <summary>
+		/// 当前打开背包的请求，防止连续点击重复提交。
+		/// </summary>
+		private CancellationTokenSource m_openBagCts;
+
 		/// <summary>
 		/// 初始化
 		/// </summary>
@@ -27,7 +33,7 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void InitUIEvent()
 		{
-			AddUIListener(btnBag.onClick, OnBtnBagClick);
+			AddUIListener(btnBag.onClick, OnBtnBagClickAsync);
 		}
 
 		/// <summary>
@@ -74,11 +80,28 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 背包按钮点击：请求背包信息 → 打开背包界面。生命周期取消与异常由 UI 事件适配层统一处理。
 		/// </summary>
-		private async UniTask OnBtnBagClick(EventContext ctx)
+		/// <param name="ctx">点击事件。</param>
+		/// <returns>等待打开背包完成。</returns>
+		private async UniTask OnBtnBagClickAsync(EventContext ctx)
 		{
-			// 请求背包信息
-			await BagManager.Instance.RequestGetBagInfoAsync();
-			await ModuleManager.GetModule<UIModule>().OpenAsync<WinBag>();
+			if (m_openBagCts != null && !m_openBagCts.IsCancellationRequested) return;
+
+			using var linked = CancellationTokenSource.CreateLinkedTokenSource(Token, GameSessionFlow.TransactionToken);
+			linked.Token.ThrowIfCancellationRequested();
+
+			m_openBagCts = linked;
+
+			try
+			{
+				if (!await BagManager.Instance.RequestGetBagInfoAsync(linked.Token)) return;
+				linked.Token.ThrowIfCancellationRequested();
+
+				await ModuleManager.GetModule<UIModule>().OpenAsync<WinBag>();
+			}
+			finally
+			{
+				if (m_openBagCts == linked) m_openBagCts = null;
+			}
 		}
 
 		#endregion

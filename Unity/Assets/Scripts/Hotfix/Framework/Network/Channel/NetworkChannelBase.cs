@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Sockets;
+using System.Threading;
 using Hotfix.Framework.Core;
 
 // ReSharper disable once CheckNamespace
@@ -29,6 +30,41 @@ namespace Hotfix.Framework.Network
 		private readonly object m_closeLock = new();
 
 		/// <summary>
+		/// 子类在校验回调来源和更新共享状态期间持有的关闭锁。
+		/// </summary>
+		protected object CloseLock => m_closeLock;
+
+		/// <summary>
+		/// 当前连接的代次，异常断开后保留到下次建连或主动关闭。
+		/// </summary>
+		private int m_connectionVersion;
+
+		/// <summary>
+		/// 主动关闭后重复调用关闭不能让已排队的主动关闭事件失效。
+		/// </summary>
+		private bool m_closedActively;
+
+		/// <summary>
+		/// 当前连接是否有尚未派发完的终止通知。
+		/// </summary>
+		private bool m_terminalQueued;
+
+		/// <summary>
+		/// 先派发终止通知，再取消断线时摘出的请求，避免登录请求同步取消后丢失登录状态。
+		/// </summary>
+		private List<RpcMessageData> m_deferredPending;
+
+		/// <summary>
+		/// 用于判断延迟广播是否仍属于当前连接。
+		/// </summary>
+		internal int ConnectionVersion => Volatile.Read(ref m_connectionVersion);
+
+		/// <summary>
+		/// 当前关闭回调对应的原始代次，订阅者可能在回调中同步重连。
+		/// </summary>
+		internal int DispatchingCloseVersion { get; private set; }
+
+		/// <summary>
 		/// 会话闸门：频道当前是否开放（可收发消息）。
 		/// 置位点：连接成功事件处置时 true；收发/序列化出错、Close 后 false。
 		/// 与 <see cref="Connected"/> 的分工：Connected 是 Socket 物理连接状态；
@@ -39,7 +75,7 @@ namespace Hotfix.Framework.Network
 
 		/// <summary>
 		/// 频道生命周期事件类型。
-		/// 仅含跨线程触发的三类；MissHeartBeat 由主线程 Update 的心跳检查触发，无需封送。
+		/// MissHeartBeat 由主线程 Update 的心跳检查触发，无需封送。
 		/// protected 而非 private：作为 protected 方法 EnqueueLifecycleEvent 的参数类型，
 		/// private 会报 CS0051，且子类触发点需要引用本类型。
 		/// </summary>
@@ -58,7 +94,12 @@ namespace Hotfix.Framework.Network
 			/// <summary>
 			/// 网络错误事件
 			/// </summary>
-			Error
+			Error,
+
+			/// <summary>
+			/// 断线前已收到的会话终止通知。
+			/// </summary>
+			TerminalNotify
 		}
 
 		/// <summary>
@@ -91,12 +132,22 @@ namespace Hotfix.Framework.Network
 			/// 关闭原因（仅 Closed 事件有意义；Active=主动，Lost=异常断线）
 			/// </summary>
 			public ENetworkCloseReason m_CloseReason;
+
+			/// <summary>
+			/// 终止当前会话的通知。
+			/// </summary>
+			public MessageObject m_Notification;
+
+			/// <summary>
+			/// 事件入队时的连接代次。
+			/// </summary>
+			public int m_Generation;
 		}
 
 		/// <summary>
 		/// 生命周期事件队列：Socket 回调线程入队，主线程 Update 排水后触发。
 		/// 互斥复用 m_handleMsgLock（与数据包接收队列同族：接收线程生产、主线程消费）。
-		/// 排水位置在 Update 活跃检查之前——保证 Close() 后入队的 Closed 事件必达。
+		/// 排水位置在 Update 活跃检查之前——关闭后仍可处理本次连接的终止通知及关闭事件。
 		/// 频道销毁后 Update 不再被调，未派发事件随本对象一并回收（丢弃，无泄漏）。
 		/// </summary>
 		private readonly Queue<LifecycleEvent> m_lifecycleEventQueue = new();
@@ -175,8 +226,8 @@ namespace Hotfix.Framework.Network
 			// 处理接收
 			ProcessReceived();
 			
-			// 驱动RPC逻辑更新，处理消息计时和超时移除消息
-			m_rpcState.Update(deltaTime);
+			// 同帧回包优先，剩余请求再检查超时。
+			m_rpcState.Update();
 
 			// RPC 超时联动探活：
 			// 超时可能意味着链路异常——立即拉满心跳流逝，下一帧 ProcessHeartBeat 补发心跳体检，不等下一个心跳周期。
@@ -191,39 +242,95 @@ namespace Hotfix.Framework.Network
 		/// 语义：断开连接（可重连）——重连时将重建 Socket；彻底销毁频道请调 Dispose。
 		/// </summary>
 		/// <param name="reason">关闭原因（Active=主动：登出/销毁；Lost=异常断线：心跳判死、收发异常、对端断开）</param>
-		public virtual void Close(ENetworkCloseReason reason = ENetworkCloseReason.Active)
-		{
-			lock (m_closeLock)
-			{
-				if (m_Socket == null) return;
-				IsOpen = false;
+		public virtual void Close(ENetworkCloseReason reason = ENetworkCloseReason.Active) => CloseConnection(reason, null);
 
-				try
+		/// <summary>
+		/// 只有触发回调的连接仍是当前连接时，才处理断线。
+		/// </summary>
+		/// <param name="source">断开的连接</param>
+		protected void CloseLost(INetworkSocket source)
+		{
+			if (source != null) CloseConnection(ENetworkCloseReason.Lost, source);
+		}
+
+		/// <summary>
+		/// 锁内摘取本轮连接的令牌源，锁外再取消。
+		/// </summary>
+		/// <returns>待取消的令牌源</returns>
+		protected virtual CancellationTokenSource DetachConnectionToken() => Interlocked.Exchange(ref m_resolveHostCts, null);
+
+		/// <summary>
+		/// 校验连接归属后关闭。返回取消回调执行前的代次，防止覆盖回调中建立的连接。
+		/// </summary>
+		/// <param name="reason">关闭原因</param>
+		/// <param name="source">回调所属的连接，主动调用时为空</param>
+		/// <param name="beforeConnect">建连前只清理旧连接或尚待取消的请求</param>
+		/// <returns>关闭时的连接代次</returns>
+		private int CloseConnection(ENetworkCloseReason reason, INetworkSocket source, bool beforeConnect = false)
+		{
+			int generation;
+			CancellationTokenSource tokenSource;
+			INetworkSocket socket;
+			List<RpcMessageData> pending;
+			List<RpcMessageData> deferred = null;
+
+			// 与 RPC 受理保持相同锁序，旧队列和在途请求必须在重新开放前一起摘出。
+			lock (m_SendPacketPool)
+			{
+				lock (m_closeLock)
 				{
-					m_Socket.Dispose();
-				}
-				catch
-				{
-					// ignored
-				}
-				finally
-				{
-					m_Socket = null;
-					// 原为 NetworkChannelClosed?.Invoke(this)（可能运行在 Socket 回调线程）——改为入队封送。
-					// m_Socket==null 的早退保证重复 Close 不会重复入队；事件队列不被 Close 清空。
-					EnqueueLifecycleEvent(EChannelLifecycleEventType.Closed, closeReason: reason);
+					if (source != null && !ReferenceEquals(source, m_Socket)) return m_connectionVersion;
+					if (beforeConnect && m_Socket == null && m_deferredPending == null) return m_connectionVersion;
+					if (reason == ENetworkCloseReason.Active && !m_closedActively)
+					{
+						m_connectionVersion++;
+						m_closedActively  = true;
+						m_terminalQueued  = false;
+						deferred          = m_deferredPending;
+						m_deferredPending = null;
+					}
+
+					generation     = m_connectionVersion;
+					tokenSource    = DetachConnectionToken();
+					m_IsConnecting = false;
+					socket         = m_Socket;
+					m_Socket       = null;
+					IsOpen         = false;
+					pending        = m_rpcState.DetachPending();
+					if (reason == ENetworkCloseReason.Lost && m_terminalQueued && m_deferredPending == null)
+					{
+						m_deferredPending = pending;
+						pending           = null;
+					}
+
+					m_SendPacketPool.Clear();
+
+					lock (m_HeartBeatLock) m_HeartBeatState.Reset(true);
+					lock (m_handleMsgLock) m_waitingHandleMsgLkList.Clear();
+					if (socket != null) EnqueueLifecycleEvent(EChannelLifecycleEventType.Closed, closeReason: reason, generation: generation);
 				}
 			}
 
-			// 以下清理放在 m_closeLock 之外：ProcessSend 会先持有 m_SendPacketPool，
-			// 其中的错误回调可能再次进入 Close，若这里持 m_closeLock 再抢 m_SendPacketPool，
-			// 两条路径锁序相反会形成 ABBA 死锁。
-			lock (m_SendPacketPool) m_SendPacketPool.Clear();
-			lock (m_HeartBeatLock) m_HeartBeatState.Reset(true);
+			try
+			{
+				socket?.Dispose();
+			}
+			catch
+			{
+				// 底层关闭失败也必须终结已摘出的等待。
+			}
 
-			// 断线/销毁时终结所有挂起的 RPC 请求，否则 await 会永久悬挂。
-			m_rpcState.Dispose();
-			lock (m_handleMsgLock) m_waitingHandleMsgLkList.Clear();
+			try
+			{
+				if (deferred != null) RpcState.CancelPending(deferred);
+				if (pending != null) RpcState.CancelPending(pending);
+			}
+			finally
+			{
+				using (tokenSource) tokenSource?.Cancel();
+			}
+
+			return generation;
 		}
 
 		/// <summary>
@@ -232,13 +339,15 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		public void Dispose()
 		{
-			if (m_disposed) return;
+			lock (m_closeLock)
+			{
+				if (m_disposed) return;
+				m_disposed = true;
+			}
 
 			Close(ENetworkCloseReason.Active);
 			m_SendState.Dispose();
 			m_ReceiveState.Dispose();
-
-			m_disposed = true;
 		}
 
 		/// <summary>
@@ -252,13 +361,21 @@ namespace Hotfix.Framework.Network
 
 		/// <summary>
 		/// 将生命周期事件入队，由主线程 Update 排水时触发（封送，替代跨线程直接 Invoke）。
-		/// 调用方保留「订阅者为 null 时抛异常」的既有行为，本方法不做判空。
 		/// </summary>
+		/// <param name="type">事件类型</param>
+		/// <param name="errorCode">网络错误码</param>
+		/// <param name="socketError">套接字错误码</param>
+		/// <param name="errorMessage">错误信息</param>
+		/// <param name="closeReason">关闭原因</param>
+		/// <param name="notification">会话终止通知</param>
+		/// <param name="generation">事件所属代次，未指定时取当前连接代次</param>
 		protected void EnqueueLifecycleEvent(EChannelLifecycleEventType type,
 		                                     ENetworkErrorCode errorCode = ENetworkErrorCode.SocketError,
 		                                     SocketError socketError = SocketError.Success,
 		                                     string errorMessage = null,
-		                                     ENetworkCloseReason closeReason = ENetworkCloseReason.Active)
+		                                     ENetworkCloseReason closeReason = ENetworkCloseReason.Active,
+		                                     MessageObject notification = null,
+		                                     int? generation = null)
 		{
 			var lifecycleEvent = new LifecycleEvent
 			{
@@ -267,6 +384,8 @@ namespace Hotfix.Framework.Network
 				m_SocketError  = socketError,
 				m_ErrorMessage = errorMessage,
 				m_CloseReason  = closeReason,
+				m_Notification = notification,
+				m_Generation   = generation ?? ConnectionVersion,
 			};
 
 			lock (m_handleMsgLock)
@@ -290,19 +409,58 @@ namespace Hotfix.Framework.Network
 					lifecycleEvent = m_lifecycleEventQueue.Dequeue();
 				}
 
+				if (lifecycleEvent.m_Generation != ConnectionVersion) continue;
+
 				switch (lifecycleEvent.m_Type)
 				{
 					case EChannelLifecycleEventType.Connected:
 						m_NetworkChannelConnected?.Invoke(this);
 						break;
 					case EChannelLifecycleEventType.Closed:
-						m_NetworkChannelClosed?.Invoke(this, lifecycleEvent.m_CloseReason);
+						var previous = DispatchingCloseVersion;
+						try
+						{
+							DispatchingCloseVersion = lifecycleEvent.m_Generation;
+							m_NetworkChannelClosed?.Invoke(this, lifecycleEvent.m_CloseReason);
+						}
+						finally
+						{
+							DispatchingCloseVersion = previous;
+						}
+						break;
+					case EChannelLifecycleEventType.TerminalNotify:
+						try
+						{
+							NotifyMessageHandlerRegistry.DispatchTerminal(lifecycleEvent.m_Notification);
+						}
+						finally
+						{
+							CompleteTerminalNotify(lifecycleEvent.m_Generation);
+						}
 						break;
 					case EChannelLifecycleEventType.Error:
 						m_NetworkChannelError?.Invoke(this, lifecycleEvent.m_ErrorCode, lifecycleEvent.m_SocketError, lifecycleEvent.m_ErrorMessage);
 						break;
 				}
 			}
+		}
+
+		/// <summary>
+		/// 通知处理可能已销毁或重连频道，只取回本次连接尚未取消的请求。
+		/// </summary>
+		/// <param name="generation">终止通知所属的连接代次</param>
+		private void CompleteTerminalNotify(int generation)
+		{
+			List<RpcMessageData> deferred;
+			lock (m_closeLock)
+			{
+				if (generation != m_connectionVersion) return;
+				m_terminalQueued  = false;
+				deferred          = m_deferredPending;
+				m_deferredPending = null;
+			}
+
+			if (deferred != null) RpcState.CancelPending(deferred);
 		}
 	}
 }

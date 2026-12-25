@@ -65,10 +65,10 @@ Tools/UnityCli/unity-cli.exe tool call eval_csharp --json '{"code":"UnityEngine.
 
 ## 4. Play 模式实测（插桩套路）
 
-1. **快照**：`cp <文件> /tmp/<文件>.bak` 并记 `md5sum`。
+1. **快照**：在 `Unity/.unity/` 下新建本次测试的独立目录，备份原文件并记录校验值。所有验收、测试产物均放在 `Unity/.unity/` 下。
 2. **插桩**：改动点用 `// ==== 临时探针（用完删） ====` 包裹；日志用一个 `public static bool ProbeEnabled` 开关门控。
 3. **触发**：在热更程序集（`HotFix.Framework` 或 `HotFix.Game`）加 `#if UNITY_EDITOR` 的 `[MenuItem("...")]`（**菜单名用 ASCII**），用 `execute_menu_item` 触发。放热更程序集可免改 asmdef。
-4. **长时探针优先写结果文件**（`%TEMP%/xxx.json`）并用 `grep -q` 轮询完成标记——控制台是消费式读取且日志级别会被抬升。
+4. **长时探针优先写结果文件**（`Unity/.unity/<本次测试目录>/result.json`）并用 `grep -q` 轮询完成标记——控制台是消费式读取且日志级别会被抬升。
 5. **还原**：从快照逐字节还原，`md5sum` 比对确认。
 6. **清理**：删探针目录后一并删孤儿 `.meta`；`git status --porcelain -uall | grep -i "temp\|probe"` 复查。
 

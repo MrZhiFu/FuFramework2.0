@@ -96,8 +96,8 @@ namespace Hotfix.Framework.Network
 		/// 创建频道并发起连接，等待拨号结果（替代"Connect 发完即忘 + 业务手写事件桥"）。
 		/// 拨通返回已连接频道；超时抛 <see cref="TimeoutException"/>；拨号失败经网络错误事件抛 <see cref="InvalidOperationException"/>。
 		/// 已有频道时与 <see cref="CreateChannel"/> 一致抛出「频道已存在」异常（重连场景由 ReconnectAsync 先销毁）。
-		/// 契约：失败/超时/取消后不保留频道——内部销毁本次创建的频道并解绑事件订阅，
-		/// 调用方无需（也不应）再 DestroyChannel，下次 ConnectAsync 可重新创建。
+		/// 契约：失败/超时/取消时解绑事件订阅，只销毁仍属于本次拨号的频道。
+		/// 外部已替换频道或重新拨号时，新连接由新调用方管理。
 		/// 铁律 5：cancellationToken 必传；取消时抛 <see cref="OperationCanceledException"/> 并清理事件订阅。
 		/// </summary>
 		/// <param name="address">服务器地址</param>
@@ -108,12 +108,14 @@ namespace Hotfix.Framework.Network
 			address.NotNull(nameof(address));
 			cancellationToken.ThrowIfCancellationRequested();
 
-			var channel       = CreateChannel();
-			var tcs           = new UniTaskCompletionSource<bool>();
-			var timeoutSource = new CancellationTokenSource();
+			var channel           = (NetworkChannelBase)CreateChannel();
+			var connectionVersion = channel.ConnectionVersion;
+			var tcs               = new UniTaskCompletionSource<bool>();
+			var timeoutSource     = new CancellationTokenSource();
 			timeoutSource.CancelAfter(NetworkModule.CONNECT_TIMEOUT_MILLISECONDS);
 
-			// 一次性事件桥：只认本频道；TCS TrySet 幂等，多事件竞争安全；finally 中全量退订。
+			bool IsCurrentDial() => ReferenceEquals(Channel, channel) && channel.ConnectionVersion == connectionVersion;
+
 			void OnConnected(GameEventArgs e)
 			{
 				if (e is not NetworkConnectedEventArgs ne || ne.NetworkChannel != channel) return;
@@ -129,7 +131,10 @@ namespace Hotfix.Framework.Network
 			void OnClosed(GameEventArgs e)
 			{
 				if (e is not NetworkClosedEventArgs ne || ne.NetworkChannel != channel) return;
-				tcs.TrySetException(new InvalidOperationException("连接已关闭。"));
+
+				// 被替换的拨号应及时结束，当前拨号则忽略旧连接迟到的关闭事件。
+				if (ne.IsCurrentConnection) tcs.TrySetException(new InvalidOperationException("连接已关闭。"));
+				else if (!IsCurrentDial()) tcs.TrySetCanceled();
 			}
 
 			ModuleManager.GetModule<EventModule>().Subscribe<NetworkConnectedEventArgs>(OnConnected);
@@ -140,7 +145,16 @@ namespace Hotfix.Framework.Network
 			{
 				// 超时：timeoutSource 取消 → Register 回调把等待变为 TimeoutException
 				await using var timeoutRegistration = timeoutSource.Token.Register(() => tcs.TrySetException(new TimeoutException($"连接超时（{NetworkModule.CONNECT_TIMEOUT_MILLISECONDS}ms）。")));
-				channel.Connect(address);
+				try
+				{
+					channel.Connect(address);
+				}
+				finally
+				{
+					// 频道在拨号开始时换代，即使同步抛错也要按新代次清理。
+					connectionVersion = channel.ConnectionVersion;
+				}
+
 				await tcs.Task.AttachExternalCancellation(cancellationToken);
 			}
 			catch (Exception e)
@@ -156,12 +170,11 @@ namespace Hotfix.Framework.Network
 			ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkClosedEventArgs>(OnClosed);
 			if (capturedException != null)
 			{
-				// 失败路径不保留频道：先退订本次事件桥，再销毁本次创建的频道（销毁内部会解绑频道级事件并 Dispose），
-				// 避免迟到连接成为无主连接、避免下次 ConnectAsync 因「频道已存在」失败。
-				DestroyChannel();
+				if (IsCurrentDial()) DestroyChannel();
 				throw capturedException;
 			}
 
+			if (!IsCurrentDial()) throw new OperationCanceledException();
 			return channel;
 		}
 
@@ -189,7 +202,7 @@ namespace Hotfix.Framework.Network
 		public void Send<T>(T msgObj) where T : MessageObject => GetChannel().Send(msgObj);
 
 		/// <summary>
-		/// 挂起推送派发：此后到达的推送进入缓冲队列（保持到达顺序，上限 1024 条，超出丢弃最旧并警告）。
+		/// 挂起普通推送派发：终止通知仍立即派发，其他推送进入缓冲队列（保持到达顺序，上限 1024 条，超出丢弃最旧并警告）。
 		/// 用于「连接已建立但业务基线未就绪」的窗口期——推送多为增量更新，
 		/// 在登录/重连流程拉取全量数据前挂起，拉取完成后调 <see cref="ResumeNotifyDispatch"/> 按序回放。
 		/// 幂等：已挂起时重复调用无副作用。

@@ -4,11 +4,15 @@
 
 | 症状 | 先查 |
 |---|---|
+| 外部命令输出量大时编辑器卡住，或超时设置不生效 | 检查是否在限时等待前同步调用 `ReadToEnd`。两路输出应同时读取，进程退出和两路读取结束共用截止时间。父进程退出后，后代仍可能持有管道，需单独确认清理结果。 |
+| 已限制日志长度，外部命令仍造成内存持续增长 | 检查是否先按行接收再截断。用两路持续输出无换行文本验证分块读取，分别检查保留长度和累计分配量。只需退出状态时仍要读完两路输出。 |
 | 网络异常逃过 `is SocketException` 判断，冒成未知错误 | `Task.Wait(ms)` 在任务故障时**抛 `AggregateException`** 而非返回 false；先 catch 再 `GetBaseException()` |
 | 错误消息尾部跟一大串不可见字符 | Unity Mono 的 `SocketException.Message` 尾部带 237 个 NUL（与文本长度无关）；嵌入消息前 `TrimEnd('\0')` |
 | 编辑器里 HTTP 接口正常，**真机/模拟器**上点了没反应或 EmptyPkg 包启动一直转圈（日志 `Curl error 7` / `Cannot connect to destination host`） | 设备上的 `127.0.0.1` 指设备自己，不是 PC。`bash .claude/fu-device-probe.sh reverse` 把端口映射回本机，或把 `GameSetting` 的「本地调试服地址」改成 PC 局域网 IP（地址来源见 `Hotfix/Game/Network/GameApiUrl.cs`）；EmptyPkg 联调先 `adb reverse tcp:8080 tcp:8080` 并确认 miniserve 在 8080 提供 `Tools/HttpCDN/CDN` |
 | MonoBehaviour 新增 `[SerializeField]` 字段后，Inspector 里看不到（编译却是 0 错误） | 该类有自定义 `[CustomEditor]`，面板是**手写逐字段绘制**的。新字段必须同步加到 Inspector 的 `FindProperty` + `PropertyField`，否则永远不显示。找 `Editor/**/*Inspector.cs` 里 `CustomEditor(typeof(该类))` |
 | 编辑器编译通过，**打 Player 包**却报 `CS0234 命名空间不存在` | 该命名空间整目录在某个 `#if` 里（如 `#if UNITY_EDITOR \|\| DEVELOPMENT_BUILD`），而文件顶部的 `using` 在 `#if` 外。Player 编译时符号没定义、目录被剔除，`using` 就悬空了。**必须把引用写成 `#if` 块内的全限定名**，不要靠顶部 using |
+| `sh -c` 运行带空格或引号的命令时参数丢失或退出码为 2 | 检查是否把 `-c` 和脚本拼成了 `ProcessStartInfo.Arguments` 字符串。用 `ArgumentList` 分别传入 `-c` 和完整脚本，再用含空格的文件名验证参数边界 |
+| EditorWindow 的字段改成自绘状态行后悬停提示消失 | 检查 `EditorGUILayout.LabelField` 是否只传入字符串。标签和状态各用一个 `GUIContent`，分别传入原字段的 `SerializedProperty.tooltip`，收起和展开时都检查 |
 | EditorWindow 的样式改了但表现像"代码没生效"（跨 domain reload/重启后回退旧值） | GUIStyle 字段会被 EditorWindow **序列化持久化**——恢复的是首次的旧值。样式字段必须 `[NonSerialized]` |
 | Play 中改代码编译完成后行为没变 | 项目是 Recompile After Finished Playing：编译完成但**推迟到退出 Play 才 reload**。改代码后必须 stop_game→play_game 完整循环 |
 | 调试面板正常显示但功能（如录制）永不生效 | DebugWindowBase.OnEnable 早于 Hotfix 程序集加载，OnPanelEnabled 里依赖反射的初始化**静默跳过**。凡迁移 DebugWindowBase 的窗口，OnRefresh 开头必须补应用一次（SetDebugRecording 幂等） |

@@ -109,14 +109,9 @@ function M.clean()
         end
     end
 
-    local pkgList = {}
-    for pkg in pairs(touchedPkgs) do pkgList[#pkgList + 1] = pkg end
-    for _, pkg in ipairs(pkgList) do
-        pcall(function() pkg:Save() end)
-    end
-
-    fprint(string.format("[AtlasOrganizer] ======== 完成: 删除 %d 个 / 保存 %d 个包 ========",
-        deletedCount, #pkgList))
+    local saved, failed = utils.saveTouchedPackages(touchedPkgs)
+    fprint(string.format("[AtlasOrganizer] ======== %s: 删除 %d 个 / 保存成功 %d 个包 / 保存失败 %d 个包 ========",
+        failed > 0 and "保存失败" or "完成", deletedCount, saved, failed))
 end
 
 return M

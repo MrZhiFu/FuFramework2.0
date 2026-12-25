@@ -15,7 +15,7 @@ namespace Hotfix.Framework.Network
 		/// <summary>
 		/// 接收状态
 		/// </summary>
-		protected readonly ReceiveState m_ReceiveState;
+		protected ReceiveState m_ReceiveState;
 
 		/// <summary>
 		/// 接收消息ID忽略列表
@@ -33,6 +33,28 @@ namespace Hotfix.Framework.Network
 		/// 待处理消息链表（接收线程投递、主线程派发）
 		/// </summary>
 		protected readonly FuLinkedList<MessageObject> m_waitingHandleMsgLkList = new();
+
+		/// <summary>
+		/// 收包时与关闭互斥，已解析的终止通知必须排在对应的异常断开之前。
+		/// </summary>
+		/// <param name="source">本次收包的连接</param>
+		/// <param name="msgObj">已解析的消息</param>
+		protected void EnqueueReceived(INetworkSocket source, MessageObject msgObj)
+		{
+			lock (m_closeLock)
+			{
+				if (source == null || !ReferenceEquals(source, m_Socket)) return;
+				if (NotifyMessageHandlerRegistry.IsTerminal(msgObj))
+				{
+					if (m_terminalQueued) return;
+					m_terminalQueued = true;
+					EnqueueLifecycleEvent(EChannelLifecycleEventType.TerminalNotify, notification: msgObj, generation: m_connectionVersion);
+					return;
+				}
+
+				lock (m_handleMsgLock) m_waitingHandleMsgLkList.AddLast(msgObj);
+			}
+		}
 
 		/// <summary>
 		/// 处理接收到的消息

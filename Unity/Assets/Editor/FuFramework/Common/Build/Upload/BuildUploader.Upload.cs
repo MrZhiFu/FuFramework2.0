@@ -12,6 +12,11 @@ namespace FuFramework.Core.Editor
 	public static partial class BuildUploader
 	{
 		/// <summary>
+		/// 每条外部上传命令的超时时间（毫秒）。
+		/// </summary>
+		private const int UPLOAD_TIMEOUT_MILLISECONDS = 30 * 60 * 1000;
+
+		/// <summary>
 		/// 解析本地上传目标目录（仅本地目录模式）；无效配置返回 null。
 		/// 路径结构：{BundleUploadTarget}/{平台}/v{主.次}。
 		/// </summary>
@@ -126,7 +131,7 @@ namespace FuFramework.Core.Editor
 				if (!string.IsNullOrEmpty(error)) return error;
 			}
 
-			FuLogger.LogInfo($"资源上传完成（外部命令）：{files.Count} 个文件，模板：{template}");
+			FuLogger.LogInfo($"资源上传完成（外部命令）：{files.Count} 个文件。");
 			return null;
 		}
 
@@ -146,7 +151,7 @@ namespace FuFramework.Core.Editor
 		}
 
 		/// <summary>
-		/// 执行一次外部命令，捕获输出并写日志；退出码非 0 视为失败。
+		/// 执行一次外部命令，避免命令和工具输出中的凭据进入日志及构建记录。
 		/// </summary>
 		/// <param name="template">命令模板。</param>
 		/// <param name="file">单文件绝对路径（无则空串）。</param>
@@ -158,38 +163,41 @@ namespace FuFramework.Core.Editor
 		private static string RunExternalCommand(string template, string file, string source, string target,
 		                                         string platform, string appVersion)
 		{
-			var command = ApplyPlaceholders(template, file, source, target, platform, appVersion);
-			if (string.IsNullOrEmpty(command)) return "外部上传命令为空。";
-
-			FuLogger.LogInfo($"执行上传命令：{command}");
 			try
 			{
-				var startInfo = Application.platform == RuntimePlatform.WindowsEditor
-					? new ProcessStartInfo("cmd.exe", "/c " + command)
-					: new ProcessStartInfo("/bin/sh", "-c " + command);
+				var command = ApplyPlaceholders(template, file, source, target, platform, appVersion);
+				if (string.IsNullOrEmpty(command)) return "外部上传命令为空。";
+
+				ProcessStartInfo startInfo;
+				if (Application.platform == RuntimePlatform.WindowsEditor)
+				{
+					startInfo = new ProcessStartInfo("cmd.exe", "/c " + command);
+				}
+				else
+				{
+					startInfo = new ProcessStartInfo("/bin/sh");
+					startInfo.ArgumentList.Add("-c");
+					startInfo.ArgumentList.Add(command);
+				}
+
 				startInfo.UseShellExecute        = false;
 				startInfo.RedirectStandardOutput = true;
 				startInfo.RedirectStandardError  = true;
 				startInfo.CreateNoWindow         = true;
 				startInfo.WorkingDirectory       = BuildStateStore.ProjectRoot;
 
-				using (var process = Process.Start(startInfo))
-				{
-					if (process == null) return "外部上传命令启动失败。";
-					var standardOutput = process.StandardOutput.ReadToEnd();
-					var standardError  = process.StandardError.ReadToEnd();
-					process.WaitForExit();
-
-					if (!string.IsNullOrEmpty(standardOutput)) FuLogger.LogInfo(standardOutput);
-					if (!string.IsNullOrEmpty(standardError)) FuLogger.LogWarning(standardError);
-					if (process.ExitCode != 0) return $"外部上传命令失败（退出码 {process.ExitCode}）：{command}";
-				}
+				var result = ExternalProcessRunner.Run(startInfo, UPLOAD_TIMEOUT_MILLISECONDS, ExternalProcessRunner.EOutputMode.Discard);
+				if (result.Status == ExternalProcessRunner.EStatus.TimedOut)
+					return $"外部上传命令超时，请核对远端实际状态。{result.ErrorMessage}";
+				if (result.Status != ExternalProcessRunner.EStatus.Completed)
+					return $"外部上传命令执行失败：{result.ErrorMessage}";
+				if (result.ExitCode != 0) return $"外部上传命令失败（退出码 {result.ExitCode}）。";
 
 				return null;
 			}
 			catch (Exception e)
 			{
-				return $"外部上传命令执行异常：{e.Message}";
+				return $"外部上传命令执行异常（错误码 0x{e.HResult:X8}）。";
 			}
 		}
 

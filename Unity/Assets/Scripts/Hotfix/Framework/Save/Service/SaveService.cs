@@ -71,6 +71,11 @@ namespace Hotfix.Framework.Save
 		private readonly Dictionary<string, long> m_lastCommittedSequences = new(StringComparer.Ordinal);
 
 		/// <summary>
+		/// 读取失败或从备份恢复后，记录该键是否禁止写入以及应拒绝的旧快照序号上限。仅在提交锁内访问。
+		/// </summary>
+		private readonly Dictionary<string, (bool blocked, long sequence)> m_writeGuards = new(StringComparer.Ordinal);
+
+		/// <summary>
 		/// 当前在途异步写盘数量：WaitIdleAsync 轮询至其归零，用于重启时等待旧生命周期写盘结束。
 		/// </summary>
 		private int m_inFlight;
@@ -100,7 +105,7 @@ namespace Hotfix.Framework.Save
 
 		/// <summary>
 		/// 读取并反序列化指定存档键的数据。
-		/// 读取失败时返回 null（status 由文件读写器给出）；反序列化异常时返回 null 且 status 置为 Corrupt。
+		/// 主档无法解析时尝试备份。存档损坏或无法安全隔离主档时，禁止覆盖原件，直到重新读取成功。
 		/// </summary>
 		/// <param name="key">存档键。</param>
 		/// <param name="status">读取结果状态。</param>
@@ -110,21 +115,90 @@ namespace Hotfix.Framework.Save
 		{
 			SaveFileStore.ValidateKey(key);
 
-			if (!m_store.Read(key, m_slotId, out _, out var payload, out status))
+			TDto dto;
+			string warning;
+			lock (m_commitLock)
 			{
-				if (status == ELoadStatus.Corrupt)
-					FuLogger.LogWarning($"存档 {key} 读取失败（主备均不可用或无法解密）");
+				dto = ReadDto<TDto>(key, out status, out warning);
+
+				// 重新读取成功也要挡住保护期间已经领号、尚未提交的旧快照。
+				if (status == ELoadStatus.Corrupt || status == ELoadStatus.LoadedFromBackup)
+					m_writeGuards[key] = (status == ELoadStatus.Corrupt, AllocateWriteSequence());
+				else if (status == ELoadStatus.Loaded && m_writeGuards.TryGetValue(key, out var guard) && guard.blocked)
+					m_writeGuards[key] = (false, AllocateWriteSequence());
+			}
+
+			if (warning != null) FuLogger.LogWarning($"存档 {key} {warning}");
+			return dto;
+		}
+
+		/// <summary>
+		/// 在提交锁内依次尝试主档和备份，确认备份可用后再隔离主档。
+		/// </summary>
+		/// <param name="key">存档键。</param>
+		/// <param name="status">读取结果状态。</param>
+		/// <param name="warning">在锁外记录的读取异常原因。</param>
+		/// <typeparam name="TDto">目标数据类型。</typeparam>
+		/// <returns>可安全使用的数据，读取失败时为 null。</returns>
+		private TDto ReadDto<TDto>(string key, out ELoadStatus status, out string warning) where TDto : class, new()
+		{
+			if (!m_store.ReadCandidate(key, m_slotId, out _, out var payload, out status))
+			{
+				warning = status == ELoadStatus.Corrupt ? "读取失败（主备均不可用或无法解密）" : null;
 				return null;
 			}
 
+			var dto = Deserialize<TDto>(payload, out warning);
+			if (status == ELoadStatus.Loaded)
+			{
+				if (dto != null) return dto;
+				if (!m_store.TryReadBackup(key, m_slotId, out payload))
+				{
+					status  = ELoadStatus.Corrupt;
+					warning = $"主档{warning}，备份不存在或无效";
+					return null;
+				}
+
+				var reason = warning;
+				dto        = Deserialize<TDto>(payload, out warning);
+				if (dto != null) warning = $"主档{reason}，改用备份";
+			}
+
+			if (dto == null)
+			{
+				status  = ELoadStatus.Corrupt;
+				warning = $"备份{warning}";
+				return null;
+			}
+
+			if (!m_store.TryQuarantineMain(key, m_slotId))
+			{
+				status  = ELoadStatus.Corrupt;
+				warning = "无法隔离主档，已禁止写入以保留备份";
+				return null;
+			}
+
+			status = ELoadStatus.LoadedFromBackup;
+			return dto;
+		}
+
+		/// <summary>
+		/// 解析单份存档，仅将解析异常视为该份数据不可用。
+		/// </summary>
+		/// <param name="payload">存档内容。</param>
+		/// <param name="warning">解析失败原因。</param>
+		/// <typeparam name="TDto">目标数据类型。</typeparam>
+		/// <returns>解析得到的数据，失败时为 null。</returns>
+		private TDto Deserialize<TDto>(byte[] payload, out string warning) where TDto : class, new()
+		{
+			warning = null;
 			try
 			{
 				return m_serializer.Deserialize<TDto>(payload);
 			}
 			catch (Exception e)
 			{
-				status = ELoadStatus.Corrupt;
-				FuLogger.LogWarning($"存档 {key} 反序列化失败: {e.Message}");
+				warning = $"反序列化失败（{e.GetType().Name}）";
 				return null;
 			}
 		}
@@ -345,11 +419,12 @@ namespace Hotfix.Framework.Save
 		/// <param name="sequence">本次写盘序号。</param>
 		/// <param name="key">存档键。</param>
 		/// <param name="payload">本次写盘载荷。</param>
-		/// <returns>写盘成功或已被更新写盘取代时为 true；真正写盘失败时为 false。</returns>
+		/// <returns>写盘成功或已被更新写盘取代时为 true；保护拒写或写盘失败时为 false。</returns>
 		private bool CommitPayload(long sequence, string key, byte[] payload)
 		{
 			lock (m_commitLock)
 			{
+				if (m_writeGuards.TryGetValue(key, out var guard) && (guard.blocked || sequence <= guard.sequence)) return false;
 				if (m_lastCommittedSequences.TryGetValue(key, out var lastCommitted) && sequence <= lastCommitted) return true;
 
 				var ok                                = m_store.Write(key, m_slotId, payload);

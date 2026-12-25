@@ -54,9 +54,14 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
-		/// 推送派发挂起标志。挂起期间到达的推送进入缓冲队列（保持到达顺序），恢复时按序回放。
+		/// 普通推送派发挂起标志。挂起期间到达的普通推送进入缓冲队列（保持到达顺序），恢复时按序回放。
 		/// </summary>
 		private static bool s_dispatchSuspended;
+
+		/// <summary>
+		/// 收包线程据此识别需要先于断线事件处理的通知。
+		/// </summary>
+		private static volatile Predicate<MessageObject> s_terminalFilter;
 
 		/// <summary>
 		/// 推送处理委托表：Key 为消息类型，Value 为该类型的全部处理委托（含优先级，派发前已按优先级升序排好）。
@@ -70,7 +75,7 @@ namespace Hotfix.Framework.Network
 		private static readonly Queue<MessageObject> sr_bufferedNotifyQueue = new();
 
 		/// <summary>
-		/// 挂起推送派发：此后到达的推送进入缓冲队列（保持到达顺序）。
+		/// 挂起普通推送派发：此后到达的普通推送进入缓冲队列（保持到达顺序）。
 		/// 用于「连接已建立但业务基线未就绪」的窗口期（如登录流程拉取全量数据前挂起，完成后恢复）。
 		/// 幂等：已挂起时重复调用无副作用。
 		/// </summary>
@@ -104,14 +109,37 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
-		/// 复位全部注册状态（供初始化重试使用）：清空处理委托表、丢弃挂起期间缓冲的推送、解除派发挂起。
+		/// 复位全部注册状态（供初始化重试使用）：清除终止通知判定及处理委托表、丢弃挂起期间缓冲的推送、解除派发挂起。
 		/// 幂等：重复调用无副作用。复位后需重新执行 RegisterAll 才能恢复推送派发。
 		/// </summary>
 		public static void Reset()
 		{
+			s_terminalFilter = null;
 			sr_notifyHandlerDict.Clear();
 			sr_bufferedNotifyQueue.Clear();
 			s_dispatchSuspended = false;
+		}
+
+		/// <summary>
+		/// 设置终止通知的判定条件。该条件在收包线程执行，只能读取消息自身的数据。
+		/// </summary>
+		/// <param name="filter">判定条件，传空时关闭识别。</param>
+		public static void SetTerminalFilter(Predicate<MessageObject> filter) => s_terminalFilter = filter;
+
+		/// <summary>
+		/// 判断收到的消息是否应随频道生命周期事件派发。
+		/// </summary>
+		/// <param name="msg">已解析的消息。</param>
+		/// <returns>命中终止通知条件时返回 true。</returns>
+		internal static bool IsTerminal(MessageObject msg) => s_terminalFilter?.Invoke(msg) == true;
+
+		/// <summary>
+		/// 在主线程派发终止通知，无需等待普通推送恢复。
+		/// </summary>
+		/// <param name="msg">生命周期队列中的终止通知。</param>
+		internal static void DispatchTerminal(MessageObject msg)
+		{
+			if (sr_notifyHandlerDict.ContainsKey(msg.GetType())) DispatchInternal(msg);
 		}
 
 		/// <summary>

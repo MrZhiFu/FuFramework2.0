@@ -91,15 +91,10 @@ function M.merge()
             keep.nineSlice and "（九宫格）" or "", table.concat(details, "、")))
     end
 
-    local pkgList = {}
-    for pkg in pairs(touchedPkgs) do pkgList[#pkgList + 1] = pkg end
-    for _, pkg in ipairs(pkgList) do
-        pcall(function() pkg:Save() end)
-    end
-
+    local saved, failed = utils.saveTouchedPackages(touchedPkgs)
     fprint(string.format(
-        "[AtlasOrganizer] ======== 完成: 合并 %d 组 / 删除 %d 个重复ID / 改写 %d 处引用 / 保存 %d 个包 ========",
-        mergedGroups, deletedItems, rewrittenRefs, #pkgList))
+        "[AtlasOrganizer] ======== %s: 合并 %d 组 / 删除 %d 个重复ID / 改写 %d 处引用 / 保存成功 %d 个包 / 保存失败 %d 个包 ========",
+        failed > 0 and "保存失败" or "完成", mergedGroups, deletedItems, rewrittenRefs, saved, failed))
 end
 
 return M

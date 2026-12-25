@@ -20,6 +20,7 @@
 | 客户端生成物 | `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Proto/Network/`（网络）、`AutoGen/Proto/LocalData/`（存档）、`AutoGen/{MessageIds,Tables}/` |
 | 推送注册表守卫 | `Unity/Assets/Editor/FuFramework/Network/NotifyRegistryGuard.cs` |
 | 网络菜单统一入口 | `Unity/Assets/Editor/FuFramework/Network/ProtoImporter.cs` |
+| Web 调试面板 | `Unity/Assets/Editor/FuFramework/Web/WebModuleWindow*.cs`（含 `WebModuleWindow.PropertyAccess.cs`） |
 | HTTP 接口地址拼接 | `Unity/Assets/Scripts/Hotfix/Game/Network/GameApiUrl.cs`（`Combine(nameof(ReqXxx))`） |
 | 服务器地址与环境切换 | 启动配置 `AOT/EnvironmentConfig.cs`（构建期生成 `Resources/EnvironmentConfig`，CDN/当前分类/策略）；服务器列表 `Config/Excels/Tables/S-Server-c-服务器表.xlsx` → `TbServer`；运行期 `Hotfix/Game/Network/ServerSelection.cs`（分类过滤/IsDefault/持久化） |
 | 游戏层会话流 / 重连 | `Hotfix/Game/Network/GameSessionFlow.cs`、`ReconnectManager.cs` |

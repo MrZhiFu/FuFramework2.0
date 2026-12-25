@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using UnityEngine;
 
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.Network
@@ -18,11 +19,6 @@ namespace Hotfix.Framework.Network
 		private readonly ConcurrentDictionary<long, RpcMessageData> m_waitingReplyDict = new();
 
 		/// <summary>
-		/// 因超时待移除的请求 ID 列表（Update 中先收集、后统一从等待字典移除）
-		/// </summary>
-		private readonly HashSet<long> m_timeoutReplyIdSet = new();
-
-		/// <summary>
 		/// RPC 超时时间。单位毫秒
 		/// </summary>
 		private readonly int m_rpcTimeout;
@@ -35,6 +31,7 @@ namespace Hotfix.Framework.Network
 		/// <summary>
 		/// 读取并清零"发生过 RPC 超时"标志（频道据此立即拉满心跳流逝，下一帧补发心跳体检链路，不等下一个心跳周期）
 		/// </summary>
+		/// <returns>是否存在尚未消费的超时。</returns>
 		public bool ConsumeTimeoutFlag()
 		{
 			var has = m_hasTimeout;
@@ -61,18 +58,42 @@ namespace Hotfix.Framework.Network
 		/// </summary>
 		public void Dispose()
 		{
-			foreach (var (uniqueId, rpcMessageData) in m_waitingReplyDict)
+			CancelPending(DetachPending());
+		}
+
+		/// <summary>
+		/// 仅摘出当前连接的等待，避免同步取消续体重入后误清新请求。
+		/// </summary>
+		/// <returns>待取消的请求，空表返回 null。</returns>
+		internal List<RpcMessageData> DetachPending()
+		{
+			List<RpcMessageData> pending = null;
+			foreach (var (id, data) in m_waitingReplyDict)
 			{
-				rpcMessageData.Cancel();
+				if (!TryTake(id, data)) continue;
+
+				pending ??= new List<RpcMessageData>();
+				pending.Add(data);
 #if UNITY_EDITOR
-				// 网络调试面板终点回写：断线/销毁取消的请求记录状态置为取消；
-				// 字典 Key 虽为 long，但值源自 int UniqueId，显式收窄无损
-				NetworkDebug.OnRpcSettled((int)uniqueId, ENetworkMessageStatus.Canceled, rpcMessageData.ElapseTime);
+				NetworkDebug.OnRpcSettled((int)id, ENetworkMessageStatus.Canceled, data.ElapseTime);
 #endif
 			}
 
-			m_waitingReplyDict.Clear();
-			m_timeoutReplyIdSet.Clear();
+			return pending;
+		}
+
+		/// <summary>
+		/// 在频道锁外取消已摘出的等待。
+		/// </summary>
+		/// <param name="pending">旧连接的在途请求。</param>
+		internal static void CancelPending(List<RpcMessageData> pending)
+		{
+			if (pending == null) return;
+
+			foreach (var data in pending)
+			{
+				data.Cancel();
+			}
 		}
 
 		/// <summary>
@@ -87,6 +108,7 @@ namespace Hotfix.Framework.Network
 
 #if UNITY_EDITOR
 			// 网络调试面板终点回写：请求记录状态置为已回并记录耗时
+			rpcMessageData.UpdateElapsed(Time.realtimeSinceStartupAsDouble);
 			NetworkDebug.OnRpcSettled(msgObj.UniqueId, ENetworkMessageStatus.Replied, rpcMessageData.ElapseTime);
 #endif
 
@@ -95,72 +117,69 @@ namespace Hotfix.Framework.Network
 		}
 
 		/// <summary>
-		/// 调用RPC并等待返回结果。
-		/// 此方法会按 UniqueId 登记在途请求并返回一个任务，任务在收到响应、超时或取消时结束。
+		/// 登记请求，拒绝共享同一在途编号的第二次调用。
 		/// </summary>
-		/// <param name="msgObj">要发送的消息对象，必须实现IRequestMessage接口。</param>
-		/// <param name="cancellationToken">取消令牌；取消时从在途表移除本请求并以 <see cref="OperationCanceledException"/> 结束等待。</param>
-		/// <returns>返回一个任务，该任务在收到响应时完成，并返回IResponseMessage。</returns>
-		public async UniTask<IResponseMessage> CallAsync(MessageObject msgObj, CancellationToken cancellationToken)
+		/// <param name="id">登记时的请求编号。</param>
+		/// <param name="request">请求消息。</param>
+		/// <returns>本次调用独有的等待载体。</returns>
+		internal RpcMessageData Register(int id, IRequestMessage request)
 		{
-			// 入口即已取消：不入表、不等待，直接以取消结束
-			cancellationToken.ThrowIfCancellationRequested();
-
-			if (!m_waitingReplyDict.TryGetValue(msgObj.UniqueId, out var rpcMessageData))
+			var data = RpcMessageData.Create(request);
+			if (!m_waitingReplyDict.TryAdd(id, data))
 			{
-				rpcMessageData = RpcMessageData.Create(msgObj as IRequestMessage);
-				m_waitingReplyDict.TryAdd(msgObj.UniqueId, rpcMessageData);
+				throw new InvalidOperationException($"[Network] RPC 请求编号重复：{id}");
 			}
 
-			// 令牌取消：从在途表移除并按取消终结等待（与超时终点的清理口径一致）；await 结束即注销回调。
-			using var registration = cancellationToken.Register(() =>
-			{
-				if (m_waitingReplyDict.TryRemove(msgObj.UniqueId, out var canceledData))
-				{
-					canceledData.Cancel();
-				}
-			});
-
-			return await rpcMessageData.Task;
+			return data;
 		}
 
 		/// <summary>
-		/// 逻辑更新，处理消息计时和超时移除消息
+		/// 原子匹配编号与等待实例，防止旧回调移除已复用编号的新请求。
 		/// </summary>
-		/// <param name="deltaTime"></param>
-		public void Update(float deltaTime)
+		/// <param name="id">登记时的请求编号。</param>
+		/// <param name="data">本次调用的等待载体。</param>
+		/// <returns>是否取得本次等待的完成权。</returns>
+		internal bool TryTake(long id, RpcMessageData data)
 		{
-			// 处理等待回复的消息
-			if (m_waitingReplyDict.Count > 0)
-			{
-				var elapseSecondsTime = (long)(deltaTime * 1000);
-				m_timeoutReplyIdSet.Clear();
-				foreach (var (id, rpcMessageData) in m_waitingReplyDict)
-				{
-					var isTimeout = rpcMessageData.IncrementalElapseTime(elapseSecondsTime);
-					if (!isTimeout) continue;
-					m_timeoutReplyIdSet.Add(id);
-				}
-			}
+			ICollection<KeyValuePair<long, RpcMessageData>> entries = m_waitingReplyDict;
+			return entries.Remove(new KeyValuePair<long, RpcMessageData>(id, data));
+		}
 
-			// 移除超时任务
-			if (m_timeoutReplyIdSet.Count > 0)
+		/// <summary>
+		/// 等待已登记请求的结果，等待结束时注销取消回调。
+		/// </summary>
+		/// <param name="id">登记时的请求编号。</param>
+		/// <param name="data">本次调用的等待载体。</param>
+		/// <param name="token">调用方的取消令牌。</param>
+		/// <returns>服务器响应消息。</returns>
+		internal async UniTask<IResponseMessage> WaitAsync(int id, RpcMessageData data, CancellationToken token)
+		{
+			using var registration = token.Register(() =>
 			{
-				foreach (var objectId in m_timeoutReplyIdSet)
-				{
+				if (TryTake(id, data)) data.Cancel();
+			});
+
+			return await data.Task;
+		}
+
+		/// <summary>
+		/// 推进在途请求的超时计时。
+		/// </summary>
+		public void Update()
+		{
+			if (m_waitingReplyDict.IsEmpty) return;
+
+			var now = Time.realtimeSinceStartupAsDouble;
+			foreach (var (id, data) in m_waitingReplyDict)
+			{
+				// 超时会同步唤醒调用方，必须先摘出本次等待。
+				if (!data.UpdateElapsed(now) || !TryTake(id, data)) continue;
+
+				data.Timeout();
+				m_hasTimeout = true;
 #if UNITY_EDITOR
-					// 网络调试面板终点回写：请求记录状态置为超时（移除前取值，避免竞态）；
-					// 字典 Key 虽为 long，但值源自 int UniqueId，显式收窄无损
-					if (m_waitingReplyDict.TryGetValue(objectId, out var timedOutData))
-					{
-						NetworkDebug.OnRpcSettled((int)objectId, ENetworkMessageStatus.Timeout, timedOutData.ElapseTime);
-					}
+				NetworkDebug.OnRpcSettled((int)id, ENetworkMessageStatus.Timeout, data.ElapseTime);
 #endif
-					m_waitingReplyDict.TryRemove(objectId, out _);
-				}
-
-				m_timeoutReplyIdSet.Clear();
-				m_hasTimeout = true; // 超时可能意味着链路异常：通知频道立即探活
 			}
 		}
 	}

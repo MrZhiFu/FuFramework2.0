@@ -149,9 +149,11 @@ YooAsset 自带的 `OperationAwaiter`（即实例方法 `HandleBase.GetAwaiter()
 本模块「取消令牌必传 + 与调用方/模块令牌 linked 竞速」的语义无法用它实现，故需要这层扩展。
 
 ```csharp
-UniTask ToUniTask(this HandleBase handle, IProgress<float> progress = null, PlayerLoopTiming timing = PlayerLoopTiming.Update, CancellationToken cancellationToken = default, bool cancelImmediately = false)
+UniTask ToUniTask(this HandleBase handle, CancellationToken cancellationToken, IProgress<float> progress = null, PlayerLoopTiming timing = PlayerLoopTiming.Update, bool cancelImmediately = false)
 ```
 
+- 取消令牌必传。旧位置调用 `handle.ToUniTask(progress, timing, token, true)` 改为 `handle.ToUniTask(token, progress, timing, true)`，或按参数名传递。预编译调用方须重新编译。裸 `default` 可能引发重载歧义，请传入实际生命周期令牌。
+- `HandleBase` 实现了 `IEnumerator`。两个标记为编译错误的重载拦截无参、仅传轮询时机、单个 `null` 或仅传协程宿主的写法，防止误用 UniTask 的通用扩展。显式转换为 `IEnumerator`、直接调用第三方静态方法或裸 `await handle` 不受此限制。
 - 经 `TaskPool` 池化复用，由 `PlayerLoop` 逐帧驱动：每帧轮询句柄完成状态并上报加载进度。
 - 完成回调按句柄具体类型（`AssetHandle`/`SceneHandle`/`SubAssetsHandle`/`BundleFileHandle`/`AllAssetsHandle`）**强类型**订阅，规避 IL2CPP 逆变委托崩溃。
 - 当前工程仅使用 `ToUniTask` 一个方法（`AssetModule.API.cs` 四处，均传 `cancellationToken` + `cancelImmediately: true`）。上游同名文件中的 `GetAwaiter` / `WithCancellation` 已确认为死代码后移除，详见 §8。
@@ -254,7 +256,7 @@ Asset/
 - [YooAsset](https://www.yooasset.com/) - 资源管理核心
 - [UniTask](https://github.com/Cysharp/UniTask) - 异步编程支持
 - Hotfix.Framework.Core - 框架核心模块
-- `YooAsset.UniTask/HandleBaseExtensions.cs` - **手工植入**的官方集成代码，来源 `YooAsset 3.0.5 Samples~/UniTask Sample/UniTask/Runtime/External/YooAsset/`。相对上游已作五处改造：
+- `YooAsset.UniTask/HandleBaseExtensions.cs` - **手工植入**的官方集成代码，来源 `YooAsset 3.0.5 Samples~/UniTask Sample/UniTask/Runtime/External/YooAsset/`。相对上游已作六处改造：
   1. 剥离 `#if YOOASSET_UNITASK_SUPPORT` 守卫（本工程刻意启用该集成）；
   2. 移除 `GetAwaiter` / `WithCancellation` —— 前者被 YooAsset 的 `HandleBase.GetAwaiter()` 实例方法遮蔽，**永不会被编译器选中**；后者全工程零调用点，二者均为死代码；
   3. 移除 `HandleBaseConfiguredSource.cancelImmediately` 字段及其赋值 —— 上游该字段**写而不读**，属死代码。注：UniTask 原版（`UniTask.Delay.cs` 的各 promise 源）会在 `GetResult` 中读它，在「`cancelImmediately` 且令牌已取消」路径上**跳过「重置状态 + 注销取消注册 + 归还对象池」三步**（`TaskTracker.RemoveTracking` 两条路径都会做，**不是差异点**），实例交由 GC 回收；YooAsset 复制时把 `GetResult` 简化为无条件 `TryReturn()`，该读取随之丢失。本工程只删该死字段，其暴露的缺陷按第 4 条修复；
@@ -266,6 +268,7 @@ Asset/
      >
      > **关于「跨操作串扰」的订正（推翻早先记录）**：早先版本写的「陈旧回调落在实例正被使用时会造成串扰」是**基于错误前提的推演**。经复核 YooAsset 源码：`HandleBase.Release()` 会置 `Provider = null`（`HandleBase.cs:28-39`）、`ProviderBase.ReleaseHandle` 会把句柄从 `_handles` 摘除（`ProviderBase.cs:289-299`）、`ProviderBase.InvokeCompletion` 有 `if (handle.IsValid)` 守卫（`ProviderBase.cs:347-363`）——因此**已释放句柄永远收不到完成回调**，该路径在源码层面不可能发生。真正可达的是「虚假完成」路径（调用方仍持有有效句柄），已由第 a 条覆盖。`EditorSimulateMode` 下所有资源加载均**约 1 帧**完成（已实测：1KB 与 5.9MB 同为 1 帧，与体积无关），故帧时序类的推论在本模式下无法验证。
   5. 补中文 XML 注释。
+  6. 将必传的取消令牌移至句柄之后，增加两个编译期禁用重载，阻止漏传令牌时改用通用枚举器扩展。
 
   > **升级提醒**：本文件已偏离上游，不能整份覆盖，需逐项比对上游 `Samples~` 手工同步（标识符沿用上游命名，即为便于比对）。
 

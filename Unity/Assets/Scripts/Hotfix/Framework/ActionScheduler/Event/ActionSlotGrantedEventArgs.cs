@@ -12,14 +12,14 @@ namespace Hotfix.Framework.ActionScheduler
 		/// <summary>
 		/// 获得槽位的动作优先级。
 		/// </summary>
-		public ActionPriority Priority { get; private set; }
+		public EActionPriority Priority { get; private set; }
 
 		/// <summary>
 		/// 创建动作槽位授权事件。
 		/// </summary>
 		/// <param name="priority">获得槽位的优先级。</param>
 		/// <returns>创建好的事件参数。</returns>
-		public static ActionSlotGrantedEventArgs Create(ActionPriority priority)
+		public static ActionSlotGrantedEventArgs Create(EActionPriority priority)
 		{
 			var eventArgs = ReferencePool.Acquire<ActionSlotGrantedEventArgs>();
 			eventArgs.Priority = priority;
