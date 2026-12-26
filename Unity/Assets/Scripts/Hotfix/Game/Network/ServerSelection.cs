@@ -7,11 +7,12 @@ using Hotfix.Framework.Core;
 using Hotfix.Game.Config;
 using UnityEngine;
 
+// ReSharper disable once CheckNamespace
 namespace Hotfix.Game.Network
 {
 	/// <summary>
 	/// 游戏侧选服服务：从 Luban 的 TbServer 表读取当前分类的服务器，
-	/// 解析默认服/上次选择，并提供 HTTP、TCP 地址与选服入口。
+	/// 解析默认服/上次选择，并提供 HTTP 和平台长连接地址与选服入口。
 	/// 由 HotfixLauncher 在配置表加载完成后调用 Initialize。
 	/// </summary>
 	internal static class ServerSelection
@@ -72,7 +73,7 @@ namespace Hotfix.Game.Network
 		internal static string HttpApiUrl => s_selectedServer != null ? s_selectedServer.HttpApiUrl : string.Empty;
 
 		/// <summary>
-		/// 当前选中服务器的 TCP 长连接地址；无可用服务器时为空串。
+		/// 当前选中服务器的长连接地址；无可用服务器时为空串。
 		/// </summary>
 		internal static string TcpSocketUrl => s_selectedServer != null ? s_selectedServer.TcpSocketUrl : string.Empty;
 
@@ -174,29 +175,68 @@ namespace Hotfix.Game.Network
 		}
 
 		/// <summary>
-		/// 解析当前选中服务器的 TCP 地址。
+		/// 现有选服表中供原生端使用的默认游戏端口。
 		/// </summary>
-		/// <param name="uri">解析结果；失败时为 null。</param>
-		/// <returns>是否解析成功。</returns>
-		internal static bool TryGetTcpUri(out Uri uri)
+		private const int DEFAULT_TCP_PORT = 29100;
+
+		/// <summary>
+		/// 与默认游戏端口配套的服务端 WebSocket 监听端口。
+		/// </summary>
+		private const int DEFAULT_WEB_SOCKET_PORT = 29110;
+
+		/// <summary>
+		/// 登录与重连根据频道类型选择相同的游戏地址。
+		/// </summary>
+		/// <param name="uri">当前平台可用的地址，配置不匹配时为空。</param>
+		/// <returns>当前选服项可以创建所需频道时返回真。</returns>
+		internal static bool TryGetSocketUri(out Uri uri)
+		{
+#if UNITY_WEBGL || FORCE_ENABLE_WEB_SOCKET
+			const bool useWebSocket = true;
+#else
+			const bool useWebSocket = false;
+#endif
+			var securePage = Application.absoluteURL.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+			if (TryResolveSocketUri(TcpSocketUrl, useWebSocket, securePage, out uri)) return true;
+
+			FuLogger.LogError($"选服表的长连接地址与当前平台不匹配，服务器编号 {SelectedServerId}。");
+			return false;
+		}
+
+		/// <summary>
+		/// 优先保留显式指定的 WebSocket 地址和路径。旧表只转换已知的默认端口，其他端口须明确配置。
+		/// </summary>
+		/// <param name="address">选服表中配置的长连接地址。</param>
+		/// <param name="useWebSocket">是否使用浏览器频道。</param>
+		/// <param name="securePage">页面是否要求加密连接。</param>
+		/// <param name="uri">符合当前频道要求的地址，失败时为空。</param>
+		/// <returns>协议和端口均匹配时返回真。</returns>
+		internal static bool TryResolveSocketUri(string address, bool useWebSocket, bool securePage, out Uri uri)
 		{
 			uri = null;
-			var address = TcpSocketUrl;
-			if (string.IsNullOrEmpty(address))
+			if (!Uri.TryCreate(address, UriKind.Absolute, out var configured) ||
+			    string.IsNullOrEmpty(configured.Host) || configured.Port <= 0) return false;
+
+			if (!useWebSocket)
 			{
-				FuLogger.LogError($"[ServerSelection] 分类 {s_activeCategory} 没有可用的 TCP 地址。");
-				return false;
+				if (configured.Scheme != "tcp") return false;
+				uri = configured;
+				return true;
 			}
 
-			if (!Uri.TryCreate(address, UriKind.Absolute, out uri) ||
-			    !string.Equals(uri.Scheme, "tcp", StringComparison.OrdinalIgnoreCase) ||
-			    string.IsNullOrEmpty(uri.Host) || uri.Port <= 0)
+			if (configured.Scheme == "wss" || (!securePage && configured.Scheme == "ws"))
 			{
-				FuLogger.LogError($"[ServerSelection] TCP 地址非法：{address}");
-				uri = null;
-				return false;
+				uri = configured;
+				return true;
 			}
 
+			if (configured.Scheme != "tcp" || configured.Port != DEFAULT_TCP_PORT) return false;
+			var builder = new UriBuilder(configured)
+			{
+				Scheme = securePage ? "wss" : "ws",
+				Port   = DEFAULT_WEB_SOCKET_PORT
+			};
+			uri = builder.Uri;
 			return true;
 		}
 

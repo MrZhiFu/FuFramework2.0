@@ -4,6 +4,7 @@ using FuFramework.Core.Abstractions;
 using FuFramework.Core.Utility;
 using FuFramework.Foundation.Logger;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Actors.Impl;
 
 /// <summary>
@@ -14,30 +15,42 @@ public static class ActorLimit
 	/// <summary>
 	/// 可以按需扩展检查规则
 	/// </summary>
-	public enum RuleType
+	public enum ERuleType
 	{
 		/// <summary>
 		/// 不检查
 		/// </summary>
 		None,
+
 		/// <summary>
 		/// 禁止双向调用
 		/// </summary>
 		NoBidirectionCall
 	}
 
+	/// <summary>
+	/// 定义跨 Actor 调用的准入检查。
+	/// </summary>
 	private interface IRule
 	{
+		/// <summary>
+		/// 判断当前上下文是否可以调用目标。
+		/// </summary>
+		/// <param name="target">目标 Actor 编号。</param>
+		/// <returns>调用符合约束时返回真。</returns>
 		bool AllowCall(long target);
 	}
 
+	/// <summary>
+	/// 按调用方和目标 Actor 的登记层级阻止逆向调用。
+	/// </summary>
 	private class ByLevelRule : IRule
 	{
 		/// <summary>
 		/// 判断是否允许调用
 		/// </summary>
 		/// <param name="target">目标</param>
-		/// <returns></returns>
+		/// <returns>调用方层级允许访问时返回真。</returns>
 		bool IRule.AllowCall(long target)
 		{
 			long currentActor = RuntimeContext.CurrentActor;
@@ -47,7 +60,7 @@ public static class ActorLimit
 			}
 			ushort actorType = ActorIdGenerator.GetActorType(currentActor);
 			ushort actorType2 = ActorIdGenerator.GetActorType(target);
-			if (LevelDic.TryGetValue(actorType2, out var value) && LevelDic.TryGetValue(actorType, out var value2) && value2 > value)
+			if (sr_levelDic.TryGetValue(actorType2, out var value) && sr_levelDic.TryGetValue(actorType, out var value2) && value2 > value)
 			{
 				LogHelper.Error($"不合法的调用路径:{actorType}==>{actorType2}");
 				return false;
@@ -56,9 +69,15 @@ public static class ActorLimit
 		}
 	}
 
+	/// <summary>
+	/// 记录调用方向，检测两个 Actor 互相等待的风险。
+	/// </summary>
 	private class NoBidirectionCallRule : IRule
 	{
-		private readonly ConcurrentDictionary<long, ConcurrentDictionary<long, bool>> _crossDic = new ConcurrentDictionary<long, ConcurrentDictionary<long, bool>>();
+		/// <summary>
+		/// 按调用方保存已访问的目标编号。
+		/// </summary>
+		private readonly ConcurrentDictionary<long, ConcurrentDictionary<long, bool>> m_crossDic = new ConcurrentDictionary<long, ConcurrentDictionary<long, bool>>();
 
 		/// <summary>
 		/// 是否允许调用
@@ -75,38 +94,51 @@ public static class ActorLimit
 			return AllowCall(currentActor, target);
 		}
 
+		/// <summary>
+		/// 判断两端之间是否已经出现反向调用。
+		/// </summary>
+		/// <param name="self">当前 Actor 编号。</param>
+		/// <param name="target">调用目标的编号。</param>
+		/// <returns>允许发送时返回真。</returns>
 		private bool AllowCall(long self, long target)
 		{
 			if (self == target)
 			{
 				return true;
 			}
-			if (_crossDic.TryGetValue(target, out var value) && value.ContainsKey(self))
+			if (m_crossDic.TryGetValue(target, out var value) && value.ContainsKey(self))
 			{
 				LogHelper.Error($"发生交叉死锁，ActorId1:{self} ActorType1:{ActorIdGenerator.GetActorType(self)} ActorId2:{target} ActorType2:{ActorIdGenerator.GetActorType(target)}");
 				return false;
 			}
-			_crossDic.GetOrAdd(self, (long k) => new ConcurrentDictionary<long, bool>()).TryAdd(target, value: false);
+			m_crossDic.GetOrAdd(self, (long k) => new ConcurrentDictionary<long, bool>()).TryAdd(target, value: false);
 			return true;
 		}
 	}
 
-	private static IRule _rule;
+	/// <summary>
+	/// 调试环境当前启用的调用检查规则。
+	/// </summary>
+	private static IRule s_rule;
 
-	private static readonly Dictionary<ushort, int> LevelDic = new Dictionary<ushort, int>(128);
+	/// <summary>
+	/// 供层级检查使用的 Actor 类型与等级。
+	/// </summary>
+	private static readonly Dictionary<ushort, int> sr_levelDic = new Dictionary<ushort, int>(128);
 
 	/// <summary>
 	/// 初始化
 	/// </summary>
 	/// <param name="type"> 检查规则 </param>
-	public static void Init(RuleType type)
+	public static void Init(ERuleType type)
 	{
 		switch (type)
 		{
-		case RuleType.NoBidirectionCall:
-			_rule = new NoBidirectionCallRule();
+		case ERuleType.NoBidirectionCall:
+			s_rule = new NoBidirectionCallRule();
 			return;
-		case RuleType.None:
+		case ERuleType.None:
+			s_rule = null;
 			return;
 		}
 		LogHelper.Error($"不支持的rule类型:{type}");
@@ -119,9 +151,9 @@ public static class ActorLimit
 	/// <returns>返回是否调用</returns>
 	public static bool AllowCall(long target)
 	{
-		if (_rule != null)
+		if (s_rule != null)
 		{
-			return _rule.AllowCall(target);
+			return s_rule.AllowCall(target);
 		}
 		return true;
 	}

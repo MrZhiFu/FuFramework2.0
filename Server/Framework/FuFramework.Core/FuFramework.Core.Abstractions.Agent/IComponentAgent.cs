@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Abstractions.Agent;
 
 /// <summary>
@@ -47,12 +48,13 @@ public interface IComponentAgent : IWorker
 	/// 用于初始化并启用组件代理的功能
 	/// </remarks>
 	/// </summary>
+	/// <returns>代理完成初始化后结束。</returns>
 	Task Active();
 
 	/// <summary>
 	/// 反激活组件代理
 	/// </summary>
-	/// <returns>一个表示异步操作的任务</returns>
+	/// <returns>代理完成停用和资源清理后结束。</returns>
 	/// <remarks>
 	/// 用于停用组件代理并清理相关资源，这是一个异步操作
 	/// </remarks>

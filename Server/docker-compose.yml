@@ -1,48 +1,61 @@
-﻿services:
+services:
   mongodb:
     image: mongo
     container_name: mongodb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - ./running/database:/data/db
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=admin
-      - MONGO_INITDB_ROOT_PASSWORD=admin
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?需注入数据库管理员用户名}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?需注入数据库管理员密码}
+    healthcheck:
+      test: ["CMD", "mongosh", "--host", "mongodb", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     networks:
       - backend
   fuframework:
+    build: .
     image: fuframework/server.launcher:1.0.0
     container_name: fuframework
+    depends_on:
+      mongodb:
+        condition: service_healthy
     ports:
-      # APM 端口
+      # 监控端口
       - "29090:29090"
-      # TCP 端口
+      # 游戏连接端口
       - "29100:29100"
-      # WebSocket 端口
-      - "29110:29110"      
-      # HTTP 端口
+      # 网页客户端端口
+      - "29110:29110"
+      # 接口端口
       - "28080:28080"
     environment:
-      - ServerType=Game
-      - ServerId=1000
-      - APMPort=29090
-      - InnerPort=29100
-      - OuterPort=29100
-      - MinModuleId=10
-      - MaxModuleId=9999
-      - WsPort=29110
-      - HttpPort=28080
-      - DiscoveryCenterIp=127.0.0.1
-      - DiscoveryCenterPort=10001
-      - HttpCode=inner_httpcode
-      - DataBaseUrl=mongodb://admin:admin@mongodb:27017/?authSource=admin
-      - DataBaseName=fuframework
+      ServerType: Game
+      ServerId: "1000"
+      ServerInstanceId: "${ServerInstanceId:-0}"
+      APMPort: "29090"
+      InnerPort: "29100"
+      OuterPort: "29100"
+      MinModuleId: "10"
+      MaxModuleId: "9999"
+      WsPort: "29110"
+      HttpPort: "28080"
+      DiscoveryCenterIp: "127.0.0.1"
+      DiscoveryCenterPort: "10001"
+      DataBaseUrl: ${DataBaseUrl:?需注入游戏服连接串，容器内数据库主机名为 mongodb}
+      DataBaseName: ${DataBaseName:-fuframework}
+      FU_ANALYTICS_GAME_KEY: ${FU_ANALYTICS_GAME_KEY:-}
+      FU_ANALYTICS_GAME_SECRET: ${FU_ANALYTICS_GAME_SECRET:-}
+      FU_HOTFIX_SHA256: ${FU_HOTFIX_SHA256:-}
     networks:
       - frontend
       - backend
     volumes:
-      - "./running/hotfix:/app/hotfix"
+      # 留空使用镜像版本。提供外部热更文件时须同时指定该文件的摘要。
+      - "./running/hotfix:/app/external-hotfix:ro"
       - "./running/json:/app/json"
       - "./running/logs:/app/logs"
       - "./running/GameAnalytics:/GameAnalytics"

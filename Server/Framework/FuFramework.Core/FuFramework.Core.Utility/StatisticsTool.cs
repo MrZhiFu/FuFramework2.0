@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using FuFramework.Core.Actors.Impl;
 using FuFramework.Utility.Extensions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Utility;
 
 /// <summary>
@@ -13,40 +14,41 @@ namespace FuFramework.Core.Utility;
 /// </summary>
 public sealed class StatisticsTool
 {
-	private const string Format = "yyyy-MM-dd HH:mm";
+	/// <summary>
+	/// 按本地时间将同一分钟的请求合并。
+	/// </summary>
+	private const string MINUTE_FORMAT = "yyyy-MM-dd HH:mm";
 
-	private readonly Dictionary<string, Dictionary<string, int>> countDic = new Dictionary<string, Dictionary<string, int>>();
+	/// <summary>
+	/// 按分钟保存每个统计项的累计次数。
+	/// </summary>
+	private readonly Dictionary<string, Dictionary<string, int>> m_countDic = new();
 
-	private readonly WorkerActor workerActor = new WorkerActor(0L);
+	/// <summary>
+	/// 让统计、查询和清理按投递顺序执行。
+	/// </summary>
+	private readonly WorkerActor m_workerActor = new(0L);
 
 	/// <summary>
 	/// 统计
 	/// </summary>
-	/// <param name="limit"></param>
-	/// <returns></returns>
+	/// <param name="limit">只列出单分钟累计次数不小于此值的统计项。</param>
+	/// <returns>每行依次列出分钟、累计次数和统计项名称。</returns>
 	public async Task<string> CountRecord(int limit = 10)
 	{
-		return await workerActor.SendAsync(delegate
+		return await m_workerActor.SendAsync(() =>
 		{
-			StringBuilder stringBuilder = new StringBuilder();
-			foreach (KeyValuePair<string, Dictionary<string, int>> item in countDic)
+			var result = new StringBuilder();
+			foreach (var (minute, counters) in m_countDic)
 			{
-				string key = item.Key;
-				foreach (KeyValuePair<string, int> item2 in item.Value)
+				foreach (var (key, count) in counters)
 				{
-					string key2 = item2.Key;
-					int value = item2.Value;
-					if (value >= limit)
-					{
-						stringBuilder.Append('\t').Append(key).Append('\t')
-							.Append(value)
-							.Append('\t')
-							.Append(key2)
-							.Append('\n');
-					}
+					if (count < limit) continue;
+					result.Append('\t').Append(minute).Append('\t').Append(count).Append('\t').Append(key).Append('\n');
 				}
 			}
-			return stringBuilder.ToString();
+
+			return result.ToString();
 		});
 	}
 
@@ -55,43 +57,42 @@ public sealed class StatisticsTool
 	/// </summary>
 	public void ClearCount()
 	{
-		workerActor.Tell((Action)countDic.Clear, int.MaxValue, default(CancellationToken));
+		m_workerActor.Tell((Action)m_countDic.Clear, int.MaxValue, default(CancellationToken));
 	}
 
 	/// <summary>
 	/// 清理统计
 	/// </summary>
-	/// <param name="time"></param>
+	/// <param name="time">保留此分钟及以后的统计。</param>
 	public void ClearCount(DateTime time)
 	{
-		workerActor.Tell(delegate
+		m_workerActor.Tell(delegate
 		{
-			string timeStr = time.ToString("yyyy-MM-dd HH:mm");
-			countDic.RemoveIf((string k, Dictionary<string, int> v) => k.CompareTo(timeStr) < 0);
+			string timeStr = time.ToString(MINUTE_FORMAT);
+			m_countDic.RemoveIf((string k, Dictionary<string, int> v) => k.CompareTo(timeStr) < 0);
 		});
 	}
 
 	/// <summary>
 	/// 记录统计
 	/// </summary>
-	/// <param name="key"></param>
-	/// <param name="num"></param>
+	/// <param name="key">要累计的统计项名称。</param>
+	/// <param name="num">本次新增次数，非正数不计入。</param>
 	public void Count(string key, int num = 1)
 	{
 		if (num <= 0)
 		{
 			return;
 		}
-		workerActor.Tell(delegate
+		m_workerActor.Tell(delegate
 		{
-			string key2 = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-			if (!countDic.TryGetValue(key2, out var value))
+			var minute = DateTime.Now.ToString(MINUTE_FORMAT);
+			if (!m_countDic.TryGetValue(minute, out var counters))
 			{
-				value = new Dictionary<string, int>();
-				countDic[key2] = value;
+				counters = new();
+				m_countDic[minute] = counters;
 			}
-			int valueOrDefault = value.GetValueOrDefault(key, 0);
-			value[key] = valueOrDefault + num;
+			counters[key] = counters.GetValueOrDefault(key) + num;
 		});
 	}
 }

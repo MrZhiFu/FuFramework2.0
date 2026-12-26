@@ -4,6 +4,7 @@ using FuFramework.Foundation.Json;
 using Serilog;
 using Serilog.Events;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Foundation.Logger;
 
 /// <summary>
@@ -21,7 +22,7 @@ public sealed class LogOptions
 	/// <remarks>
 	/// 使用此静态实例可以快速获取一个包含默认设置的日志配置对象。
 	/// </remarks>
-	public static readonly LogOptions Default = new LogOptions();
+	public static LogOptions Default { get; } = new();
 
 	/// <summary>
 	/// 服务器类型，用于标识日志来源的服务器类型。
@@ -37,7 +38,7 @@ public sealed class LogOptions
 	/// <remarks>
 	/// 日志文件的存储位置，是绝对路径。
 	/// </remarks>
-	public string LogSavePath { get; private set; }
+	public string LogSavePath { get; }
 
 	/// <summary>
 	/// 是否输出到控制台，默认为 true。
@@ -92,9 +93,10 @@ public sealed class LogOptions
 	/// <summary>
 	/// 默认构造函数，初始化日志配置对象。
 	/// </summary>
+	/// <param name="logPathName">相对于程序目录的日志文件夹名称。</param>
 	public LogOptions(string logPathName = "logs")
 	{
-		if (string.IsNullOrEmpty(logPathName.Trim()))
+		if (string.IsNullOrWhiteSpace(logPathName))
 		{
 			logPathName = "logs";
 		}

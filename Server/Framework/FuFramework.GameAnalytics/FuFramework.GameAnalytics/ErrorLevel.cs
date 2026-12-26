@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.GameAnalytics;
 
 /// <summary>
@@ -9,22 +10,27 @@ public enum ErrorLevel
 	/// 未定义
 	/// </summary>
 	Undefined,
+
 	/// <summary>
 	/// 调试
 	/// </summary>
 	Debug,
+
 	/// <summary>
 	/// 信息
 	/// </summary>
 	Info,
+
 	/// <summary>
 	/// 警告
 	/// </summary>
 	Warning,
+
 	/// <summary>
 	/// 错误
 	/// </summary>
 	Error,
+
 	/// <summary>
 	/// 严重
 	/// </summary>

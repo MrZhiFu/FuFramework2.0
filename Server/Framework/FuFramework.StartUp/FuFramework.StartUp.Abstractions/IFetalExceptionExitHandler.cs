@@ -1,5 +1,6 @@
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.StartUp.Abstractions;
 
 /// <summary>

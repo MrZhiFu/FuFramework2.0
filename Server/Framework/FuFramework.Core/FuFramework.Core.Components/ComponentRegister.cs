@@ -10,7 +10,9 @@ using FuFramework.Core.Hotfix;
 using FuFramework.Core.Utility;
 using FuFramework.Foundation.Logger;
 using FuFramework.Utility.Extensions;
+using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Components;
 
 /// <summary>
@@ -19,33 +21,33 @@ namespace FuFramework.Core.Components;
 public static class ComponentRegister
 {
 	/// <summary>
-	/// ActorType 到 CompTypeList 的映射
+	/// 按 Actor 类型列出需要激活的组件类型。
 	/// </summary>
-	private static readonly Dictionary<ushort, HashSet<Type>> ActorComponentDic = new Dictionary<ushort, HashSet<Type>>();
+	private static readonly Dictionary<ushort, HashSet<Type>> sr_actorComponentDic = new();
 
 	/// <summary>
-	/// CompType 到 ActorType 的映射
+	/// 按组件类型查找所属的 Actor 类型编号。
 	/// </summary>
-	internal static readonly Dictionary<Type, ushort> ComponentActorDic = new Dictionary<Type, ushort>();
+	internal static readonly Dictionary<Type, ushort> sr_ComponentActorDic = new();
 
 	/// <summary>
-	/// 功能码到 CompTypes 的映射
+	/// 按功能编号查找解锁后需要启用的组件。
 	/// </summary>
-	private static readonly Dictionary<int, HashSet<Type>> FuncComponentDic = new Dictionary<int, HashSet<Type>>();
+	private static readonly Dictionary<int, HashSet<Type>> sr_funcComponentDic = new();
 
 	/// <summary>
-	/// CompType 到功能码的映射
+	/// 按组件类型查找对应的解锁功能编号。
 	/// </summary>
-	private static readonly Dictionary<Type, short> ComponentFuncDic = new Dictionary<Type, short>();
+	private static readonly Dictionary<Type, short> sr_componentFuncDic = new();
 
 	/// <summary>
 	/// 根据 CompType 获取对应的 ActorType 类型
 	/// </summary>
 	/// <param name="componentType">组件类型</param>
-	/// <returns>ActorType 类型</returns>
+	/// <returns>所属 Actor 类型编号，未注册时返回零。</returns>
 	public static ushort GetActorType(Type componentType)
 	{
-		ComponentActorDic.TryGetValue(componentType, out var value);
+		sr_ComponentActorDic.TryGetValue(componentType, out var value);
 		return value;
 	}
 
@@ -53,45 +55,39 @@ public static class ComponentRegister
 	/// 根据 ActorType 类型获取对应的 CompTypes 列表
 	/// </summary>
 	/// <param name="actorType">ActorType 类型</param>
-	/// <returns>CompTypes 列表</returns>
+	/// <returns>该 Actor 注册的所有组件类型，未注册时为空。</returns>
 	public static IEnumerable<Type> GetComponents(ushort actorType)
 	{
-		ActorComponentDic.TryGetValue(actorType, out var value);
+		sr_actorComponentDic.TryGetValue(actorType, out var value);
 		return value;
 	}
 
 	/// <summary>
 	/// 初始化组件注册器
 	/// </summary>
-	/// <param name="assembly">目标程序集</param>
+	/// <param name="assembly">包含组件的程序集，省略时扫描程序入口程序集。</param>
 	/// <returns>初始化任务</returns>
-	/// <exception cref="T:System.Exception">当程序集为 null 时抛出</exception>
+	/// <exception cref="InvalidOperationException">组件没有绑定 Actor 类型时抛出。</exception>
 	public static Task Init(Assembly assembly = null)
 	{
-		if (assembly == null)
+		assembly ??= Assembly.GetEntryAssembly();
+		assembly.CheckNotNull(nameof(assembly));
+		foreach (var type in assembly.GetTypes())
 		{
-			assembly = Assembly.GetEntryAssembly();
-		}
-		assembly.CheckNotNull("assembly");
-		Type typeFromHandle = typeof(BaseComponent);
-		Type[] types = assembly.GetTypes();
-		foreach (Type type in types)
-		{
-			if (!type.IsAbstract && type.IsSubclassOf(typeFromHandle))
+			if (type.IsAbstract || !type.IsSubclassOf(typeof(BaseComponent))) continue;
+			if (type.GetCustomAttribute<ComponentTypeAttribute>() is not { Type: var actorType })
 			{
-				if (!(type.GetCustomAttribute(typeof(ComponentTypeAttribute)) is ComponentTypeAttribute { Type: var type2 }))
-				{
-					throw new Exception("comp:" + type.FullName + "未绑定actor类型");
-				}
-				ActorComponentDic.GetOrAdd(type2).Add(type);
-				ComponentActorDic[type] = type2;
-				if (type2 < 128 && type.GetCustomAttribute(typeof(FuncAttribute)) is FuncAttribute funcAttribute)
-				{
-					FuncComponentDic.GetOrAdd(funcAttribute.Func).Add(type);
-					ComponentFuncDic[type] = funcAttribute.Func;
-				}
+				throw new InvalidOperationException($"[ComponentRegister] 组件 {type.FullName} 未绑定 Actor 类型");
 			}
+
+			sr_actorComponentDic.GetOrAdd(actorType).Add(type);
+			sr_ComponentActorDic[type] = actorType;
+			if (actorType >= GlobalConst.ActorTypeSeparator || type.GetCustomAttribute<FuncAttribute>() is not { } feature) continue;
+
+			sr_funcComponentDic.GetOrAdd(feature.Func).Add(type);
+			sr_componentFuncDic[type] = feature.Func;
 		}
+
 		LogHelper.Info("初始化组件注册完成");
 		return Task.CompletedTask;
 	}
@@ -104,19 +100,20 @@ public static class ComponentRegister
 	{
 		try
 		{
-			foreach (var (num2, hashSet2) in ActorComponentDic)
+			foreach (var (actorType, components) in sr_actorComponentDic)
 			{
-				foreach (Type item in hashSet2)
+				foreach (Type item in components)
 				{
 					if (HotfixManager.GetAgentType(item) == null)
 					{
 						LogHelper.Warn($"{item}未实现Agent,请检查业务代码是否正确");
 					}
 				}
-				if (num2 > 128)
+				if (actorType > GlobalConst.ActorTypeSeparator)
 				{
-					LogHelper.Debug($"激活全局Actor: {num2}");
-					await ActorManager.GetOrNew(ActorIdGenerator.GetActorId(num2));
+					LogHelper.Debug($"激活全局Actor: {actorType}");
+					var actor = await ActorManager.GetOrNew(ActorIdGenerator.GetActorId(actorType));
+					await actor.SendAsyncWithoutCheck(() => ActiveComponents(actor));
 				}
 			}
 			LogHelper.Debug("激活全局组件并检测组件是否都包含Agent实现完成");
@@ -136,14 +133,13 @@ public static class ComponentRegister
 	/// <returns>激活任务</returns>
 	public static Task ActiveRoleComponents(IComponentAgent componentAgent, HashSet<short> openFuncSet)
 	{
-		short value;
-		return ActiveComponents(componentAgent.Owner.Actor, (Type t) => !ComponentFuncDic.TryGetValue(t, out value) || openFuncSet.Contains(value));
+		return ActiveComponents(componentAgent.Owner.Actor, type => !sr_componentFuncDic.TryGetValue(type, out var value) || openFuncSet.Contains(value));
 	}
 
 	/// <summary>
 	/// 激活指定条件下的组件
 	/// </summary>
-	/// <param name="actor">演员</param>
+	/// <param name="actor">需要激活组件的 Actor。</param>
 	/// <param name="predict">条件判断函数</param>
 	/// <returns>激活任务</returns>
 	internal static async Task ActiveComponents(IActor actor, Func<Type, bool> predict = null)
@@ -156,14 +152,7 @@ public static class ComponentRegister
 				if (predict == null || predict(item))
 				{
 					Type agentType = HotfixManager.GetAgentType(item);
-					try
-					{
-						await actor.GetComponentAgent(agentType);
-					}
-					catch (Exception exception)
-					{
-						LogHelper.Fatal(exception);
-					}
+					await actor.GetComponentAgent(agentType);
 				}
 			}
 		}
@@ -176,25 +165,18 @@ public static class ComponentRegister
 	/// <summary>
 	/// 创建组件实例
 	/// </summary>
-	/// <param name="actor">演员</param>
+	/// <param name="actor">需要激活组件的 Actor。</param>
 	/// <param name="compType">组件类型</param>
 	/// <returns>创建的组件实例</returns>
 	internal static BaseComponent CreateComponent(Actor actor, Type compType)
 	{
-		if (!ActorComponentDic.TryGetValue(actor.Type, out var value))
+		if (!sr_actorComponentDic.TryGetValue(actor.Type, out var types) || !types.Contains(compType))
 		{
-			throw new Exception($"获取不属于此actor：{actor.Type}的Component:{compType.FullName}");
+			throw new InvalidOperationException($"[ComponentRegister] Actor 类型 {actor.Type} 未注册组件 {compType.FullName}");
 		}
-		if (!value.Contains(compType))
-		{
-			throw new Exception($"获取不属于此actor：{actor.Type}的Component:{compType.FullName}");
-		}
-		BaseComponent baseComponent = (BaseComponent)Activator.CreateInstance(compType);
-		if (baseComponent != null)
-		{
-			baseComponent.Actor = actor;
-			return baseComponent;
-		}
-		return null;
+
+		var component = (BaseComponent)Activator.CreateInstance(compType);
+		component.Actor = actor;
+		return component;
 	}
 }

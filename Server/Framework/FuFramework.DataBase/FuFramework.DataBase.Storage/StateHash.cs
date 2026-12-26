@@ -1,63 +1,64 @@
 using FuFramework.Foundation.Hash;
-using FuFramework.Foundation.Logger;
 using Standart.Hash.xxHash;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.DataBase.Storage;
 
 /// <summary>
-/// 数据状态Hash计算处理器
+/// 只记录数据库已确认的内容，检查期间不会改写保存中的版本。
 /// </summary>
 internal sealed class StateHash
 {
-	private BaseCacheState State { get; }
+	/// <summary>
+	/// 由组件持有的当前数据。
+	/// </summary>
+	private readonly BaseCacheState m_state;
 
 	/// <summary>
-	/// 缓存的Hash
+	/// 上次读入或写入成功的数据摘要。
 	/// </summary>
-	private uint128 CacheHash { get; set; }
+	private uint128 m_savedHash;
 
 	/// <summary>
-	/// 保存的Hash
+	/// 首次写入必须使用插入，以免覆盖同编号的并发创建。
 	/// </summary>
-	private uint128 ToSaveHash { get; set; }
+	internal bool IsNew { get; private set; }
 
-	public StateHash(BaseCacheState state, bool isNew = false)
+	/// <summary>
+	/// 强制保存失败后仍要重试。
+	/// </summary>
+	internal bool Pending { get; set; }
+
+	/// <summary>
+	/// 建立初始快照。
+	/// </summary>
+	/// <param name="state">当前数据。</param>
+	/// <param name="isNew">是否尚未插入。</param>
+	internal StateHash(BaseCacheState state, bool isNew)
 	{
-		State = state;
-		if (!isNew)
-		{
-			CacheHash = GetHashAndData(state).md5;
-		}
+		m_state = state;
+		IsNew = isNew;
+		if (!isNew) m_savedHash = XxHashHelper.Hash128(state.ToBytes());
 	}
 
 	/// <summary>
-	/// 判断是否需要保存
+	/// 检查当前内容是否已保存。
 	/// </summary>
-	/// <returns></returns>
-	public (bool, byte[]) IsChanged()
+	/// <returns>是否待写及当前内容。</returns>
+	internal (bool, byte[]) IsChanged()
 	{
-		(uint128 md5, byte[] data) hashAndData = GetHashAndData(State);
-		uint128 item = hashAndData.md5;
-		byte[] item2 = hashAndData.data;
-		ToSaveHash = item;
-		return (XxHashHelper.IsDefault(CacheHash) || !item.Equals(CacheHash), item2);
+		var data = m_state.ToBytes();
+		return (IsNew || Pending || !m_savedHash.Equals(XxHashHelper.Hash128(data)), data);
 	}
 
 	/// <summary>
-	/// 保存到数据库之后的操作
+	/// 只确认本次实际写入的字节，保留等待期间的新修改。
 	/// </summary>
-	public void SaveToDbPostHandler()
+	/// <param name="data">已写入的文档。</param>
+	internal void Commit(byte[] data)
 	{
-		if (CacheHash.Equals(ToSaveHash))
-		{
-			LogHelper.Warn("调用AfterSaveToDB前CacheHash已经等于ToSaveHash " + State.GetType().FullName);
-		}
-		CacheHash = ToSaveHash;
-	}
-
-	private static (uint128 md5, byte[] data) GetHashAndData(BaseCacheState state)
-	{
-		byte[] array = state.ToBytes();
-		return (md5: XxHashHelper.Hash128(array), data: array);
+		m_savedHash = XxHashHelper.Hash128(data);
+		IsNew = false;
+		Pending = false;
 	}
 }

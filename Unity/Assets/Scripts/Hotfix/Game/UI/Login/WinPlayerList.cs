@@ -18,6 +18,9 @@ using Hotfix.Game.Network;
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 namespace Hotfix.Game.UI
 {
+	/// <summary>
+	/// 展示当前账号的可选角色，并按当前平台建立长连接进入游戏。
+	/// </summary>
 	public partial class WinPlayerList : WinBase
 	{
 		/// <summary>
@@ -70,7 +73,6 @@ namespace Hotfix.Game.UI
 			Subscribe<NetworkConnectedEventArgs>(OnNetworkConnected);
 			Subscribe<NetworkClosedEventArgs>(OnNetworkClosed);
 		}
-
 
 		/// <summary>
 		/// 界面打开
@@ -125,10 +127,11 @@ namespace Hotfix.Game.UI
 		}
 
 		/// <summary>
-		/// 角色登录进游戏（TCP）：事务已抽入 <see cref="GameSessionFlow.LoginFlowAsync"/>
+		/// 经平台长连接登录角色：事务已抽入 <see cref="GameSessionFlow.LoginFlowAsync"/>
 		/// （挂阀门 → CallAsync 建立基线 → 恢复派发，失败收尾在其中）。Token 随界面关闭自动取消。
 		/// 与 WinLogin.UserLoginAsync（账号登录，HTTP）分工：账号层管"你是谁"，进游戏层管"建立会话与数据基线"。
 		/// </summary>
+		/// <returns>从选角发起的登录流程，由窗口令牌和登录事务控制。</returns>
 		private async UniTaskVoid PlayerLoginAsync()
 		{
 			// 未选中角色（或数据不完整）不得发起登录，避免空引用与非法 Id 请求
@@ -176,7 +179,7 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 网络连接成功事件
 		/// </summary>
-		/// <param name="e"></param>
+		/// <param name="e">频道派发的连接状态事件。</param>
 		private void OnNetworkConnected(GameEventArgs e)
 		{
 			FuLogger.LogInfo(nameof(OnNetworkConnected));
@@ -193,7 +196,7 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 网络连接关闭事件
 		/// </summary>
-		/// <param name="e"></param>
+		/// <param name="e">频道派发的连接状态事件。</param>
 		private void OnNetworkClosed(GameEventArgs e)
 		{
 			// 连接已断开，未完成的待登录作废，避免后续重连成功时误触发角色登录
@@ -241,6 +244,10 @@ namespace Hotfix.Game.UI
 			compItem.SetData(playerList[idx]);
 		}
 
+		/// <summary>
+		/// 玩家确认角色后复用现有连接，或按当前平台创建新连接。
+		/// </summary>
+		/// <param name="ctx">登录按钮的点击事件。</param>
 		private void OnBtnLoginClick(EventContext ctx)
 		{
 			// 未选中角色不得建连，先提示玩家选择角色
@@ -258,8 +265,8 @@ namespace Hotfix.Game.UI
 				return;
 			}
 
-			// 服务器地址来自当前选中的服务器；缺失/非法时不建连（原因由 TryGetTcpUri 记录）。
-			if (!ServerSelection.TryGetTcpUri(out var serverUri)) return;
+			// 服务器地址来自当前选中的服务器；缺失/非法时不建连（原因由 TryGetSocketUri 记录）。
+			if (!ServerSelection.TryGetSocketUri(out var serverUri)) return;
 
 			if (channel != null)
 			{
@@ -272,9 +279,6 @@ namespace Hotfix.Game.UI
 			// 标记"待登录"：仅本次用户主动点击造成的 Connected 才触发角色登录，断线重连的 Connected 不触发
 			m_pendingLogin = true;
 
-			// 心跳处理器由框架在创建频道时自动装配（NetworkChannelHelper.Initialize →
-			// 生成式静态注册表会注册游戏侧 HeartBeatReqCreatorImpl），此处无需再手动注册。
-			// （原先的手动补注册是框架反射扫描顺序问题的兜底，已随生成式静态注册消除。）
 			channel.Connect(serverUri);
 		}
 

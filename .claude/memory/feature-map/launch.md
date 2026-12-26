@@ -20,5 +20,7 @@
 | AOT DLL 产物 | `Unity/Assets/Bundles/AOTCode/`（构建窗口底部「热更工具（排障）」→ 仅复制补充元数据AotDLL -> Bundle目录） |
 | HybridCLR 配置 | `Unity/HybridCLRData/` |
 | 服务端启动器 | `Server/FuFramework.Launcher/`（`quick_start-game.bat`） |
+| 服务端发布入口 | `Server/FuFramework.Hotfix/FuFramework.Hotfix.csproj`、`Server/docker-entrypoint.sh` |
+| 服务端测试宿主 | `Server/FuFramework.Tests/ServerTests.cs`、`Docs/Server/服务器自动化测试说明.md` |
 
 相关规则：`rules/architecture/project-structure.md`

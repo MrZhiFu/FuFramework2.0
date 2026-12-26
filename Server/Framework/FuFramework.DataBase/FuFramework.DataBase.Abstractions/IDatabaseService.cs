@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.DataBase.Abstractions;
 
 /// <summary>
@@ -150,7 +151,7 @@ public interface IDatabaseService
 	/// </summary>
 	/// <param name="states">数据对象</param>
 	/// <typeparam name="TState">实现ICacheState接口的类型。</typeparam>
-	/// <returns></returns>
+	/// <returns>本批记录的新增操作完成后结束。</returns>
 	Task AddListAsync<TState>(IEnumerable<TState> states) where TState : BaseCacheState, new();
 
 	/// <summary>

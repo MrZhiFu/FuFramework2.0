@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FuFramework.NetWork.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork;
 
 /// <summary>
@@ -25,14 +26,14 @@ public interface IMessageHandler
 	/// </summary>
 	/// <param name="message">消息对象</param>
 	/// <param name="netWorkChannel">网络渠道</param>
-	/// <returns></returns>
+	/// <returns>处理器完成消息和连接绑定后结束。</returns>
 	Task Init(INetworkMessage message, INetWorkChannel netWorkChannel);
 
 	/// <summary>
-	/// 内部执行
+	/// 执行已绑定的消息，排队期间随原连接关闭而取消。
 	/// </summary>
-	/// <param name="timeout">执行超时时间，单位毫秒，默认30秒</param>
-	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns></returns>
-	Task InnerAction(int timeout = 30000, CancellationToken cancellationToken = default(CancellationToken));
+	/// <param name="timeout">处理超时毫秒数，由消息入口指定。</param>
+	/// <param name="cancellationToken">接收请求的连接关闭时，取消尚未开始的业务。</param>
+	/// <returns>消息业务处理结束后完成，取消和异常传递给调用方。</returns>
+	Task InnerAction(int timeout, CancellationToken cancellationToken);
 }

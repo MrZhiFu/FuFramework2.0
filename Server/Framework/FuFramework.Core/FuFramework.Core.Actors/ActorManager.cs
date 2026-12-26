@@ -8,11 +8,11 @@ using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Actors.Impl;
 using FuFramework.Core.Components;
 using FuFramework.Core.Hotfix;
-using FuFramework.Core.Timer;
 using FuFramework.Core.Utility;
 using FuFramework.Foundation.Logger;
 using FuFramework.Utility.Extensions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Actors;
 
 /// <summary>
@@ -20,35 +20,46 @@ namespace FuFramework.Core.Actors;
 /// </summary>
 public static class ActorManager
 {
-	private const int WorkerCount = 10;
+	/// <summary>
+	/// 管理 Actor 创建与回收的队列数量。
+	/// </summary>
+	private const int WORKER_COUNT = 10;
 
-	private const int OnceSaveCount = 1000;
+	/// <summary>
+	/// 每批等待写入完成的 Actor 数量。
+	/// </summary>
+	private const int ONCE_SAVE_COUNT = 1000;
 
-	private const int CrossDayGlobalWaitSeconds = 60;
+	/// <summary>
+	/// 无新请求超过该时间后才允许回收角色。
+	/// </summary>
+	private const int IDLE_MINUTES = 15;
 
-	private const int CrossDayNotRoleWaitSeconds = 120;
+	/// <summary>
+	/// 角色与全局组件共享的编号索引。
+	/// </summary>
+	private static readonly ConcurrentDictionary<long, Actor> sr_actorMap = new();
 
-	private static readonly ConcurrentDictionary<long, Actor> ActorMap;
+	/// <summary>
+	/// 按编号分组，保证同编号的创建和移除按次序执行。
+	/// </summary>
+	private static readonly List<WorkerActor> sr_workerActors = new();
 
-	private static readonly ConcurrentDictionary<long, DateTime> ActiveTimeDic;
-
-	private static readonly List<WorkerActor> WorkerActors;
-
+	/// <summary>
+	/// 创建管理角色生命周期的串行队列。
+	/// </summary>
 	static ActorManager()
 	{
-		ActorMap = new ConcurrentDictionary<long, Actor>();
-		ActiveTimeDic = new ConcurrentDictionary<long, DateTime>();
-		WorkerActors = new List<WorkerActor>();
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < WORKER_COUNT; i++)
 		{
-			WorkerActors.Add(new WorkerActor(0L));
+			sr_workerActors.Add(new WorkerActor(0L));
 		}
 	}
 
 	/// <summary>
 	/// 根据ActorId获取对应的IComponentAgent对象
 	/// </summary>
-	/// <param name="actorId">ActorId</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <param name="isNew">是否当获取为空的时候默认创建，默认值为true</param>
 	/// <typeparam name="T">组件代理类型</typeparam>
 	/// <returns>组件代理任务</returns>
@@ -61,36 +72,36 @@ public static class ActorManager
 		Actor actor = Get(actorId);
 		if (actor != null)
 		{
-			return await actor.GetComponentAgent<T>();
+			return await actor.GetComponentAgent<T>(isNew: false);
 		}
-		return await Task.FromResult(default(T));
+		return default;
 	}
 
 	/// <summary>
 	/// 是否存在指定的Actor
 	/// </summary>
-	/// <param name="actorId">ActorId</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <returns>是否存在</returns>
 	public static bool HasActor(long actorId)
 	{
-		return ActorMap.ContainsKey(actorId);
+		return sr_actorMap.ContainsKey(actorId);
 	}
 
 	/// <summary>
 	/// 根据ActorId获取对应的Actor
 	/// </summary>
-	/// <param name="actorId">ActorId</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <returns>Actor对象</returns>
 	internal static Actor GetActor(long actorId)
 	{
-		ActorMap.TryGetValue(actorId, out var value);
+		sr_actorMap.TryGetValue(actorId, out var value);
 		return value;
 	}
 
 	/// <summary>
 	/// 根据ActorId和组件类型获取对应的IComponentAgent数据
 	/// </summary>
-	/// <param name="actorId">ActorId</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <param name="agentType">组件类型</param>
 	/// <param name="isNew">是否当获取为空的时候默认创建，默认值为true</param>
 	/// <returns>组件代理任务</returns>
@@ -103,17 +114,14 @@ public static class ActorManager
 		Actor actor = Get(actorId);
 		if (actor != null)
 		{
-			return await actor.GetComponentAgent(agentType);
+			return await actor.GetComponentAgent(agentType, isNew: false);
 		}
-		return await Task.FromResult<IComponentAgent>(null);
+		return null;
 	}
 
 	/// <summary>
-	/// 将工作投递到指定 Actor 的队列中串行执行并等待完成（跨上下文操作玩家组件/向玩家会话发推送的正确姿势）。
-	/// 背景：Agent 方法默认在调用方线程直接执行（仅带 [Service]/[ThreadSafe] 注解的方法才会由生成的 Wrapper 包装投递），
-	/// 因此 HTTP 网关等「非玩家 Actor 上下文」直调玩家 Agent 会与玩家 Actor 队列内的执行并发——
-	/// 修改共享 State 是数据竞争、写玩家会话是发送乱序。一律经本门面投递进玩家队列。
-	/// checkLock 固定 false：本门面语义就是「跨上下文投递」，不受调试模式 ActorLimit 限流静默丢弃。
+	/// 在已存在的角色队列内完成业务操作，不创建离线角色。
+	/// 目标不存在时返回假，执行异常由调用方处理。
 	/// </summary>
 	/// <param name="actorId">玩家 Actor 唯一标识</param>
 	/// <param name="work">要在玩家 Actor 队列内串行执行的工作</param>
@@ -129,6 +137,27 @@ public static class ActorManager
 
 		await actor.SendAsync(work, Actor.TimeOut, checkLock: false, cancellationToken);
 		return true;
+	}
+
+	/// <summary>
+	/// 加载尚未上线的角色并在同一队列内完成组件激活和业务操作。
+	/// </summary>
+	/// <typeparam name="T">业务组件代理。</typeparam>
+	/// <param name="actorId">角色编号。</param>
+	/// <param name="work">组件就绪后要执行的操作。</param>
+	/// <param name="cancellationToken">调用方取消令牌。</param>
+	/// <returns>操作结束或执行失败时完成。</returns>
+	public static async ValueTask ExecuteAsync<T>(long actorId, Func<T, ValueTask> work, CancellationToken cancellationToken) where T : IComponentAgent
+	{
+		cancellationToken.ThrowIfCancellationRequested();
+		var actor = await GetOrNew(actorId);
+		await actor.SendAsync(async () =>
+		{
+			if (GetActor(actorId) != actor) throw new InvalidOperationException("执行前角色已回收");
+			var agent = await actor.GetComponentAgent<T>();
+			cancellationToken.ThrowIfCancellationRequested();
+			await work(agent);
+		}, Actor.TimeOut, checkLock: false, cancellationToken);
 	}
 
 	/// <summary>
@@ -166,48 +195,26 @@ public static class ActorManager
 	/// <summary>
 	/// 根据actorId获取对应的actor实例，不存在则新生成一个Actor对象
 	/// </summary>
-	/// <param name="actorId">actorId</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <returns>Actor对象任务</returns>
 	internal static async Task<Actor> GetOrNew(long actorId)
 	{
-		if (ActorIdGenerator.GetActorType(actorId) < 128)
-		{
-			DateTime now = DateTime.Now;
-			if (ActiveTimeDic.TryGetValue(actorId, out var value) && (now - value).TotalMinutes < 10.0 && ActorMap.TryGetValue(actorId, out var value2))
-			{
-				ActiveTimeDic[actorId] = now;
-				return value2;
-			}
-			return await GetLifeActor(actorId).SendAsync(delegate
-			{
-				ActiveTimeDic[actorId] = now;
-				return ActorMap.GetOrAdd(actorId, (long k) => new Actor(k, ActorIdGenerator.GetActorType(k)));
-			});
-		}
-		return ActorMap.GetOrAdd(actorId, (long k) => new Actor(k, ActorIdGenerator.GetActorType(k)));
+		var actor = Get(actorId);
+		if (actor != null) return actor;
+		return await GetLifeActor(actorId).SendAsync(() =>
+			sr_actorMap.GetOrAdd(actorId, static id => new Actor(id, ActorIdGenerator.GetActorType(id))));
 	}
 
 	/// <summary>
 	/// 根据actorId获取对应的actor实例，不存在则返回空
 	/// </summary>
-	/// <param name="actorId">actorId</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <returns>Actor对象任务</returns>
 	private static Actor Get(long actorId)
 	{
-		Actor value3;
-		if (ActorIdGenerator.GetActorType(actorId) < 128)
-		{
-			DateTime now = DateTime.Now;
-			if (ActiveTimeDic.TryGetValue(actorId, out var value) && (now - value).TotalMinutes < 10.0 && ActorMap.TryGetValue(actorId, out var value2))
-			{
-				ActiveTimeDic[actorId] = now;
-				return value2;
-			}
-			ActorMap.TryGetValue(actorId, out value3);
-			return value3;
-		}
-		ActorMap.TryGetValue(actorId, out value3);
-		return value3;
+		if (!sr_actorMap.TryGetValue(actorId, out var actor)) return null;
+		Interlocked.Exchange(ref actor.m_LastActiveTicks, DateTime.UtcNow.Ticks);
+		return actor;
 	}
 
 	/// <summary>
@@ -217,7 +224,7 @@ public static class ActorManager
 	public static Task AllFinish()
 	{
 		List<Task> list = new List<Task>();
-		foreach (Actor value in ActorMap.Values)
+		foreach (Actor value in sr_actorMap.Values)
 		{
 			list.Add(value.SendAsync(() => true));
 		}
@@ -225,124 +232,56 @@ public static class ActorManager
 	}
 
 	/// <summary>
-	/// 根据ActorId 获取玩家
+	/// 找到负责创建和回收此 Actor 的工作队列。
 	/// </summary>
-	/// <param name="actorId">ActorId</param>
-	/// <returns>WorkerActor对象</returns>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
+	/// <returns>同一编号始终分配到同一个队列。</returns>
 	private static WorkerActor GetLifeActor(long actorId)
 	{
-		return WorkerActors[(int)(actorId % 10)];
+		return sr_workerActors[(int)(actorId % WORKER_COUNT)];
 	}
 
 	/// <summary>
 	/// 检查并回收空闲的Actor
 	/// </summary>
 	/// <returns>任务</returns>
-	public static Task CheckIdle()
+	public static async Task CheckIdle()
 	{
-		foreach (Actor value3 in ActorMap.Values)
+		var threshold = DateTime.UtcNow.AddMinutes(-IDLE_MINUTES).Ticks;
+		foreach (var actor in sr_actorMap.Values)
 		{
-			Actor actor = value3;
-			if (actor.AutoRecycle)
+			if (!actor.AutoRecycle || Interlocked.Read(ref actor.m_LastActiveTicks) >= threshold) continue;
+			await actor.SendAsync(() => GetLifeActor(actor.Id).SendAsync(async () =>
 			{
-				actor.Tell((Func<Task>)Func, int.MaxValue, default(CancellationToken));
-			}
-			async Task Func()
-			{
-				if (actor.AutoRecycle && (DateTime.Now - ActiveTimeDic[actor.Id]).TotalMinutes > 15.0)
-				{
-					await GetLifeActor(actor.Id).SendAsync((Func<Task<bool>>)Work, int.MaxValue, default(CancellationToken));
-				}
-			}
-			async Task<bool> Work()
-			{
-				if (ActiveTimeDic.TryGetValue(actor.Id, out var _) && (DateTime.Now - ActiveTimeDic[actor.Id]).TotalMinutes > 15.0)
-				{
-					if (actor.ReadyToDeActive)
-					{
-						await actor.Inactive();
-						ActorMap.TryRemove(actor.Id, out var _);
-						LogHelper.Debug($"actor回收 id:{actor.Id} type:{actor.Type}");
-					}
-					else
-					{
-						ActiveTimeDic[actor.Id] = DateTime.Now;
-					}
-				}
-				return true;
-			}
-		}
-		return Task.CompletedTask;
-	}
-
-	/// <summary>
-	/// 保存所有数据
-	/// </summary>
-	/// <returns>任务</returns>
-	public static async Task SaveAll()
-	{
-		try
-		{
-			DateTime begin = DateTime.Now;
-			List<Task> list = new List<Task>();
-			foreach (Actor value2 in ActorMap.Values)
-			{
-				Actor actor = value2;
-				list.Add(actor.SendAsync((Action)Save));
-				async void Save()
-				{
-					await actor.SaveAllState();
-				}
-			}
-			await Task.WhenAll(list);
-			LogHelper.Info($"save all state, use: {(DateTime.Now - begin).TotalMilliseconds}ms");
-		}
-		catch (Exception value)
-		{
-			LogHelper.Error($"save all state error \n{value}");
-			throw;
+				if (!actor.AutoRecycle || !actor.ReadyToDeActive || GetActor(actor.Id) != actor) return;
+				if (Interlocked.Read(ref actor.m_LastActiveTicks) >= threshold) return;
+				await actor.Inactive();
+				sr_actorMap.TryRemove(actor.Id, out _);
+			}, checkLock: false), checkLock: false);
 		}
 	}
 
 	/// <summary>
-	/// 定时回存所有数据
+	/// 在每个 Actor 自己的队列中保存全部组件。
 	/// </summary>
-	/// <returns>任务</returns>
+	/// <returns>最后一个批次完成后的结果，写入失败会向上传递。</returns>
+	public static Task SaveAll() => TimerSave();
+
+	/// <summary>
+	/// 等待整批写入后复用列表，包含最后不足一批的记录。
+	/// </summary>
+	/// <returns>所有批次的保存结果。</returns>
 	public static async Task TimerSave()
 	{
-		_ = 1;
-		try
+		var batch = new List<Task>(ONCE_SAVE_COUNT);
+		foreach (var actor in sr_actorMap.Values)
 		{
-			int num = 0;
-			List<Task> list = new List<Task>();
-			foreach (Actor value in ActorMap.Values)
-			{
-				Actor actor = value;
-				if (!GlobalTimer.IsWorking)
-				{
-					return;
-				}
-				if (num < 1000)
-				{
-					list.Add(actor.SendAsync((Action)Work));
-					num++;
-					continue;
-				}
-				await Task.WhenAll(list);
-				await Task.Delay(1000);
-				list = new List<Task>();
-				num = 0;
-				async void Work()
-				{
-					await actor.SaveAllState();
-				}
-			}
+			batch.Add(actor.SendAsync(actor.SaveAllState, checkLock: false));
+			if (batch.Count < ONCE_SAVE_COUNT) continue;
+			await Task.WhenAll(batch);
+			batch.Clear();
 		}
-		catch (Exception ex)
-		{
-			LogHelper.Info("timer save state error");
-			LogHelper.Error(ex.ToString());
-		}
+		await Task.WhenAll(batch);
 	}
 
 	/// <summary>
@@ -352,7 +291,7 @@ public static class ActorManager
 	/// <returns>任务</returns>
 	public static Task RoleCrossDay(int openServerDay)
 	{
-		foreach (Actor actor in ActorMap.Values)
+		foreach (Actor actor in sr_actorMap.Values)
 		{
 			if (actor.Type < 128)
 			{
@@ -370,64 +309,13 @@ public static class ActorManager
 	/// <returns>任务</returns>
 	public static async Task CrossDay(int openServerDay, ushort driverActorType)
 	{
-		long actorId = ActorIdGenerator.GetActorId(driverActorType);
-		await ActorMap[actorId].CrossDay(openServerDay);
-		DateTime begin = DateTime.Now;
-		int a = 0;
-		int b = 0;
-		foreach (Actor value2 in ActorMap.Values)
+		var driver = sr_actorMap[ActorIdGenerator.GetActorId(driverActorType)];
+		await driver.SendAsync(() => driver.CrossDay(openServerDay), checkLock: false);
+		foreach (var actor in sr_actorMap.Values)
 		{
-			Actor actor = value2;
-			if (actor.Type > 128 && actor.Type != driverActorType)
-			{
-				b++;
-				actor.Tell((Func<Task>)Work, int.MaxValue, default(CancellationToken));
-			}
-			async Task Work()
-			{
-				LogHelper.Info($"全局Actor：{actor.Type}执行跨天");
-				await actor.CrossDay(openServerDay);
-				Interlocked.Increment(ref a);
-			}
+			if (actor.Type <= 128 || actor == driver) continue;
+			await actor.SendAsync(() => actor.CrossDay(openServerDay), checkLock: false);
 		}
-		while (a < b)
-		{
-			if ((DateTime.Now - begin).TotalSeconds > 60.0)
-			{
-				LogHelper.Warn($"全局comp跨天耗时过久，不阻止其他comp跨天，当前已过{60}秒");
-				break;
-			}
-			await Task.Delay(TimeSpan.FromMilliseconds(10.0));
-		}
-		double globalCost = (DateTime.Now - begin).TotalMilliseconds;
-		LogHelper.Info($"全局comp跨天完成 耗时：{globalCost:f4}ms");
-		a = 0;
-		b = 0;
-		foreach (Actor value3 in ActorMap.Values)
-		{
-			Actor actor2 = value3;
-			if (actor2.Type > 128)
-			{
-				b++;
-				actor2.Tell((Func<Task>)Work, int.MaxValue, default(CancellationToken));
-			}
-			async Task Work()
-			{
-				await actor2.CrossDay(openServerDay);
-				Interlocked.Increment(ref a);
-			}
-		}
-		while (a < b)
-		{
-			if ((DateTime.Now - begin).TotalSeconds > 120.0)
-			{
-				LogHelper.Warn($"非玩家comp跨天耗时过久，不阻止玩家comp跨天，当前已过{120}秒");
-				break;
-			}
-			await Task.Delay(TimeSpan.FromMilliseconds(10.0));
-		}
-		double value = (DateTime.Now - begin).TotalMilliseconds - globalCost;
-		LogHelper.Info($"非玩家comp跨天完成 耗时：{value:f4}ms");
 	}
 
 	/// <summary>
@@ -437,9 +325,9 @@ public static class ActorManager
 	public static async Task RemoveAll()
 	{
 		List<Task> list = new List<Task>();
-		foreach (Actor value in ActorMap.Values)
+		foreach (Actor value in sr_actorMap.Values)
 		{
-			list.Add(value.Inactive());
+			list.Add(Remove(value.Id));
 		}
 		await Task.WhenAll(list);
 	}
@@ -447,15 +335,18 @@ public static class ActorManager
 	/// <summary>
 	/// 删除actor
 	/// </summary>
-	/// <param name="actorId">actorId</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <returns>任务</returns>
 	public static Task Remove(long actorId)
 	{
-		if (ActorMap.Remove(actorId, out var value))
+		var actor = GetActor(actorId);
+		if (actor == null) return Task.CompletedTask;
+		return actor.SendAsync(() => GetLifeActor(actorId).SendAsync(async () =>
 		{
-			value.Tell((Func<Task>)value.Inactive, int.MaxValue, default(CancellationToken));
-		}
-		return Task.CompletedTask;
+			if (GetActor(actorId) != actor) return;
+			await actor.Inactive();
+			sr_actorMap.TryRemove(actorId, out _);
+		}, checkLock: false), checkLock: false);
 	}
 
 	/// <summary>
@@ -464,7 +355,7 @@ public static class ActorManager
 	/// <param name="action">遍历回调</param>
 	public static void ActorForEach(Action<IActor> action)
 	{
-		foreach (Actor value in ActorMap.Values)
+		foreach (Actor value in sr_actorMap.Values)
 		{
 			try
 			{
@@ -485,7 +376,7 @@ public static class ActorManager
 	public static void ActorForEach<T>(Func<T, Task> func) where T : IComponentAgent
 	{
 		ushort actorType = ComponentRegister.GetActorType(HotfixManager.GetComponentType(typeof(T)));
-		foreach (Actor value in ActorMap.Values)
+		foreach (Actor value in sr_actorMap.Values)
 		{
 			Actor actor = value;
 			if (actor.Type == actorType)
@@ -508,7 +399,7 @@ public static class ActorManager
 	public static void ActorForEach<T>(Action<T> action) where T : IComponentAgent
 	{
 		ushort actorType = ComponentRegister.GetActorType(HotfixManager.GetComponentType(typeof(T)));
-		foreach (Actor value in ActorMap.Values)
+		foreach (Actor value in sr_actorMap.Values)
 		{
 			Actor actor = value;
 			if (actor.Type == actorType)
@@ -528,7 +419,7 @@ public static class ActorManager
 	/// </summary>
 	public static void ClearAgent()
 	{
-		foreach (Actor value in ActorMap.Values)
+		foreach (Actor value in sr_actorMap.Values)
 		{
 			value.Tell((Action)value.ClearAgent, int.MaxValue, default(CancellationToken));
 		}

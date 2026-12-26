@@ -7,6 +7,7 @@ using FuFramework.Core.Utility;
 using FuFramework.Utility.Setting;
 using Serilog;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Actors.Impl;
 
 /// <summary>
@@ -17,17 +18,17 @@ public class WorkerActor : IWorkerActor, IWorker
 	/// <summary>
 	/// 默认超时时间,单位毫秒
 	/// </summary>
-	private const int TimeOut = 13000;
+	private const int DEFAULT_TIMEOUT_MS = 13000;
 
 	/// <summary>
 	/// 日志记录器实例
 	/// </summary>
-	private static readonly ILogger Log = Serilog.Log.ForContext<WorkWrapper>();
+	private static readonly ILogger sr_log = Serilog.Log.ForContext<WorkWrapper>();
 
 	/// <summary>
 	/// 调用链ID,初始值为当前时间刻度
 	/// </summary>
-	private static long _chainId = DateTime.Now.Ticks;
+	private static long s_chainId = DateTime.Now.Ticks;
 
 	/// <summary>
 	/// 当前调用链ID
@@ -52,7 +53,7 @@ public class WorkerActor : IWorkerActor, IWorker
 	{
 		if (id == 0L)
 		{
-			id = ActorIdGenerator.GetUniqueId(IdModule.WorkerActor);
+			id = ActorIdGenerator.GetUniqueId(EIdModule.WorkerActor);
 		}
 		Id = id;
 		ActionBlock = new ActionBlock<WorkWrapper>((Func<WorkWrapper, Task>)InnerRun, new ExecutionDataflowBlockOptions
@@ -69,44 +70,68 @@ public class WorkerActor : IWorkerActor, IWorker
 	/// <returns>返回一个元组(是否需要入队,调用链ID)</returns>
 	public (bool needEnqueue, long chainId) IsNeedEnqueue()
 	{
-		long num = RuntimeContext.CurrentChainId;
-		int num2;
-		if (num != 0L)
-		{
-			num2 = ((num != CurrentChainId) ? 1 : 0);
-			if (num2 == 0)
-			{
-				goto IL_0024;
-			}
-		}
-		else
-		{
-			num2 = 1;
-		}
-		if (num == 0L)
-		{
-			num = NextChainId();
-		}
-		goto IL_0024;
-		IL_0024:
-		return (needEnqueue: (byte)num2 != 0, chainId: num);
+		var chainId = RuntimeContext.CurrentChainId;
+		return chainId == 0 ? (true, NextChainId()) : (chainId != CurrentChainId, chainId);
 	}
 
 	/// <summary>
 	/// 内部执行方法,处理工作包装器
 	/// </summary>
 	/// <param name="wrapper">工作包装器</param>
+	/// <returns>委托退出并释放调用链后完成。</returns>
 	private static async Task InnerRun(WorkWrapper wrapper)
 	{
-		Task task = wrapper.DoTask();
 		try
 		{
-			await task.WaitAsync(TimeSpan.FromMilliseconds(wrapper.TimeOut));
+			var task = wrapper.DoTask();
+			try
+			{
+				await task.WaitAsync(TimeSpan.FromMilliseconds(wrapper.TimeOut));
+			}
+			catch (TimeoutException)
+			{
+				// 没有取消参数的旧委托仍可能修改 Actor，只有它退出后才能执行下一项。
+				try
+				{
+					wrapper.ForceSetResult();
+				}
+				finally
+				{
+					await task;
+				}
+			}
 		}
-		catch (TimeoutException)
+		catch (Exception error)
 		{
-			Log.Fatal("wrapper执行超时:" + wrapper.GetTrace());
-			wrapper.ForceSetResult();
+			sr_log.Error(error, "Actor 队列处理失败，调用链 {ChainId}", wrapper.CallChainId);
+		}
+	}
+
+	/// <summary>
+	/// 无界串行队列会立即接收或拒收，取消及拒收都必须结算调用方的完成源。
+	/// </summary>
+	/// <param name="item">待执行工作。</param>
+	/// <param name="token">调用方令牌。</param>
+	/// <param name="checkLock">是否检查跨队列循环调用。</param>
+	/// <param name="source">调用方等待的完成源。</param>
+	private void Post<T>(WorkWrapper item, CancellationToken token, bool checkLock, TaskCompletionSource<T> source)
+	{
+		item.Token = token;
+		if (token.IsCancellationRequested)
+		{
+			source.TrySetCanceled(token);
+		}
+		else if (item.TimeOut < Timeout.Infinite)
+		{
+			var error = new ArgumentOutOfRangeException(nameof(item.TimeOut));
+			if (item.IsTell) throw error;
+			source.TrySetException(error);
+		}
+		else if ((checkLock && GlobalSettings.CurrentSetting?.IsDebug == true && !ActorLimit.AllowCall(Id)) || !ActionBlock.Post(item))
+		{
+			var error = new InvalidOperationException($"Actor {Id} 拒绝接收工作");
+			if (item.IsTell) throw error;
+			source.TrySetException(error);
 		}
 	}
 
@@ -116,10 +141,10 @@ public class WorkerActor : IWorkerActor, IWorker
 	/// <returns>返回新生成的调用链ID</returns>
 	public static long NextChainId()
 	{
-		long num = Interlocked.Increment(ref _chainId);
+		long num = Interlocked.Increment(ref s_chainId);
 		if (num == 0L)
 		{
-			num = Interlocked.Increment(ref _chainId);
+			num = Interlocked.Increment(ref s_chainId);
 		}
 		return num;
 	}
@@ -130,22 +155,18 @@ public class WorkerActor : IWorkerActor, IWorker
 	/// <param name="work">要执行的同步Action工作单元</param>
 	/// <param name="callChainId">用于追踪任务调用链的唯一标识符</param>
 	/// <param name="discard">是否忽略调试模式下的调用限制检查，true表示强制执行</param>
-	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用TimeOut常量值</param>
+	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用 DEFAULT_TIMEOUT_MS</param>
 	/// <param name="cancellationToken">用于取消任务的令牌</param>
 	/// <returns>返回一个Task对象，表示异步操作的完成状态</returns>
-	public Task Enqueue(Action work, long callChainId, bool discard = false, int timeOut = 13000, CancellationToken cancellationToken = default(CancellationToken))
+	public Task Enqueue(Action work, long callChainId, bool discard = false, int timeOut = DEFAULT_TIMEOUT_MS, CancellationToken cancellationToken = default(CancellationToken))
 	{
-		if (!discard && GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-		{
-			return null;
-		}
 		ActionWrapper actionWrapper = new ActionWrapper(work)
 		{
-			Owner = this,
-			TimeOut = timeOut,
+			Owner       = this,
+			TimeOut     = timeOut,
 			CallChainId = callChainId
 		};
-		ActionBlock.SendAsync(actionWrapper, cancellationToken);
+		Post(actionWrapper, cancellationToken, !discard, actionWrapper.Tcs);
 		return actionWrapper.Tcs.Task;
 	}
 
@@ -156,22 +177,18 @@ public class WorkerActor : IWorkerActor, IWorker
 	/// <param name="work">要执行的同步Func工作单元</param>
 	/// <param name="callChainId">用于追踪任务调用链的唯一标识符</param>
 	/// <param name="discard">是否忽略调试模式下的调用限制检查，true表示强制执行</param>
-	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用TimeOut常量值</param>
+	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用 DEFAULT_TIMEOUT_MS</param>
 	/// <param name="cancellationToken">用于取消任务的令牌</param>
 	/// <returns>返回一个Task<T />对象，表示异步操作的完成状态和结果</returns>
-	public Task<T> Enqueue<T>(Func<T> work, long callChainId, bool discard = false, int timeOut = 13000, CancellationToken cancellationToken = default(CancellationToken))
+	public Task<T> Enqueue<T>(Func<T> work, long callChainId, bool discard = false, int timeOut = DEFAULT_TIMEOUT_MS, CancellationToken cancellationToken = default(CancellationToken))
 	{
-		if (!discard && GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-		{
-			return null;
-		}
 		FuncWrapper<T> funcWrapper = new FuncWrapper<T>(work)
 		{
-			Owner = this,
-			TimeOut = timeOut,
+			Owner       = this,
+			TimeOut     = timeOut,
 			CallChainId = callChainId
 		};
-		ActionBlock.SendAsync(funcWrapper, cancellationToken);
+		Post(funcWrapper, cancellationToken, !discard, funcWrapper.Tcs);
 		return funcWrapper.Tcs.Task;
 	}
 
@@ -181,22 +198,18 @@ public class WorkerActor : IWorkerActor, IWorker
 	/// <param name="work">要执行的异步Task工作单元</param>
 	/// <param name="callChainId">用于追踪任务调用链的唯一标识符</param>
 	/// <param name="discard">是否忽略调试模式下的调用限制检查，true表示强制执行</param>
-	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用TimeOut常量值</param>
+	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用 DEFAULT_TIMEOUT_MS</param>
 	/// <param name="cancellationToken">用于取消任务的令牌</param>
 	/// <returns>返回一个Task对象，表示异步操作的完成状态</returns>
-	public Task Enqueue(Func<Task> work, long callChainId, bool discard = false, int timeOut = 13000, CancellationToken cancellationToken = default(CancellationToken))
+	public Task Enqueue(Func<Task> work, long callChainId, bool discard = false, int timeOut = DEFAULT_TIMEOUT_MS, CancellationToken cancellationToken = default(CancellationToken))
 	{
-		if (!discard && GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-		{
-			return null;
-		}
 		ActionAsyncWrapper actionAsyncWrapper = new ActionAsyncWrapper(work)
 		{
-			Owner = this,
-			TimeOut = timeOut,
+			Owner       = this,
+			TimeOut     = timeOut,
 			CallChainId = callChainId
 		};
-		ActionBlock.SendAsync(actionAsyncWrapper, cancellationToken);
+		Post(actionAsyncWrapper, cancellationToken, !discard, actionAsyncWrapper.Tcs);
 		return actionAsyncWrapper.Tcs.Task;
 	}
 
@@ -207,22 +220,18 @@ public class WorkerActor : IWorkerActor, IWorker
 	/// <param name="work">要执行的异步Task工作单元</param>
 	/// <param name="callChainId">用于追踪任务调用链的唯一标识符</param>
 	/// <param name="discard">是否忽略调试模式下的调用限制检查，true表示强制执行</param>
-	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用TimeOut常量值</param>
+	/// <param name="timeOut">任务执行的超时时间(毫秒)，默认使用 DEFAULT_TIMEOUT_MS</param>
 	/// <param name="cancellationToken">用于取消任务的令牌</param>
 	/// <returns>返回一个Task<T />对象，表示异步操作的完成状态和结果</returns>
-	public Task<T> Enqueue<T>(Func<Task<T>> work, long callChainId, bool discard = false, int timeOut = 13000, CancellationToken cancellationToken = default(CancellationToken))
+	public Task<T> Enqueue<T>(Func<Task<T>> work, long callChainId, bool discard = false, int timeOut = DEFAULT_TIMEOUT_MS, CancellationToken cancellationToken = default(CancellationToken))
 	{
-		if (!discard && GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-		{
-			return null;
-		}
 		FuncAsyncWrapper<T> funcAsyncWrapper = new FuncAsyncWrapper<T>(work)
 		{
-			Owner = this,
-			TimeOut = timeOut,
+			Owner       = this,
+			TimeOut     = timeOut,
 			CallChainId = callChainId
 		};
-		ActionBlock.SendAsync(funcAsyncWrapper, cancellationToken);
+		Post(funcAsyncWrapper, cancellationToken, !discard, funcAsyncWrapper.Tcs);
 		return funcAsyncWrapper.Tcs.Task;
 	}
 
@@ -236,11 +245,12 @@ public class WorkerActor : IWorkerActor, IWorker
 	{
 		ActionWrapper item = new ActionWrapper(work)
 		{
-			Owner = this,
-			TimeOut = timeOut,
+			Owner       = this,
+			TimeOut     = timeOut,
 			CallChainId = NextChainId()
 		};
-		ActionBlock.SendAsync(item, cancellationToken);
+		item.IsTell = true;
+		Post(item, cancellationToken, false, item.Tcs);
 	}
 
 	/// <summary>
@@ -253,11 +263,12 @@ public class WorkerActor : IWorkerActor, IWorker
 	{
 		ActionAsyncWrapper item = new ActionAsyncWrapper(work)
 		{
-			Owner = this,
-			TimeOut = timeOut,
+			Owner       = this,
+			TimeOut     = timeOut,
 			CallChainId = NextChainId()
 		};
-		ActionBlock.SendAsync(item, cancellationToken);
+		item.IsTell = true;
+		Post(item, cancellationToken, false, item.Tcs);
 	}
 
 	/// <summary>
@@ -273,19 +284,9 @@ public class WorkerActor : IWorkerActor, IWorker
 		var (flag, callChainId) = IsNeedEnqueue();
 		if (flag)
 		{
-			if (GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-			{
-				return null;
-			}
-			ActionWrapper actionWrapper = new ActionWrapper(work)
-			{
-				Owner = this,
-				TimeOut = timeOut,
-				CallChainId = callChainId
-			};
-			ActionBlock.SendAsync(actionWrapper, cancellationToken);
-			return actionWrapper.Tcs.Task;
+			return Enqueue(work, callChainId, false, timeOut, cancellationToken);
 		}
+		cancellationToken.ThrowIfCancellationRequested();
 		work();
 		return Task.CompletedTask;
 	}
@@ -303,19 +304,9 @@ public class WorkerActor : IWorkerActor, IWorker
 		var (flag, callChainId) = IsNeedEnqueue();
 		if (flag)
 		{
-			if (GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-			{
-				return null;
-			}
-			FuncWrapper<T> funcWrapper = new FuncWrapper<T>(work)
-			{
-				Owner = this,
-				TimeOut = timeOut,
-				CallChainId = callChainId
-			};
-			ActionBlock.SendAsync(funcWrapper, cancellationToken);
-			return funcWrapper.Tcs.Task;
+			return Enqueue(work, callChainId, false, timeOut, cancellationToken);
 		}
+		cancellationToken.ThrowIfCancellationRequested();
 		return Task.FromResult(work());
 	}
 
@@ -344,19 +335,9 @@ public class WorkerActor : IWorkerActor, IWorker
 		var (flag, callChainId) = IsNeedEnqueue();
 		if (flag)
 		{
-			if (checkLock && GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-			{
-				return null;
-			}
-			ActionAsyncWrapper actionAsyncWrapper = new ActionAsyncWrapper(work)
-			{
-				Owner = this,
-				TimeOut = timeOut,
-				CallChainId = callChainId
-			};
-			ActionBlock.SendAsync(actionAsyncWrapper, cancellationToken);
-			return actionAsyncWrapper.Tcs.Task;
+			return Enqueue(work, callChainId, !checkLock, timeOut, cancellationToken);
 		}
+		cancellationToken.ThrowIfCancellationRequested();
 		return work();
 	}
 
@@ -373,19 +354,9 @@ public class WorkerActor : IWorkerActor, IWorker
 		var (flag, callChainId) = IsNeedEnqueue();
 		if (flag)
 		{
-			if (GlobalSettings.CurrentSetting.IsDebug && !ActorLimit.AllowCall(Id))
-			{
-				return null;
-			}
-			FuncAsyncWrapper<T> funcAsyncWrapper = new FuncAsyncWrapper<T>(work)
-			{
-				Owner = this,
-				TimeOut = timeOut,
-				CallChainId = callChainId
-			};
-			ActionBlock.SendAsync(funcAsyncWrapper, cancellationToken);
-			return funcAsyncWrapper.Tcs.Task;
+			return Enqueue(work, callChainId, false, timeOut, cancellationToken);
 		}
+		cancellationToken.ThrowIfCancellationRequested();
 		return work();
 	}
 }

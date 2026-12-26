@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Extensions.Hosting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility;
 
 /// <summary>
@@ -15,7 +16,7 @@ public static class EnvironmentHelper
 	/// <returns>如果是开发环境返回true，否则返回false</returns>
 	public static bool IsDevelopment()
 	{
-		return string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), Environments.Development, StringComparison.OrdinalIgnoreCase);
+		return IsEnvironment(Environments.Development);
 	}
 
 	/// <summary>
@@ -25,7 +26,7 @@ public static class EnvironmentHelper
 	/// <returns>如果是生产环境返回true，否则返回false</returns>
 	public static bool IsProduction()
 	{
-		return string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), Environments.Production, StringComparison.OrdinalIgnoreCase);
+		return IsEnvironment(Environments.Production);
 	}
 
 	/// <summary>
@@ -35,7 +36,7 @@ public static class EnvironmentHelper
 	/// <returns>如果是测试/预发布环境返回true，否则返回false</returns>
 	public static bool IsStaging()
 	{
-		return string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), Environments.Staging, StringComparison.OrdinalIgnoreCase);
+		return IsEnvironment(Environments.Staging);
 	}
 
 	/// <summary>
@@ -46,7 +47,7 @@ public static class EnvironmentHelper
 	/// <returns>如果当前环境与指定环境名称匹配返回true，否则返回false</returns>
 	public static bool IsEnvironment(string environmentName)
 	{
-		return string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT"), environmentName, StringComparison.OrdinalIgnoreCase);
+		return string.Equals(GetEnvironmentName(), environmentName, StringComparison.OrdinalIgnoreCase);
 	}
 
 	/// <summary>

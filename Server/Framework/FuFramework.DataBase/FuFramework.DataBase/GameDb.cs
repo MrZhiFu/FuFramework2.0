@@ -4,6 +4,7 @@ using System.Linq.Expressions;
 using System.Threading.Tasks;
 using FuFramework.DataBase.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.DataBase;
 
 /// <summary>
@@ -14,7 +15,7 @@ public static class GameDb
 	/// <summary>
 	/// 数据库服务实现实例
 	/// </summary>
-	private static IDatabaseService _dbServiceImplementation;
+	private static IDatabaseService s_dbServiceImplementation;
 
 	/// <summary>
 	/// 初始化GameDb
@@ -28,8 +29,8 @@ public static class GameDb
 		ArgumentNullException.ThrowIfNull(dbOptions, "dbOptions");
 		ArgumentNullException.ThrowIfNull(dbOptions.ConnectionString, "ConnectionString");
 		ArgumentNullException.ThrowIfNull(dbOptions.Name, "Name");
-		_dbServiceImplementation = new T();
-		return await _dbServiceImplementation.Open(dbOptions);
+		s_dbServiceImplementation = new T();
+		return await s_dbServiceImplementation.Open(dbOptions);
 	}
 
 	/// <summary>
@@ -40,8 +41,8 @@ public static class GameDb
 	/// <exception cref="T:System.InvalidCastException">当类型转换失败时抛出</exception>
 	public static T As<T>() where T : IDatabaseService
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return (T)_dbServiceImplementation;
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return (T)s_dbServiceImplementation;
 	}
 
 	/// <summary>
@@ -49,8 +50,8 @@ public static class GameDb
 	/// </summary>
 	public static void Close()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		_dbServiceImplementation.Close();
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		s_dbServiceImplementation.Close();
 	}
 
 	/// <summary>
@@ -61,8 +62,8 @@ public static class GameDb
 	/// <returns>匹配的文档列表</returns>
 	public static Task<List<TState>> FindListAsync<TState>(Expression<Func<TState, bool>> filter) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.FindListAsync(filter);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.FindListAsync(filter);
 	}
 
 	/// <summary>
@@ -73,8 +74,8 @@ public static class GameDb
 	/// <returns>匹配的文档数量</returns>
 	public static Task<long> CountAsync<TState>(Expression<Func<TState, bool>> filter) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.CountAsync(filter);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.CountAsync(filter);
 	}
 
 	/// <summary>
@@ -86,8 +87,8 @@ public static class GameDb
 	/// <returns>符合条件的第一个元素,如果没有匹配项则返回null</returns>
 	public static Task<TState> FindSortAscendingFirstOneAsync<TState>(Expression<Func<TState, bool>> filter, Expression<Func<TState, object>> sortExpression) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.FindSortAscendingFirstOneAsync(filter, sortExpression);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.FindSortAscendingFirstOneAsync(filter, sortExpression);
 	}
 
 	/// <summary>
@@ -99,8 +100,8 @@ public static class GameDb
 	/// <returns>符合条件的第一个元素,如果没有匹配项则返回null</returns>
 	public static Task<TState> FindSortDescendingFirstOneAsync<TState>(Expression<Func<TState, bool>> filter, Expression<Func<TState, object>> sortExpression) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.FindSortDescendingFirstOneAsync(filter, sortExpression);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.FindSortDescendingFirstOneAsync(filter, sortExpression);
 	}
 
 	/// <summary>
@@ -114,8 +115,8 @@ public static class GameDb
 	/// <returns>分页后的文档列表</returns>
 	public static Task<List<TState>> FindSortDescendingAsync<TState>(Expression<Func<TState, bool>> filter, Expression<Func<TState, object>> sortExpression, int pageIndex = 0, int pageSize = 10) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.FindSortDescendingAsync(filter, sortExpression, pageIndex, pageSize);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.FindSortDescendingAsync(filter, sortExpression, pageIndex, pageSize);
 	}
 
 	/// <summary>
@@ -129,37 +130,37 @@ public static class GameDb
 	/// <returns>分页后的文档列表</returns>
 	public static Task<List<TState>> FindSortAscendingAsync<TState>(Expression<Func<TState, bool>> filter, Expression<Func<TState, object>> sortExpression, int pageIndex = 0, int pageSize = 10) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.FindSortAscendingAsync(filter, sortExpression, pageIndex, pageSize);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.FindSortAscendingAsync(filter, sortExpression, pageIndex, pageSize);
 	}
 
 	/// <summary>
 	/// 根据ID加载指定的文档
-	/// 当没有找到指定ID的文档时，会创建一个新的文档返回
+	/// 找不到时仅在允许创建的情况下返回待插入的文档。
 	/// </summary>
 	/// <typeparam name="TState">文档的类型,必须继承自BaseCacheState且有无参构造函数</typeparam>
 	/// <param name="id">要查找的文档ID</param>
 	/// <param name="filter">可选的附加过滤条件</param>
 	/// <param name="isCreateIfNotExists">是否创建不存在的文档</param>
-	/// <returns>找到的文档,如果不存在则返回新的空文档</returns>
+	/// <returns>命中时返回文档，未命中时根据创建选项返回空文档或空引用。</returns>
 	public static Task<TState> FindAsync<TState>(long id, Expression<Func<TState, bool>> filter = null, bool isCreateIfNotExists = true) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.FindAsync(id, filter, isCreateIfNotExists);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.FindAsync(id, filter, isCreateIfNotExists);
 	}
 
 	/// <summary>
 	/// 查找与指定过滤器匹配的单个文档
-	/// 当没有找到指定ID的文档时，会创建一个新的文档返回
+	/// 找不到时仅在允许创建的情况下返回待插入的文档。
 	/// </summary>
 	/// <typeparam name="TState">文档的类型,必须继承自BaseCacheState</typeparam>
 	/// <param name="filter">用于筛选文档的Lambda表达式</param>
 	/// <param name="isCreateIfNotExists">是否创建不存在的文档</param>
-	/// <returns>找到的第一个匹配文档,如果没有匹配项则返回null</returns>
+	/// <returns>匹配的文档，未命中时根据创建选项返回空文档或空引用。</returns>
 	public static Task<TState> FindAsync<TState>(Expression<Func<TState, bool>> filter, bool isCreateIfNotExists = true) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.FindAsync(filter, isCreateIfNotExists);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.FindAsync(filter, isCreateIfNotExists);
 	}
 
 	/// <summary>
@@ -170,20 +171,20 @@ public static class GameDb
 	/// <returns>更新后的文档</returns>
 	public static Task<TState> UpdateAsync<TState>(TState state) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.UpdateAsync(state);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.UpdateAsync(state);
 	}
 
 	/// <summary>
-	/// 保存单个文档到数据库
+	/// 保存单个文档。已有记录保留创建信息，新记录采用插入。
 	/// </summary>
 	/// <typeparam name="TState">文档的类型,必须继承自BaseCacheState</typeparam>
 	/// <param name="state">要保存的文档实例</param>
 	/// <returns>保存操作的结果</returns>
 	public static Task SaveOneAsync<TState>(TState state) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.AddAsync(state);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.AddOrUpdateAsync(state);
 	}
 
 	/// <summary>
@@ -194,8 +195,8 @@ public static class GameDb
 	/// <returns>保存或更新后的文档</returns>
 	public static Task<TState> AddOrUpdateAsync<TState>(TState state) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.AddOrUpdateAsync(state);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.AddOrUpdateAsync(state);
 	}
 
 	/// <summary>
@@ -206,8 +207,8 @@ public static class GameDb
 	/// <returns>保存操作的任务</returns>
 	public static Task AddListAsync<TState>(IEnumerable<TState> states) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.AddListAsync(states);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.AddListAsync(states);
 	}
 
 	/// <summary>
@@ -218,8 +219,8 @@ public static class GameDb
 	/// <returns>成功更新的文档数量</returns>
 	public static Task<long> UpdateAsync<TState>(IEnumerable<TState> stateList) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.UpdateAsync(stateList);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.UpdateAsync(stateList);
 	}
 
 	/// <summary>
@@ -230,8 +231,8 @@ public static class GameDb
 	/// <returns>如果存在匹配的文档则返回true,否则返回false</returns>
 	public static Task<bool> AnyAsync<TState>(Expression<Func<TState, bool>> filter) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.AnyAsync(filter);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.AnyAsync(filter);
 	}
 
 	/// <summary>
@@ -242,8 +243,8 @@ public static class GameDb
 	/// <returns>成功删除的文档数量</returns>
 	public static Task<long> DeleteAsync<TState>(Expression<Func<TState, bool>> filter) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.DeleteAsync(filter);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.DeleteAsync(filter);
 	}
 
 	/// <summary>
@@ -254,8 +255,8 @@ public static class GameDb
 	/// <returns>成功删除的文档数量</returns>
 	public static Task<long> DeleteAsync<TState>(TState state) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return _dbServiceImplementation.DeleteAsync(state);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return s_dbServiceImplementation.DeleteAsync(state);
 	}
 
 	/// <summary>
@@ -266,8 +267,8 @@ public static class GameDb
 	/// <returns>返回修改的记录数</returns>
 	public static async Task<long> DeleteListAsync<TState>(Expression<Func<TState, bool>> filter) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return await _dbServiceImplementation.DeleteListAsync(filter);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return await s_dbServiceImplementation.DeleteListAsync(filter);
 	}
 
 	/// <summary>
@@ -278,7 +279,7 @@ public static class GameDb
 	/// <returns>返回修改的记录数</returns>
 	public static async Task<long> DeleteListIdAsync<TState>(IEnumerable<long> ids) where TState : BaseCacheState, new()
 	{
-		ArgumentNullException.ThrowIfNull(_dbServiceImplementation, "_dbServiceImplementation");
-		return await _dbServiceImplementation.DeleteListIdAsync<TState>(ids);
+		ArgumentNullException.ThrowIfNull(s_dbServiceImplementation, "s_dbServiceImplementation");
+		return await s_dbServiceImplementation.DeleteListIdAsync<TState>(ids);
 	}
 }

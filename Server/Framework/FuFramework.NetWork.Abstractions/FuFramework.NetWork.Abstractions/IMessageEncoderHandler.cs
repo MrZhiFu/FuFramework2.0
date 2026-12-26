@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Abstractions;
 
 /// <summary>
@@ -16,17 +17,17 @@ public interface IMessageEncoderHandler
 	ushort PackageHeaderLength { get; }
 
 	/// <summary>
-	/// 消息编码,当压缩消息处理器存在的时候将会被调用
+	/// 按连接约定编码消息，超过阈值且配置压缩器时才压缩。
 	/// </summary>
 	/// <param name="message">消息对象</param>
-	/// <returns></returns>
+	/// <returns>带帧头的完整消息，类型不匹配时为空。</returns>
 	byte[] Handler(IMessage message);
 
 	/// <summary>
 	/// 内部消息
 	/// </summary>
-	/// <param name="message"></param>
-	/// <returns></returns>
+	/// <param name="message">包含协议头和已序列化消息体的内部消息。</param>
+	/// <returns>包含帧长、变长协议头和消息体的内部帧。</returns>
 	byte[] Handler(IInnerNetworkMessage message);
 
 	/// <summary>

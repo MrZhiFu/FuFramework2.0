@@ -1,5 +1,6 @@
 using System;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Abstractions.Attribute;
 
 /// <summary>
@@ -25,9 +26,7 @@ public sealed class TimeOutAttribute : System.Attribute
 	/// <summary>
 	/// 超时时间
 	/// </summary>
-	/// <param name="timeOut"></param>
+	/// <param name="timeOut">超时时长，按总毫秒数转换，超出整数范围时抛错。</param>
 	public TimeOutAttribute(TimeSpan timeOut)
-		: this(timeOut.Milliseconds)
-	{
-	}
+		: this(checked((int)timeOut.TotalMilliseconds)) { }
 }

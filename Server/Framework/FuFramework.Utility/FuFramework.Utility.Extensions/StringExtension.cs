@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
@@ -12,16 +12,6 @@ namespace FuFramework.Utility.Extensions;
 public static class StringExtension
 {
 	/// <summary>
-	/// 用于构建新句子的 StringBuilder 实例。
-	/// </summary>
-	private static readonly StringBuilder NewSentence = new StringBuilder();
-
-	/// <summary>
-	/// 匹配中文字符的正则表达式。
-	/// </summary>
-	private static readonly Regex CnReg = new Regex("[\\u4e00-\\u9fa5]");
-
-	/// <summary>
 	/// 重复指定字符指定次数。
 	/// </summary>
 	/// <param name="c">要重复的字符。</param>
@@ -29,13 +19,7 @@ public static class StringExtension
 	/// <returns>由指定字符重复指定次数组成的新字符串。</returns>
 	public static string RepeatChar(this char c, int count)
 	{
-		StringBuilder stringBuilder = new StringBuilder();
-		stringBuilder.Clear();
-		for (int i = 0; i < count; i++)
-		{
-			stringBuilder.Append(c);
-		}
-		return stringBuilder.ToString();
+		return count <= 0 ? string.Empty : new string(c, count);
 	}
 
 	/// <summary>
@@ -47,12 +31,14 @@ public static class StringExtension
 	/// <remarks>如果指定宽度小于文本长度，将使用文本长度作为宽度。</remarks>
 	public static string CenterAlignedText(this string text, int width)
 	{
-		if (width < text.Length)
+		if (width <= text.Length) return text;
+		return string.Create(width, text, static (target, value) =>
 		{
-			width = text.Length;
-		}
-		int count = (width - text.Length) / 2;
-		return new string(' ', count) + text + new string(' ', count);
+			var left = (target.Length - value.Length) / 2;
+			target[..left].Fill(' ');
+			value.AsSpan().CopyTo(target[left..]);
+			target[(left + value.Length)..].Fill(' ');
+		});
 	}
 
 	/// <summary>
@@ -63,24 +49,19 @@ public static class StringExtension
 	/// <returns>按指定宽度换行后的文本。</returns>
 	public static string WordWrap(this string text, int width)
 	{
-		string[] array = text.Split(' ');
-		NewSentence.Clear();
-		string text2 = "";
-		string[] array2 = array;
-		foreach (string text3 in array2)
+		var result = new StringBuilder(text.Length);
+		var line = new StringBuilder();
+		foreach (var word in text.Split(' '))
 		{
-			if ((text2 + text3).Length > width)
+			if (line.Length + word.Length > width)
 			{
-				NewSentence.AppendLine(text2);
-				text2 = "";
+				result.Append(line).AppendLine();
+				line.Clear();
 			}
-			text2 = text2 + text3 + " ";
+			line.Append(word).Append(' ');
 		}
-		if (text2.Length > 0)
-		{
-			NewSentence.AppendLine(text2);
-		}
-		return NewSentence.ToString();
+		if (line.Length > 0) result.Append(line).AppendLine();
+		return result.ToString();
 	}
 
 	/// <summary>
@@ -128,11 +109,22 @@ public static class StringExtension
 	/// <returns>移除所有空白字符后的字符串。如果输入为null或空，则返回原字符串。</returns>
 	public static string RemoveWhiteSpace(this string self)
 	{
-		if (!self.IsNullOrEmpty())
+		if (string.IsNullOrEmpty(self)) return self;
+		var length = 0;
+		foreach (var character in self)
 		{
-			return new string(self.Where((char c) => !char.IsWhiteSpace(c)).ToArray());
+			if (!char.IsWhiteSpace(character)) length++;
 		}
-		return self;
+
+		if (length == self.Length) return self;
+		return string.Create(length, self, static (target, source) =>
+		{
+			var offset = 0;
+			foreach (var character in source)
+			{
+				if (!char.IsWhiteSpace(character)) target[offset++] = character;
+			}
+		});
 	}
 
 	/// <summary>
@@ -239,9 +231,9 @@ public static class StringExtension
 		{
 			return Array.Empty<int>();
 		}
-		string[] array = str.Split(sep);
-		int[] array2 = new int[array.Length];
-		for (int i = 0; i < array.Length; i++)
+		var array = str.Split(sep);
+		var array2 = new int[array.Length];
+		for (var i = 0; i < array.Length; i++)
 		{
 			if (int.TryParse(array[i], out var result))
 			{
@@ -264,13 +256,13 @@ public static class StringExtension
 		{
 			return Array.Empty<int[]>();
 		}
-		string[] array = str.Split(sep1);
+		var array = str.Split(sep1);
 		if (array.Length == 0)
 		{
 			return Array.Empty<int[]>();
 		}
-		int[][] array2 = new int[array.Length][];
-		for (int i = 0; i < array.Length; i++)
+		var array2 = new int[array.Length][];
+		for (var i = 0; i < array.Length; i++)
 		{
 			array2[i] = array[i].SplitToIntArray(sep2);
 		}
@@ -316,8 +308,7 @@ public static class StringExtension
 	/// <returns>移除所有中文字符后的字符串。</returns>
 	public static string TrimZhCn(this string self)
 	{
-		self = CnReg.Replace(self, string.Empty);
-		return self;
+		return Regex.Replace(self, "[\\u4e00-\\u9fa5]", string.Empty);
 	}
 
 	/// <summary>
@@ -341,8 +332,8 @@ public static class StringExtension
 		{
 			return false;
 		}
-		int num = self.Length - 1;
-		int num2 = target.Length - 1;
+		var num = self.Length - 1;
+		var num2 = target.Length - 1;
 		while (num >= 0 && num2 >= 0 && self[num] == target[num2])
 		{
 			num--;
@@ -359,8 +350,8 @@ public static class StringExtension
 	/// <returns>如果字符串以指定字符串结尾则返回true，否则返回false。</returns>
 	public static bool EndsWithFast(this string self, string target)
 	{
-		int num = self.Length - 1;
-		int num2 = target.Length - 1;
+		var num = self.Length - 1;
+		var num2 = target.Length - 1;
 		while (num >= 0 && num2 >= 0 && self[num] == target[num2])
 		{
 			num--;
@@ -377,10 +368,10 @@ public static class StringExtension
 	/// <returns>如果字符串以指定字符串开头则返回true，否则返回false。</returns>
 	public static bool StartsWithFast(this string self, string target)
 	{
-		int length = self.Length;
-		int length2 = target.Length;
-		int num = 0;
-		int num2 = 0;
+		var length = self.Length;
+		var length2 = target.Length;
+		var num = 0;
+		var num2 = 0;
 		while (num < length && num2 < length2 && self[num] == target[num2])
 		{
 			num++;

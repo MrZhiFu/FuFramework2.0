@@ -1,9 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using FuFramework.NetWork.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork;
 
 /// <summary>
@@ -12,141 +12,144 @@ namespace FuFramework.NetWork;
 public sealed class RpcSession : IRpcSession, IDisposable
 {
 	/// <summary>
-	/// 删除列表
+	/// 出入队与停止共用一把锁，避免请求从待发转为已发时被遗漏。
 	/// </summary>
-	private readonly HashSet<long> _removeUniqueIds = new HashSet<long>();
+	private readonly object m_gate = new();
 
 	/// <summary>
-	/// RPC处理队列
+	/// 等待网络层按顺序取出的消息。
 	/// </summary>
-	private readonly ConcurrentDictionary<long, RpcData> _rpcHandlingObjects = new ConcurrentDictionary<long, RpcData>();
+	private readonly Queue<RpcData> m_waiting = new();
 
 	/// <summary>
-	/// 等待队列
+	/// 尚未结算的请求编号，包含待发和已发的请求。
 	/// </summary>
-	private readonly ConcurrentQueue<RpcData> _waitingObjects = new ConcurrentQueue<RpcData>();
+	private readonly HashSet<long> m_pendingIds = new();
 
 	/// <summary>
-	/// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
+	/// 已交给网络层发送，正在等回复的请求。
 	/// </summary>
-	public void Dispose()
-	{
-		Stop();
-		GC.SuppressFinalize(this);
-	}
+	private readonly Dictionary<long, RpcData> m_sent = new();
 
 	/// <summary>
-	/// 异步调用,且等待返回
+	/// 停止后不再接受新请求。
 	/// </summary>
-	/// <param name="message">调用消息对象</param>
-	/// <param name="timeOutMillisecond">调用超时,单位毫秒,默认10秒</param>
-	/// <returns>返回消息对象</returns>
+	private bool m_stopped;
+
+	/// <summary>
+	/// 释放会话时取消剩余等待。
+	/// </summary>
+	public void Dispose() => Stop();
+
+	/// <summary>
+	/// 登记一个需要回复的请求，重复编号立即返回失败。
+	/// </summary>
+	/// <param name="message">待发送的请求。</param>
+	/// <param name="timeOutMillisecond">交给网络层后等待回复的最长毫秒数。</param>
+	/// <returns>响应或失败结果，停止时任务被取消。</returns>
 	public Task<IRpcResult> Call(IRequestMessage message, int timeOutMillisecond = 10000)
 	{
-		RpcData rpcData = RpcData.Create(message, isReply: true, timeOutMillisecond);
-		_waitingObjects.Enqueue(rpcData);
-		return rpcData.Task;
+		var request = RpcData.Create(message, isReply: true, timeOutMillisecond);
+		lock (m_gate)
+		{
+			if (m_stopped)
+				request.Dispose();
+			else if (!m_pendingIds.Add(request.UniqueId))
+				request.RejectDuplicate();
+			else
+				m_waiting.Enqueue(request);
+		}
+		return request.Task;
 	}
 
 	/// <summary>
-	/// 异步发送,不等待结果
+	/// 加入无需等待回复的消息，停止后拒绝入队。
 	/// </summary>
-	/// <param name="message">调用消息对象</param>
+	/// <param name="message">只需发送一次的请求。</param>
 	public void Send(IRequestMessage message)
 	{
-		RpcData item = RpcData.Create(message, isReply: false);
-		_waitingObjects.Enqueue(item);
+		lock (m_gate)
+		{
+			ObjectDisposedException.ThrowIf(m_stopped, this);
+			m_waiting.Enqueue(RpcData.Create(message, isReply: false));
+		}
 	}
 
 	/// <summary>
-	/// 处理消息队列
+	/// 查看下一条待发消息但不改变队列。
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>队头消息，没有消息时返回空。</returns>
 	public RpcData TryPeek()
 	{
-		if (_waitingObjects.TryPeek(out var result))
-		{
-			return result;
-		}
-		return null;
+		lock (m_gate)
+			return m_waiting.TryPeek(out var request) ? request : null;
 	}
 
 	/// <summary>
-	/// 处理消息队列
+	/// 按提交顺序取出一条消息，同时登记需要等待的回复。
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>本次应发送的消息，没有消息时返回空。</returns>
 	public RpcData Handler()
 	{
-		if (_waitingObjects.TryDequeue(out var result))
+		lock (m_gate)
 		{
-			if (result.IsReply)
-			{
-				_rpcHandlingObjects.TryAdd(result.UniqueId, result);
-			}
-			return result;
+			if (!m_waiting.TryDequeue(out var request))
+				return null;
+			if (request.IsReply)
+				m_sent.Add(request.UniqueId, request);
+			return request;
 		}
-		return null;
 	}
 
 	/// <summary>
-	/// 回复
+	/// 将网络响应交给编号匹配的等待者。
 	/// </summary>
-	/// <param name="message"></param>
-	/// <returns></returns>
+	/// <param name="message">网络返回的响应。</param>
+	/// <returns>找到对应请求时返回真，重复或过期回复返回假。</returns>
 	public bool Reply(IResponseMessage message)
 	{
-		if (_rpcHandlingObjects.TryRemove(message.UniqueId, out var value))
+		lock (m_gate)
 		{
-			value.Reply(message);
+			if (!m_sent.Remove(message.UniqueId, out var request))
+				return false;
+			m_pendingIds.Remove(message.UniqueId);
+			request.Reply(message);
 			return true;
 		}
-		return false;
 	}
 
 	/// <summary>
-	/// 计时器
+	/// 推进已发请求的等待时间，完成并移除超时项。
 	/// </summary>
-	/// <param name="elapseMillisecondsTime">流逝时间,单位毫秒</param>
+	/// <param name="elapseMillisecondsTime">距离上一次检查经过的毫秒数。</param>
 	public void Tick(int elapseMillisecondsTime)
 	{
-		if (_rpcHandlingObjects.Count > 0)
+		lock (m_gate)
 		{
-			long millisecondsTime = elapseMillisecondsTime;
-			_removeUniqueIds.Clear();
-			foreach (KeyValuePair<long, RpcData> rpcHandlingObject in _rpcHandlingObjects)
+			foreach (var pair in m_sent)
 			{
-				if (rpcHandlingObject.Value.IncrementalElapseTime(millisecondsTime))
-				{
-					_removeUniqueIds.Add(rpcHandlingObject.Key);
-				}
+				if (!pair.Value.IncrementalElapseTime(elapseMillisecondsTime))
+					continue;
+				m_pendingIds.Remove(pair.Key);
+				m_sent.Remove(pair.Key);
 			}
 		}
-		if (_removeUniqueIds.Count <= 0)
-		{
-			return;
-		}
-		foreach (long removeUniqueId in _removeUniqueIds)
-		{
-			_rpcHandlingObjects.TryRemove(removeUniqueId, out var _);
-		}
-		_removeUniqueIds.Clear();
 	}
 
 	/// <summary>
-	/// 停止
+	/// 停止入队，立即取消待发和已发的请求。
 	/// </summary>
 	public void Stop()
 	{
-		_removeUniqueIds?.Clear();
-		_waitingObjects?.Clear();
-		_rpcHandlingObjects?.Clear();
-	}
-
-	/// <summary>
-	/// 析构函数
-	/// </summary>
-	~RpcSession()
-	{
-		Dispose();
+		lock (m_gate)
+		{
+			m_stopped = true;
+			while (m_waiting.TryDequeue(out var request))
+				request.Dispose();
+			foreach (var sent in m_sent.Values)
+				sent.Dispose();
+			m_sent.Clear();
+			m_pendingIds.Clear();
+		}
 	}
 }

@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
-using FuFramework.Foundation.Logger;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Actors.Impl;
 
 /// <summary>
@@ -26,46 +26,46 @@ public class ActionAsyncWrapper : WorkWrapper
 	public ActionAsyncWrapper(Func<Task> work)
 	{
 		Work = work;
-		Tcs = new TaskCompletionSource<bool>();
+		Tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 	}
 
 	/// <summary>
 	/// 执行
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>队列实际执行结束后完成，业务失败另由完成源传给调用方。</returns>
 	public override async Task DoTask()
 	{
 		try
 		{
 			SetContext();
+			Token.ThrowIfCancellationRequested();
 			await Work();
+			Tcs.TrySetResult(true);
 		}
 		catch (Exception ex)
 		{
-			LogHelper.Error(ex.ToString());
+			Fail(Tcs, ex);
 		}
 		finally
 		{
 			ResetContext();
-			Tcs.TrySetResult(result: true);
 		}
 	}
 
 	/// <summary>
 	/// 获取调用链
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>用于定位工作委托的诊断文本。</returns>
 	public override string GetTrace()
 	{
 		return $"{Work.Target}|{Work.Method.GetType().FullName}|{Work.Method.Name}";
 	}
 
 	/// <summary>
-	/// 强制设置结果
+	/// 通知等待方执行超时
 	/// </summary>
 	public override void ForceSetResult()
 	{
-		ResetContext();
-		Tcs.TrySetResult(result: false);
+		Fail(Tcs, new TimeoutException($"Actor {Owner.Id} 的任务执行超过 {TimeOut} 毫秒"));
 	}
 }

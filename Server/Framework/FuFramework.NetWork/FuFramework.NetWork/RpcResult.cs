@@ -1,6 +1,7 @@
 using System;
 using FuFramework.NetWork.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork;
 
 /// <summary>
@@ -26,7 +27,7 @@ public sealed class RpcResult : IRpcResult, IDisposable
 	/// <summary>
 	/// 创建消息结果对象
 	/// </summary>
-	/// <param name="message"></param>
+	/// <param name="message">已与请求序列号匹配的响应。</param>
 	internal RpcResult(IResponseMessage message)
 	{
 		Message = message;
@@ -43,7 +44,7 @@ public sealed class RpcResult : IRpcResult, IDisposable
 	}
 
 	/// <summary>
-	/// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
+	/// 解除对响应消息的引用并清空错误说明。
 	/// </summary>
 	public void Dispose()
 	{

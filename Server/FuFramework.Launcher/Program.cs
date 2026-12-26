@@ -1,26 +1,55 @@
-﻿using System.Reflection;
-using FuFramework.GameAnalytics;
+﻿using FuFramework.GameAnalytics;
 using FuFramework.NetWork.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Launcher;
 
+/// <summary>
+/// 读取可选分析服务配置，启动游戏并报告退出码。
+/// </summary>
 internal static class Program
 {
-    private static async Task Main(string[] args)
-    {
-        GameAnalyticsHelper.Init("ec33486a135ae80984dbfc66eede1e41", "379e705038d46691c5c567db947af1828f702861", Assembly.GetCallingAssembly().ImageRuntimeVersion);
-        await GameApp.Entry(args, () =>
-        {
-            CacheStateTypeManager.Init();
-            MessageProtoHelper.Init(typeof(MessageProtoHandler).Assembly);
-        }, LogAction);
-    }
+	/// <summary>
+	/// 启动协议和数据库类型注册，失败时不回显原始配置。
+	/// </summary>
+	/// <param name="args">传入进程的原始启动参数。</param>
+	/// <returns>进程主循环结束并刷新日志后完成。</returns>
+	private static async Task Main(string[] args)
+	{
+		try
+		{
+			var key = Environment.GetEnvironmentVariable("FU_ANALYTICS_GAME_KEY");
+			var secret = Environment.GetEnvironmentVariable("FU_ANALYTICS_GAME_SECRET");
+			if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(secret))
+			{
+				GameAnalyticsHelper.Init(key, secret, Environment.Version.ToString());
+			}
+			await GameApp.Entry(args, () =>
+			{
+				CacheStateTypeManager.Init();
+				MessageProtoHelper.Init(typeof(MessageProtoHandler).Assembly);
+			}, LogAction);
+		}
+		catch (Exception error)
+		{
+			Environment.ExitCode = 1;
+			LogHelper.ErrorConsole($"服务器启动或停服失败，异常类型 {error.GetType().Name}");
+		}
+		finally
+		{
+			LogHelper.FlushAndSave();
+		}
+	}
 
-    private static void LogAction(LogOptions options)
-    {
-        // 发布之后控制台不输出
+	/// <summary>
+	/// 正式版本关闭控制台输出，保留配置的日志目标。
+	/// </summary>
+	/// <param name="options">启动日志选项。</param>
+	private static void LogAction(LogOptions options)
+	{
+		// 发布之后控制台不输出
 #if !DEBUG
-        options.IsConsole = false;
+		options.IsConsole = false;
 #endif
-    }
+	}
 }

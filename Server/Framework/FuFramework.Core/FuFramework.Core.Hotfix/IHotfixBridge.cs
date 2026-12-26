@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Hotfix;
 
 /// <summary>

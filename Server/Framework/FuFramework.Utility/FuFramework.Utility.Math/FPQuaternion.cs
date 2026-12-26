@@ -1,72 +1,70 @@
 using System;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Math;
 
 /// <summary>
-/// 表示一个四元数，用于表示三维空间中的方向和旋转。
+/// 用四个定点分量表示三维旋转。
 /// </summary>
 [Serializable]
-public struct FPQuaternion
+public partial struct FPQuaternion
 {
-	/// <summary>四元数的 X 分量。</summary>
+	/// <summary>
+	/// 四元数的 X 分量。
+	/// </summary>
 	public FP x;
 
-	/// <summary>四元数的 Y 分量。</summary>
+	/// <summary>
+	/// 四元数的 Y 分量。
+	/// </summary>
 	public FP y;
 
-	/// <summary>四元数的 Z 分量。</summary>
+	/// <summary>
+	/// 四元数的 Z 分量。
+	/// </summary>
 	public FP z;
 
-	/// <summary>四元数的 W 分量。</summary>
+	/// <summary>
+	/// 四元数的 W 分量。
+	/// </summary>
 	public FP w;
 
-	/// <summary>表示单位四元数的静态只读字段。</summary>
-	public static readonly FPQuaternion identity;
-
 	/// <summary>
-	/// 获取四元数对应的欧拉角。
+	/// 从旋转矩阵的对应分量求出的欧拉角，单位为度。
 	/// </summary>
-	/// <returns>表示欧拉角的向量。</returns>
 	public FPVector3 eulerAngles
 	{
 		get
 		{
-			FPVector3 fPVector = default(FPVector3);
-			FP fP = y * y;
-			FP fP2 = -2 * FP.One * (fP + z * z) + FP.One;
-			FP fP3 = 2 * FP.One * (x * y - w * z);
-			FP fP4 = -2 * FP.One * (x * z + w * y);
-			FP fP5 = 2 * FP.One * (y * z - w * x);
-			FP fP6 = -2 * FP.One * (x * x + fP) + FP.One;
-			fP4 = ((fP4 > FP.One) ? FP.One : fP4);
-			fP4 = ((fP4 < -FP.One) ? (-FP.One) : fP4);
-			fPVector.x = FP.Atan2(fP5, fP6) * FP.Rad2Deg;
-			fPVector.y = FP.Asin(fP4) * FP.Rad2Deg;
-			fPVector.z = FP.Atan2(fP3, fP2) * FP.Rad2Deg;
+			var fPVector = default(FPVector3);
+			var fP       = y * y;
+			var fP2      = -2 * FP.One * (fP + z * z) + FP.One;
+			var fP3      = 2 * FP.One * (x * y - w * z);
+			var fP4      = -2 * FP.One * (x * z + w * y);
+			var fP5      = 2 * FP.One * (y * z - w * x);
+			var fP6      = -2 * FP.One * (x * x + fP) + FP.One;
+			fP4          = ((fP4 > FP.One) ? FP.One : fP4);
+			fP4          = ((fP4 < -FP.One) ? (-FP.One) : fP4);
+			fPVector.x   = FP.Atan2(fP5, fP6) * FP.Rad2Deg;
+			fPVector.y   = FP.Asin(fP4) * FP.Rad2Deg;
+			fPVector.z   = FP.Atan2(fP3, fP2) * FP.Rad2Deg;
 			return fPVector * -1;
 		}
 	}
 
 	/// <summary>
-	/// 获取四元数对应的欧拉角（另一种实现）。
+	/// 直接从四元数分量求出的欧拉角，单位为弧度。
 	/// </summary>
-	/// <returns>表示欧拉角的向量。</returns>
 	public FPVector3 eulerAnglesNew
 	{
 		get
 		{
-			FP fP = 2 * (x * z + w * y);
-			FP fP2 = w * w - x * x - y * y + z * z;
-			FP value = -2 * (y * z - w * x);
-			FP fP3 = 2 * (x * y + w * z);
+			var fP    = 2 * (x * z + w * y);
+			var fP2   = w * w - x * x - y * y + z * z;
+			var value = -2 * (y * z - w * x);
+			var fP3   = 2 * (x * y + w * z);
 			return new FPVector3(z: FP.Atan2(fP3, w * w - x * x + y * y - z * z), x: FP.Atan2(fP, fP2), y: FP.Asin(value));
 		}
-	}
-
-	/// <summary>静态构造函数，初始化单位四元数。</summary>
-	static FPQuaternion()
-	{
-		identity = new FPQuaternion(0, 0, 0, 1);
 	}
 
 	/// <summary>
@@ -106,7 +104,7 @@ public struct FPQuaternion
 	/// <param name="toDirection">目标方向。</param>
 	public void SetFromToRotation(FPVector3 fromDirection, FPVector3 toDirection)
 	{
-		FPQuaternion fPQuaternion = FromToRotation(fromDirection, toDirection);
+		var fPQuaternion = FromToRotation(fromDirection, toDirection);
 		Set(fPQuaternion.x, fPQuaternion.y, fPQuaternion.z, fPQuaternion.w);
 	}
 
@@ -118,25 +116,13 @@ public struct FPQuaternion
 	/// <returns>两个四元数之间的夹角（以度为单位）。</returns>
 	public static FP Angle(FPQuaternion a, FPQuaternion b)
 	{
-		FPQuaternion fPQuaternion = Inverse(a);
-		FP fP = FP.Acos((b * fPQuaternion).w) * 2 * FP.Rad2Deg;
+		var fPQuaternion = Inverse(a);
+		var fP           = FP.Acos((b * fPQuaternion).w) * 2 * FP.Rad2Deg;
 		if (fP > 180)
 		{
 			fP = 360 - fP;
 		}
 		return fP;
-	}
-
-	/// <summary>
-	/// 计算两个四元数的和。
-	/// </summary>
-	/// <param name="quaternion1">第一个四元数。</param>
-	/// <param name="quaternion2">第二个四元数。</param>
-	/// <returns>两个四元数的和。</returns>
-	public static FPQuaternion Add(FPQuaternion quaternion1, FPQuaternion quaternion2)
-	{
-		Add(ref quaternion1, ref quaternion2, out var result);
-		return result;
 	}
 
 	/// <summary>
@@ -169,15 +155,19 @@ public struct FPQuaternion
 	/// <returns>插值结果四元数。</returns>
 	public static FPQuaternion Slerp(FPQuaternion from, FPQuaternion to, FP t)
 	{
-		t = FPMath.Clamp(t, 0, 1);
-		FP fP = Dot(from, to);
-		if (fP < FP.Zero)
+		t       = FPMath.Clamp01(t);
+		var dot = Dot(from, to);
+		if (dot < FP.Zero)
 		{
-			to = Multiply(to, -1);
-			fP = -fP;
+			to  = Multiply(to, -1);
+			dot = -dot;
 		}
-		FP fP2 = FP.Acos(fP);
-		return Multiply(Multiply(from, FP.Sin((1 - t) * fP2)) + Multiply(to, FP.Sin(t * fP2)), 1 / FP.Sin(fP2));
+
+		// 同向时夹角的正弦接近零，改用归一化线性插值避免除零。
+		if (dot >= FP.One - FP.EN6) return LerpUnclamped(from, to, t);
+
+		var angle = FP.Acos(dot);
+		return Multiply(Multiply(from, FP.Sin((1 - t) * angle)) + Multiply(to, FP.Sin(t * angle)), 1 / FP.Sin(angle));
 	}
 
 	/// <summary>
@@ -189,14 +179,14 @@ public struct FPQuaternion
 	/// <returns>旋转后的四元数。</returns>
 	public static FPQuaternion RotateTowards(FPQuaternion from, FPQuaternion to, FP maxDegreesDelta)
 	{
-		FP fP = Dot(from, to);
+		var fP = Dot(from, to);
 		if (fP < FP.Zero)
 		{
 			to = Multiply(to, -1);
 			fP = -fP;
 		}
-		FP fP2 = FP.Acos(fP);
-		FP fP3 = fP2 * 2;
+		var fP2 = FP.Acos(fP);
+		var fP3 = fP2 * 2;
 		maxDegreesDelta *= FP.Deg2Rad;
 		if (maxDegreesDelta >= fP3)
 		{
@@ -207,12 +197,12 @@ public struct FPQuaternion
 	}
 
 	/// <summary>
-	/// 根据欧拉角创建一个四元数。
+	/// 按三个坐标轴的角度合成旋转。
 	/// </summary>
-	/// <param name="x">绕 X 轴的旋转角度（以度为单位）。</param>
-	/// <param name="y">绕 Y 轴的旋转角度（以度为单位）。</param>
-	/// <param name="z">绕 Z 轴的旋转角度（以度为单位）。</param>
-	/// <returns>表示旋转的四元数。</returns>
+	/// <param name="x">绕横轴的度数。</param>
+	/// <param name="y">绕纵轴的度数。</param>
+	/// <param name="z">绕前向轴的度数。</param>
+	/// <returns>合成的旋转四元数。</returns>
 	public static FPQuaternion Euler(FP x, FP y, FP z)
 	{
 		x *= FP.Deg2Rad;
@@ -223,10 +213,10 @@ public struct FPQuaternion
 	}
 
 	/// <summary>
-	/// 根据欧拉角向量创建一个四元数。
+	/// 根据以度为单位的欧拉角合成旋转。
 	/// </summary>
-	/// <param name="eulerAngles">欧拉角向量。</param>
-	/// <returns>表示旋转的四元数。</returns>
+	/// <param name="eulerAngles">分别绕三个坐标轴旋转的度数。</param>
+	/// <returns>合成的旋转四元数。</returns>
 	public static FPQuaternion Euler(FPVector3 eulerAngles)
 	{
 		return Euler(eulerAngles.x, eulerAngles.y, eulerAngles.z);
@@ -242,89 +232,38 @@ public struct FPQuaternion
 	{
 		axis *= FP.Deg2Rad;
 		axis.Normalize();
-		FP fP = angle * FP.Deg2Rad * FP.Half;
-		FP fP2 = FP.Sin(fP);
-		FPQuaternion result = default(FPQuaternion);
-		result.x = axis.x * fP2;
-		result.y = axis.y * fP2;
-		result.z = axis.z * fP2;
-		result.w = FP.Cos(fP);
+		var fP     = angle * FP.Deg2Rad * FP.Half;
+		var fP2    = FP.Sin(fP);
+		var result = default(FPQuaternion);
+		result.x   = axis.x * fP2;
+		result.y   = axis.y * fP2;
+		result.z   = axis.z * fP2;
+		result.w   = FP.Cos(fP);
 		return result;
 	}
 
 	/// <summary>
-	/// 根据指定的偏航角、俯仰角和翻滚角创建一个四元数。
+	/// 将偏航、俯仰和滚转合成四元数。
 	/// </summary>
-	/// <param name="yaw">偏航角（绕 Y 轴的旋转角度）。</param>
-	/// <param name="pitch">俯仰角（绕 X 轴的旋转角度）。</param>
-	/// <param name="roll">翻滚角（绕 Z 轴的旋转角度）。</param>
-	/// <param name="result">表示旋转的四元数。</param>
+	/// <param name="yaw">绕纵轴的弧度。</param>
+	/// <param name="pitch">绕横轴的弧度。</param>
+	/// <param name="roll">绕前向轴的弧度。</param>
+	/// <param name="result">合成的旋转四元数。</param>
 	public static void CreateFromYawPitchRoll(FP yaw, FP pitch, FP roll, out FPQuaternion result)
 	{
-		FP fP = roll * FP.Half;
-		FP fP2 = FP.Sin(fP);
-		FP fP3 = FP.Cos(fP);
-		FP fP4 = pitch * FP.Half;
-		FP fP5 = FP.Sin(fP4);
-		FP fP6 = FP.Cos(fP4);
-		FP fP7 = yaw * FP.Half;
-		FP fP8 = FP.Sin(fP7);
-		FP fP9 = FP.Cos(fP7);
+		var fP   = roll * FP.Half;
+		var fP2  = FP.Sin(fP);
+		var fP3  = FP.Cos(fP);
+		var fP4  = pitch * FP.Half;
+		var fP5  = FP.Sin(fP4);
+		var fP6  = FP.Cos(fP4);
+		var fP7  = yaw * FP.Half;
+		var fP8  = FP.Sin(fP7);
+		var fP9  = FP.Cos(fP7);
 		result.x = fP9 * fP5 * fP3 + fP8 * fP6 * fP2;
 		result.y = fP8 * fP6 * fP3 - fP9 * fP5 * fP2;
 		result.z = fP9 * fP6 * fP2 - fP8 * fP5 * fP3;
 		result.w = fP9 * fP6 * fP3 + fP8 * fP5 * fP2;
-	}
-
-	/// <summary>
-	/// 计算两个四元数的和。
-	/// </summary>
-	/// <param name="quaternion1">第一个四元数。</param>
-	/// <param name="quaternion2">第二个四元数。</param>
-	/// <param name="result">两个四元数的和。</param>
-	public static void Add(ref FPQuaternion quaternion1, ref FPQuaternion quaternion2, out FPQuaternion result)
-	{
-		result.x = quaternion1.x + quaternion2.x;
-		result.y = quaternion1.y + quaternion2.y;
-		result.z = quaternion1.z + quaternion2.z;
-		result.w = quaternion1.w + quaternion2.w;
-	}
-
-	/// <summary>
-	/// 计算四元数的共轭。
-	/// </summary>
-	/// <param name="value">要计算共轭的四元数。</param>
-	/// <returns>四元数的共轭。</returns>
-	public static FPQuaternion Conjugate(FPQuaternion value)
-	{
-		FPQuaternion result = default(FPQuaternion);
-		result.x = -value.x;
-		result.y = -value.y;
-		result.z = -value.z;
-		result.w = value.w;
-		return result;
-	}
-
-	/// <summary>
-	/// 计算两个四元数的点积。
-	/// </summary>
-	/// <param name="a">第一个四元数。</param>
-	/// <param name="b">第二个四元数。</param>
-	/// <returns>两个四元数的点积。</returns>
-	public static FP Dot(FPQuaternion a, FPQuaternion b)
-	{
-		return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
-	}
-
-	/// <summary>
-	/// 计算四元数的逆。
-	/// </summary>
-	/// <param name="rotation">要计算逆的四元数。</param>
-	/// <returns>四元数的逆。</returns>
-	public static FPQuaternion Inverse(FPQuaternion rotation)
-	{
-		FP scaleFactor = FP.One / (rotation.x * rotation.x + rotation.y * rotation.y + rotation.z * rotation.z + rotation.w * rotation.w);
-		return Multiply(Conjugate(rotation), scaleFactor);
 	}
 
 	/// <summary>
@@ -335,8 +274,8 @@ public struct FPQuaternion
 	/// <returns>表示从一个向量到另一个向量的旋转的四元数。</returns>
 	public static FPQuaternion FromToRotation(FPVector3 fromVector3, FPVector3 toVector3)
 	{
-		FPVector3 fPVector = FPVector3.Cross(fromVector3, toVector3);
-		FPQuaternion result = new FPQuaternion(fPVector.x, fPVector.y, fPVector.z, FPVector3.Dot(fromVector3, toVector3));
+		var fPVector = FPVector3.Cross(fromVector3, toVector3);
+		var result   = new FPQuaternion(fPVector.x, fPVector.y, fPVector.z, FPVector3.Dot(fromVector3, toVector3));
 		result.w += FP.Sqrt(fromVector3.sqrMagnitude * toVector3.sqrMagnitude);
 		result.Normalize();
 		return result;
@@ -364,115 +303,9 @@ public struct FPQuaternion
 	/// <returns>插值结果四元数。</returns>
 	public static FPQuaternion LerpUnclamped(FPQuaternion a, FPQuaternion b, FP t)
 	{
-		FPQuaternion result = Multiply(a, 1 - t) + Multiply(b, t);
+		var result = Multiply(a, 1 - t) + Multiply(b, t);
 		result.Normalize();
 		return result;
-	}
-
-	/// <summary>
-	/// 计算两个四元数的差。
-	/// </summary>
-	/// <param name="quaternion1">第一个四元数。</param>
-	/// <param name="quaternion2">第二个四元数。</param>
-	/// <returns>两个四元数的差。</returns>
-	public static FPQuaternion Subtract(FPQuaternion quaternion1, FPQuaternion quaternion2)
-	{
-		Subtract(ref quaternion1, ref quaternion2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 计算两个四元数的差。
-	/// </summary>
-	/// <param name="quaternion1">第一个四元数。</param>
-	/// <param name="quaternion2">第二个四元数。</param>
-	/// <param name="result">两个四元数的差。</param>
-	public static void Subtract(ref FPQuaternion quaternion1, ref FPQuaternion quaternion2, out FPQuaternion result)
-	{
-		result.x = quaternion1.x - quaternion2.x;
-		result.y = quaternion1.y - quaternion2.y;
-		result.z = quaternion1.z - quaternion2.z;
-		result.w = quaternion1.w - quaternion2.w;
-	}
-
-	/// <summary>
-	/// 计算两个四元数的乘积。
-	/// </summary>
-	/// <param name="quaternion1">第一个四元数。</param>
-	/// <param name="quaternion2">第二个四元数。</param>
-	/// <returns>两个四元数的乘积。</returns>
-	public static FPQuaternion Multiply(FPQuaternion quaternion1, FPQuaternion quaternion2)
-	{
-		Multiply(ref quaternion1, ref quaternion2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 计算两个四元数的乘积。
-	/// </summary>
-	/// <param name="quaternion1">第一个四元数。</param>
-	/// <param name="quaternion2">第二个四元数。</param>
-	/// <param name="result">两个四元数的乘积。</param>
-	public static void Multiply(ref FPQuaternion quaternion1, ref FPQuaternion quaternion2, out FPQuaternion result)
-	{
-		FP fP = quaternion1.x;
-		FP fP2 = quaternion1.y;
-		FP fP3 = quaternion1.z;
-		FP fP4 = quaternion1.w;
-		FP fP5 = quaternion2.x;
-		FP fP6 = quaternion2.y;
-		FP fP7 = quaternion2.z;
-		FP fP8 = quaternion2.w;
-		FP fP9 = fP2 * fP7 - fP3 * fP6;
-		FP fP10 = fP3 * fP5 - fP * fP7;
-		FP fP11 = fP * fP6 - fP2 * fP5;
-		FP fP12 = fP * fP5 + fP2 * fP6 + fP3 * fP7;
-		result.x = fP * fP8 + fP5 * fP4 + fP9;
-		result.y = fP2 * fP8 + fP6 * fP4 + fP10;
-		result.z = fP3 * fP8 + fP7 * fP4 + fP11;
-		result.w = fP4 * fP8 - fP12;
-	}
-
-	/// <summary>
-	/// 计算四元数与缩放因子的乘积。
-	/// </summary>
-	/// <param name="quaternion1">要缩放的四元数。</param>
-	/// <param name="scaleFactor">缩放因子。</param>
-	/// <returns>缩放后的四元数。</returns>
-	public static FPQuaternion Multiply(FPQuaternion quaternion1, FP scaleFactor)
-	{
-		Multiply(ref quaternion1, scaleFactor, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 缩放一个四元数。
-	/// </summary>
-	/// <param name="quaternion1">要缩放的四元数。</param>
-	/// <param name="scaleFactor">缩放因子。</param>
-	/// <param name="result">缩放后的四元数。</param>
-	public static void Multiply(ref FPQuaternion quaternion1, FP scaleFactor, out FPQuaternion result)
-	{
-		result.x = quaternion1.x * scaleFactor;
-		result.y = quaternion1.y * scaleFactor;
-		result.z = quaternion1.z * scaleFactor;
-		result.w = quaternion1.w * scaleFactor;
-	}
-
-	/// <summary>
-	/// 对当前四元数进行归一化。
-	/// </summary>
-	/// <remarks>
-	/// 归一化会将四元数的模长变为1，确保其表示一个有效的旋转。
-	/// </remarks>
-	public void Normalize()
-	{
-		FP fP = x * x + y * y + z * z + w * w;
-		FP fP2 = 1 / FP.Sqrt(fP);
-		x *= fP2;
-		y *= fP2;
-		z *= fP2;
-		w *= fP2;
 	}
 
 	/// <summary>
@@ -483,10 +316,10 @@ public struct FPQuaternion
 	/// <returns>表示旋转的 FPQuaternion。</returns>
 	public static FPQuaternion CreateFromAxisAngle(FPVector3 axis, FP angle)
 	{
-		axis = axis.normalized;
-		FP value = angle * FP.Half;
-		FP fP = FPMath.Sin(value);
-		FP fP2 = FPMath.Cos(value);
+		axis      = axis.normalized;
+		var value = angle * FP.Half;
+		var fP    = FPMath.Sin(value);
+		var fP2   = FPMath.Cos(value);
 		return new FPQuaternion(axis.x * fP, axis.y * fP, axis.z * fP, fP2);
 	}
 
@@ -508,20 +341,20 @@ public struct FPQuaternion
 	/// <param name="result">表示方向的 FPQuaternion。</param>
 	public static void CreateFromMatrix(ref FPMatrix matrix, out FPQuaternion result)
 	{
-		FP fP = matrix.M11 + matrix.M22 + matrix.M33;
+		var fP = matrix.M11 + matrix.M22 + matrix.M33;
 		if (fP > FP.Zero)
 		{
-			FP fP2 = FP.Sqrt(fP + FP.One);
+			var fP2  = FP.Sqrt(fP + FP.One);
 			result.w = fP2 * FP.Half;
-			fP2 = FP.Half / fP2;
+			fP2      = FP.Half / fP2;
 			result.x = (matrix.M23 - matrix.M32) * fP2;
 			result.y = (matrix.M31 - matrix.M13) * fP2;
 			result.z = (matrix.M12 - matrix.M21) * fP2;
 		}
 		else if (matrix.M11 >= matrix.M22 && matrix.M11 >= matrix.M33)
 		{
-			FP fP3 = FP.Sqrt(FP.One + matrix.M11 - matrix.M22 - matrix.M33);
-			FP fP4 = FP.Half / fP3;
+			var fP3  = FP.Sqrt(FP.One + matrix.M11 - matrix.M22 - matrix.M33);
+			var fP4  = FP.Half / fP3;
 			result.x = FP.Half * fP3;
 			result.y = (matrix.M12 + matrix.M21) * fP4;
 			result.z = (matrix.M13 + matrix.M31) * fP4;
@@ -529,8 +362,8 @@ public struct FPQuaternion
 		}
 		else if (matrix.M22 > matrix.M33)
 		{
-			FP fP5 = FP.Sqrt(FP.One + matrix.M22 - matrix.M11 - matrix.M33);
-			FP fP6 = FP.Half / fP5;
+			var fP5  = FP.Sqrt(FP.One + matrix.M22 - matrix.M11 - matrix.M33);
+			var fP6  = FP.Half / fP5;
 			result.x = (matrix.M21 + matrix.M12) * fP6;
 			result.y = FP.Half * fP5;
 			result.z = (matrix.M32 + matrix.M23) * fP6;
@@ -538,145 +371,12 @@ public struct FPQuaternion
 		}
 		else
 		{
-			FP fP7 = FP.Sqrt(FP.One + matrix.M33 - matrix.M11 - matrix.M22);
-			FP fP8 = FP.Half / fP7;
+			var fP7  = FP.Sqrt(FP.One + matrix.M33 - matrix.M11 - matrix.M22);
+			var fP8  = FP.Half / fP7;
 			result.x = (matrix.M31 + matrix.M13) * fP8;
 			result.y = (matrix.M32 + matrix.M23) * fP8;
 			result.z = FP.Half * fP7;
 			result.w = (matrix.M12 - matrix.M21) * fP8;
 		}
-	}
-
-	/// <summary>
-	/// 乘以两个四元数。
-	/// </summary>
-	/// <param name="value1">第一个四元数。</param>
-	/// <param name="value2">第二个四元数。</param>
-	/// <returns>两个四元数的乘积。</returns>
-	public static FPQuaternion operator *(FPQuaternion value1, FPQuaternion value2)
-	{
-		Multiply(ref value1, ref value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 加上两个四元数。
-	/// </summary>
-	/// <param name="value1">第一个四元数。</param>
-	/// <param name="value2">第二个四元数。</param>
-	/// <returns>两个四元数的和。</returns>
-	public static FPQuaternion operator +(FPQuaternion value1, FPQuaternion value2)
-	{
-		Add(ref value1, ref value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 减去两个四元数。
-	/// </summary>
-	/// <param name="value1">第一个四元数。</param>
-	/// <param name="value2">第二个四元数。</param>
-	/// <returns>两个四元数的差。</returns>
-	public static FPQuaternion operator -(FPQuaternion value1, FPQuaternion value2)
-	{
-		Subtract(ref value1, ref value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 使用四元数旋转一个三维向量。
-	/// </summary>
-	/// <param name="quat">要应用的四元数。</param>
-	/// <param name="vec">要旋转的三维向量。</param>
-	/// <returns>旋转后的三维向量。</returns>
-	public static FPVector3 operator *(FPQuaternion quat, FPVector3 vec)
-	{
-		FP fP = quat.x * 2 * FP.One;
-		FP fP2 = quat.y * 2 * FP.One;
-		FP fP3 = quat.z * 2 * FP.One;
-		FP fP4 = quat.x * fP;
-		FP fP5 = quat.y * fP2;
-		FP fP6 = quat.z * fP3;
-		FP fP7 = quat.x * fP2;
-		FP fP8 = quat.x * fP3;
-		FP fP9 = quat.y * fP3;
-		FP fP10 = quat.w * fP;
-		FP fP11 = quat.w * fP2;
-		FP fP12 = quat.w * fP3;
-		FPVector3 result = default(FPVector3);
-		result.x = (FP.One - (fP5 + fP6)) * vec.x + (fP7 - fP12) * vec.y + (fP8 + fP11) * vec.z;
-		result.y = (fP7 + fP12) * vec.x + (FP.One - (fP4 + fP6)) * vec.y + (fP9 - fP10) * vec.z;
-		result.z = (fP8 - fP11) * vec.x + (fP9 + fP10) * vec.y + (FP.One - (fP4 + fP5)) * vec.z;
-		return result;
-	}
-
-	/// <summary>
-	/// 返回四元数的字符串表示形式。
-	/// </summary>
-	/// <returns>四元数的字符串表示形式。</returns>
-	public override string ToString()
-	{
-		return $"({x.AsFloat():f5}, {y.AsFloat():f5}, {z.AsFloat():f5}, {w.AsFloat():f5})";
-	}
-
-	/// <summary>
-	/// 判断两个四元数是否相等。
-	/// </summary>
-	/// <param name="value1">第一个四元数。</param>
-	/// <param name="value2">第二个四元数。</param>
-	/// <returns>如果两个四元数相等，则返回 true；否则返回 false。</returns>
-	public static bool operator ==(FPQuaternion value1, FPQuaternion value2)
-	{
-		if (value1.x == value2.x && value1.y == value2.y && value1.z == value2.z)
-		{
-			return value1.w == value2.w;
-		}
-		return false;
-	}
-
-	/// <summary>
-	/// 判断两个四元数是否不相等。
-	/// </summary>
-	/// <param name="value1">第一个四元数。</param>
-	/// <param name="value2">第二个四元数。</param>
-	/// <returns>如果两个四元数不相等，则返回 true；否则返回 false。</returns>
-	public static bool operator !=(FPQuaternion value1, FPQuaternion value2)
-	{
-		if (value1.x == value2.x && value1.y == value2.y)
-		{
-			if (value1.z != value2.z)
-			{
-				return value1.w != value2.w;
-			}
-			return false;
-		}
-		return true;
-	}
-
-	/// <summary>
-	/// 判断当前四元数是否与指定对象相等。
-	/// </summary>
-	/// <param name="obj">要比较的对象。</param>
-	/// <returns>如果当前四元数与指定对象相等，则返回 true；否则返回 false。</returns>
-	public override bool Equals(object obj)
-	{
-		if (!(obj is FPQuaternion fPQuaternion))
-		{
-			return false;
-		}
-		if (x == fPQuaternion.x && y == fPQuaternion.y && z == fPQuaternion.z)
-		{
-			return w == fPQuaternion.w;
-		}
-		return false;
-	}
-
-	/// <summary>
-	/// 返回当前四元数的哈希代码。
-	/// </summary>
-	/// <returns>当前四元数的哈希代码。</returns>
-	public override int GetHashCode()
-	{
-		return x.GetHashCode() ^ y.GetHashCode() ^ z.GetHashCode() ^ w.GetHashCode();
 	}
 }

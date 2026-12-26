@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Reflection;
 using System.Text;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Config;
 
 /// <summary>
@@ -10,7 +10,7 @@ namespace FuFramework.Core.Config;
 public static class StringUtil
 {
 	/// <summary>
-	/// 将对象转换为字符串表示形式。
+	/// 将公开字段和属性按声明的名称输出，供检查配置内容。
 	/// </summary>
 	/// <param name="o">要转换的对象。</param>
 	/// <returns>对象的字符串表示形式。</returns>
@@ -20,37 +20,24 @@ public static class StringUtil
 	}
 
 	/// <summary>
-	/// 将对象转换为字符串表示形式，并使用提供的StringBuilder进行构建。
+	/// 在现有文本后追加对象的公开字段和属性，每项末尾保留逗号。
 	/// </summary>
 	/// <param name="o">要转换的对象。</param>
 	/// <param name="sb">用于构建字符串的StringBuilder。</param>
-	/// <returns>对象的字符串表示形式。</returns>
+	/// <returns>包含原有前缀及新追加成员值的完整文本。</returns>
 	public static string ToStr(object o, StringBuilder sb)
 	{
-		FieldInfo[] fields = o.GetType().GetFields();
-		foreach (FieldInfo fieldInfo in fields)
+		var type = o.GetType();
+		foreach (var field in type.GetFields())
 		{
-			StringBuilder stringBuilder = sb;
-			StringBuilder stringBuilder2 = stringBuilder;
-			StringBuilder.AppendInterpolatedStringHandler handler = new StringBuilder.AppendInterpolatedStringHandler(4, 2, stringBuilder);
-			handler.AppendFormatted(fieldInfo.Name);
-			handler.AppendLiteral(" = ");
-			handler.AppendFormatted<object>(fieldInfo.GetValue(o));
-			handler.AppendLiteral(",");
-			stringBuilder2.Append(ref handler);
+			sb.Append($"{field.Name} = {field.GetValue(o)},");
 		}
-		PropertyInfo[] properties = o.GetType().GetProperties();
-		foreach (PropertyInfo propertyInfo in properties)
+
+		foreach (var property in type.GetProperties())
 		{
-			StringBuilder stringBuilder = sb;
-			StringBuilder stringBuilder3 = stringBuilder;
-			StringBuilder.AppendInterpolatedStringHandler handler = new StringBuilder.AppendInterpolatedStringHandler(4, 2, stringBuilder);
-			handler.AppendFormatted(propertyInfo.Name);
-			handler.AppendLiteral(" = ");
-			handler.AppendFormatted<object>(propertyInfo.GetValue(o));
-			handler.AppendLiteral(",");
-			stringBuilder3.Append(ref handler);
+			sb.Append($"{property.Name} = {property.GetValue(o)},");
 		}
+
 		return sb.ToString();
 	}
 
@@ -85,13 +72,13 @@ public static class StringUtil
 	/// <returns>字典的字符串表示形式。</returns>
 	public static string CollectionToString<TK, TV>(IDictionary<TK, TV> dic)
 	{
-		StringBuilder stringBuilder = new StringBuilder(123);
-		foreach (KeyValuePair<TK, TV> item in dic)
+		var builder = new StringBuilder().Append('{');
+		foreach (var item in dic)
 		{
-			stringBuilder.Append(item.Key).Append(':');
-			stringBuilder.Append(item.Value).Append(',');
+			if (builder.Length > 1) builder.Append(',');
+			builder.Append(item.Key).Append(':').Append(item.Value);
 		}
-		stringBuilder.Append('}');
-		return stringBuilder.ToString();
+
+		return builder.Append('}').ToString();
 	}
 }

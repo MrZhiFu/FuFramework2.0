@@ -3,6 +3,9 @@
   <ItemGroup>
     <ProjectReference Include="..\FuFramework.Utility\FuFramework.Utility.csproj" />
     <ProjectReference Include="..\FuFramework.Foundation.Hash\FuFramework.Foundation.Hash.csproj" />
+    <ProjectReference Include="..\FuFramework.Monitor\FuFramework.Monitor.csproj" />
     <PackageReference Include="MongoDB.Entities" Version="24.1.1" />
+    <!-- 由驱动提供兼容的 SharpCompress 和 Snappier 修复版本，避免单独升级压缩库破坏 zlib 接口。 -->
+    <PackageReference Include="MongoDB.Driver" Version="3.9.0" />
   </ItemGroup>
 </Project>

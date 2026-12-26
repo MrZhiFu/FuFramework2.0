@@ -1,14 +1,21 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility;
 
 /// <summary>
 /// 单例类
 /// </summary>
-/// <typeparam name="T"></typeparam>
+/// <typeparam name="T">每种派生类型单独共享一个实例，需要公开的无参构造。</typeparam>
 public abstract class Singleton<T> where T : Singleton<T>, new()
 {
-	private static T _instance;
+	/// <summary>
+	/// 首次访问时创建，发布后其余线程可以直接读取。
+	/// </summary>
+	private static volatile T s_instance;
 
-	private static readonly object LockObject = new object();
+	/// <summary>
+	/// 仅在首次创建实例时串行执行构造函数。
+	/// </summary>
+	private static readonly object sr_gate = new();
 
 	/// <summary>
 	/// 单例对象
@@ -17,17 +24,17 @@ public abstract class Singleton<T> where T : Singleton<T>, new()
 	{
 		get
 		{
-			if (_instance == null)
+			if (s_instance == null)
 			{
-				lock (LockObject)
+				lock (sr_gate)
 				{
-					if (_instance == null)
+					if (s_instance == null)
 					{
-						_instance = new T();
+						s_instance = new T();
 					}
 				}
 			}
-			return _instance;
+			return s_instance;
 		}
 	}
 }

@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Abstractions;
 
 /// <summary>
@@ -9,7 +10,7 @@ public static class MessageIdUtility
 	/// 获取主消息ID
 	/// </summary>
 	/// <param name="messageId">消息码</param>
-	/// <returns></returns>
+	/// <returns>消息编号高 16 位所表示的模块号。</returns>
 	public static int GetMainId(int messageId)
 	{
 		return (messageId >> 16) & 0xFFFF;
@@ -19,7 +20,7 @@ public static class MessageIdUtility
 	/// 获取子消息ID
 	/// </summary>
 	/// <param name="messageId">消息码</param>
-	/// <returns></returns>
+	/// <returns>消息编号低 16 位所表示的操作码。</returns>
 	public static int GetSubId(int messageId)
 	{
 		return messageId & 0xFFFF;

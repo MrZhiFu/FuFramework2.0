@@ -1,153 +1,115 @@
 using System;
 using System.Buffers.Binary;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
+/// 从只读内存按网络字节序读取数值，数据不足时保留偏移量并抛出异常。
 /// </summary>
 public static class ReadOnlySpanExtension
 {
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取无符号整型。
+	/// 以大端顺序读取无符号 32 位整数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的无符号整型，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的无符号 32 位整数值。</returns>
 	public static uint ReadUInt(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 4)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		uint result = BinaryPrimitives.ReadUInt32BigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 4;
+		var result = BinaryPrimitives.ReadUInt32BigEndian(buffer[offset..]);
+		offset += sizeof(uint);
 		return result;
 	}
 
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取整型。
+	/// 以大端顺序读取有符号 32 位整数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的整型，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的有符号 32 位整数值。</returns>
 	public static int ReadInt(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 4)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		int result = BinaryPrimitives.ReadInt32BigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 4;
+		var result = BinaryPrimitives.ReadInt32BigEndian(buffer[offset..]);
+		offset += sizeof(int);
 		return result;
 	}
 
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取无符号长整型。
+	/// 以大端顺序读取无符号 64 位整数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的无符号长整型，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的无符号 64 位整数值。</returns>
 	public static ulong ReadULong(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 8)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		ulong result = BinaryPrimitives.ReadUInt64BigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 8;
+		var result = BinaryPrimitives.ReadUInt64BigEndian(buffer[offset..]);
+		offset += sizeof(ulong);
 		return result;
 	}
 
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取长整型。
+	/// 以大端顺序读取有符号 64 位整数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的长整型，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的有符号 64 位整数值。</returns>
 	public static long ReadLong(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 8)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		long result = BinaryPrimitives.ReadInt64BigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 8;
+		var result = BinaryPrimitives.ReadInt64BigEndian(buffer[offset..]);
+		offset += sizeof(long);
 		return result;
 	}
 
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取无符号短整型。
+	/// 以大端顺序读取无符号 16 位整数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的无符号短整型，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的无符号 16 位整数值。</returns>
 	public static ushort ReadUShort(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 2)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		ushort result = BinaryPrimitives.ReadUInt16BigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 2;
+		var result = BinaryPrimitives.ReadUInt16BigEndian(buffer[offset..]);
+		offset += sizeof(ushort);
 		return result;
 	}
 
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取短整型。
+	/// 以大端顺序读取有符号 16 位整数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的短整型，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的有符号 16 位整数值。</returns>
 	public static short ReadShort(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 2)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		short result = BinaryPrimitives.ReadInt16BigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 2;
+		var result = BinaryPrimitives.ReadInt16BigEndian(buffer[offset..]);
+		offset += sizeof(short);
 		return result;
 	}
 
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取单精度浮点数。
+	/// 以大端顺序读取单精度浮点数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的单精度浮点数，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的单精度浮点数值。</returns>
 	public static float ReadFloat(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 4)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		float result = BinaryPrimitives.ReadSingleBigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 4;
+		var result = BinaryPrimitives.ReadSingleBigEndian(buffer[offset..]);
+		offset += sizeof(float);
 		return result;
 	}
 
 	/// <summary>
-	/// 从字节数组中以指定偏移量读取双精度浮点数。
+	/// 以大端顺序读取双精度浮点数。
 	/// </summary>
-	/// <param name="buffer">要从中读取数据的字节数组。</param>
-	/// <param name="offset">读取数据的起始偏移量，此偏移量在读取后会自动增加。</param>
-	/// <returns>读取的双精度浮点数，若读取长度小于等于0或偏移量超出数组长度，返回0。</returns>
+	/// <param name="buffer">提供网络字节序数据的缓冲区。</param>
+	/// <param name="offset">起始下标，读取完成后移至下一个字段。</param>
+	/// <returns>当前字段的双精度浮点数值。</returns>
 	public static double ReadDouble(this ReadOnlySpan<byte> buffer, ref int offset)
 	{
-		if (offset > buffer.Length + 8)
-		{
-			throw new Exception("buffer read out of index");
-		}
-		int num = offset;
-		double result = BinaryPrimitives.ReadDoubleBigEndian(buffer.Slice(num, buffer.Length - num));
-		offset += 8;
+		var result = BinaryPrimitives.ReadDoubleBigEndian(buffer[offset..]);
+		offset += sizeof(double);
 		return result;
 	}
 }

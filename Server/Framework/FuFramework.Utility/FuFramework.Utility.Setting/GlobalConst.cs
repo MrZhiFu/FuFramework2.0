@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Setting;
 
 /// <summary>
@@ -6,12 +7,12 @@ namespace FuFramework.Utility.Setting;
 public static class GlobalConst
 {
 	/// <summary>
-	/// SessionId Key
+	/// 在消息上下文中存取会话编号的键名。
 	/// </summary>
 	public const string SessionIdKey = "SESSION_ID";
 
 	/// <summary>
-	/// ActorId Key
+	/// 在消息上下文中存取角色或服务实体编号的键名。
 	/// </summary>
 	public const string ActorIdKey = "ACTOR_ID";
 
@@ -141,6 +142,7 @@ public static class GlobalConst
 	internal const int SaveIntervalInMilliSeconds = 300000;
 
 	/// <summary>
+	/// 为旧调用方保留的固定数值，服务端当前没有读取点。
 	/// </summary>
 	public const int MAGIC = 60;
 }

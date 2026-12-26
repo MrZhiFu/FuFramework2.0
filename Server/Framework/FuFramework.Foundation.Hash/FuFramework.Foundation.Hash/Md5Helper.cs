@@ -3,6 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Foundation.Hash;
 
 /// <summary>
@@ -14,12 +15,6 @@ namespace FuFramework.Foundation.Hash;
 public static class Md5Helper
 {
 	/// <summary>
-	/// MD5加密服务提供程序的实例。
-	/// 使用静态字段缓存实例以提高性能。
-	/// </summary>
-	private static readonly MD5 Md5Cryptography = MD5.Create();
-
-	/// <summary>
 	/// 获取字符串的 MD5 哈希值。
 	/// 使用UTF-8编码将字符串转换为字节数组后计算哈希值。
 	/// </summary>
@@ -28,7 +23,7 @@ public static class Md5Helper
 	/// <returns>32个字符的十六进制字符串形式的哈希值</returns>
 	public static string Hash(string input, bool isUpper = false)
 	{
-		return ToHash(Md5Cryptography.ComputeHash(Encoding.UTF8.GetBytes(input)), isUpper);
+		return Hash(Encoding.UTF8.GetBytes(input), isUpper);
 	}
 
 	/// <summary>
@@ -58,19 +53,18 @@ public static class Md5Helper
 		byte[] array = new byte[bytes.Length + salt.Length];
 		Buffer.BlockCopy(bytes, 0, array, 0, bytes.Length);
 		Buffer.BlockCopy(salt, 0, array, bytes.Length, salt.Length);
-		return ToHash(Md5Cryptography.ComputeHash(array), isUpper);
+		return Hash(array, isUpper);
 	}
 
 	/// <summary>
-	/// 获取字符串的 MD5 哈希值。
-	/// 使用UTF-8编码将字符串转换为字节数组后计算哈希值。
+	/// 计算字节数组的 MD5 摘要。
 	/// </summary>
 	/// <param name="input">要计算哈希值的字节数组</param>
 	/// <param name="isUpper">是否返回大写形式的哈希值,默认为false返回小写</param>
 	/// <returns>32个字符的十六进制字符串形式的哈希值</returns>
 	public static string Hash(byte[] input, bool isUpper = false)
 	{
-		return ToHash(input, isUpper);
+		return ToHex(MD5.HashData(input), isUpper);
 	}
 
 	/// <summary>
@@ -81,7 +75,7 @@ public static class Md5Helper
 	/// <returns>32个字符的十六进制字符串形式的哈希值</returns>
 	public static string Hash(Stream input)
 	{
-		return ToHash(Md5Cryptography.ComputeHash(input));
+		return ToHex(MD5.HashData(input));
 	}
 
 	/// <summary>
@@ -112,32 +106,16 @@ public static class Md5Helper
 	}
 
 	/// <summary>
-	/// 将字节数组转换为十六进制字符串表示的哈希值。
+	/// 仅将字节逐个转换为十六进制文本。
 	/// 每个字节转换为两个十六进制字符。
 	/// </summary>
 	/// <param name="data">要转换的字节数组</param>
 	/// <param name="isUpper">是否返回大写形式的哈希值,默认为false返回小写</param>
-	/// <returns>32个字符的十六进制字符串形式的哈希值</returns>
-	private static string ToHash(byte[] data, bool isUpper = false)
+	/// <returns>长度为原始字节数两倍的文本。</returns>
+	private static string ToHex(byte[] data, bool isUpper = false)
 	{
-		StringBuilder stringBuilder = new StringBuilder();
-		if (isUpper)
-		{
-			byte[] array = data;
-			foreach (byte b in array)
-			{
-				stringBuilder.Append(b.ToString("X2"));
-			}
-		}
-		else
-		{
-			byte[] array = data;
-			foreach (byte b2 in array)
-			{
-				stringBuilder.Append(b2.ToString("x2"));
-			}
-		}
-		return stringBuilder.ToString();
+		var text = Convert.ToHexString(data);
+		return isUpper ? text : text.ToLowerInvariant();
 	}
 
 	/// <summary>

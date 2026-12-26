@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
 using System.Reflection;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.HTTP;
 
 /// <summary>
@@ -17,7 +17,7 @@ public sealed class SwaggerOperationFilter : IOperationFilter
 	/// <summary>
 	/// HTTP 处理器字典,key为命令ID,value为处理器类型
 	/// </summary>
-	private readonly List<BaseHttpHandler> _handlers;
+	private readonly List<BaseHttpHandler> m_handlers;
 
 	/// <summary>
 	/// 构造函数
@@ -25,7 +25,7 @@ public sealed class SwaggerOperationFilter : IOperationFilter
 	/// <param name="handlers">HTTP处理器字典</param>
 	public SwaggerOperationFilter(List<BaseHttpHandler> handlers)
 	{
-		_handlers = handlers;
+		m_handlers = handlers;
 	}
 
 	/// <summary>
@@ -41,62 +41,50 @@ public sealed class SwaggerOperationFilter : IOperationFilter
 			return;
 		}
 		operation.Parameters.Clear();
-		BaseHttpHandler baseHttpHandler = _handlers.FirstOrDefault((BaseHttpHandler h) => routeTemplate.EndsWith(h.GetType().GetCustomAttribute<HttpMessageMappingAttribute>()?.StandardCmd ?? "", StringComparison.OrdinalIgnoreCase));
+		BaseHttpHandler baseHttpHandler = null;
+		foreach (var handler in m_handlers)
+		{
+			var command = handler.GetType().GetCustomAttribute<HttpMessageMappingAttribute>()?.StandardCmd;
+			if (string.IsNullOrEmpty(command) || !routeTemplate.EndsWith(command, StringComparison.OrdinalIgnoreCase))
+				continue;
+
+			baseHttpHandler = handler;
+			break;
+		}
 		if (baseHttpHandler == null)
 		{
 			return;
 		}
-		Type type = baseHttpHandler.GetType();
-		HttpMessageRequestAttribute customAttribute = type.GetCustomAttribute<HttpMessageRequestAttribute>();
-		HttpMessageResponseAttribute customAttribute2 = type.GetCustomAttribute<HttpMessageResponseAttribute>();
-		if (customAttribute?.MessageType != null)
+		var type = baseHttpHandler.GetType();
+		operation.Summary = type.GetCustomAttribute<DescriptionAttribute>()?.Description ?? type.Name;
+		operation.Description = operation.Summary;
+		if (baseHttpHandler is ProtoBufHttpHandler)
 		{
-			OpenApiSchema openApiSchema = context.SchemaGenerator.GenerateSchema(customAttribute.MessageType, context.SchemaRepository);
-			if (openApiSchema.Properties != null)
-			{
-				PropertyInfo[] properties = customAttribute.MessageType.GetProperties();
-				Dictionary<string, OpenApiSchema> dictionary = new Dictionary<string, OpenApiSchema>();
-				PropertyInfo[] array = properties;
-				foreach (PropertyInfo propertyInfo in array)
-				{
-					string key = propertyInfo.Name.ToLowerInvariant();
-					if (openApiSchema.Properties.TryGetValue(key, out var value))
-					{
-						dictionary[propertyInfo.Name] = value;
-					}
-				}
-				openApiSchema.Properties.Clear();
-				foreach (KeyValuePair<string, OpenApiSchema> item in dictionary)
-				{
-					openApiSchema.Properties[item.Key] = item.Value;
-				}
-			}
-			operation.RequestBody = new OpenApiRequestBody
-			{
-				Required = true,
-				Description = "请求参数",
-				Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new OpenApiMediaType
-				{
-					Schema = openApiSchema
-				} }
-			};
+			DescribeProtoBuf(operation);
+			return;
 		}
-		else
+		var request = type.GetCustomAttribute<HttpMessageRequestAttribute>();
+		var response = type.GetCustomAttribute<HttpMessageResponseAttribute>();
+		var schema = request?.MessageType == null
+			? new OpenApiSchema { Type = "object" }
+			: context.SchemaGenerator.GenerateSchema(request.MessageType, context.SchemaRepository);
+		operation.RequestBody = new OpenApiRequestBody
 		{
-			operation.RequestBody = new OpenApiRequestBody
-			{
-				Required = true,
-				Description = "请求参数",
-				Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new OpenApiMediaType
-				{
-					Schema = new OpenApiSchema
-					{
-						Type = "object"
-					}
-				} }
-			};
-		}
-		OpenApiSchema openApiSchema2 = new OpenApiSchema
+			Required = true,
+			Description = "请求参数",
+			Content = { ["application/json"] = new OpenApiMediaType { Schema = schema } }
+		};
+		DescribeJsonResponse(operation, response);
+	}
+
+	/// <summary>
+	/// 按已有 HTTP 接口的实际返回体描述状态码、说明和可选的数据字符串。
+	/// </summary>
+	/// <param name="operation">当前接口的文档。</param>
+	/// <param name="response">接口声明的字符串数据格式。</param>
+	private static void DescribeJsonResponse(OpenApiOperation operation, HttpMessageResponseAttribute response)
+	{
+		var schema = new OpenApiSchema
 		{
 			Type = "object",
 			Properties = new Dictionary<string, OpenApiSchema>
@@ -115,31 +103,49 @@ public sealed class SwaggerOperationFilter : IOperationFilter
 				}
 			}
 		};
-		if (customAttribute2?.MessageType != null)
+		schema.Properties["data"] = new OpenApiSchema
 		{
-			openApiSchema2.Properties["data"] = context.SchemaGenerator.GenerateSchema(customAttribute2.MessageType, context.SchemaRepository);
-		}
-		else
-		{
-			openApiSchema2.Properties["data"] = new OpenApiSchema
-			{
-				Type = "object"
-			};
-		}
+			Type = "string",
+			Nullable = true,
+			Description = response?.DataDescription ?? "接口附带的数据字符串。"
+		};
 		operation.Responses = new OpenApiResponses { ["200"] = new OpenApiResponse
 		{
 			Description = "成功响应",
 			Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new OpenApiMediaType
 			{
-				Schema = openApiSchema2
+				Schema = schema
 			} }
 		} };
-		operation.Summary = type.GetCustomAttribute<DescriptionAttribute>()?.Description ?? type.Name;
-		operation.Description = GetTypeDescription(type);
 	}
 
-	private string GetTypeDescription(Type type)
+	/// <summary>
+	/// 描述客户端收发的二进制信封和框架错误时的 JSON 返回体。
+	/// </summary>
+	/// <param name="operation">当前协议接口的文档。</param>
+	private static void DescribeProtoBuf(OpenApiOperation operation)
 	{
-		return type.GetCustomAttribute<DescriptionAttribute>()?.Description ?? type.Name;
+		var binary = new OpenApiMediaType
+		{
+			Schema = new OpenApiSchema { Type = "string", Format = "binary" }
+		};
+		operation.RequestBody = new OpenApiRequestBody
+		{
+			Required = true,
+			Description = "请求信封包含协议编号、请求编号和二进制消息体。",
+			Content = { [HttpHandler.PROTOBUF_CONTENT_TYPE] = binary }
+		};
+		operation.Responses = new OpenApiResponses
+		{
+			["200"] = new OpenApiResponse
+			{
+				Description = "业务响应沿用请求编号，框架无法处理请求时返回 JSON 错误信息。",
+				Content =
+				{
+					[HttpHandler.PROTOBUF_CONTENT_TYPE] = binary,
+					["application/json"] = new OpenApiMediaType { Schema = new OpenApiSchema { Type = "object" } }
+				}
+			}
+		};
 	}
 }

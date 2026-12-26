@@ -1,14 +1,11 @@
 using System;
-using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
-using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Events;
 using FuFramework.Core.Actors;
 using FuFramework.Core.Hotfix;
 using FuFramework.Foundation.Logger;
-using FuFramework.Utility.Extensions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Events;
 
 /// <summary>
@@ -17,65 +14,44 @@ namespace FuFramework.Core.Events;
 public static class EventDispatcher
 {
 	/// <summary>
-	/// 分发事件到指定的Actor或全局监听器
+	/// 将事件交给角色队列处理，角色已回收时丢弃该角色的迟到事件。
 	/// </summary>
-	/// <param name="actorId">目标Actor的唯一标识符，如果为无效值则分发到全局监听器</param>
+	/// <param name="actorId">事件所属角色的唯一编号。</param>
 	/// <param name="eventId">要分发的事件ID</param>
 	/// <param name="eventArgs">事件携带的参数数据，可以为null</param>
 	public static void Dispatch(long actorId, int eventId, GameEventArgs eventArgs = null)
 	{
-		Actor actor = ActorManager.GetActor(actorId);
-		if (actor != null)
+		var actor = ActorManager.GetActor(actorId);
+		if (actor == null) return;
+		actor.Tell(() => DispatchAsync(actor, eventId, eventArgs));
+	}
+
+	/// <summary>
+	/// 按注册顺序处理事件，单个监听器失败时记录异常并继续分发。
+	/// </summary>
+	/// <param name="actor">负责按序处理事件的角色。</param>
+	/// <param name="eventId">筛选监听器的事件编号。</param>
+	/// <param name="eventArgs">发起方附带的事件参数。</param>
+	/// <returns>所有匹配的监听器处理完成后结束。</returns>
+	private static async Task DispatchAsync(Actor actor, int eventId, GameEventArgs eventArgs)
+	{
+		var listeners = HotfixManager.FindListeners(actor.Type, eventId);
+		if (listeners.Count == 0)
 		{
-			actor.Tell((Func<Task>)Work, int.MaxValue, default(CancellationToken));
+			LogHelper.Warn($"事件：{eventId} 没有找到任何监听者");
+			return;
 		}
-		else
+
+		foreach (var listener in listeners)
 		{
-			Task.Run((Func<Task?>)WorkWithoutActor);
-		}
-		async Task Work()
-		{
-			List<IEventListener> list = HotfixManager.FindListeners(actor.Type, eventId);
-			if (list.IsNullOrEmpty())
+			try
 			{
-				LogHelper.Warn($"事件：{eventId} 没有找到任何监听者");
+				var agent = await actor.GetComponentAgent(listener.AgentType);
+				await listener.HandleEvent(agent, eventArgs);
 			}
-			else
+			catch (Exception exception)
 			{
-				foreach (IEventListener listener in list)
-				{
-					IComponentAgent agent = await actor.GetComponentAgent(listener.AgentType);
-					try
-					{
-						await listener.HandleEvent(agent, eventArgs);
-					}
-					catch (Exception exception)
-					{
-						LogHelper.Error(exception);
-					}
-				}
-			}
-		}
-		async Task WorkWithoutActor()
-		{
-			List<IEventListener> list2 = HotfixManager.FindListeners(eventId);
-			if (list2.IsNullOrEmpty())
-			{
-				LogHelper.Warn($"事件：{eventId} 没有找到任何监听者");
-			}
-			else
-			{
-				foreach (IEventListener item in list2)
-				{
-					try
-					{
-						await item.HandleEvent(eventArgs);
-					}
-					catch (Exception exception2)
-					{
-						LogHelper.Error(exception2);
-					}
-				}
+				LogHelper.Error(exception);
 			}
 		}
 	}

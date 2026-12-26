@@ -1,43 +1,14 @@
 using System;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Math;
 
 /// <summary>
-/// 表示一个二维向量结构。
+/// 使用定点坐标的二维向量及其几何运算。
 /// </summary>
 [Serializable]
-public struct FPVector2 : IEquatable<FPVector2>
+public partial struct FPVector2 : IEquatable<FPVector2>
 {
-	/// <summary>
-	/// 零向量 (0, 0) 的私有静态实例。
-	/// </summary>
-	private static FPVector2 zeroVector = new FPVector2(0, 0);
-
-	/// <summary>
-	/// 单位向量 (1, 1) 的私有静态实例。
-	/// </summary>
-	private static FPVector2 oneVector = new FPVector2(1, 1);
-
-	/// <summary>
-	/// 右方向向量 (1, 0) 的私有静态实例。
-	/// </summary>
-	private static FPVector2 rightVector = new FPVector2(1, 0);
-
-	/// <summary>
-	/// 左方向向量 (-1, 0) 的私有静态实例。
-	/// </summary>
-	private static FPVector2 leftVector = new FPVector2(-1, 0);
-
-	/// <summary>
-	/// 上方向向量 (0, 1) 的私有静态实例。
-	/// </summary>
-	private static FPVector2 upVector = new FPVector2(0, 1);
-
-	/// <summary>
-	/// 下方向向量 (0, -1) 的私有静态实例。
-	/// </summary>
-	private static FPVector2 downVector = new FPVector2(0, -1);
-
 	/// <summary>
 	/// 向量的 X 坐标。
 	/// </summary>
@@ -51,32 +22,32 @@ public struct FPVector2 : IEquatable<FPVector2>
 	/// <summary>
 	/// 获取一个表示零向量 (0, 0) 的静态属性。
 	/// </summary>
-	public static FPVector2 zero => zeroVector;
+	public static FPVector2 zero => s_zeroVector;
 
 	/// <summary>
-	/// 获取一个表示单位向量 (1, 1) 的静态属性。
+	/// 两个分量均为一的向量。
 	/// </summary>
-	public static FPVector2 one => oneVector;
+	public static FPVector2 one => sr_oneVector;
 
 	/// <summary>
 	/// 获取一个表示右方向向量 (1, 0) 的静态属性。
 	/// </summary>
-	public static FPVector2 right => rightVector;
+	public static FPVector2 right => sr_rightVector;
 
 	/// <summary>
 	/// 获取一个表示左方向向量 (-1, 0) 的静态属性。
 	/// </summary>
-	public static FPVector2 left => leftVector;
+	public static FPVector2 left => sr_leftVector;
 
 	/// <summary>
 	/// 获取一个表示上方向向量 (0, 1) 的静态属性。
 	/// </summary>
-	public static FPVector2 up => upVector;
+	public static FPVector2 up => sr_upVector;
 
 	/// <summary>
 	/// 获取一个表示下方向向量 (0, -1) 的静态属性。
 	/// </summary>
-	public static FPVector2 down => downVector;
+	public static FPVector2 down => sr_downVector;
 
 	/// <summary>
 	/// 获取向量的长度（模）。
@@ -85,7 +56,7 @@ public struct FPVector2 : IEquatable<FPVector2>
 	{
 		get
 		{
-			DistanceSquared(ref this, ref zeroVector, out var result);
+			DistanceSquared(ref this, ref s_zeroVector, out var result);
 			return FP.Sqrt(result);
 		}
 	}
@@ -103,10 +74,10 @@ public struct FPVector2 : IEquatable<FPVector2>
 	}
 
 	/// <summary>
-	/// 标准 2D 向量的构造函数。
+	/// 按给定坐标创建二维向量。
 	/// </summary>
-	/// <param name="x">向量的 X 坐标。</param>
-	/// <param name="y">向量的 Y 坐标。</param>
+	/// <param name="x">横坐标。</param>
+	/// <param name="y">纵坐标。</param>
 	public FPVector2(FP x, FP y)
 	{
 		this.x = x;
@@ -114,9 +85,9 @@ public struct FPVector2 : IEquatable<FPVector2>
 	}
 
 	/// <summary>
-	/// 创建一个“方形”向量的构造函数，即 X 和 Y 坐标相同。
+	/// 使用同一数值填充两个坐标。
 	/// </summary>
-	/// <param name="value">向量的 X 和 Y 坐标值。</param>
+	/// <param name="value">横坐标与纵坐标的公共值。</param>
 	public FPVector2(FP value)
 	{
 		x = value;
@@ -142,7 +113,7 @@ public struct FPVector2 : IEquatable<FPVector2>
 	/// <param name="result">反射向量。</param>
 	public static void Reflect(ref FPVector2 vector, ref FPVector2 normal, out FPVector2 result)
 	{
-		FP fP = Dot(vector, normal);
+		var fP   = Dot(vector, normal);
 		result.x = vector.x - 2 * FP.One * fP * normal.x;
 		result.y = vector.y - 2 * FP.One * fP * normal.y;
 	}
@@ -157,87 +128,6 @@ public struct FPVector2 : IEquatable<FPVector2>
 	{
 		Reflect(ref vector, ref normal, out var result);
 		return result;
-	}
-
-	/// <summary>
-	/// 计算两个 FPVector2 的和。
-	/// </summary>
-	/// <param name="value1">第一个 FPVector2。</param>
-	/// <param name="value2">第二个 FPVector2。</param>
-	/// <returns>两个 FPVector2 的和。</returns>
-	public static FPVector2 Add(FPVector2 value1, FPVector2 value2)
-	{
-		value1.x += value2.x;
-		value1.y += value2.y;
-		return value1;
-	}
-
-	/// <summary>
-	/// 计算两个 FPVector2 的和。
-	/// </summary>
-	/// <param name="value1">第一个 FPVector2。</param>
-	/// <param name="value2">第二个 FPVector2。</param>
-	/// <param name="result">两个 FPVector2 的和。</param>
-	public static void Add(ref FPVector2 value1, ref FPVector2 value2, out FPVector2 result)
-	{
-		result.x = value1.x + value2.x;
-		result.y = value1.y + value2.y;
-	}
-
-	/// <summary>
-	/// 计算三个点的重心插值。
-	/// </summary>
-	/// <param name="value1">第一个点。</param>
-	/// <param name="value2">第二个点。</param>
-	/// <param name="value3">第三个点。</param>
-	/// <param name="amount1">权重1。</param>
-	/// <param name="amount2">权重2。</param>
-	/// <returns>重心插值结果。</returns>
-	public static FPVector2 Barycentric(FPVector2 value1, FPVector2 value2, FPVector2 value3, FP amount1, FP amount2)
-	{
-		return new FPVector2(FPMath.Barycentric(value1.x, value2.x, value3.x, amount1, amount2), FPMath.Barycentric(value1.y, value2.y, value3.y, amount1, amount2));
-	}
-
-	/// <summary>
-	/// 计算三个点的重心插值。
-	/// </summary>
-	/// <param name="value1">第一个点。</param>
-	/// <param name="value2">第二个点。</param>
-	/// <param name="value3">第三个点。</param>
-	/// <param name="amount1">权重1。</param>
-	/// <param name="amount2">权重2。</param>
-	/// <param name="result">重心插值结果。</param>
-	public static void Barycentric(ref FPVector2 value1, ref FPVector2 value2, ref FPVector2 value3, FP amount1, FP amount2, out FPVector2 result)
-	{
-		result = new FPVector2(FPMath.Barycentric(value1.x, value2.x, value3.x, amount1, amount2), FPMath.Barycentric(value1.y, value2.y, value3.y, amount1, amount2));
-	}
-
-	/// <summary>
-	/// 计算四个点的 Catmull-Rom 插值。
-	/// </summary>
-	/// <param name="value1">第一个点。</param>
-	/// <param name="value2">第二个点。</param>
-	/// <param name="value3">第三个点。</param>
-	/// <param name="value4">第四个点。</param>
-	/// <param name="amount">插值参数。</param>
-	/// <returns>Catmull-Rom 插值结果。</returns>
-	public static FPVector2 CatmullRom(FPVector2 value1, FPVector2 value2, FPVector2 value3, FPVector2 value4, FP amount)
-	{
-		return new FPVector2(FPMath.CatmullRom(value1.x, value2.x, value3.x, value4.x, amount), FPMath.CatmullRom(value1.y, value2.y, value3.y, value4.y, amount));
-	}
-
-	/// <summary>
-	/// 计算四个点的 Catmull-Rom 插值。
-	/// </summary>
-	/// <param name="value1">第一个点。</param>
-	/// <param name="value2">第二个点。</param>
-	/// <param name="value3">第三个点。</param>
-	/// <param name="value4">第四个点。</param>
-	/// <param name="amount">插值参数。</param>
-	/// <param name="result">Catmull-Rom 插值结果。</param>
-	public static void CatmullRom(ref FPVector2 value1, ref FPVector2 value2, ref FPVector2 value3, ref FPVector2 value4, FP amount, out FPVector2 result)
-	{
-		result = new FPVector2(FPMath.CatmullRom(value1.x, value2.x, value3.x, value4.x, amount), FPMath.CatmullRom(value1.y, value2.y, value3.y, value4.y, amount));
 	}
 
 	/// <summary>
@@ -312,58 +202,6 @@ public struct FPVector2 : IEquatable<FPVector2>
 	}
 
 	/// <summary>
-	/// 计算两个向量的除法。
-	/// </summary>
-	/// <param name="value1">被除数向量。</param>
-	/// <param name="value2">除数向量。</param>
-	/// <returns>两个向量的除法结果。</returns>
-	public static FPVector2 Divide(FPVector2 value1, FPVector2 value2)
-	{
-		value1.x /= value2.x;
-		value1.y /= value2.y;
-		return value1;
-	}
-
-	/// <summary>
-	/// 计算两个向量的除法。
-	/// </summary>
-	/// <param name="value1">被除数向量。</param>
-	/// <param name="value2">除数向量。</param>
-	/// <param name="result">两个向量的除法结果。</param>
-	public static void Divide(ref FPVector2 value1, ref FPVector2 value2, out FPVector2 result)
-	{
-		result.x = value1.x / value2.x;
-		result.y = value1.y / value2.y;
-	}
-
-	/// <summary>
-	/// 计算向量与标量的除法。
-	/// </summary>
-	/// <param name="value1">被除数向量。</param>
-	/// <param name="divider">除数标量。</param>
-	/// <returns>向量与标量的除法结果。</returns>
-	public static FPVector2 Divide(FPVector2 value1, FP divider)
-	{
-		FP fP = 1 / divider;
-		value1.x *= fP;
-		value1.y *= fP;
-		return value1;
-	}
-
-	/// <summary>
-	/// 计算向量与标量的除法。
-	/// </summary>
-	/// <param name="value1">被除数向量。</param>
-	/// <param name="divider">除数标量。</param>
-	/// <param name="result">向量与标量的除法结果。</param>
-	public static void Divide(ref FPVector2 value1, FP divider, out FPVector2 result)
-	{
-		FP fP = 1 / divider;
-		result.x = value1.x * fP;
-		result.y = value1.y * fP;
-	}
-
-	/// <summary>
 	/// 计算两个向量的点积。
 	/// </summary>
 	/// <param name="value1">第一个向量。</param>
@@ -419,36 +257,6 @@ public struct FPVector2 : IEquatable<FPVector2>
 	}
 
 	/// <summary>
-	/// 计算四个点的 Hermite 插值。
-	/// </summary>
-	/// <param name="value1">第一个点。</param>
-	/// <param name="tangent1">第一个点的切线。</param>
-	/// <param name="value2">第二个点。</param>
-	/// <param name="tangent2">第二个点的切线。</param>
-	/// <param name="amount">插值参数。</param>
-	/// <returns>Hermite 插值结果。</returns>
-	public static FPVector2 Hermite(FPVector2 value1, FPVector2 tangent1, FPVector2 value2, FPVector2 tangent2, FP amount)
-	{
-		Hermite(ref value1, ref tangent1, ref value2, ref tangent2, amount, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 计算四个点的 Hermite 插值。
-	/// </summary>
-	/// <param name="value1">第一个点。</param>
-	/// <param name="tangent1">第一个点的切线。</param>
-	/// <param name="value2">第二个点。</param>
-	/// <param name="tangent2">第二个点的切线。</param>
-	/// <param name="amount">插值参数。</param>
-	/// <param name="result">Hermite 插值结果。</param>
-	public static void Hermite(ref FPVector2 value1, ref FPVector2 tangent1, ref FPVector2 value2, ref FPVector2 tangent2, FP amount, out FPVector2 result)
-	{
-		result.x = FPMath.Hermite(value1.x, tangent1.x, value2.x, tangent2.x, amount);
-		result.y = FPMath.Hermite(value1.y, tangent1.y, value2.y, tangent2.y, amount);
-	}
-
-	/// <summary>
 	/// 将向量的长度限制在指定的最大值内。
 	/// </summary>
 	/// <param name="vector">要限制的向量。</param>
@@ -456,7 +264,10 @@ public struct FPVector2 : IEquatable<FPVector2>
 	/// <returns>限制后的向量。</returns>
 	public static FPVector2 ClampMagnitude(FPVector2 vector, FP maxLength)
 	{
-		return Normalize(vector) * maxLength;
+		if (maxLength <= FP.Zero) return zero;
+
+		var length = vector.Magnitude;
+		return length <= maxLength ? vector : vector * (maxLength / length);
 	}
 
 	/// <summary>
@@ -465,64 +276,27 @@ public struct FPVector2 : IEquatable<FPVector2>
 	/// <returns>向量的平方长度。</returns>
 	public FP LengthSquared()
 	{
-		DistanceSquared(ref this, ref zeroVector, out var result);
+		DistanceSquared(ref this, ref s_zeroVector, out var result);
 		return result;
 	}
 
 	/// <summary>
-	/// 在两个向量之间进行线性插值，插值参数在 0 到 1 之间。
-	/// </summary>
-	/// <param name="value1">起始向量。</param>
-	/// <param name="value2">结束向量。</param>
-	/// <param name="amount">插值参数。</param>
-	/// <returns>插值结果。</returns>
-	public static FPVector2 Lerp(FPVector2 value1, FPVector2 value2, FP amount)
-	{
-		amount = FPMath.Clamp(amount, 0, 1);
-		return new FPVector2(FPMath.Lerp(value1.x, value2.x, amount), FPMath.Lerp(value1.y, value2.y, amount));
-	}
-
-	/// <summary>
-	/// 在两个向量之间进行线性插值，插值参数不受限制。
-	/// </summary>
-	/// <param name="value1">起始向量。</param>
-	/// <param name="value2">结束向量。</param>
-	/// <param name="amount">插值参数。</param>
-	/// <returns>插值结果。</returns>
-	public static FPVector2 LerpUnclamped(FPVector2 value1, FPVector2 value2, FP amount)
-	{
-		return new FPVector2(FPMath.Lerp(value1.x, value2.x, amount), FPMath.Lerp(value1.y, value2.y, amount));
-	}
-
-	/// <summary>
-	/// 在两个向量之间进行线性插值，插值参数不受限制。
-	/// </summary>
-	/// <param name="value1">起始向量。</param>
-	/// <param name="value2">结束向量。</param>
-	/// <param name="amount">插值参数。</param>
-	/// <param name="result">插值结果。</param>
-	public static void LerpUnclamped(ref FPVector2 value1, ref FPVector2 value2, FP amount, out FPVector2 result)
-	{
-		result = new FPVector2(FPMath.Lerp(value1.x, value2.x, amount), FPMath.Lerp(value1.y, value2.y, amount));
-	}
-
-	/// <summary>
-	/// 返回两个向量中的较大值。
+	/// 分别取两个向量中较大的横坐标和纵坐标。
 	/// </summary>
 	/// <param name="value1">第一个向量。</param>
 	/// <param name="value2">第二个向量。</param>
-	/// <returns>较大的向量。</returns>
+	/// <returns>由各分量最大值组成的向量。</returns>
 	public static FPVector2 Max(FPVector2 value1, FPVector2 value2)
 	{
 		return new FPVector2(FPMath.Max(value1.x, value2.x), FPMath.Max(value1.y, value2.y));
 	}
 
 	/// <summary>
-	/// 返回两个向量中的较大值。
+	/// 分别取两个向量中较大的横坐标和纵坐标。
 	/// </summary>
 	/// <param name="value1">第一个向量。</param>
 	/// <param name="value2">第二个向量。</param>
-	/// <param name="result">较大的向量。</param>
+	/// <param name="result">由各分量最大值组成的向量。</param>
 	public static void Max(ref FPVector2 value1, ref FPVector2 value2, out FPVector2 result)
 	{
 		result.x = FPMath.Max(value1.x, value2.x);
@@ -530,123 +304,26 @@ public struct FPVector2 : IEquatable<FPVector2>
 	}
 
 	/// <summary>
-	/// 返回两个向量中的较小值。
+	/// 分别取两个向量中较小的横坐标和纵坐标。
 	/// </summary>
 	/// <param name="value1">第一个向量。</param>
 	/// <param name="value2">第二个向量。</param>
-	/// <returns>较小的向量。</returns>
+	/// <returns>由各分量最小值组成的向量。</returns>
 	public static FPVector2 Min(FPVector2 value1, FPVector2 value2)
 	{
 		return new FPVector2(FPMath.Min(value1.x, value2.x), FPMath.Min(value1.y, value2.y));
 	}
 
 	/// <summary>
-	/// 返回两个向量中的较小值。
+	/// 分别取两个向量中较小的横坐标和纵坐标。
 	/// </summary>
 	/// <param name="value1">第一个向量。</param>
 	/// <param name="value2">第二个向量。</param>
-	/// <param name="result">较小的向量。</param>
+	/// <param name="result">由各分量最小值组成的向量。</param>
 	public static void Min(ref FPVector2 value1, ref FPVector2 value2, out FPVector2 result)
 	{
 		result.x = FPMath.Min(value1.x, value2.x);
 		result.y = FPMath.Min(value1.y, value2.y);
-	}
-
-	/// <summary>
-	/// 按元素缩放向量。
-	/// </summary>
-	/// <param name="other">缩放因子向量。</param>
-	public void Scale(FPVector2 other)
-	{
-		x *= other.x;
-		y *= other.y;
-	}
-
-	/// <summary>
-	/// 按元素缩放两个向量。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>缩放后的向量。</returns>
-	public static FPVector2 Scale(FPVector2 value1, FPVector2 value2)
-	{
-		FPVector2 result = default(FPVector2);
-		result.x = value1.x * value2.x;
-		result.y = value1.y * value2.y;
-		return result;
-	}
-
-	/// <summary>
-	/// 按元素乘法操作两个向量。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>乘法结果。</returns>
-	public static FPVector2 Multiply(FPVector2 value1, FPVector2 value2)
-	{
-		value1.x *= value2.x;
-		value1.y *= value2.y;
-		return value1;
-	}
-
-	/// <summary>
-	/// 将向量与标量相乘。
-	/// </summary>
-	/// <param name="value1">向量。</param>
-	/// <param name="scaleFactor">标量。</param>
-	/// <returns>乘法结果。</returns>
-	public static FPVector2 Multiply(FPVector2 value1, FP scaleFactor)
-	{
-		value1.x *= scaleFactor;
-		value1.y *= scaleFactor;
-		return value1;
-	}
-
-	/// <summary>
-	/// 将向量与标量相乘，并将结果存储在输出参数中。
-	/// </summary>
-	/// <param name="value1">向量。</param>
-	/// <param name="scaleFactor">标量。</param>
-	/// <param name="result">乘法结果。</param>
-	public static void Multiply(ref FPVector2 value1, FP scaleFactor, out FPVector2 result)
-	{
-		result.x = value1.x * scaleFactor;
-		result.y = value1.y * scaleFactor;
-	}
-
-	/// <summary>
-	/// 按元素乘法操作两个向量，并将结果存储在输出参数中。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <param name="result">乘法结果。</param>
-	public static void Multiply(ref FPVector2 value1, ref FPVector2 value2, out FPVector2 result)
-	{
-		result.x = value1.x * value2.x;
-		result.y = value1.y * value2.y;
-	}
-
-	/// <summary>
-	/// 取向量的负值。
-	/// </summary>
-	/// <param name="value">输入向量。</param>
-	/// <returns>负值向量。</returns>
-	public static FPVector2 Negate(FPVector2 value)
-	{
-		value.x = -value.x;
-		value.y = -value.y;
-		return value;
-	}
-
-	/// <summary>
-	/// 取向量的负值，并将结果存储在输出参数中。
-	/// </summary>
-	/// <param name="value">输入向量。</param>
-	/// <param name="result">负值向量。</param>
-	public static void Negate(ref FPVector2 value, out FPVector2 result)
-	{
-		result.x = -value.x;
-		result.y = -value.y;
 	}
 
 	/// <summary>
@@ -675,59 +352,10 @@ public struct FPVector2 : IEquatable<FPVector2>
 	/// <param name="result">归一化后的向量。</param>
 	public static void Normalize(ref FPVector2 value, out FPVector2 result)
 	{
-		DistanceSquared(ref value, ref zeroVector, out var result2);
-		result2 = FP.One / FP.Sqrt(result2);
+		DistanceSquared(ref value, ref s_zeroVector, out var result2);
+		result2  = FP.One / FP.Sqrt(result2);
 		result.x = value.x * result2;
 		result.y = value.y * result2;
-	}
-
-	/// <summary>
-	/// 计算两个向量之间的平滑插值。
-	/// </summary>
-	/// <param name="value1">起始向量。</param>
-	/// <param name="value2">结束向量。</param>
-	/// <param name="amount">插值因子，范围在 [0, 1] 之间。</param>
-	/// <returns>平滑插值后的向量。</returns>
-	public static FPVector2 SmoothStep(FPVector2 value1, FPVector2 value2, FP amount)
-	{
-		return new FPVector2(FPMath.SmoothStep(value1.x, value2.x, amount), FPMath.SmoothStep(value1.y, value2.y, amount));
-	}
-
-	/// <summary>
-	/// 计算两个向量之间的平滑插值，并将结果存储在输出参数中。
-	/// </summary>
-	/// <param name="value1">起始向量。</param>
-	/// <param name="value2">结束向量。</param>
-	/// <param name="amount">插值因子，范围在 [0, 1] 之间。</param>
-	/// <param name="result">平滑插值后的向量。</param>
-	public static void SmoothStep(ref FPVector2 value1, ref FPVector2 value2, FP amount, out FPVector2 result)
-	{
-		result = new FPVector2(FPMath.SmoothStep(value1.x, value2.x, amount), FPMath.SmoothStep(value1.y, value2.y, amount));
-	}
-
-	/// <summary>
-	/// 计算两个向量的差。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>两个向量的差。</returns>
-	public static FPVector2 Subtract(FPVector2 value1, FPVector2 value2)
-	{
-		value1.x -= value2.x;
-		value1.y -= value2.y;
-		return value1;
-	}
-
-	/// <summary>
-	/// 计算两个向量的差，并将结果存储在输出参数中。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <param name="result">两个向量的差。</param>
-	public static void Subtract(ref FPVector2 value1, ref FPVector2 value2, out FPVector2 result)
-	{
-		result.x = value1.x - value2.x;
-		result.y = value1.y - value2.y;
 	}
 
 	/// <summary>
@@ -742,16 +370,16 @@ public struct FPVector2 : IEquatable<FPVector2>
 	}
 
 	/// <summary>
-	/// 旋转向量。
+	/// 以原点为中心旋转向量。
 	/// </summary>
-	/// <param name="a">输入向量。</param>
-	/// <param name="deg">旋转角度（以度为单位）。</param>
-	/// <returns>旋转后的向量。</returns>
+	/// <param name="a">待旋转的向量。</param>
+	/// <param name="deg">旋转度数，正值表示顺时针。</param>
+	/// <returns>旋转后的二维向量。</returns>
 	public static FPVector2 Rotate(FPVector2 a, FP deg)
 	{
-		FP value = FPMath.Deg2Rad * deg;
-		FP fP = FPMath.Cos(value);
-		FP fP2 = FPMath.Sin(value);
+		var value = FPMath.Deg2Rad * deg;
+		var fP    = FPMath.Cos(value);
+		var fP2   = FPMath.Sin(value);
 		return new FPVector2(a.x * fP + a.y * fP2, a.y * fP - a.x * fP2);
 	}
 
@@ -771,137 +399,5 @@ public struct FPVector2 : IEquatable<FPVector2>
 	public override string ToString()
 	{
 		return $"({x.AsFloat():f5}, {y.AsFloat():f5})";
-	}
-
-	/// <summary>
-	/// 取反运算符，返回一个新的 FPVector2，其 x 和 y 分量为原向量的相反数。
-	/// </summary>
-	/// <param name="value">要取反的 FPVector2。</param>
-	/// <returns>取反后的 FPVector2。</returns>
-	public static FPVector2 operator -(FPVector2 value)
-	{
-		value.x = -value.x;
-		value.y = -value.y;
-		return value;
-	}
-
-	/// <summary>
-	/// 判断两个 FPVector2 是否相等。
-	/// </summary>
-	/// <param name="value1">第一个 FPVector2。</param>
-	/// <param name="value2">第二个 FPVector2。</param>
-	/// <returns>如果两个 FPVector2 相等，则返回 true；否则返回 false。</returns>
-	public static bool operator ==(FPVector2 value1, FPVector2 value2)
-	{
-		if (value1.x == value2.x)
-		{
-			return value1.y == value2.y;
-		}
-		return false;
-	}
-
-	/// <summary>
-	/// 判断两个 FPVector2 是否不相等。
-	/// </summary>
-	/// <param name="value1">第一个 FPVector2。</param>
-	/// <param name="value2">第二个 FPVector2。</param>
-	/// <returns>如果两个 FPVector2 不相等，则返回 true；否则返回 false。</returns>
-	public static bool operator !=(FPVector2 value1, FPVector2 value2)
-	{
-		if (!(value1.x != value2.x))
-		{
-			return value1.y != value2.y;
-		}
-		return true;
-	}
-
-	/// <summary>
-	/// 向量加法运算符，返回两个 FPVector2 的和。
-	/// </summary>
-	/// <param name="value1">第一个 FPVector2。</param>
-	/// <param name="value2">第二个 FPVector2。</param>
-	/// <returns>两个 FPVector2 的和。</returns>
-	public static FPVector2 operator +(FPVector2 value1, FPVector2 value2)
-	{
-		value1.x += value2.x;
-		value1.y += value2.y;
-		return value1;
-	}
-
-	/// <summary>
-	/// 向量减法运算符，返回两个 FPVector2 的差。
-	/// </summary>
-	/// <param name="value1">被减数 FPVector2。</param>
-	/// <param name="value2">减数 FPVector2。</param>
-	/// <returns>两个 FPVector2 的差。</returns>
-	public static FPVector2 operator -(FPVector2 value1, FPVector2 value2)
-	{
-		value1.x -= value2.x;
-		value1.y -= value2.y;
-		return value1;
-	}
-
-	/// <summary>
-	/// 计算两个 FPVector2 的点积。
-	/// </summary>
-	/// <param name="value1">第一个 FPVector2。</param>
-	/// <param name="value2">第二个 FPVector2。</param>
-	/// <returns>两个 FPVector2 的点积。</returns>
-	public static FP operator *(FPVector2 value1, FPVector2 value2)
-	{
-		return Dot(value1, value2);
-	}
-
-	/// <summary>
-	/// 向量与标量的乘法运算符，返回一个新的 FPVector2，其 x 和 y 分量分别为原向量与标量的乘积。
-	/// </summary>
-	/// <param name="value">FPVector2。</param>
-	/// <param name="scaleFactor">标量。</param>
-	/// <returns>新的 FPVector2。</returns>
-	public static FPVector2 operator *(FPVector2 value, FP scaleFactor)
-	{
-		value.x *= scaleFactor;
-		value.y *= scaleFactor;
-		return value;
-	}
-
-	/// <summary>
-	/// 标量与向量的乘法运算符，返回一个新的 FPVector2，其 x 和 y 分量分别为标量与原向量的乘积。
-	/// </summary>
-	/// <param name="scaleFactor">标量。</param>
-	/// <param name="value">FPVector2。</param>
-	/// <returns>新的 FPVector2。</returns>
-	public static FPVector2 operator *(FP scaleFactor, FPVector2 value)
-	{
-		value.x *= scaleFactor;
-		value.y *= scaleFactor;
-		return value;
-	}
-
-	/// <summary>
-	/// 向量除法运算符，返回一个新的 FPVector2，其 x 和 y 分量分别为原向量与另一个向量对应分量的商。
-	/// </summary>
-	/// <param name="value1">被除数 FPVector2。</param>
-	/// <param name="value2">除数 FPVector2。</param>
-	/// <returns>新的 FPVector2。</returns>
-	public static FPVector2 operator /(FPVector2 value1, FPVector2 value2)
-	{
-		value1.x /= value2.x;
-		value1.y /= value2.y;
-		return value1;
-	}
-
-	/// <summary>
-	/// 向量与标量的除法运算符，返回一个新的 FPVector2，其 x 和 y 分量分别为原向量与标量的商。
-	/// </summary>
-	/// <param name="value1">被除数 FPVector2。</param>
-	/// <param name="divider">标量。</param>
-	/// <returns>新的 FPVector2。</returns>
-	public static FPVector2 operator /(FPVector2 value1, FP divider)
-	{
-		FP fP = 1 / divider;
-		value1.x *= fP;
-		value1.y *= fP;
-		return value1;
 	}
 }

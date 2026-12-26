@@ -1,9 +1,11 @@
 using System;
 using System.Runtime.InteropServices;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
+/// 获取只读字节内存底层的数组及有效区间。
 /// </summary>
 public static class ReadOnlyMemoryExtension
 {
@@ -16,7 +18,7 @@ public static class ReadOnlyMemoryExtension
 	{
 		if (!MemoryMarshal.TryGetArray(memory, out var segment))
 		{
-			throw new InvalidOperationException("Buffer backed by array was expected");
+			throw new InvalidOperationException("[ReadOnlyMemoryExtension] 指定内存未使用数组存储。");
 		}
 		return segment;
 	}

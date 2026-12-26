@@ -1,81 +1,67 @@
 ﻿using System.Text;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.CodeGenerator.Agent;
 
+/// <summary>
+/// 根据队列约定生成组件代理源码。
+/// </summary>
 public static class AgentTemplate
 {
-    private static readonly StringBuilder TemplateStringBuilder = new();
+	/// <summary>
+	/// 生成同链直接调用和跨链排队调用的代码。
+	/// </summary>
+	/// <param name="info">组件方法与命名空间信息。</param>
+	/// <returns>可直接添加到编译结果中的代理源码。</returns>
+	public static string Run(AgentInfo info)
+	{
+		var output = new StringBuilder();
 
-    public static string Run(AgentInfo info)
-    {
-        TemplateStringBuilder.Clear();
+		foreach (var value in info.UsingSpaces)
+		{
+			output.AppendLine("using " + value + ";");
+		}
 
-        foreach (var value in info.UsingSpaces)
-        {
-            TemplateStringBuilder.AppendLine("using " + value + ";");
-        }
+		output.AppendLine();
 
-        TemplateStringBuilder.AppendLine();
+		output.AppendLine("namespace " + info.Space);
+		output.AppendLine("{");
+		output.AppendLine("\tpublic partial class " + info.Name + " : " + info.Super);
+		output.AppendLine("\t{");
+		foreach (var infoMethod in info.Methods)
+		{
+			output.AppendLine("\t\t" + infoMethod.Declare);
+			output.AppendLine("\t\t{");
 
-        TemplateStringBuilder.AppendLine("namespace " + info.Space);
-        TemplateStringBuilder.AppendLine("{");
-        TemplateStringBuilder.AppendLine("\tpublic partial class " + info.Name + " : " + info.Super);
-        TemplateStringBuilder.AppendLine("\t{");
-        foreach (var infoMethod in info.Methods)
-        {
-            TemplateStringBuilder.AppendLine("\t\t" + infoMethod.Declare);
-            TemplateStringBuilder.AppendLine("\t\t{");
+			var call = $"base.{infoMethod.Name}{infoMethod.Typeparams}({infoMethod.ParamString})";
+			var queuedCall = infoMethod.IsValueTask ? call + ".AsTask()" : call;
+			if (infoMethod.Discard)
+			{
+				output.AppendLine($"\t\t\tbase.Actor.WorkerActor.Tell(() => {queuedCall}, {infoMethod.TimeOut});");
+				output.AppendLine($"\t\t\treturn {infoMethod.ReturnType}.CompletedTask;");
+			}
+			else
+			{
+				var prefix = infoMethod.IsAsync ? (infoMethod.HasResult ? "return await " : "await ") : "return ";
+				output.AppendLine("\t\t\tvar (needEnqueue, chainId) = base.Actor.WorkerActor.IsNeedEnqueue();");
+				output.AppendLine("\t\t\tif (!needEnqueue)");
+				output.AppendLine("\t\t\t{");
+				output.AppendLine($"\t\t\t\t{prefix}{call};");
+				if (infoMethod.IsAsync && !infoMethod.HasResult)
+				{
+					output.AppendLine("\t\t\t\treturn;");
+				}
+				output.AppendLine("\t\t\t}");
+				output.AppendLine($"\t\t\t{prefix}base.Actor.WorkerActor.Enqueue(() => {queuedCall}, chainId, false, {infoMethod.TimeOut});");
+			}
 
-            if (infoMethod.Discard)
-            {
-                if (infoMethod.IsThreadSafe)
-                {
-                    TemplateStringBuilder.AppendLine($"\t\t\t_ = base.{infoMethod.Name}{infoMethod.Typeparams}({infoMethod.ParamString});");
-                }
-                else
-                {
-                    TemplateStringBuilder.AppendLine("\t\t\tlong callChainId = FuFramework.Core.Actors.Impl.WorkerActor.NextChainId();");
-                    TemplateStringBuilder.AppendLine($"\t\t\t_ = base.Actor.WorkerActor.Enqueue(()=>base.{infoMethod.Name}{infoMethod.Typeparams}({infoMethod.ParamString}), callChainId, true, {infoMethod.TimeOut});");
-                }
+			output.AppendLine("\t\t}");
+			output.AppendLine();
+		}
 
-                TemplateStringBuilder.AppendLine($"\t\t\treturn {infoMethod.ReturnType}.CompletedTask;");
-            }
-            else
-            {
-                // 非泛型 Task/ValueTask 的 async 方法只能裸 return（await 结果无值可带）；
-                // 泛型 Task<T>/ValueTask<T> 才能写 return await ...。
-                var isNonGenericAwaitable = infoMethod.ReturnType.Equals("Task") || infoMethod.ReturnType.Equals("ValueTask");
-                TemplateStringBuilder.AppendLine("\t\t\t(bool needEnqueue, long chainId)= base.Actor.WorkerActor.IsNeedEnqueue();");
-                TemplateStringBuilder.AppendLine("\t\t\tif (!needEnqueue)");
-                TemplateStringBuilder.AppendLine("\t\t\t{");
-                if (infoMethod.IsAsync && isNonGenericAwaitable)
-                {
-                    TemplateStringBuilder.AppendLine($"\t\t\t\tawait base.{infoMethod.Name}{infoMethod.Typeparams}({infoMethod.ParamString});");
-                    TemplateStringBuilder.AppendLine("\t\t\t\treturn;");
-                }
-                else
-                {
-                    TemplateStringBuilder.AppendLine($"\t\t\t\treturn {(infoMethod.IsAsync ? "await " : string.Empty)} base.{infoMethod.Name}{infoMethod.Typeparams}({infoMethod.ParamString});");
-                }
-                TemplateStringBuilder.AppendLine("\t\t\t}");
-                if (infoMethod.IsAsync && isNonGenericAwaitable)
-                {
-                    TemplateStringBuilder.AppendLine($"\t\t\tawait base.Actor.WorkerActor.Enqueue(()=>base.{infoMethod.Name}{infoMethod.Typeparams}({infoMethod.ParamString}), chainId, {(infoMethod.Discard ? "true" : "false")}, {infoMethod.TimeOut});");
-                    TemplateStringBuilder.AppendLine("\t\t\treturn;");
-                }
-                else
-                {
-                    TemplateStringBuilder.AppendLine($"\t\t\treturn {(infoMethod.IsAsync ? "await " : string.Empty)} base.Actor.WorkerActor.Enqueue(()=>base.{infoMethod.Name}{infoMethod.Typeparams}({infoMethod.ParamString}), chainId, {(infoMethod.Discard ? "true" : "false")}, {infoMethod.TimeOut});");
-                }
-            }
+		output.AppendLine("\t}");
+		output.AppendLine("}");
 
-            TemplateStringBuilder.AppendLine("\t\t}");
-            TemplateStringBuilder.AppendLine();
-        }
-
-        TemplateStringBuilder.AppendLine("\t}");
-        TemplateStringBuilder.AppendLine("}");
-
-        return TemplateStringBuilder.ToString();
-    }
+		return output.ToString();
+	}
 }

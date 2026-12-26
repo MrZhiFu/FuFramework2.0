@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using FuFramework.NetWork.Messages;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.HTTP;
 
 /// <summary>

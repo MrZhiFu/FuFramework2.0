@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Text.Json.Serialization;
 using FuFramework.Foundation.Logger;
 using FuFramework.NetWork.Abstractions;
 using FuFramework.ProtoBuf.Net;
-using FuFramework.Utility.Extensions;
+using FuFramework.NetWork.Messages;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork;
 
 /// <summary>
@@ -16,7 +15,10 @@ namespace FuFramework.NetWork;
 /// </summary>
 public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 {
-	private readonly ConcurrentDictionary<string, object> _data = new ConcurrentDictionary<string, object>();
+	/// <summary>
+	/// 随当前消息传递的本地附加数据，不写入协议帧。
+	/// </summary>
+	private readonly ConcurrentDictionary<string, object> m_data = new();
 
 	/// <summary>
 	/// 消息类型
@@ -42,7 +44,7 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// <summary>
 	/// 转换消息数据为消息对象
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>从协议字节还原的业务对象。</returns>
 	public INetworkMessage DeserializeMessageObject()
 	{
 		INetworkMessage obj = (INetworkMessage)ProtoBufSerializerHelper.Deserialize(MessageData, MessageType);
@@ -53,7 +55,7 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// <summary>
 	/// 设置消息数据
 	/// </summary>
-	/// <param name="messageData"></param>
+	/// <param name="messageData">已解压的协议消息体字节。</param>
 	public void SetMessageData(byte[] messageData)
 	{
 		MessageData = messageData;
@@ -62,65 +64,14 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// <summary>
 	/// 获取格式化后的消息字符串
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>包含协议头与业务正文的日志文本，格式化失败时返回空字符串。</returns>
 	public string ToFormatMessageString()
 	{
 		try
 		{
-			StringBuilder stringBuilder = new StringBuilder();
-			stringBuilder.Clear();
-			stringBuilder.AppendLine();
-			StringBuilder stringBuilder2 = stringBuilder;
-			StringBuilder stringBuilder3 = stringBuilder2;
-			StringBuilder.AppendInterpolatedStringHandler handler = new StringBuilder.AppendInterpolatedStringHandler(0, 1, stringBuilder2);
-			handler.AppendFormatted('↓'.RepeatChar(140));
-			stringBuilder3.AppendLine(ref handler);
-			INetworkMessage networkMessage = DeserializeMessageObject();
-			stringBuilder2 = stringBuilder;
-			StringBuilder stringBuilder4 = stringBuilder2;
-			handler = new StringBuilder.AppendInterpolatedStringHandler(17, 1, stringBuilder2);
-			handler.AppendLiteral("---MessageType:[");
-			handler.AppendFormatted(networkMessage.GetType().Name.CenterAlignedText(30));
-			handler.AppendLiteral("]");
-			stringBuilder4.Append(ref handler);
-			stringBuilder2 = stringBuilder;
-			StringBuilder stringBuilder5 = stringBuilder2;
-			handler = new StringBuilder.AppendInterpolatedStringHandler(13, 3, stringBuilder2);
-			handler.AppendLiteral("--MsgId:[");
-			handler.AppendFormatted(Header.MessageId.ToString().CenterAlignedText(11));
-			handler.AppendLiteral("](");
-			handler.AppendFormatted(MessageIdUtility.GetMainId(Header.MessageId).ToString().CenterAlignedText(6));
-			handler.AppendLiteral(",");
-			handler.AppendFormatted(MessageIdUtility.GetSubId(Header.MessageId).ToString().CenterAlignedText(6));
-			handler.AppendLiteral(")");
-			stringBuilder5.Append(ref handler);
-			stringBuilder2 = stringBuilder;
-			StringBuilder stringBuilder6 = stringBuilder2;
-			handler = new StringBuilder.AppendInterpolatedStringHandler(11, 1, stringBuilder2);
-			handler.AppendLiteral("--OpType:[");
-			handler.AppendFormatted(Header.OperationType.ToString().CenterAlignedText(20));
-			handler.AppendLiteral("]");
-			stringBuilder6.Append(ref handler);
-			stringBuilder2 = stringBuilder;
-			StringBuilder stringBuilder7 = stringBuilder2;
-			handler = new StringBuilder.AppendInterpolatedStringHandler(16, 1, stringBuilder2);
-			handler.AppendLiteral("--UniqueId:[");
-			handler.AppendFormatted(Header.UniqueId.ToString().CenterAlignedText(13));
-			handler.AppendLiteral("]---");
-			stringBuilder7.Append(ref handler);
-			stringBuilder.AppendLine();
-			stringBuilder2 = stringBuilder;
-			StringBuilder stringBuilder8 = stringBuilder2;
-			handler = new StringBuilder.AppendInterpolatedStringHandler(0, 1, stringBuilder2);
-			handler.AppendFormatted(networkMessage.ToJsonString());
-			stringBuilder8.AppendLine(ref handler);
-			stringBuilder2 = stringBuilder;
-			StringBuilder stringBuilder9 = stringBuilder2;
-			handler = new StringBuilder.AppendInterpolatedStringHandler(0, 1, stringBuilder2);
-			handler.AppendFormatted('↑'.RepeatChar(140));
-			stringBuilder9.AppendLine(ref handler);
-			stringBuilder.AppendLine();
-			return StringBuilderCache.GetStringAndRelease(stringBuilder);
+			var message = DeserializeMessageObject();
+			return MessageObject.FormatLog(message.GetType().Name, Header.MessageId, Header.OperationType, Header.UniqueId,
+				message.ToJsonString());
 		}
 		catch (Exception exception)
 		{
@@ -132,21 +83,21 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// <summary>
 	/// 设置自定义数据
 	/// </summary>
-	/// <param name="key"></param>
-	/// <param name="value"></param>
+	/// <param name="key">当前消息附带的数据键。</param>
+	/// <param name="value">仅供本地处理使用的附加数据。</param>
 	public void SetData(string key, object value)
 	{
-		_data[key] = value;
+		m_data[key] = value;
 	}
 
 	/// <summary>
 	/// 获取自定义数据
 	/// </summary>
-	/// <param name="key"></param>
-	/// <returns></returns>
+	/// <param name="key">当前消息附带的数据键。</param>
+	/// <returns>该键保存的值，找不到时返回空。</returns>
 	public object GetData(string key)
 	{
-		_data.TryGetValue(key, out var value);
+		m_data.TryGetValue(key, out var value);
 		return value;
 	}
 
@@ -155,13 +106,13 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// </summary>
 	public void ClearData()
 	{
-		_data.Clear();
+		m_data.Clear();
 	}
 
 	/// <summary>
 	/// 设置消息头
 	/// </summary>
-	/// <param name="header"></param>
+	/// <param name="header">用于分发和匹配请求的协议头。</param>
 	public void SetMessageHeader(INetworkMessageHeader header)
 	{
 		Header = header;
@@ -170,7 +121,7 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// <summary>
 	/// 设置唯一消息ID
 	/// </summary>
-	/// <param name="uniqueId"></param>
+	/// <param name="uniqueId">用于外部消息跟踪的序列号文本。</param>
 	public void SetUniqueId(string uniqueId)
 	{
 		UniqueId = uniqueId;
@@ -179,18 +130,18 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// <summary>
 	/// 设置消息类型
 	/// </summary>
-	/// <param name="messageType"></param>
+	/// <param name="messageType">反序列化消息体所需的业务类型。</param>
 	public void SetMessageType(Type messageType)
 	{
 		MessageType = messageType;
 	}
 
 	/// <summary>
-	/// 创建内部消息
+	/// 创建外部消息
 	/// </summary>
-	/// <param name="message"></param>
-	/// <param name="messageObjectHeader"></param>
-	/// <returns></returns>
+	/// <param name="message">提供消息体及序列号的业务对象。</param>
+	/// <param name="messageObjectHeader">由本方法补齐操作类型、协议编号和序列号的协议头。</param>
+	/// <returns>带协议头和已序列化消息体的网络消息。</returns>
 	public static IOuterNetworkMessage Create(INetworkMessage message, INetworkMessageHeader messageObjectHeader)
 	{
 		OuterNetworkMessage outerNetworkMessage = new OuterNetworkMessage();
@@ -208,29 +159,29 @@ public sealed class OuterNetworkMessage : IOuterNetworkMessage, IMessage
 	/// <summary>
 	/// 获取自定义数据
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>当前附加数据的副本，修改副本不会增删原有键。</returns>
 	public Dictionary<string, object> GetData()
 	{
-		return _data.ToDictionary();
+		return new Dictionary<string, object>(m_data);
 	}
 
 	/// <summary>
 	/// 删除自定义数据
 	/// </summary>
-	/// <param name="key"></param>
+	/// <param name="key">当前消息附带的数据键。</param>
+	/// <returns>找到并移除指定键时返回真。</returns>
 	public bool RemoveData(string key)
 	{
-		object value;
-		return _data.Remove(key, out value);
+		return m_data.TryRemove(key, out _);
 	}
 
 	/// <summary>
-	/// 创建内部消息
+	/// 创建外部消息
 	/// </summary>
 	/// <param name="messageObjectHeader">消息头</param>
 	/// <param name="messageData">消息体</param>
 	/// <param name="messageType">消息体的类型</param>
-	/// <returns></returns>
+	/// <returns>包装给定消息头、字节数组和业务类型的网络消息。</returns>
 	public static OuterNetworkMessage Create(INetworkMessageHeader messageObjectHeader, byte[] messageData, Type messageType)
 	{
 		OuterNetworkMessage outerNetworkMessage = new OuterNetworkMessage();

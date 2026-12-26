@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using FuFramework.NetWork.Abstractions;
 using FuFramework.Utility;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork;
 
 /// <summary>
@@ -10,13 +11,16 @@ namespace FuFramework.NetWork;
 /// </summary>
 public sealed class RpcData : IDisposable
 {
-	private readonly TaskCompletionSource<IRpcResult> _tcs;
+	/// <summary>
+	/// 即使在锁内收到响应或停止请求，等待者也在锁外恢复执行。
+	/// </summary>
+	private readonly TaskCompletionSource<IRpcResult> m_completion;
 
 	/// <summary>
 	/// 消息的唯一ID
 	/// 从RequestMessage中获得
 	/// </summary>
-	public long UniqueId => RequestMessage.UniqueId;
+	public long UniqueId { get; }
 
 	/// <summary>
 	/// 是否需要回复
@@ -57,7 +61,7 @@ public sealed class RpcData : IDisposable
 	/// <summary>
 	/// RPC 回复任务
 	/// </summary>
-	public Task<IRpcResult> Task => _tcs.Task;
+	public Task<IRpcResult> Task => m_completion.Task;
 
 	/// <summary>
 	/// 创建
@@ -69,69 +73,66 @@ public sealed class RpcData : IDisposable
 	{
 		CreatedTime = TimeHelper.UnixTimeMilliseconds();
 		RequestMessage = requestMessage;
+		UniqueId = requestMessage.UniqueId;
 		IsReply = isReply;
 		Timeout = timeout;
-		_tcs = new TaskCompletionSource<IRpcResult>();
+		m_completion = new TaskCompletionSource<IRpcResult>(TaskCreationOptions.RunContinuationsAsynchronously);
 	}
 
 	/// <summary>
+	/// 会话停止时，取消这个请求尚未完成的等待。
 	/// </summary>
 	public void Dispose()
 	{
-		ElapseTime = 0L;
-		RequestMessage = null;
-		ResponseMessage = null;
-		Time = 0L;
-		_tcs?.TrySetCanceled();
-		GC.SuppressFinalize(this);
+		m_completion.TrySetCanceled();
 	}
 
 	/// <summary>
-	/// RPC 回复
+	/// 告知重复请求的调用方已有相同编号在等待，不影响原请求。
 	/// </summary>
-	/// <param name="responseMessage"></param>
+	internal void RejectDuplicate()
+	{
+		m_completion.TrySetResult(new RpcResult($"RPC 请求 ID 重复: {UniqueId}"));
+	}
+
+	/// <summary>
+	/// 保存响应及耗时并唤醒请求方。
+	/// </summary>
+	/// <param name="responseMessage">编号匹配的响应消息。</param>
 	public void Reply(IResponseMessage responseMessage)
 	{
 		ResponseMessage = responseMessage;
 		Time = TimeHelper.UnixTimeMilliseconds() - CreatedTime;
 		RpcResult result = new RpcResult(responseMessage);
-		_tcs.SetResult(result);
+		m_completion.TrySetResult(result);
 	}
 
 	/// <summary>
-	/// 创建
+	/// 记录请求开始时间和等待上限。
 	/// </summary>
-	/// <param name="requestMessage">请求消息</param>
-	/// <param name="isReply">是否需要回复</param>
-	/// <param name="timeout">超时时间,单位毫秒</param>
-	/// <returns></returns>
+	/// <param name="requestMessage">待发送的协议请求。</param>
+	/// <param name="isReply">是否需要等待回复。</param>
+	/// <param name="timeout">请求发出后的最长等待毫秒数。</param>
+	/// <returns>尚未进入发送队列的请求记录。</returns>
 	public static RpcData Create(IRequestMessage requestMessage, bool isReply = true, int timeout = 10000)
 	{
 		return new RpcData(requestMessage, isReply, timeout);
 	}
 
 	/// <summary>
-	/// 增加时间。如果超时返回true
+	/// 累计等待时长，达到上限后以超时结果结束请求。
 	/// </summary>
-	/// <param name="millisecondsTime">流逝时间.单位毫秒</param>
-	/// <returns></returns>
+	/// <param name="millisecondsTime">距上一次检查经过的毫秒数。</param>
+	/// <returns>需要移出在途表时返回真。</returns>
 	internal bool IncrementalElapseTime(long millisecondsTime)
 	{
 		ElapseTime += millisecondsTime;
 		if (ElapseTime >= Timeout)
 		{
-			string error = "Rpc call timeout! Message is :" + RequestMessage;
-			_tcs.TrySetResult(new RpcResult(error));
+			var error = $"RPC 请求超时，编号 {UniqueId}";
+			m_completion.TrySetResult(new RpcResult(error));
 			return true;
 		}
 		return false;
-	}
-
-	/// <summary>
-	/// 析构函数
-	/// </summary>
-	~RpcData()
-	{
-		Dispose();
 	}
 }

@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using FuFramework.Core.Abstractions.Events;
 using Quartz;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Timer.Handler;
 
 /// <summary>

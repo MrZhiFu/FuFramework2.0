@@ -1,10 +1,5 @@
-﻿global using FuFramework.Proto;
-global using MongoDB.Bson;  
-global using MongoDB.Driver;
-global using MongoDB.Bson.Serialization;
-global using MongoDB.Bson.Serialization.Attributes;
+﻿global using MongoDB.Driver;
 global using FuFramework.Proto.Proto;
-global using FuFramework.Core;
 global using FuFramework.Core.Utility;
 global using FuFramework.Core.Components;
 global using FuFramework.Core.Events;
@@ -27,6 +22,5 @@ global using FuFramework.NetWork.Messages;
 global using FuFramework.DataBase;
 global using FuFramework.Config;
 global using FuFramework.NetWork;
-global using Mapster;
 global using FuFramework.Config.Tables;
 global using FuFramework.Core.BaseHandler;

@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading.Tasks;
 using FuFramework.Foundation.Hash;
 using FuFramework.Foundation.Http.Normalization;
 using FuFramework.NetWork.Messages;
 using FuFramework.Utility;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.HTTP;
 
 /// <summary>
@@ -13,6 +15,19 @@ namespace FuFramework.NetWork.HTTP;
 /// </summary>
 public abstract class BaseHttpHandler : IHttpHandler
 {
+	/// <summary>
+	/// 创建处理器时读取一次请求类型，热更后随新实例更新。
+	/// </summary>
+	protected BaseHttpHandler()
+	{
+		RequestType = GetType().GetCustomAttribute<HttpMessageRequestAttribute>()?.MessageType;
+	}
+
+	/// <summary>
+	/// 请求体需要还原的类型，未声明时直接传递参数字典。
+	/// </summary>
+	internal Type RequestType { get; }
+
 	/// <summary>
 	/// 校验时间差，用于生成签名时的时间偏移量。
 	/// </summary>

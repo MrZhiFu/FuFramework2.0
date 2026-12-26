@@ -2,9 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Threading.Tasks;
 using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Events;
 using FuFramework.Core.BaseHandler;
@@ -15,72 +13,68 @@ using FuFramework.NetWork.HTTP;
 using FuFramework.Utility.Extensions;
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Hotfix;
 
 /// <summary>
 /// 热更模块，负责热更新相关的初始化、卸载、解析DLL等工作。
 /// </summary>
-internal sealed class HotfixModule
+internal sealed partial class HotfixModule
 {
 	/// <summary>
 	/// 角色类型到事件ID到监听者的映射。
 	/// </summary>
-	private readonly Dictionary<ushort, Dictionary<int, List<IEventListener>>> _actorEvtListeners = new Dictionary<ushort, Dictionary<int, List<IEventListener>>>(512);
+	private readonly Dictionary<ushort, Dictionary<int, List<IEventListener>>> m_actorEvtListeners = new(512);
 
 	/// <summary>
 	/// 代理类型到代理包装类型的映射。
 	/// </summary>
-	private readonly Dictionary<Type, Type> _agentAgentWrapperMap = new Dictionary<Type, Type>(512);
+	private readonly Dictionary<Type, Type> m_agentAgentWrapperMap = new(512);
+
+	/// <summary>
+	/// 根据组件代理类型查找其所属组件。
+	/// </summary>
+	private readonly Dictionary<Type, Type> m_agentCompMap = new(512);
 
 	/// <summary>
 	/// 组件类型到代理类型的映射。
 	/// </summary>
-	private readonly Dictionary<Type, Type> _agentCompMap = new Dictionary<Type, Type>(512);
-
-	/// <summary>
-	/// 组件类型到代理类型的映射。
-	/// </summary>
-	private readonly Dictionary<Type, Type> _compAgentMap = new Dictionary<Type, Type>(512);
+	private readonly Dictionary<Type, Type> m_compAgentMap = new(512);
 
 	/// <summary>
 	/// DLL路径。
 	/// </summary>
-	private readonly string _dllPath;
+	private readonly string m_dllPath;
 
 	/// <summary>
 	/// HTTP命令到处理器的映射。
 	/// </summary>
-	private readonly ConcurrentDictionary<string, BaseHttpHandler> _httpHandlerMap = new ConcurrentDictionary<string, BaseHttpHandler>();
-
-	/// <summary>
-	/// RPC请求类型到响应类型的映射。
-	/// </summary>
-	private readonly ConcurrentDictionary<Type, Type> _rpcHandlerMap = new ConcurrentDictionary<Type, Type>();
+	private readonly ConcurrentDictionary<string, BaseHttpHandler> m_httpHandlerMap = new();
 
 	/// <summary>
 	/// 消息ID到处理器类型的映射。
 	/// </summary>
-	private readonly ConcurrentDictionary<int, Type> _tcpHandlerMap = new ConcurrentDictionary<int, Type>();
+	private readonly ConcurrentDictionary<int, Type> m_tcpHandlerMap = new();
 
 	/// <summary>
 	/// 消息处理类型列表
 	/// </summary>
-	private readonly List<Type> _tcpHandlerTypes = new List<Type>(512);
+	private readonly HashSet<Type> m_tcpHandlerTypes = new(512);
 
 	/// <summary>
 	/// 类型缓存。
 	/// </summary>
-	private readonly ConcurrentDictionary<string, object> _typeCacheMap = new ConcurrentDictionary<string, object>();
+	private readonly ConcurrentDictionary<string, object> m_typeCacheMap = new();
 
 	/// <summary>
 	/// 是否使用代理包装。
 	/// </summary>
-	private readonly bool _useAgentWrapper = true;
+	private readonly bool m_useAgentWrapper = true;
 
 	/// <summary>
 	/// DLL加载器。
 	/// </summary>
-	private DllLoader _dllLoader;
+	private DllLoader m_dllLoader;
 
 	/// <summary>
 	/// 热更程序集。
@@ -98,7 +92,7 @@ internal sealed class HotfixModule
 	/// <param name="dllPath">DLL路径。</param>
 	internal HotfixModule(string dllPath)
 	{
-		_dllPath = dllPath;
+		m_dllPath = dllPath;
 	}
 
 	/// <summary>
@@ -120,19 +114,19 @@ internal sealed class HotfixModule
 		bool result = false;
 		try
 		{
-			_dllLoader = new DllLoader(_dllPath);
-			HotfixAssembly = _dllLoader.HotfixDll;
+			m_dllLoader = new DllLoader(m_dllPath);
+			HotfixAssembly = m_dllLoader.HotfixDll;
 			if (!reload)
 			{
 				LoadRefAssemblies();
 			}
 			ParseDll();
-			LogHelper.Info("热更DLL初始化成功: " + _dllPath);
+			if (HotfixBridge == null) throw new InvalidOperationException("没有找到热更启动入口");
 			result = true;
 		}
 		catch (Exception value)
 		{
-			LogHelper.Error($"热更DLL初始化失败...\n{value}");
+			LogHelper.Error($"热更 DLL 初始化失败，异常类型 {value.GetType().Name}");
 			if (!reload)
 			{
 				throw;
@@ -146,26 +140,12 @@ internal sealed class HotfixModule
 	/// </summary>
 	public void Unload()
 	{
-		if (_dllLoader == null)
+		if (m_dllLoader == null)
 		{
 			return;
 		}
-		WeakReference weak = _dllLoader.Unload();
-		if (!GlobalSettings.CurrentSetting.IsDebug)
-		{
-			return;
-		}
-		Task.Run(async delegate
-		{
-			int tryCount = 0;
-			while (weak.IsAlive && tryCount++ < 10)
-			{
-				await Task.Delay(100);
-				GC.Collect();
-				GC.WaitForPendingFinalizers();
-			}
-			LogHelper.Warn("热更DLL卸载" + (weak.IsAlive ? "失败" : "成功"));
-		});
+		m_dllLoader.Unload();
+		m_dllLoader = null;
 	}
 
 	/// <summary>
@@ -173,8 +153,11 @@ internal sealed class HotfixModule
 	/// </summary>
 	private void LoadRefAssemblies()
 	{
-		HashSet<string> hashSet = new HashSet<string>(from t in AppDomain.CurrentDomain.GetAssemblies()
-			select t.GetName().Name);
+		var hashSet = new HashSet<string>();
+		foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+		{
+			hashSet.Add(assembly.GetName().Name);
+		}
 		AssemblyName[] referencedAssemblies = HotfixAssembly.GetReferencedAssemblies();
 		foreach (AssemblyName assemblyName in referencedAssemblies)
 		{
@@ -224,35 +207,14 @@ internal sealed class HotfixModule
 			return true;
 		}
 		BaseHttpHandler value = (BaseHttpHandler)Activator.CreateInstance(type);
-		if (!_httpHandlerMap.TryAdd(httpMessageMappingAttribute.OriginalCmd, value))
+		if (!m_httpHandlerMap.TryAdd(httpMessageMappingAttribute.OriginalCmd, value))
 		{
 			throw new Exception("HTTP处理器命令重复注册，命令:" + httpMessageMappingAttribute.OriginalCmd);
 		}
-		if (!_httpHandlerMap.TryAdd(httpMessageMappingAttribute.StandardCmd, value))
+		if (!m_httpHandlerMap.TryAdd(httpMessageMappingAttribute.StandardCmd, value))
 		{
 			throw new Exception("HTTP处理器命令重复注册，命令:" + httpMessageMappingAttribute.OriginalCmd);
 		}
-		return true;
-	}
-
-	/// <summary>
-	/// 添加RPC处理器。
-	/// </summary>
-	/// <param name="type">处理器类型。</param>
-	/// <returns>是否添加成功。</returns>
-	private bool AddRpcHandler(Type type)
-	{
-		MessageRpcMappingAttribute messageRpcMappingAttribute = (MessageRpcMappingAttribute)type.GetCustomAttribute(typeof(MessageRpcMappingAttribute), inherit: true);
-		if (messageRpcMappingAttribute.IsNull())
-		{
-			return false;
-		}
-		if (_rpcHandlerMap.TryGetValue(messageRpcMappingAttribute.RequestMessage.GetType(), out var value) && value?.GetType() == messageRpcMappingAttribute.ResponseMessage.GetType())
-		{
-			LogHelper.Error($"重复注册消息RPC处理器:[{messageRpcMappingAttribute.RequestMessage}] 消息:[{messageRpcMappingAttribute.ResponseMessage}]");
-			return false;
-		}
-		_rpcHandlerMap.TryAdd(messageRpcMappingAttribute.RequestMessage.GetType(), messageRpcMappingAttribute.ResponseMessage.GetType());
 		return true;
 	}
 
@@ -281,7 +243,7 @@ internal sealed class HotfixModule
 		{
 			throw new Exception("消息处理器 必须以[Handler]结尾，" + fullName);
 		}
-		if (_tcpHandlerTypes.Contains(messageMappingAttribute.MessageType))
+		if (m_tcpHandlerTypes.Contains(messageMappingAttribute.MessageType))
 		{
 			LogHelper.Error("重复注册消息TCP处理器 类型:[" + type.FullName + "]");
 			return false;
@@ -292,11 +254,11 @@ internal sealed class HotfixModule
 			return false;
 		}
 		int messageId = MessageIdAttribute.MessageId;
-		if (!_tcpHandlerMap.TryAdd(messageId, type))
+		if (!m_tcpHandlerMap.TryAdd(messageId, type))
 		{
 			LogHelper.Error($"重复注册消息TCP处理器:[{messageId}] 消息:[{type}]");
 		}
-		_tcpHandlerTypes.Add(messageMappingAttribute.MessageType);
+		m_tcpHandlerTypes.Add(messageMappingAttribute.MessageType);
 		return true;
 	}
 
@@ -324,16 +286,16 @@ internal sealed class HotfixModule
 		{
 			throw new Exception("事件处理器 必须以[EventListener]结尾，" + fullName);
 		}
-		Type key = type.BaseType.GetGenericArguments()[0].BaseType.GetGenericArguments()[0];
-		ushort key2 = ComponentRegister.ComponentActorDic[key];
-		Dictionary<int, List<IEventListener>> orAdd = _actorEvtListeners.GetOrAdd(key2);
-		List<EventInfoAttribute> list = type.GetCustomAttributes<EventInfoAttribute>().ToList();
-		if (list.Count == 0)
+		var eventInfo = type.GetCustomAttribute<EventInfoAttribute>();
+		if (eventInfo == null)
 		{
-			throw new Exception("IEventListener:" + type.FullName + "没有指定监听的事件");
+			throw new InvalidOperationException($"[HotfixModule] 监听器 {type.FullName} 没有指定事件");
 		}
-		int eventId = (list.FirstOrDefault() ?? throw new Exception("IEventListener:" + type.FullName + "没有指定监听的事件")).EventId;
-		orAdd.GetOrAdd(eventId).Add((IEventListener)Activator.CreateInstance(type));
+
+		var listener = (IEventListener)Activator.CreateInstance(type);
+		var component = listener.AgentType.BaseType.GetGenericArguments()[0];
+		var actorType = ComponentRegister.sr_ComponentActorDic[component];
+		m_actorEvtListeners.GetOrAdd(actorType).GetOrAdd(eventInfo.EventId).Add(listener);
 		return true;
 	}
 
@@ -360,7 +322,7 @@ internal sealed class HotfixModule
 		}
 		if (fullName.StartsWith("FuFramework.Hotfix.") && fullName.EndsWith("ComponentAgentWrapper"))
 		{
-			_agentAgentWrapperMap[type.BaseType] = type;
+			m_agentAgentWrapperMap[type.BaseType] = type;
 			return true;
 		}
 		if (!fullName.EndsWith("ComponentAgent"))
@@ -368,11 +330,11 @@ internal sealed class HotfixModule
 			throw new Exception("组件代理必须以ComponentAgent结尾，" + fullName);
 		}
 		Type type2 = type.BaseType.GetGenericArguments()[0];
-		if (!_compAgentMap.TryAdd(type2, type))
+		if (!m_compAgentMap.TryAdd(type2, type))
 		{
-			throw new Exception("组件:" + type2.FullName + "有多个代理");
+			throw new MultiAgentImpException($"[HotfixModule] 组件 {type2.FullName} 有多个代理");
 		}
-		_agentCompMap[type] = type2;
+		m_agentCompMap[type] = type2;
 		return true;
 	}
 
@@ -383,7 +345,7 @@ internal sealed class HotfixModule
 	/// <returns>TCP处理器实例。</returns>
 	internal BaseMessageHandler GetTcpHandler(int msgId)
 	{
-		if (!_tcpHandlerMap.TryGetValue(msgId, out var value))
+		if (!m_tcpHandlerMap.TryGetValue(msgId, out var value))
 		{
 			return null;
 		}
@@ -402,7 +364,7 @@ internal sealed class HotfixModule
 	/// <returns>HTTP处理器实例。</returns>
 	internal BaseHttpHandler GetHttpHandler(string cmd)
 	{
-		if (_httpHandlerMap.TryGetValue(cmd, out var value))
+		if (m_httpHandlerMap.TryGetValue(cmd, out var value))
 		{
 			return value;
 		}
@@ -415,7 +377,7 @@ internal sealed class HotfixModule
 	/// <returns>HTTP处理器列表。</returns>
 	internal List<BaseHttpHandler> GetListHttpHandler()
 	{
-		ICollection<BaseHttpHandler> values = _httpHandlerMap.Values;
+		ICollection<BaseHttpHandler> values = m_httpHandlerMap.Values;
 		List<BaseHttpHandler> list = new List<BaseHttpHandler>(values.Count / 2);
 		foreach (BaseHttpHandler item in values)
 		{
@@ -436,10 +398,10 @@ internal sealed class HotfixModule
 	internal T GetAgent<T>(BaseComponent component) where T : IComponentAgent
 	{
 		Type type = component.GetType();
-		if (_compAgentMap.TryGetValue(type, out var value))
+		if (m_compAgentMap.TryGetValue(type, out var value))
 		{
 			T val = default(T);
-			if (_useAgentWrapper && _agentAgentWrapperMap.TryGetValue(value, out var value2))
+			if (m_useAgentWrapper && m_agentAgentWrapperMap.TryGetValue(value, out var value2))
 			{
 				val = (T)Activator.CreateInstance(value2);
 			}
@@ -454,7 +416,7 @@ internal sealed class HotfixModule
 			val.SetOwner(component);
 			return val;
 		}
-		throw new KeyNotFoundException("_compAgentMap ===>type");
+		throw new KeyNotFoundException("m_compAgentMap ===>type");
 	}
 
 	/// <summary>
@@ -465,7 +427,7 @@ internal sealed class HotfixModule
 	/// <returns>事件监听者列表。</returns>
 	internal List<IEventListener> FindListeners(ushort actorType, int eventId)
 	{
-		if (_actorEvtListeners.TryGetValue(actorType, out var value) && value.TryGetValue(eventId, out var value2))
+		if (m_actorEvtListeners.TryGetValue(actorType, out var value) && value.TryGetValue(eventId, out var value2))
 		{
 			return value2;
 		}
@@ -480,7 +442,7 @@ internal sealed class HotfixModule
 	internal List<IEventListener> FindListeners(int eventId)
 	{
 		List<IEventListener> list = new List<IEventListener>(32);
-		foreach (KeyValuePair<ushort, Dictionary<int, List<IEventListener>>> actorEvtListener in _actorEvtListeners)
+		foreach (KeyValuePair<ushort, Dictionary<int, List<IEventListener>>> actorEvtListener in m_actorEvtListeners)
 		{
 			if (actorEvtListener.Value.TryGetValue(eventId, out var value))
 			{
@@ -498,7 +460,7 @@ internal sealed class HotfixModule
 	/// <returns>实例对象。</returns>
 	internal T GetInstance<T>(string typeName)
 	{
-		return (T)_typeCacheMap.GetOrAdd(typeName, (string k) => HotfixAssembly.CreateInstance(k));
+		return (T)m_typeCacheMap.GetOrAdd(typeName, (string k) => HotfixAssembly.CreateInstance(k));
 	}
 
 	/// <summary>
@@ -508,7 +470,7 @@ internal sealed class HotfixModule
 	/// <returns>代理类型。</returns>
 	internal Type GetAgentType(Type compType)
 	{
-		_compAgentMap.TryGetValue(compType, out var value);
+		m_compAgentMap.TryGetValue(compType, out var value);
 		return value;
 	}
 
@@ -519,7 +481,7 @@ internal sealed class HotfixModule
 	/// <returns>组件类型。</returns>
 	internal Type GetComponentType(Type agentType)
 	{
-		_agentCompMap.TryGetValue(agentType, out var value);
+		m_agentCompMap.TryGetValue(agentType, out var value);
 		return value;
 	}
 }

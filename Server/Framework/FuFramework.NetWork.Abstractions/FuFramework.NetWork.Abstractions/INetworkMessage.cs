@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Abstractions;
 
 /// <summary>
@@ -13,7 +14,7 @@ public interface INetworkMessage : IMessage
 	/// <summary>
 	/// 设置消息ID
 	/// </summary>
-	/// <param name="messageId"></param>
+	/// <param name="messageId">由模块号和操作码组成的协议编号。</param>
 	void SetMessageId(int messageId);
 
 	/// <summary>
@@ -24,12 +25,12 @@ public interface INetworkMessage : IMessage
 	/// <summary>
 	/// 设置唯一消息ID
 	/// </summary>
-	/// <param name="uniqueId"></param>
+	/// <param name="uniqueId">用于匹配请求和响应的序列号。</param>
 	void SetUniqueId(int uniqueId);
 
 	/// <summary>
 	/// 获取JSON格式化后的消息字符串
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>用于日志展示的 JSON 消息体。</returns>
 	string ToJsonString();
 }

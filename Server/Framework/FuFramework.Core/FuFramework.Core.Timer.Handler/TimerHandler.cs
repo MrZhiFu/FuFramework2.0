@@ -1,7 +1,9 @@
+using System;
 using System.Threading.Tasks;
 using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Events;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Timer.Handler;
 
 /// <summary>
@@ -10,6 +12,11 @@ namespace FuFramework.Core.Timer.Handler;
 /// <typeparam name="TAgent">组件类型，必须实现 <see cref="T:FuFramework.Core.Abstractions.Agent.IComponentAgent" /> 接口</typeparam>
 public abstract class TimerHandler<TAgent> : ITimerHandler where TAgent : IComponentAgent
 {
+	/// <summary>
+	/// 定时任务所属的组件代理类型，用于找到接收回调的 Actor 队列。
+	/// </summary>
+	public Type AgentType => typeof(TAgent);
+
 	/// <summary>
 	/// 内部计时器处理器调用。由 Quartz 调用
 	/// </summary>

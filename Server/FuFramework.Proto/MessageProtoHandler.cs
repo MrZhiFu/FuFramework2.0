@@ -1,4 +1,5 @@
-﻿namespace FuFramework.Proto;
+﻿// ReSharper disable once CheckNamespace
+namespace FuFramework.Proto;
 
 /// <summary>
 /// 协议消息处理器

@@ -1,5 +1,6 @@
 using System;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
@@ -15,14 +16,6 @@ public static class TypeExtensions
 	/// <returns>如果类型实现了指定的接口且不是接口类型或抽象类型，则为 true；否则为 false。</returns>
 	public static bool IsImplWithInterface(this Type self, Type target)
 	{
-		if (target == null)
-		{
-			return false;
-		}
-		if (!self.IsInterface && !self.IsAbstract && target.FullName != null)
-		{
-			return self.GetInterface(target.FullName) != null;
-		}
-		return false;
+		return target is { IsInterface: true } && !self.IsInterface && !self.IsAbstract && target.IsAssignableFrom(self);
 	}
 }

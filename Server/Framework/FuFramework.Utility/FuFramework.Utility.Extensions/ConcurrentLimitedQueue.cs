@@ -1,7 +1,8 @@
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
@@ -11,9 +12,40 @@ namespace FuFramework.Utility.Extensions;
 public class ConcurrentLimitedQueue<T> : ConcurrentQueue<T>
 {
 	/// <summary>
-	/// 队列的最大长度。
+	/// 保证调整容量与生产者替换队首元素时不会交错。
 	/// </summary>
-	public int Limit { get; set; }
+	private readonly object m_gate = new();
+
+	/// <summary>
+	/// 始终为正数的队列容量。
+	/// </summary>
+	private int m_limit;
+
+	/// <summary>
+	/// 队列的最大长度，缩容时丢弃最旧的元素。
+	/// </summary>
+	public int Limit
+	{
+		get
+		{
+			lock (m_gate)
+			{
+				return m_limit;
+			}
+		}
+		set
+		{
+			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+			lock (m_gate)
+			{
+				m_limit = value;
+				while (Count > value)
+				{
+					if (!TryDequeue(out _)) break;
+				}
+			}
+		}
+	}
 
 	/// <summary>
 	/// 初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.ConcurrentLimitedQueue`1" /> 实例，指定队列的最大长度。
@@ -27,11 +59,11 @@ public class ConcurrentLimitedQueue<T> : ConcurrentQueue<T>
 	/// <summary>
 	/// 使用指定的集合初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.ConcurrentLimitedQueue`1" /> 实例，并设置队列的最大长度为集合的元素数量。
 	/// </summary>
-	/// <param name="list">用于初始化队列的集合。</param>
+	/// <param name="list">用于初始化队列的非空集合。</param>
 	public ConcurrentLimitedQueue(IEnumerable<T> list)
 		: base(list)
 	{
-		Limit = list.Count();
+		Limit = Count;
 	}
 
 	/// <summary>
@@ -50,10 +82,14 @@ public class ConcurrentLimitedQueue<T> : ConcurrentQueue<T>
 	/// <param name="item">要添加的元素。</param>
 	public new void Enqueue(T item)
 	{
-		while (base.Count >= Limit)
+		lock (m_gate)
 		{
-			TryDequeue(out var _);
+			while (Count >= m_limit)
+			{
+				if (!TryDequeue(out _)) break;
+			}
+
+			base.Enqueue(item);
 		}
-		base.Enqueue(item);
 	}
 }

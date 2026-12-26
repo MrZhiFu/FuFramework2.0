@@ -7,92 +7,91 @@ namespace FuFramework.Hotfix.Logic.Account.Login;
 
 public class LoginComponentAgent : StateComponentAgent<LoginComponent, LoginState>
 {
-    public async Task OnUserLogin(INetWorkChannel workChannel, ReqUserLogin reqLogin)
-    {
-        if (reqLogin.UserName.IsNullOrEmpty() || reqLogin.Password.IsNullOrEmpty())
-        {
-            var notifyErrorCode = new NotifyErrorCode
-            {
-                ErrCode = (int)ResultCode.Failed,
-            };
-            await workChannel.WriteAsync(notifyErrorCode, (int)OperationStatusCode.AccountCannotBeNull);
-            return;
-        }
+	public async Task OnUserLogin(INetWorkChannel workChannel, ReqUserLogin reqLogin)
+	{
+		if (reqLogin.UserName.IsNullOrEmpty() || reqLogin.Password.IsNullOrEmpty())
+		{
+			var notifyErrorCode = new NotifyErrorCode
+			{
+				ErrCode = (int)ResultCode.Failed,
+			};
+			await workChannel.WriteAsync(notifyErrorCode, (int)OperationStatusCode.AccountCannotBeNull);
+			return;
+		}
 
-        var loginState = await OwnerComponent.OnUserLogin(reqLogin);
-        if (loginState == null)
-        {
-            var accountId = ActorIdGenerator.GetUniqueId();
-            loginState = await OwnerComponent.Register(accountId, reqLogin);
-        }
+		var loginState = await OwnerComponent.OnUserLogin(reqLogin);
+		if (loginState == null)
+		{
+			var accountId = ActorIdGenerator.GetUniqueId();
+			loginState = await OwnerComponent.Register(accountId, reqLogin);
+		}
 
-        // 构建账号登录返回信息
-        var rspLogin = new RspUserLogin
-        {
-            UniqueId = reqLogin.UniqueId,
-            Code = loginState.State,
-            CreateTime = loginState.CreateTime,
-            Level = loginState.Level,
-            Id = loginState.Id,
-            RoleName = loginState.NickName,
-        };
-        await workChannel.WriteAsync(rspLogin);
-    }
+		// 构建账号登录返回信息
+		var rspLogin = new RspUserLogin
+		{
+			UniqueId = reqLogin.UniqueId,
+			Code = loginState.State,
+			CreateTime = loginState.CreateTime,
+			Level = loginState.Level,
+			Id = loginState.Id,
+			RoleName = loginState.NickName,
+		};
+		await workChannel.WriteAsync(rspLogin);
+	}
 
+	/// <summary>
+	/// 创建角色
+	/// </summary>
+	/// <param name="workChannel"></param>
+	/// <param name="reqPlayerCreate"></param>
+	public async Task OnPlayerCreate(INetWorkChannel workChannel, ReqPlayerCreate reqPlayerCreate)
+	{
+		var playerState = await OwnerComponent.OnPlayerCreate(reqPlayerCreate);
+		var rspPlayerCreate = new RspPlayerCreate
+		{
+			UniqueId = reqPlayerCreate.UniqueId,
+			PlayerInfo = new PlayerInfo
+			{
+				Id = playerState.Id,
+				Name = playerState.Name,
+				Level = playerState.Level,
+				State = playerState.State,
+				Avatar = playerState.Avatar,
+			},
+		};
+		await workChannel.WriteAsync(rspPlayerCreate);
+	}
 
-    /// <summary>
-    /// 创建角色
-    /// </summary>
-    /// <param name="workChannel"></param>
-    /// <param name="reqPlayerCreate"></param>
-    public async Task OnPlayerCreate(INetWorkChannel workChannel, ReqPlayerCreate reqPlayerCreate)
-    {
-        var playerState = await OwnerComponent.OnPlayerCreate(reqPlayerCreate);
-        var rspPlayerCreate = new RspPlayerCreate
-        {
-            UniqueId = reqPlayerCreate.UniqueId,
-            PlayerInfo = new PlayerInfo
-            {
-                Id = playerState.Id,
-                Name = playerState.Name,
-                Level = playerState.Level,
-                State = playerState.State,
-                Avatar = playerState.Avatar,
-            },
-        };
-        await workChannel.WriteAsync(rspPlayerCreate);
-    }
+	/// <summary>
+	/// 获取角色列表
+	/// </summary>
+	/// <param name="workChannel"></param>
+	/// <param name="reqPlayerList"></param>
+	public async Task OnGetPlayerList(INetWorkChannel workChannel, ReqPlayerList reqPlayerList)
+	{
+		var playerList = await OwnerComponent.GetPlayerList(reqPlayerList);
 
-    /// <summary>
-    /// 获取角色列表
-    /// </summary>
-    /// <param name="workChannel"></param>
-    /// <param name="reqPlayerList"></param>
-    public async Task OnGetPlayerList(INetWorkChannel workChannel, ReqPlayerList reqPlayerList)
-    {
-        var playerList = await OwnerComponent.GetPlayerList(reqPlayerList);
+		var rspPlayerList = new RspPlayerList
+		{
+			UniqueId = reqPlayerList.UniqueId,
+			PlayerList = new List<PlayerInfo>(),
+		};
+		if (playerList != null)
+		{
+			foreach (var playerState in playerList)
+			{
+				var playerInfo = new PlayerInfo
+				{
+					Id = playerState.Id,
+					Name = playerState.Name,
+				};
+				playerInfo.Level = playerState.Level;
+				playerInfo.State = playerState.State;
+				playerInfo.Avatar = playerState.Avatar;
+				rspPlayerList.PlayerList.Add(playerInfo);
+			}
+		}
 
-        var rspPlayerList = new RspPlayerList
-        {
-            UniqueId = reqPlayerList.UniqueId,
-            PlayerList = new List<PlayerInfo>(),
-        };
-        if (playerList != null)
-        {
-            foreach (var playerState in playerList)
-            {
-                var playerInfo = new PlayerInfo
-                {
-                    Id = playerState.Id,
-                    Name = playerState.Name,
-                };
-                playerInfo.Level = playerState.Level;
-                playerInfo.State = playerState.State;
-                playerInfo.Avatar = playerState.Avatar;
-                rspPlayerList.PlayerList.Add(playerInfo);
-            }
-        }
-
-        await workChannel.WriteAsync(rspPlayerList);
-    }
+		await workChannel.WriteAsync(rspPlayerList);
+	}
 }*/

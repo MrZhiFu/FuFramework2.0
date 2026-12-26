@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.DataBase.Abstractions;
 
 /// <summary>
@@ -13,6 +14,7 @@ public interface ICacheState : ISafeDelete, ISafeCreate, ISafeUpdate
 	/// <summary>
 	/// 是否修改
 	/// </summary>
+	/// <returns>当前记录有尚未保存的变更时返回真。</returns>
 	bool IsModify();
 
 	/// <summary>
@@ -29,6 +31,6 @@ public interface ICacheState : ISafeDelete, ISafeCreate, ISafeUpdate
 	/// <summary>
 	/// 将对象序列化转换为字节数组
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>用于比较记录内容的序列化字节。</returns>
 	byte[] ToBytes();
 }

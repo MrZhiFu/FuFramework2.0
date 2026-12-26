@@ -1,5 +1,6 @@
 using Prometheus;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Monitor.Player;
 
 /// <summary>
@@ -7,38 +8,38 @@ namespace FuFramework.Monitor.Player;
 /// </summary>
 public static class MetricsPlayerHelper
 {
-	private static Counter _getPlayerListCounterOptions;
-
-	private static Counter _createCounterOptions;
-
-	private static Counter _loginCounterOptions;
-
-	private static Counter _heartBeatCounterOptions;
-
-	private static Gauge _onlineCounterOptions;
-
 	/// <summary>
 	/// 获取玩家列表
 	/// </summary>
-	public static Counter GetPlayerListCounterOptions => _getPlayerListCounterOptions ?? (_getPlayerListCounterOptions = Metrics.CreateCounter("player_get_player_list", "获取玩家列表"));
+	public static Counter GetPlayerListCounterOptions { get; } = Metrics.CreateCounter("player_get_player_list", "获取玩家列表");
 
 	/// <summary>
 	/// 玩家角色创建数量
 	/// </summary>
-	public static Counter CreateCounterOptions => _createCounterOptions ?? (_createCounterOptions = Metrics.CreateCounter("player_create", "玩家角色创建数量"));
+	public static Counter CreateCounterOptions { get; } = Metrics.CreateCounter("player_create", "玩家角色创建数量");
+
+	/// <summary>
+	/// 建角参数错误、插入失败或编号冲突的次数。
+	/// </summary>
+	public static Counter CreateFailureCounter { get; } = Metrics.CreateCounter("player_create_failed_total", "角色创建失败次数");
+
+	/// <summary>
+	/// 插入新角色时发现编号已被占用的次数。
+	/// </summary>
+	public static Counter DuplicateCreateCounter { get; } = Metrics.CreateCounter("player_create_duplicate_total", "角色编号冲突次数");
 
 	/// <summary>
 	/// 玩家角色登录
 	/// </summary>
-	public static Counter LoginCounterOptions => _loginCounterOptions ?? (_loginCounterOptions = Metrics.CreateCounter("player_login", "玩家角色登录"));
+	public static Counter LoginCounterOptions { get; } = Metrics.CreateCounter("player_login", "玩家角色登录");
 
 	/// <summary>
 	/// 玩家角色心跳
 	/// </summary>
-	public static Counter HeartBeatCounterOptions => _heartBeatCounterOptions ?? (_heartBeatCounterOptions = Metrics.CreateCounter("player_heart_beat", "玩家角色心跳"));
+	public static Counter HeartBeatCounterOptions { get; } = Metrics.CreateCounter("player_heart_beat", "玩家角色心跳");
 
 	/// <summary>
 	/// 在线玩家数量
 	/// </summary>
-	public static Gauge OnlineCounterOptions => _onlineCounterOptions ?? (_onlineCounterOptions = Metrics.CreateGauge("player_online", "在线玩家数量"));
+	public static Gauge OnlineCounterOptions { get; } = Metrics.CreateGauge("player_online", "在线玩家数量");
 }

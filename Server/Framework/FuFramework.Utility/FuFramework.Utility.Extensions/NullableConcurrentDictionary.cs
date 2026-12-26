@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
-/// 支持null键和值的并发字典类型
+/// 在并发字典中保存空键，缺少键时返回指定的默认值。
 /// </summary>
 /// <typeparam name="TKey">键的类型</typeparam>
 /// <typeparam name="TValue">值的类型</typeparam>
@@ -38,105 +38,97 @@ public class NullableConcurrentDictionary<TKey, TValue> : ConcurrentDictionary<N
 	}
 
 	/// <summary>
-	/// 根据条件获取或设置第一个匹配的键值对的值。
+	/// 读取第一个匹配项的值，赋值时更新所有匹配项。
 	/// </summary>
-	/// <param name="condition">用于筛选键值对的条件。</param>
+	/// <param name="condition">用于判断键值对是否匹配的条件。</param>
 	public TValue this[Func<KeyValuePair<TKey, TValue>, bool> condition]
 	{
 		get
 		{
-			using (IEnumerator<KeyValuePair<NullObject<TKey>, TValue>> enumerator = this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(new KeyValuePair<TKey, TValue>(pair.Key.item, pair.Value))).GetEnumerator())
+			foreach (var pair in this)
 			{
-				if (enumerator.MoveNext())
-				{
-					return enumerator.Current.Value;
-				}
+				if (condition(new KeyValuePair<TKey, TValue>(pair.Key.item, pair.Value))) return pair.Value;
 			}
+
 			return FallbackValue;
 		}
 		set
 		{
-			foreach (KeyValuePair<NullObject<TKey>, TValue> item in this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(new KeyValuePair<TKey, TValue>(pair.Key.item, pair.Value))))
+			foreach (var pair in this)
 			{
-				this[item.Key] = value;
+				if (condition(new KeyValuePair<TKey, TValue>(pair.Key.item, pair.Value))) this[pair.Key] = value;
 			}
 		}
 	}
 
 	/// <summary>
-	/// 根据条件获取或设置第一个匹配的键值对的值。
+	/// 读取第一个匹配项的值，赋值时更新所有匹配项。
 	/// </summary>
-	/// <param name="condition">用于筛选键值对的条件。</param>
+	/// <param name="condition">用于判断键和值是否匹配的条件。</param>
 	public TValue this[Func<TKey, TValue, bool> condition]
 	{
 		get
 		{
-			using (IEnumerator<KeyValuePair<NullObject<TKey>, TValue>> enumerator = this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(pair.Key.item, pair.Value)).GetEnumerator())
+			foreach (var pair in this)
 			{
-				if (enumerator.MoveNext())
-				{
-					return enumerator.Current.Value;
-				}
+				if (condition(pair.Key.item, pair.Value)) return pair.Value;
 			}
+
 			return FallbackValue;
 		}
 		set
 		{
-			foreach (KeyValuePair<NullObject<TKey>, TValue> item in this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(pair.Key.item, pair.Value)))
+			foreach (var pair in this)
 			{
-				this[item.Key] = value;
+				if (condition(pair.Key.item, pair.Value)) this[pair.Key] = value;
 			}
 		}
 	}
 
 	/// <summary>
-	/// 根据条件获取或设置第一个匹配的键值对的值。
+	/// 读取第一个匹配项的值，赋值时更新所有匹配项。
 	/// </summary>
-	/// <param name="condition">用于筛选键的条件。</param>
+	/// <param name="condition">用于判断键是否匹配的条件。</param>
 	public TValue this[Func<TKey, bool> condition]
 	{
 		get
 		{
-			using (IEnumerator<KeyValuePair<NullObject<TKey>, TValue>> enumerator = this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(pair.Key.item)).GetEnumerator())
+			foreach (var pair in this)
 			{
-				if (enumerator.MoveNext())
-				{
-					return enumerator.Current.Value;
-				}
+				if (condition(pair.Key.item)) return pair.Value;
 			}
+
 			return FallbackValue;
 		}
 		set
 		{
-			foreach (KeyValuePair<NullObject<TKey>, TValue> item in this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(pair.Key.item)))
+			foreach (var pair in this)
 			{
-				this[item.Key] = value;
+				if (condition(pair.Key.item)) this[pair.Key] = value;
 			}
 		}
 	}
 
 	/// <summary>
-	/// 根据条件获取或设置第一个匹配的键值对的值。
+	/// 读取第一个匹配项的值，赋值时更新所有匹配项。
 	/// </summary>
-	/// <param name="condition">用于筛选值的条件。</param>
+	/// <param name="condition">用于判断值是否匹配的条件。</param>
 	public TValue this[Func<TValue, bool> condition]
 	{
 		get
 		{
-			using (IEnumerator<KeyValuePair<NullObject<TKey>, TValue>> enumerator = this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(pair.Value)).GetEnumerator())
+			foreach (var pair in this)
 			{
-				if (enumerator.MoveNext())
-				{
-					return enumerator.Current.Value;
-				}
+				if (condition(pair.Value)) return pair.Value;
 			}
+
 			return FallbackValue;
 		}
 		set
 		{
-			foreach (KeyValuePair<NullObject<TKey>, TValue> item in this.Where((KeyValuePair<NullObject<TKey>, TValue> pair) => condition(pair.Value)))
+			foreach (var pair in this)
 			{
-				this[item.Key] = value;
+				if (condition(pair.Value)) this[pair.Key] = value;
 			}
 		}
 	}
@@ -164,9 +156,7 @@ public class NullableConcurrentDictionary<TKey, TValue> : ConcurrentDictionary<N
 	/// <summary>
 	/// 初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.NullableConcurrentDictionary`2" /> 实例。
 	/// </summary>
-	public NullableConcurrentDictionary()
-	{
-	}
+	public NullableConcurrentDictionary() { }
 
 	/// <summary>
 	/// 使用指定的默认值初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.NullableConcurrentDictionary`2" /> 实例。
@@ -183,18 +173,14 @@ public class NullableConcurrentDictionary<TKey, TValue> : ConcurrentDictionary<N
 	/// <param name="concurrencyLevel">并发级别。</param>
 	/// <param name="capacity">初始容量。</param>
 	public NullableConcurrentDictionary(int concurrencyLevel, int capacity)
-		: base(concurrencyLevel, capacity)
-	{
-	}
+		: base(concurrencyLevel, capacity) { }
 
 	/// <summary>
 	/// 使用指定的比较器初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.NullableConcurrentDictionary`2" /> 实例。
 	/// </summary>
 	/// <param name="comparer">用于比较键的比较器。</param>
 	public NullableConcurrentDictionary(IEqualityComparer<NullObject<TKey>> comparer)
-		: base(comparer)
-	{
-	}
+		: base(comparer) { }
 
 	/// <summary>
 	/// 判断字典中是否包含指定的键。
@@ -255,10 +241,11 @@ public class NullableConcurrentDictionary<TKey, TValue> : ConcurrentDictionary<N
 	/// 从 <see cref="T:System.Collections.Generic.Dictionary`2" /> 隐式转换为 <see cref="T:FuFramework.Utility.Extensions.NullableConcurrentDictionary`2" />。
 	/// </summary>
 	/// <param name="dic">要转换的字典。</param>
+	/// <returns>复制全部键值并支持空键的独立字典。</returns>
 	public static implicit operator NullableConcurrentDictionary<TKey, TValue>(Dictionary<TKey, TValue> dic)
 	{
-		NullableConcurrentDictionary<TKey, TValue> nullableConcurrentDictionary = new NullableConcurrentDictionary<TKey, TValue>();
-		foreach (KeyValuePair<TKey, TValue> item in dic)
+		var nullableConcurrentDictionary = new NullableConcurrentDictionary<TKey, TValue>();
+		foreach (var item in dic)
 		{
 			nullableConcurrentDictionary[item.Key] = item.Value;
 		}
@@ -269,10 +256,11 @@ public class NullableConcurrentDictionary<TKey, TValue> : ConcurrentDictionary<N
 	/// 从 <see cref="T:System.Collections.Concurrent.ConcurrentDictionary`2" /> 隐式转换为 <see cref="T:FuFramework.Utility.Extensions.NullableConcurrentDictionary`2" />。
 	/// </summary>
 	/// <param name="dic">要转换的并发字典。</param>
+	/// <returns>复制全部键值并支持空键的独立字典。</returns>
 	public static implicit operator NullableConcurrentDictionary<TKey, TValue>(ConcurrentDictionary<TKey, TValue> dic)
 	{
-		NullableConcurrentDictionary<TKey, TValue> nullableConcurrentDictionary = new NullableConcurrentDictionary<TKey, TValue>();
-		foreach (KeyValuePair<TKey, TValue> item in dic)
+		var nullableConcurrentDictionary = new NullableConcurrentDictionary<TKey, TValue>();
+		foreach (var item in dic)
 		{
 			nullableConcurrentDictionary[item.Key] = item.Value;
 		}
@@ -283,10 +271,11 @@ public class NullableConcurrentDictionary<TKey, TValue> : ConcurrentDictionary<N
 	/// 从 <see cref="T:FuFramework.Utility.Extensions.NullableConcurrentDictionary`2" /> 隐式转换为 <see cref="T:System.Collections.Concurrent.ConcurrentDictionary`2" />。
 	/// </summary>
 	/// <param name="dic">要转换的字典。</param>
+	/// <returns>解除键包装后的独立字典，原键必须能作为非空字典键。</returns>
 	public static implicit operator ConcurrentDictionary<TKey, TValue>(NullableConcurrentDictionary<TKey, TValue> dic)
 	{
-		ConcurrentDictionary<TKey, TValue> concurrentDictionary = new ConcurrentDictionary<TKey, TValue>();
-		foreach (KeyValuePair<NullObject<TKey>, TValue> item in dic)
+		var concurrentDictionary = new ConcurrentDictionary<TKey, TValue>();
+		foreach (var item in dic)
 		{
 			concurrentDictionary[item.Key] = item.Value;
 		}

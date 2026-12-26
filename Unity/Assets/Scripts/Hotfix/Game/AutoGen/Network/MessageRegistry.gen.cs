@@ -94,6 +94,10 @@ namespace Hotfix.Game.Network
                 static msgObj => Hotfix.Game.Network.ReconnectManager.Instance.OnNotifyPrompt((NotifyPrompt)msgObj),
                 priority: 0);
 
+            NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyServerFullyLoaded),
+                static msgObj => Hotfix.Game.Network.ReconnectManager.Instance.OnNotifyServerFullyLoaded((NotifyServerFullyLoaded)msgObj),
+                priority: 0);
+
             NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyHeartBeat),
                 static msgObj => Hotfix.Game.Network.ReconnectManager.Instance.OnNotifyHeartBeat((NotifyHeartBeat)msgObj),
                 priority: 0);

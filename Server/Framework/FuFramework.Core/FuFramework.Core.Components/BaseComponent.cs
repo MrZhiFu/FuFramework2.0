@@ -4,6 +4,7 @@ using FuFramework.Core.Abstractions;
 using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Hotfix;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Components;
 
 /// <summary>
@@ -11,12 +12,18 @@ namespace FuFramework.Core.Components;
 /// </summary>
 public abstract class BaseComponent : IComponent, IState
 {
-	private readonly object _cacheAgentLock = new object();
-
-	private IComponentAgent _cacheAgent;
+	/// <summary>
+	/// 防止多个调用方同时创建同一组件的代理。
+	/// </summary>
+	private readonly object m_cacheAgentLock = new();
 
 	/// <summary>
-	/// ActorId
+	/// 热更期间重新取得代理，其他时候复用此实例。
+	/// </summary>
+	private IComponentAgent m_cacheAgent;
+
+	/// <summary>
+	/// 组件所属的 Actor 编号。
 	/// </summary>
 	internal long ActorId => Actor.Id;
 
@@ -28,7 +35,6 @@ public abstract class BaseComponent : IComponent, IState
 	/// <summary>
 	/// 是否准备完毕
 	/// </summary>
-	/// <returns>是否准备完毕</returns>
 	internal virtual bool ReadyToInactive => true;
 
 	/// <summary>
@@ -43,13 +49,13 @@ public abstract class BaseComponent : IComponent, IState
 	/// <returns>IComponentAgent 实例</returns>
 	public IComponentAgent GetAgent(Type refAssemblyType = null)
 	{
-		lock (_cacheAgentLock)
+		lock (m_cacheAgentLock)
 		{
-			if (_cacheAgent != null && !HotfixManager.DoingHotfix)
+			if (m_cacheAgent != null && !HotfixManager.DoingHotfix)
 			{
-				return _cacheAgent;
+				return m_cacheAgent;
 			}
-			return _cacheAgent = HotfixManager.GetAgent<IComponentAgent>(this, refAssemblyType);
+			return m_cacheAgent = HotfixManager.GetAgent<IComponentAgent>(this, refAssemblyType);
 		}
 	}
 
@@ -58,7 +64,7 @@ public abstract class BaseComponent : IComponent, IState
 	/// </summary>
 	public void ClearCacheAgent()
 	{
-		_cacheAgent = null;
+		m_cacheAgent = null;
 	}
 
 	/// <summary>

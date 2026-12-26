@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Events;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Events;
 
 /// <summary>

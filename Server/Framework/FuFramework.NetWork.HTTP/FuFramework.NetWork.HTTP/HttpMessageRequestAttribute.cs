@@ -1,6 +1,7 @@
 using System;
 using FuFramework.Utility.Extensions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.HTTP;
 
 /// <summary>

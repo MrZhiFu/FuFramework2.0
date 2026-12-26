@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Abstractions;
 
 /// <summary>
@@ -18,7 +19,7 @@ public interface INetworkMessageHeader
 	/// <summary>
 	/// 操作类型
 	/// </summary>
-	MessageOperationType OperationType { get; set; }
+	EMessageOperationType OperationType { get; set; }
 
 	/// <summary>
 	/// 压缩标记

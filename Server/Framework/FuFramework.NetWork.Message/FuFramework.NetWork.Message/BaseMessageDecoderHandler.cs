@@ -1,6 +1,7 @@
 using System.Buffers;
 using FuFramework.NetWork.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Message;
 
 /// <summary>
@@ -19,10 +20,10 @@ public abstract class BaseMessageDecoderHandler : IMessageDecoderHandler
 	public virtual int PackageHeaderLength { get; } = 6;
 
 	/// <summary>
-	/// 和客户端之间的消息 数据长度(2)+消息唯一ID(4)+消息ID(4)+消息内容
+	/// 将连续字节交给相应协议的分段解码器处理。
 	/// </summary>
-	/// <param name="data"></param>
-	/// <returns></returns>
+	/// <param name="data">包含帧头的一条完整消息。</param>
+	/// <returns>解码得到的消息，解析失败时返回空。</returns>
 	public IMessage Handler(byte[] data)
 	{
 		ReadOnlySequence<byte> sequence = new ReadOnlySequence<byte>(data);
@@ -32,8 +33,8 @@ public abstract class BaseMessageDecoderHandler : IMessageDecoderHandler
 	/// <summary>
 	/// 消息解码
 	/// </summary>
-	/// <param name="sequence"></param>
-	/// <returns></returns>
+	/// <param name="sequence">可以跨多个缓冲区的一条完整消息。</param>
+	/// <returns>解码得到的消息，解析失败时返回空。</returns>
 	public abstract IMessage Handler(ref ReadOnlySequence<byte> sequence);
 
 	/// <summary>

@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Threading;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
@@ -11,14 +12,15 @@ namespace FuFramework.Utility.Extensions;
 /// <typeparam name="TValue">值的类型，必须实现IDisposable接口。</typeparam>
 public class DisposableDictionary<TKey, TValue> : NullableDictionary<TKey, TValue>, IDisposable where TValue : IDisposable
 {
-	private bool _isDisposed;
+	/// <summary>
+	/// 防止并发或重入的释放操作重复处理同一批值。
+	/// </summary>
+	private int m_disposed;
 
 	/// <summary>
 	/// 初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.DisposableDictionary`2" /> 实例。
 	/// </summary>
-	public DisposableDictionary()
-	{
-	}
+	public DisposableDictionary() { }
 
 	/// <summary>
 	/// 使用指定的默认值初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.DisposableDictionary`2" /> 实例。
@@ -34,49 +36,46 @@ public class DisposableDictionary<TKey, TValue> : NullableDictionary<TKey, TValu
 	/// </summary>
 	/// <param name="capacity">字典的初始容量。</param>
 	public DisposableDictionary(int capacity)
-		: base(capacity)
-	{
-	}
+		: base(capacity) { }
 
 	/// <summary>
 	/// 使用指定的字典初始化一个新的 <see cref="T:FuFramework.Utility.Extensions.DisposableDictionary`2" /> 实例。
 	/// </summary>
 	/// <param name="dictionary">用于初始化的字典。</param>
 	public DisposableDictionary(IDictionary<NullObject<TKey>, TValue> dictionary)
-		: base(dictionary)
-	{
-	}
+		: base(dictionary) { }
 
 	/// <summary>
 	/// 释放资源。
 	/// </summary>
 	public void Dispose()
 	{
-		if (!_isDisposed)
-		{
-			Dispose(disposing: true);
-			_isDisposed = true;
-			GC.SuppressFinalize(this);
-		}
+		if (Interlocked.Exchange(ref m_disposed, 1) != 0) return;
+		Dispose(disposing: true);
+		GC.SuppressFinalize(this);
 	}
 
 	/// <summary>
-	/// 终结器，确保未释放的资源在对象被垃圾回收时被释放。
+	/// 仅显式释放时清理托管值，个别值释放失败也继续处理其他值。
 	/// </summary>
-	~DisposableDictionary()
-	{
-		Dispose(disposing: false);
-	}
-
-	/// <summary>
-	/// 释放资源。
-	/// </summary>
-	/// <param name="disposing">指示是否应释放托管资源。</param>
+	/// <param name="disposing">调用方是否明确请求释放托管资源。</param>
 	protected virtual void Dispose(bool disposing)
 	{
-		foreach (TValue item in base.Values.Where((TValue v) => v != null))
+		if (!disposing) return;
+
+		List<Exception> errors = null;
+		foreach (var item in Values)
 		{
-			item.Dispose();
+			try
+			{
+				item?.Dispose();
+			}
+			catch (Exception error)
+			{
+				(errors ??= new List<Exception>()).Add(error);
+			}
 		}
+
+		if (errors != null) throw new AggregateException(errors);
 	}
 }

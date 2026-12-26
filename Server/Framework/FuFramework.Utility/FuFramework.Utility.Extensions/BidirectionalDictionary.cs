@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
@@ -9,17 +11,24 @@ namespace FuFramework.Utility.Extensions;
 /// <typeparam name="TValue">值的类型。</typeparam>
 public class BidirectionalDictionary<TKey, TValue>
 {
-	private readonly Dictionary<TKey, TValue> _forwardDictionary;
+	/// <summary>
+	/// 根据原键查找值。
+	/// </summary>
+	private readonly Dictionary<TKey, TValue> m_forwardDictionary;
 
-	private readonly Dictionary<TValue, TKey> _reverseDictionary;
+	/// <summary>
+	/// 根据值反查唯一的原键。
+	/// </summary>
+	private readonly Dictionary<TValue, TKey> m_reverseDictionary;
 
 	/// <summary>
 	/// 初始化 <see cref="T:FuFramework.Utility.Extensions.BidirectionalDictionary`2" /> 类的新实例。
 	/// </summary>
+	/// <param name="initialCapacity">两个方向的初始容量。</param>
 	public BidirectionalDictionary(int initialCapacity = 8)
 	{
-		_forwardDictionary = new Dictionary<TKey, TValue>(initialCapacity);
-		_reverseDictionary = new Dictionary<TValue, TKey>(initialCapacity);
+		m_forwardDictionary = new Dictionary<TKey, TValue>(initialCapacity);
+		m_reverseDictionary = new Dictionary<TValue, TKey>(initialCapacity);
 	}
 
 	/// <summary>
@@ -30,7 +39,7 @@ public class BidirectionalDictionary<TKey, TValue>
 	/// <returns>如果成功找到键，则为 true；否则为 false。</returns>
 	public bool TryGetKey(TValue value, out TKey key)
 	{
-		return _reverseDictionary.TryGetValue(value, out key);
+		return m_reverseDictionary.TryGetValue(value, out key);
 	}
 
 	/// <summary>
@@ -41,7 +50,7 @@ public class BidirectionalDictionary<TKey, TValue>
 	/// <returns>如果成功找到值，则为 true；否则为 false。</returns>
 	public bool TryGetValue(TKey key, out TValue value)
 	{
-		return _forwardDictionary.TryGetValue(key, out value);
+		return m_forwardDictionary.TryGetValue(key, out value);
 	}
 
 	/// <summary>
@@ -49,8 +58,8 @@ public class BidirectionalDictionary<TKey, TValue>
 	/// </summary>
 	public void Clear()
 	{
-		_forwardDictionary.Clear();
-		_reverseDictionary.Clear();
+		m_forwardDictionary.Clear();
+		m_reverseDictionary.Clear();
 	}
 
 	/// <summary>
@@ -61,11 +70,20 @@ public class BidirectionalDictionary<TKey, TValue>
 	/// <returns>如果成功添加键值对，则为 true；否则为 false。</returns>
 	public bool TryAdd(TKey key, TValue value)
 	{
-		if (_forwardDictionary.TryAdd(key, value))
+		ArgumentNullException.ThrowIfNull(key);
+		ArgumentNullException.ThrowIfNull(value);
+		if (m_forwardDictionary.ContainsKey(key) || m_reverseDictionary.ContainsKey(value)) return false;
+
+		m_forwardDictionary.Add(key, value);
+		try
 		{
-			_reverseDictionary.Add(value, key);
+			m_reverseDictionary.Add(value, key);
 			return true;
 		}
-		return false;
+		catch
+		{
+			m_forwardDictionary.Remove(key);
+			throw;
+		}
 	}
 }

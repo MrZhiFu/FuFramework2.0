@@ -1,26 +1,14 @@
-﻿FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
-USER $APP_UID
-WORKDIR /app
-
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS publish
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-
-COPY ["FuFramework.Launcher/FuFramework.Launcher.csproj", "FuFramework.Launcher/"]
-COPY ["FuFramework.Config/FuFramework.Config.csproj", "FuFramework.Config/"]
-COPY ["FuFramework.Apps/FuFramework.Apps.csproj", "FuFramework.Apps/"]
-COPY ["FuFramework.Proto/FuFramework.Proto.csproj", "FuFramework.Proto/"]
-
-RUN dotnet restore "FuFramework.Launcher/FuFramework.Launcher.csproj"
 COPY . .
-WORKDIR "/src/FuFramework.Launcher"
-RUN dotnet build "FuFramework.Launcher.csproj" -c $BUILD_CONFIGURATION -o /app/build
+RUN dotnet publish FuFramework.Hotfix/FuFramework.Hotfix.csproj -c "$BUILD_CONFIGURATION" -o /publish -p:UseAppHost=false \
+    && mv /publish/hotfix /publish/image-hotfix \
+    && mkdir /publish/hotfix /publish/logs \
+    && sed 's/\r$//' docker-entrypoint.sh > /publish/docker-entrypoint.sh
 
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "FuFramework.Launcher.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
-
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
-COPY --from=publish /app/publish .
-ENTRYPOINT ["dotnet", "FuFramework.Launcher.dll"]
+COPY --from=publish --chown=$APP_UID:$APP_UID /publish/ ./
+USER $APP_UID
+ENTRYPOINT ["sh", "docker-entrypoint.sh"]

@@ -2,7 +2,6 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Net;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using FuFramework.Foundation.Logger;
@@ -15,7 +14,6 @@ using FuFramework.SuperSocket.Connection;
 using FuFramework.SuperSocket.Primitives;
 using FuFramework.SuperSocket.Server;
 using FuFramework.SuperSocket.Server.Abstractions;
-using FuFramework.SuperSocket.Server.Abstractions.Host;
 using FuFramework.SuperSocket.Server.Abstractions.Session;
 using FuFramework.SuperSocket.Server.Host;
 using FuFramework.SuperSocket.WebSocket;
@@ -25,47 +23,47 @@ using FuFramework.Utility.Extensions;
 using FuFramework.Utility.Setting;
 using Grafana.OpenTelemetry;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.OpenApi.Models;
-using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
-using Swashbuckle.AspNetCore.SwaggerGen;
-using Swashbuckle.AspNetCore.SwaggerUI;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.StartUp;
 
 /// <summary>
-/// 程序启动器基类
+/// 统一管理 TCP、WebSocket 和 HTTP 的监听与关闭。
 /// </summary>
-/// <summary>
-/// 程序启动器基类 - 提供TCP和WebSocket服务器的基础功能实现
-/// </summary>
-/// <summary>
-/// 程序启动器基类 - 提供TCP和WebSocket服务器的基础功能实现
-/// </summary>
-public abstract class AppStartUpBase : IAppStartUp
+public abstract partial class AppStartUpBase : IAppStartUp
 {
+	/// <summary>
+	/// 容纳同时完成握手、正在等待宿主接收的连接，不影响已登录人数上限。
+	/// </summary>
+	private const int LISTEN_BACKLOG = 128;
+
 	/// <summary>
 	/// 应用退出
 	/// </summary>
-	protected readonly TaskCompletionSource<string> AppExitSource = new TaskCompletionSource<string>();
+	protected readonly TaskCompletionSource<string> AppExitSource = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-	private IHost _gameServer;
+	/// <summary>
+	/// TCP 与 WebSocket 共用的监听宿主。
+	/// </summary>
+	private IHost m_gameServer;
+
+	/// <summary>
+	/// 独立的 HTTP 宿主，须与游戏监听一起关闭。
+	/// </summary>
+	private WebApplication m_httpServer;
 
 	/// <summary>
 	/// 服务器类型
 	/// </summary>
-	public ServerType ServerType { get; private set; }
+	public EServerType ServerType { get; private set; }
 
 	/// <summary>
 	/// 配置信息
@@ -83,11 +81,11 @@ public abstract class AppStartUpBase : IAppStartUp
 	/// <param name="serverType">服务器类型</param>
 	/// <param name="setting">配置信息对象</param>
 	/// <param name="args">参数</param>
-	/// <returns></returns>
-	public bool Init(ServerType serverType, AppSetting setting, string[] args = null)
+	/// <returns>配置通过初始化后返回真。</returns>
+	public bool Init(EServerType serverType, AppSetting setting, string[] args = null)
 	{
 		ServerType = serverType;
-		Setting = setting;
+		Setting    = setting;
 		Init();
 		Setting.CheckNotNull("Setting");
 		GlobalSettings.SetCurrentSetting(Setting);
@@ -97,33 +95,38 @@ public abstract class AppStartUpBase : IAppStartUp
 	/// <summary>
 	/// 启动
 	/// </summary>
+	/// <returns>服务主循环退出并完成资源清理后结束。</returns>
 	public abstract Task StartAsync();
 
 	/// <summary>
 	/// 终止服务器
 	/// </summary>
 	/// <param name="message">终止原因</param>
+	/// <returns>所有监听宿主停止后完成。</returns>
 	public virtual async Task StopAsync(string message = "")
 	{
 		GlobalSettings.IsAppRunning = false;
-		LogHelper.ErrorConsole($"服务器类型:{Setting.ServerType} 停止! 终止原因：{message}  配置信息: {Setting.ToFormatString()}");
-		await StopServerAsync();
-		AppExitSource?.TrySetResult(message);
-		LogHelper.FlushAndSave();
-		await Task.CompletedTask;
+		try
+		{
+			Setting.AppRunning = false;
+			LogHelper.InfoConsole($"服务器停止 {Setting}");
+			await StopServerAsync();
+		}
+		finally
+		{
+			AppExitSource.TrySetResult(message);
+		}
 	}
 
 	/// <summary>
 	/// 初始化
 	/// </summary>
-	protected virtual void Init()
-	{
-	}
+	protected virtual void Init() { }
 
 	/// <summary>
-	/// 配置启动,当InnerIP为空时.将使用Any
+	/// 按已校验的内部地址和业务帧长度配置 TCP。
 	/// </summary>
-	/// <param name="options"></param>
+	/// <param name="options">宿主监听设置。</param>
 	protected virtual void ConfigureSuperSocket(ServerOptions options)
 	{
 		if (Setting.InnerIp.IsNotNullOrWhiteSpace() && Setting.InnerPort <= 1000)
@@ -132,308 +135,12 @@ public abstract class AppStartUpBase : IAppStartUp
 		}
 		FuFramework.SuperSocket.Server.Abstractions.ListenOptions listener = new FuFramework.SuperSocket.Server.Abstractions.ListenOptions
 		{
-			Ip = (Setting.InnerIp.IsNullOrEmpty() ? IPAddress.Any.ToString() : Setting.InnerIp),
-			Port = Setting.InnerPort
+			Ip      = Setting.InnerIp,
+			Port    = Setting.InnerPort,
+			BackLog = LISTEN_BACKLOG
 		};
+		options.MaxPackageLength = MessageObjectPipelineFilter.MAX_FRAME_LENGTH;
 		options.AddListener(listener);
-	}
-
-	/// <summary>
-	/// 启动 HTTP 服务器的异步方法
-	/// </summary>
-	/// <param name="hostBuilder">多服务器主机构建器,用于配置和构建服务器实例</param>
-	/// <param name="baseHandler">HTTP处理器列表,用于处理不同的HTTP请求</param>
-	/// <param name="httpFactory">HTTP处理器工厂,根据命令标识符创建对应的处理器实例</param>
-	/// <param name="aopHandlerTypes">AOP处理器列表,用于在HTTP请求处理前后执行额外的逻辑</param>
-	/// <param name="minimumLevelLogLevel">日志记录的最小级别,用于控制日志输出</param>
-	/// <exception cref="T:System.ArgumentException">当HTTP URL格式不正确时抛出</exception>
-	/// <exception cref="T:System.NotImplementedException">当启用HTTPS但未实现时抛出</exception>
-	private async Task StartHttpServerAsync(MultipleServerHostBuilder hostBuilder, List<BaseHttpHandler> baseHandler, Func<string, BaseHttpHandler> httpFactory, List<IHttpAopHandler> aopHandlerTypes = null, LogLevel minimumLevelLogLevel = LogLevel.Debug)
-	{
-		if (!Setting.HttpUrl.StartsWith('/'))
-		{
-			throw new ArgumentException("Http 地址必须以/开头", "HttpUrl");
-		}
-		if (!Setting.HttpUrl.EndsWith('/'))
-		{
-			throw new ArgumentException("Http 地址必须以/结尾", "HttpUrl");
-		}
-		LogHelper.InfoConsole("启动 [HTTP] 服务器...");
-		ushort httpPort = Setting.HttpPort;
-		if (httpPort > 0 && httpPort < ushort.MaxValue && NetHelper.PortIsAvailable(Setting.HttpPort))
-		{
-			WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
-			bool flag = Setting.HttpIsDevelopment || webApplicationBuilder.Environment.IsDevelopment();
-			OpenApiInfo openApiInfo = GetOpenApiInfo();
-			if (flag)
-			{
-				webApplicationBuilder.Services.AddEndpointsApiExplorer();
-				webApplicationBuilder.Services.AddSwaggerGen(delegate(SwaggerGenOptions options)
-				{
-					options.SwaggerDoc(openApiInfo.Version, openApiInfo);
-					options.SchemaFilter<PreservePropertyCasingSchemaFilter>(Array.Empty<object>());
-					options.OperationFilter<SwaggerOperationFilter>(new object[1] { baseHandler });
-					options.CustomSchemaIds((Type type) => type.Name);
-				});
-			}
-			webApplicationBuilder.WebHost.UseKestrel(delegate(KestrelServerOptions options)
-			{
-				options.ListenAnyIP(Setting.HttpPort);
-				if (Setting.HttpsPort > 0 && NetHelper.PortIsAvailable(Setting.HttpsPort))
-				{
-					throw new NotImplementedException("HTTPS 未实现,请取消HTTPS端口配置");
-				}
-			}).ConfigureLogging(delegate(ILoggingBuilder logging)
-			{
-				logging.ClearProviders();
-				logging.AddSerilog(Log.Logger);
-				logging.SetMinimumLevel(minimumLevelLogLevel);
-			});
-			WebApplication webApplication = webApplicationBuilder.Build();
-			if (flag)
-			{
-				webApplication.UseSwagger();
-				webApplication.UseSwaggerUI(delegate(SwaggerUIOptions options)
-				{
-					options.SwaggerEndpoint("/swagger/" + openApiInfo.Version + "/swagger.json", openApiInfo.Title);
-					options.RoutePrefix = "swagger";
-				});
-				foreach (string localIp in NetHelper.GetLocalIpList())
-				{
-					LogHelper.DebugConsole($"Swagger UI 可通过 http://{localIp}:{Setting.HttpPort}/swagger 访问");
-				}
-			}
-			webApplication.UseExceptionHandler(ExceptionHandler);
-			foreach (BaseHttpHandler item in baseHandler)
-			{
-				HttpMessageMappingAttribute customAttribute = item.GetType().GetCustomAttribute<HttpMessageMappingAttribute>();
-				if (customAttribute == null)
-				{
-					continue;
-				}
-				string pattern = GlobalSettings.CurrentSetting.HttpUrl + customAttribute.StandardCmd;
-				RouteHandlerBuilder builder = webApplication.MapPost(pattern, (Func<HttpContext, string, Task>)async delegate(HttpContext context, string text)
-				{
-					await HttpHandler.HandleRequest(context, httpFactory, aopHandlerTypes);
-				});
-				if (flag)
-				{
-					builder.WithOpenApi(delegate(OpenApiOperation operation)
-					{
-						operation.Summary = "处理 POST 请求";
-						operation.Description = "处理来自游戏客户端的 POST 请求";
-						return operation;
-					});
-				}
-			}
-			await webApplication.StartAsync();
-			LogHelper.InfoConsole($"启动 [HTTP] 服务器启动完成 - 端口: {Setting.HttpPort}");
-		}
-		else
-		{
-			LogHelper.Error($"启动 [HTTP] 服务器 端口 [{Setting.HttpPort}] 被占用，无法启动HTTP服务");
-		}
-	}
-
-	/// <summary>
-	/// 启动 HTTP 服务器的同步方法
-	/// </summary>
-	/// <param name="baseHandler">HTTP处理器列表,用于处理不同的HTTP请求</param>
-	/// <param name="httpFactory">HTTP处理器工厂,根据命令标识符创建对应的处理器实例</param>
-	/// <param name="aopHandlerTypes">AOP处理器列表,用于在HTTP请求处理前后执行额外的逻辑</param>
-	/// <param name="minimumLevelLogLevel">日志记录的最小级别,用于控制日志输出</param>
-	/// <exception cref="T:System.ArgumentException">当HTTP URL格式不正确时抛出</exception>
-	/// <exception cref="T:System.NotImplementedException">当启用HTTPS但未实现时抛出</exception>
-	private async Task StartHttpServer(List<BaseHttpHandler> baseHandler, Func<string, BaseHttpHandler> httpFactory, List<IHttpAopHandler> aopHandlerTypes = null, LogLevel minimumLevelLogLevel = LogLevel.Debug)
-	{
-		if (!Setting.HttpUrl.StartsWith('/'))
-		{
-			throw new ArgumentException("Http 地址必须以/开头", "HttpUrl");
-		}
-		if (!Setting.HttpUrl.EndsWith('/'))
-		{
-			throw new ArgumentException("Http 地址必须以/结尾", "HttpUrl");
-		}
-		LogHelper.InfoConsole("启动 [HTTP] 服务器...");
-		ushort httpPort = Setting.HttpPort;
-		if (httpPort > 0 && httpPort < ushort.MaxValue && NetHelper.PortIsAvailable(Setting.HttpPort))
-		{
-			WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
-			bool flag = Setting.HttpIsDevelopment || EnvironmentHelper.IsDevelopment();
-			OpenApiInfo openApiInfo = GetOpenApiInfo();
-			if (flag)
-			{
-				webApplicationBuilder.Services.AddEndpointsApiExplorer();
-				webApplicationBuilder.Services.AddSwaggerGen(delegate(SwaggerGenOptions options)
-				{
-					options.SwaggerDoc(openApiInfo.Version, openApiInfo);
-					options.SchemaFilter<PreservePropertyCasingSchemaFilter>(Array.Empty<object>());
-					options.OperationFilter<SwaggerOperationFilter>(new object[1] { baseHandler });
-					options.CustomSchemaIds((Type type) => type.Name);
-				});
-			}
-			IWebHostBuilder webHostBuilder = webApplicationBuilder.WebHost.UseKestrel(delegate(KestrelServerOptions options)
-			{
-				options.ListenAnyIP(Setting.HttpPort);
-				if (Setting.HttpsPort > 0 && NetHelper.PortIsAvailable(Setting.HttpsPort))
-				{
-					throw new NotImplementedException("HTTPS 未实现,请取消HTTPS端口配置");
-				}
-			});
-			if (Setting.IsOpenTelemetry)
-			{
-				webHostBuilder.ConfigureServices(delegate(IServiceCollection services)
-				{
-					OpenTelemetryBuilder openTelemetryBuilder = services.AddOpenTelemetry().ConfigureResource(delegate(ResourceBuilder configure)
-					{
-						configure.AddService("HTTP:" + Setting.ServerName + "-" + Setting.TagName, "FuFramework.HTTP").AddTelemetrySdk();
-					});
-					if (Setting.IsOpenTelemetryMetrics)
-					{
-						openTelemetryBuilder.WithMetrics(delegate(MeterProviderBuilder configure)
-						{
-							configure.AddAspNetCoreInstrumentation();
-							if (EnvironmentHelper.IsDevelopment())
-							{
-								configure.AddConsoleExporter();
-							}
-							configure.AddMeter("Microsoft.AspNetCore.Hosting");
-							configure.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
-							configure.AddMeter("System.Net.Http");
-							configure.AddMeter("System.Net.NameResolution");
-							configure.AddPrometheusExporter();
-						});
-					}
-					if (Setting.IsOpenTelemetryTracing)
-					{
-						openTelemetryBuilder.WithTracing(delegate(TracerProviderBuilder configure)
-						{
-							configure.AddAspNetCoreInstrumentation();
-							configure.AddHttpClientInstrumentation();
-							configure.AddSource("HTTP:FuFramework." + Setting.ServerName + "." + Setting.TagName);
-							if (EnvironmentHelper.IsDevelopment())
-							{
-								configure.AddConsoleExporter();
-							}
-						});
-					}
-				});
-			}
-			webHostBuilder.ConfigureLogging(delegate(ILoggingBuilder logging)
-			{
-				logging.ClearProviders();
-				logging.AddSerilog(Log.Logger);
-				logging.SetMinimumLevel(minimumLevelLogLevel);
-				if (Setting.IsOpenTelemetry)
-				{
-					logging.AddOpenTelemetry(delegate(OpenTelemetryLoggerOptions configure)
-					{
-						configure.UseGrafana();
-					});
-				}
-			});
-			WebApplication webApplication = webApplicationBuilder.Build();
-			if (flag)
-			{
-				webApplication.UseSwagger();
-				webApplication.UseSwaggerUI(delegate(SwaggerUIOptions options)
-				{
-					options.SwaggerEndpoint("/swagger/" + openApiInfo.Version + "/swagger.json", openApiInfo.Title);
-					options.RoutePrefix = "swagger";
-				});
-				foreach (string localIp in NetHelper.GetLocalIpList())
-				{
-					LogHelper.DebugConsole($"Swagger UI 可通过 http://{localIp}:{Setting.HttpPort}/swagger 访问");
-				}
-			}
-			webApplication.UseExceptionHandler(ExceptionHandler);
-			foreach (BaseHttpHandler item in baseHandler)
-			{
-				HttpMessageMappingAttribute customAttribute = item.GetType().GetCustomAttribute<HttpMessageMappingAttribute>();
-				if (customAttribute == null)
-				{
-					continue;
-				}
-				string pattern = GlobalSettings.CurrentSetting.HttpUrl + customAttribute.StandardCmd;
-				RouteHandlerBuilder builder = webApplication.MapPost(pattern, (Func<HttpContext, string, Task>)async delegate(HttpContext context, string text)
-				{
-					await HttpHandler.HandleRequest(context, httpFactory, aopHandlerTypes);
-				});
-				if (flag)
-				{
-					builder.WithOpenApi(delegate(OpenApiOperation operation)
-					{
-						operation.Summary = "处理 POST 请求";
-						operation.Description = "处理来自游戏客户端的 POST 请求";
-						return operation;
-					});
-				}
-			}
-			await webApplication.StartAsync();
-			LogHelper.InfoConsole($"启动 [HTTP] 服务器启动完成 - 端口: {Setting.HttpPort}");
-		}
-		else
-		{
-			LogHelper.Error($"启动 [HTTP] 服务器 端口 [{Setting.HttpPort}] 被占用，无法启动HTTP服务");
-		}
-	}
-
-	/// <summary>
-	/// 配置启动,当InnerIP为空时.将使用Any
-	/// </summary>
-	/// <param name="options"></param>
-	protected virtual void ConfigureHttp(ServerOptions options)
-	{
-		FuFramework.SuperSocket.Server.Abstractions.ListenOptions listener = new FuFramework.SuperSocket.Server.Abstractions.ListenOptions
-		{
-			Ip = IPAddress.Any.ToString(),
-			Port = Setting.HttpPort
-		};
-		options.AddListener(listener);
-	}
-
-	/// <summary>
-	/// 获取或创建 Swagger信息
-	/// </summary>
-	/// <returns></returns>
-	private OpenApiInfo GetOpenApiInfo()
-	{
-		Version version = Assembly.GetExecutingAssembly().GetName().Version;
-		if (version == null)
-		{
-			version = new Version(1, 0, 0);
-		}
-		return new OpenApiInfo
-		{
-			Title = "FuFramework API",
-			Version = $"v{version.Major}.{version.Minor}",
-			TermsOfService = new Uri("https://fuframework.doc.alianblank.com"),
-			Contact = new OpenApiContact
-			{
-				Url = new Uri("https://fuframework.doc.alianblank.com"),
-				Name = "Blank",
-				Email = "wangfj11@foxmail.com"
-			},
-			License = new OpenApiLicense
-			{
-				Name = "FuFramework",
-				Url = new Uri("https://github.com/MrZhiFu/FuFramework2.0")
-			},
-			Description = "FuFramework HTTP API documentation"
-		};
-	}
-
-	/// <summary>
-	/// 异常处理
-	/// </summary>
-	/// <param name="errorContext"></param>
-	private static void ExceptionHandler(IApplicationBuilder errorContext)
-	{
-		errorContext.Run(async delegate(HttpContext context)
-		{
-			IExceptionHandlerPathFeature exceptionHandlerPathFeature = context.Features.Get<IExceptionHandlerPathFeature>();
-			await context.Response.WriteAsync(exceptionHandlerPathFeature.Error.Message);
-		});
 	}
 
 	/// <summary>
@@ -447,25 +154,53 @@ public abstract class AppStartUpBase : IAppStartUp
 	/// <param name="httpFactory">HTTP处理器工厂,根据命令标识符创建对应的处理器实例</param>
 	/// <param name="aopHandlerTypes">AOP处理器列表,用于在HTTP请求处理前后执行额外的逻辑</param>
 	/// <param name="minimumLevelLogLevel">日志记录的最小级别,用于控制日志输出</param>
+	/// <returns>各监听服务成功启动后完成。</returns>
 	protected async Task StartServerAsync<TMessageDecoderHandler, TMessageEncoderHandler>(IMessageCompressHandler messageCompressHandler, IMessageDecompressHandler messageDecompressHandler, List<BaseHttpHandler> baseHandler, Func<string, BaseHttpHandler> httpFactory, List<IHttpAopHandler> aopHandlerTypes = null, LogLevel minimumLevelLogLevel = LogLevel.Debug) where TMessageDecoderHandler : class, IMessageDecoderHandler, new() where TMessageEncoderHandler : class, IMessageEncoderHandler, new()
 	{
 		MessageHelper.SetMessageDecoderHandler(new TMessageDecoderHandler(), messageDecompressHandler);
 		MessageHelper.SetMessageEncoderHandler(new TMessageEncoderHandler(), messageCompressHandler);
-		await StartServer(baseHandler, httpFactory, aopHandlerTypes, minimumLevelLogLevel);
-		GlobalSettings.LaunchTime = DateTime.UtcNow;
-		GlobalSettings.IsAppRunning = true;
+		try
+		{
+			Setting.InnerIp = NormalizeIp(Setting.InnerIp);
+			Setting.OuterIp = NormalizeIp(Setting.OuterIp);
+			await StartServer(baseHandler, httpFactory, aopHandlerTypes, minimumLevelLogLevel);
+		}
+		catch
+		{
+			await StopServerAsync();
+			throw;
+		}
 	}
 
 	/// <summary>
 	/// 停止服务器 - 关闭所有网络服务
 	/// </summary>
+	/// <returns>HTTP 与游戏宿主都已释放。</returns>
 	protected async Task StopServerAsync()
 	{
 		GlobalSettings.IsAppRunning = false;
-		if (_gameServer != null)
+		var game = Interlocked.Exchange(ref m_gameServer, null);
+		var http = Interlocked.Exchange(ref m_httpServer, null);
+		try
 		{
-			await _gameServer.StopAsync();
-			_gameServer = null;
+			if (http != null)
+			{
+				try
+				{
+					await http.StopAsync();
+				}
+				finally
+				{
+					await http.DisposeAsync();
+				}
+			}
+		}
+		finally
+		{
+			using (game)
+			{
+				if (game != null) await game.StopAsync();
+			}
 		}
 	}
 
@@ -485,6 +220,7 @@ public abstract class AppStartUpBase : IAppStartUp
 	/// </summary>
 	/// <param name="appSession">断开连接的会话对象</param>
 	/// <param name="disconnectEventArgs">断开连接的相关参数</param>
+	/// <returns>会话断开通知处理完成后结束。</returns>
 	protected virtual ValueTask OnDisconnected(IAppSession appSession, CloseEventArgs disconnectEventArgs)
 	{
 		LogHelper.Info($"客户端断开连接 - SessionID: {appSession.SessionID}, 断开原因: {disconnectEventArgs.Reason}");
@@ -495,6 +231,7 @@ public abstract class AppStartUpBase : IAppStartUp
 	/// 客户端连接成功时的处理方法
 	/// </summary>
 	/// <param name="appSession">新建立的会话对象</param>
+	/// <returns>新连接通知处理完成后结束。</returns>
 	protected virtual ValueTask OnConnected(IAppSession appSession)
 	{
 		LogHelper.Info($"新客户端连接 - SessionID: {appSession.SessionID}, 远程终端: {appSession.RemoteEndPoint}");
@@ -506,6 +243,7 @@ public abstract class AppStartUpBase : IAppStartUp
 	/// </summary>
 	/// <param name="session">会话对象</param>
 	/// <param name="message">接收到的消息</param>
+	/// <returns>收到的消息处理完成后结束。</returns>
 	protected virtual ValueTask PackageHandler(IAppSession session, IMessage message)
 	{
 		if (Setting.IsDebug && Setting.IsDebugReceive)
@@ -516,163 +254,154 @@ public abstract class AppStartUpBase : IAppStartUp
 	}
 
 	/// <summary>
-	/// 异步消息处理方法
+	/// 将连接关闭令牌传给处理器，避免旧会话的排队请求在断开后开始执行。
 	/// </summary>
 	/// <param name="handler">消息处理器</param>
 	/// <param name="message">网络消息</param>
 	/// <param name="netWorkChannel">网络通道</param>
-	/// <param name="timeout">超时时间(毫秒)</param>
-	/// <param name="cancellationToken">取消令牌</param>
-	protected async Task InvokeMessageHandler(IMessageHandler handler, INetworkMessage message, INetWorkChannel netWorkChannel, int timeout = 30000, CancellationToken cancellationToken = default(CancellationToken))
+	/// <param name="cancellationToken">接收这条消息的原连接关闭令牌。</param>
+	/// <param name="timeout">处理超时毫秒数，默认三十秒。</param>
+	/// <returns>初始化和处理均完成后结束，任何阶段的异常均传给收包循环。</returns>
+	protected async Task InvokeMessageHandler(IMessageHandler handler, INetworkMessage message, INetWorkChannel netWorkChannel, CancellationToken cancellationToken, int timeout = 30000)
 	{
-		await Task.Run((Action)InvokeAction, cancellationToken);
-		async void InvokeAction()
-		{
-			await handler.Init(message, netWorkChannel);
-			await handler.InnerAction(timeout, cancellationToken);
-		}
+		cancellationToken.ThrowIfCancellationRequested();
+		await handler.Init(message, netWorkChannel);
+		await handler.InnerAction(timeout, cancellationToken);
 	}
 
 	/// <summary>
-	/// 启动TCP服务器
+	/// 先启动 HTTP，再启动共用宿主的 TCP 和可选 WebSocket 监听。
 	/// </summary>
-	/// <typeparam name="TMessageDecoderHandler">消息解码处理器类型</typeparam>
 	/// <param name="baseHandler">HTTP处理器列表,用于处理不同的HTTP请求</param>
 	/// <param name="httpFactory">HTTP处理器工厂,根据命令标识符创建对应的处理器实例</param>
 	/// <param name="aopHandlerTypes">AOP处理器列表,用于在HTTP请求处理前后执行额外的逻辑</param>
 	/// <param name="minimumLevelLogLevel">日志记录的最小级别,用于控制日志输出</param>
+	/// <returns>配置指定的所有监听器启动后完成。</returns>
 	private async Task StartServer(List<BaseHttpHandler> baseHandler, Func<string, BaseHttpHandler> httpFactory, List<IHttpAopHandler> aopHandlerTypes = null, LogLevel minimumLevelLogLevel = LogLevel.Debug)
 	{
-		MultipleServerHostBuilder multipleServerHostBuilder = MultipleServerHostBuilder.Create();
-		if (Setting.InnerPort > 0 && NetHelper.PortIsAvailable(Setting.InnerPort))
+		if (Setting.InnerPort <= 0)
 		{
-			LogHelper.InfoConsole($"启动 [TCP] 服务器 - 类型: {ServerType}, 地址: {Setting.InnerIp}, 端口: {Setting.InnerPort}");
-			multipleServerHostBuilder.AddServer<IMessage, MessageObjectPipelineFilter>((Action<ISuperSocketHostBuilder<IMessage>>)delegate(ISuperSocketHostBuilder<IMessage> builder)
-			{
-				builder.UseClearIdleSession().UseSessionHandler(OnConnected, OnDisconnected).UsePackageHandler(PackageHandler, PackageErrorHandler)
-					.UseInProcSessionContainer()
-					.ConfigureServices(delegate(HostBuilderContext context, IServiceCollection serviceCollection)
-					{
-						serviceCollection.Configure(delegate(ServerOptions options)
-						{
-							FuFramework.SuperSocket.Server.Abstractions.ListenOptions listener = new FuFramework.SuperSocket.Server.Abstractions.ListenOptions
-							{
-								Ip = "Any",
-								Port = Setting.InnerPort
-							};
-							options.AddListener(listener);
-						});
-					});
-			});
-			LogHelper.InfoConsole($"启动 [TCP] 服务器启动完成 - 类型: {ServerType}, 地址: {Setting.InnerIp}, 端口: {Setting.InnerPort}");
+			throw new ArgumentOutOfRangeException(nameof(Setting.InnerPort), "TCP 端口必须大于零");
 		}
-		else
+
+		var host = MultipleServerHostBuilder.Create();
+		LogHelper.InfoConsole($"启动 [TCP] 服务器 - 类型: {ServerType}, 地址: {Setting.InnerIp}, 端口: {Setting.InnerPort}");
+		host.AddServer<IMessage, MessageObjectPipelineFilter>(builder =>
 		{
-			LogHelper.WarnConsole($"启动 [TCP] 服务器启动失败 - 类型: {ServerType}, 地址: {Setting.InnerIp}, 端口: {Setting.InnerPort}, 原因: 端口无效或已被占用");
-		}
-		ushort wsPort = Setting.WsPort;
-		if (wsPort > 0 && wsPort < ushort.MaxValue && NetHelper.PortIsAvailable(Setting.WsPort))
+			builder.UseClearIdleSession()
+				.UseSessionHandler(OnConnected, OnDisconnected)
+				.UsePackageHandler(PackageHandler, PackageErrorHandler)
+				.UseInProcSessionContainer()
+				.ConfigureServices((_, services) => services.Configure<ServerOptions>(ConfigureSuperSocket));
+		});
+
+		var wsPort = Setting.WsPort;
+		if (wsPort > 0)
 		{
 			LogHelper.InfoConsole("启动 [WebSocket] 服务器...");
-			multipleServerHostBuilder.AddWebSocketServer(delegate(ISuperSocketHostBuilder<WebSocketPackage> builder)
+			host.AddWebSocketServer(builder =>
 			{
-				builder.UseWebSocketMessageHandler(WebSocketMessageHandler).UseSessionHandler(OnConnected, OnDisconnected).ConfigureServices(delegate(HostBuilderContext context, IServiceCollection serviceCollection)
-				{
-					serviceCollection.Configure(delegate(ServerOptions options)
-					{
-						FuFramework.SuperSocket.Server.Abstractions.ListenOptions listener2 = new FuFramework.SuperSocket.Server.Abstractions.ListenOptions
-						{
-							Ip = "Any",
-							Port = Setting.WsPort
-						};
-						options.AddListener(listener2);
-					});
-				});
+				builder.UseWebSocketMessageHandler(WebSocketMessageHandler)
+					.UseSessionHandler(OnConnected, OnDisconnected)
+					.ConfigureServices((_, services) => services.Configure<ServerOptions>(ConfigureWebSocket));
 			});
-			LogHelper.InfoConsole($"启动 [WebSocket] 服务器启动完成 - 类型: {ServerType}, 端口: {Setting.WsPort}");
 		}
 		else
 		{
-			LogHelper.WarnConsole($"启动 [WebSocket] 服务器启动失败 - 类型: {ServerType}, 端口: {Setting.WsPort}, 原因: 端口无效或已被占用");
+			LogHelper.InfoConsole("未启用 WebSocket 监听");
 		}
+
 		await StartHttpServer(baseHandler, httpFactory, aopHandlerTypes, minimumLevelLogLevel);
 		if (Setting.IsOpenTelemetry)
 		{
-			multipleServerHostBuilder.ConfigureServices(delegate(IServiceCollection services)
-			{
-				OpenTelemetryBuilder openTelemetryBuilder = services.AddOpenTelemetry().ConfigureResource(delegate(ResourceBuilder configure)
-				{
-					configure.AddService(Setting.ServerName + "-" + Setting.TagName, "FuFramework").AddTelemetrySdk();
-				});
-				if (Setting.IsOpenTelemetryMetrics)
-				{
-					openTelemetryBuilder.WithMetrics(delegate(MeterProviderBuilder configure)
-					{
-						configure.AddAspNetCoreInstrumentation();
-						if (EnvironmentHelper.IsDevelopment())
-						{
-							configure.AddConsoleExporter();
-						}
-						configure.AddMeter("Microsoft.AspNetCore.Hosting");
-						configure.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
-						configure.AddMeter("System.Net.Http");
-						configure.AddMeter("System.Net.NameResolution");
-						configure.AddPrometheusExporter();
-					});
-				}
-				if (Setting.IsOpenTelemetryTracing)
-				{
-					openTelemetryBuilder.WithTracing(delegate(TracerProviderBuilder configure)
-					{
-						configure.AddAspNetCoreInstrumentation();
-						configure.AddHttpClientInstrumentation();
-						configure.AddSource("FuFramework." + Setting.ServerName + "." + Setting.TagName);
-						if (EnvironmentHelper.IsDevelopment())
-						{
-							configure.AddConsoleExporter();
-						}
-					});
-				}
-				openTelemetryBuilder.UseGrafana();
-			});
+			host.ConfigureServices(services => ConfigureTelemetry(services, isHttp: false));
 		}
-		multipleServerHostBuilder.ConfigureLogging(delegate(ILoggingBuilder logging)
-		{
-			logging.ClearProviders();
-			logging.AddSerilog(Log.Logger, dispose: true);
-			logging.SetMinimumLevel(minimumLevelLogLevel);
-			if (Setting.IsOpenTelemetry)
-			{
-				logging.AddOpenTelemetry(delegate(OpenTelemetryLoggerOptions configure)
-				{
-					configure.UseGrafana();
-				});
-			}
-		});
-		using (Sdk.CreateTracerProviderBuilder().UseGrafana(delegate(GrafanaOpenTelemetrySettings config)
-		{
-			config.ServiceName = Setting.ServerName + "-" + Setting.TagName;
-			config.ServiceVersion = Assembly.GetCallingAssembly().ImageRuntimeVersion;
-			config.ServiceInstanceId = Setting.ServerId + "-" + Setting.ServerInstanceId;
-			config.DeploymentEnvironment = ((!EnvironmentHelper.GetEnvironmentName().IsNullOrEmpty()) ? EnvironmentHelper.GetEnvironmentName() : (Setting.IsDebug ? "Debug" : "Release"));
-		}).Build())
-		{
-			_gameServer = multipleServerHostBuilder.Build();
-			await _gameServer.StartAsync();
-		}
+
+		host.ConfigureLogging(logging => ConfigureLogging(logging, minimumLevelLogLevel));
+		m_gameServer = host.Build();
+		await m_gameServer.StartAsync(Setting.ShutdownToken);
+		LogHelper.InfoConsole($"TCP 监听成功 {Setting.InnerIp}:{Setting.InnerPort}");
+		if (wsPort > 0) LogHelper.InfoConsole($"WebSocket 监听成功 {Setting.OuterIp}:{wsPort}");
 	}
 
 	/// <summary>
-	/// 配置WebSocket服务器参数
+	/// 使用外部地址监听 WebSocket，接收长度上限包含其额外的帧头。
 	/// </summary>
-	private void ConfigureWebServer(ServerOptions serverOptions)
+	/// <param name="options">WebSocket 宿主使用的连接及帧长度选项。</param>
+	private void ConfigureWebSocket(ServerOptions options)
 	{
-		FuFramework.SuperSocket.Server.Abstractions.ListenOptions listener = new FuFramework.SuperSocket.Server.Abstractions.ListenOptions
+		options.MaxPackageLength = MessageObjectPipelineFilter.MAX_WEB_SOCKET_FRAME_LENGTH;
+		options.AddListener(new FuFramework.SuperSocket.Server.Abstractions.ListenOptions
 		{
-			Ip = IPAddress.Any.ToString(),
-			Port = Setting.WsPort
-		};
-		serverOptions.AddListener(listener);
+			Ip      = Setting.OuterIp,
+			Port    = Setting.WsPort,
+			BackLog = LISTEN_BACKLOG
+		});
+	}
+
+	/// <summary>
+	/// 共用指标和追踪配置，保留两个宿主各自的服务名称、追踪来源及导出器。
+	/// </summary>
+	/// <param name="services">当前宿主的服务注册表。</param>
+	/// <param name="isHttp">是否为独立的 HTTP 宿主配置遥测。</param>
+	private void ConfigureTelemetry(IServiceCollection services, bool isHttp)
+	{
+		var prefix = isHttp ? "HTTP:" : string.Empty;
+		var name = $"{prefix}{Setting.ServerName}-{Setting.TagName}";
+		var telemetry = services.AddOpenTelemetry().ConfigureResource(resource =>
+			resource.AddService(name, isHttp ? "FuFramework.HTTP" : "FuFramework").AddTelemetrySdk());
+
+		if (Setting.IsOpenTelemetryMetrics)
+		{
+			telemetry.WithMetrics(metrics =>
+			{
+				metrics.AddAspNetCoreInstrumentation();
+				if (EnvironmentHelper.IsDevelopment()) metrics.AddConsoleExporter();
+				metrics.AddMeter("Microsoft.AspNetCore.Hosting");
+				metrics.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
+				metrics.AddMeter("System.Net.Http");
+				metrics.AddMeter("System.Net.NameResolution");
+				metrics.AddPrometheusExporter();
+			});
+		}
+
+		if (Setting.IsOpenTelemetryTracing)
+		{
+			telemetry.WithTracing(tracing =>
+			{
+				tracing.AddAspNetCoreInstrumentation();
+				tracing.AddHttpClientInstrumentation();
+				tracing.AddSource($"{prefix}FuFramework.{Setting.ServerName}.{Setting.TagName}");
+				if (EnvironmentHelper.IsDevelopment()) tracing.AddConsoleExporter();
+			});
+		}
+
+		if (!isHttp) telemetry.UseGrafana();
+	}
+
+	/// <summary>
+	/// 将宿主日志交给统一的日志服务，启用遥测时同时导出至 Grafana。
+	/// </summary>
+	/// <param name="logging">正在构建的宿主日志配置。</param>
+	/// <param name="minimumLevel">宿主允许输出的最低等级。</param>
+	private void ConfigureLogging(ILoggingBuilder logging, LogLevel minimumLevel)
+	{
+		logging.ClearProviders();
+		logging.AddSerilog(Log.Logger);
+		logging.SetMinimumLevel(minimumLevel);
+		if (Setting.IsOpenTelemetry) logging.AddOpenTelemetry(options => options.UseGrafana());
+	}
+
+	/// <summary>
+	/// 只接受明确的 IP 地址，兼容旧配置中的 Any。
+	/// </summary>
+	/// <param name="ip">监听地址。</param>
+	/// <returns>用于实际监听和日志的同一地址。</returns>
+	private static string NormalizeIp(string ip)
+	{
+		if (string.IsNullOrEmpty(ip) || ip.Equals("Any", StringComparison.OrdinalIgnoreCase)) return IPAddress.Any.ToString();
+		if (!IPAddress.TryParse(ip, out var address)) throw new ArgumentException("无效的监听地址", nameof(ip));
+		return address.ToString();
 	}
 
 	/// <summary>
@@ -680,6 +409,7 @@ public abstract class AppStartUpBase : IAppStartUp
 	/// </summary>
 	/// <param name="session">WebSocket会话对象</param>
 	/// <param name="messagePackage">接收到的消息包</param>
+	/// <returns>二进制帧处理完毕或违规连接关闭后完成。</returns>
 	private async ValueTask WebSocketMessageHandler(WebSocketSession session, WebSocketPackage messagePackage)
 	{
 		if (messagePackage.OpCode != OpCode.Binary)

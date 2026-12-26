@@ -1,3 +1,4 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Abstractions;
 
 /// <summary>
@@ -9,6 +10,6 @@ public interface IMessageCompressHandler
 	/// 压缩处理
 	/// </summary>
 	/// <param name="message">消息未压缩内容</param>
-	/// <returns></returns>
+	/// <returns>压缩后的消息体字节。</returns>
 	byte[] Handler(byte[] message);
 }

@@ -2,21 +2,25 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
-/// 表示键和元素之间的多对多关系的集合。
+/// 将同一键对应的元素保存在同一列表中。
 /// </summary>
 /// <typeparam name="TKey">键的类型。</typeparam>
 /// <typeparam name="TElement">元素的类型。</typeparam>
 public class LookupX<TKey, TElement> : IEnumerable<List<TElement>>, IEnumerable
 {
-	private readonly IDictionary<TKey, List<TElement>> _dictionary;
+	/// <summary>
+	/// 按键保存分组，组内元素保持添加顺序。
+	/// </summary>
+	private readonly IDictionary<TKey, List<TElement>> m_dictionary;
 
 	/// <summary>
-	/// 获取集合中的键值对数量。
+	/// 不同分组键的数量。
 	/// </summary>
-	public int Count => _dictionary.Count;
+	public int Count => m_dictionary.Count;
 
 	/// <summary>
 	/// 获取与指定键关联的元素列表。
@@ -28,7 +32,7 @@ public class LookupX<TKey, TElement> : IEnumerable<List<TElement>>, IEnumerable
 	{
 		get
 		{
-			if (!_dictionary.TryGetValue(key, out var value))
+			if (!m_dictionary.TryGetValue(key, out var value))
 			{
 				return new List<TElement>();
 			}
@@ -42,7 +46,7 @@ public class LookupX<TKey, TElement> : IEnumerable<List<TElement>>, IEnumerable
 	/// <param name="dic">用于存储键和元素列表的字典。</param>
 	public LookupX(IDictionary<TKey, List<TElement>> dic)
 	{
-		_dictionary = dic;
+		m_dictionary = dic;
 	}
 
 	/// <summary>
@@ -51,7 +55,7 @@ public class LookupX<TKey, TElement> : IEnumerable<List<TElement>>, IEnumerable
 	/// <param name="dic">用于存储键和元素列表的并发字典。</param>
 	public LookupX(ConcurrentDictionary<TKey, List<TElement>> dic)
 	{
-		_dictionary = dic;
+		m_dictionary = dic;
 	}
 
 	/// <summary>
@@ -60,7 +64,7 @@ public class LookupX<TKey, TElement> : IEnumerable<List<TElement>>, IEnumerable
 	/// <returns>一个枚举器，该枚举器可以遍历集合中的每个元素列表。</returns>
 	public IEnumerator<List<TElement>> GetEnumerator()
 	{
-		return _dictionary.Values.GetEnumerator();
+		return m_dictionary.Values.GetEnumerator();
 	}
 
 	/// <summary>
@@ -79,6 +83,6 @@ public class LookupX<TKey, TElement> : IEnumerable<List<TElement>>, IEnumerable
 	/// <returns>如果集合中包含指定的键，则返回 true；否则返回 false。</returns>
 	public bool Contains(TKey key)
 	{
-		return _dictionary.ContainsKey(key);
+		return m_dictionary.ContainsKey(key);
 	}
 }

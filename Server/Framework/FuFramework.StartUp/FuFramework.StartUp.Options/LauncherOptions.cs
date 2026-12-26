@@ -1,7 +1,9 @@
 using System;
 using CommandLine;
 using FuFramework.Utility.Extensions;
+using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.StartUp.Options;
 
 /// <summary>
@@ -12,7 +14,7 @@ public sealed class LauncherOptions
 	/// <summary>
 	/// 服务器类型
 	/// </summary>
-	[Option("ServerType", Required = true, HelpText = "服务器类型,当该值无效时，默认为后续所有参数无效")]
+	[Option("ServerType", HelpText = "服务器类型，省略时使用配置文件")]
 	public string ServerType { get; set; }
 
 	/// <summary>
@@ -26,7 +28,7 @@ public sealed class LauncherOptions
 	/// <para>用于收集和监控应用程序的性能指标数据</para>
 	/// <para>默认值为false</para>
 	/// </summary>
-	[Option("IsOpenTelemetryMetrics", Default = false, HelpText = "是否启用分布式追踪功能,需要 IsOpenTelemetry 为true时有效,默认值为false")]
+	[Option("IsOpenTelemetryMetrics", Default = false, HelpText = "是否启用指标收集，需要先启用 IsOpenTelemetry，默认关闭")]
 	public bool IsOpenTelemetryMetrics { get; set; }
 
 	/// <summary>
@@ -53,7 +55,7 @@ public sealed class LauncherOptions
 	public bool IsMonitorMessageTimeOut { get; set; }
 
 	/// <summary>
-	/// 监控处理器超时时间（秒）,默认值为1秒，只有IsMonitorTimeOut为true时有效
+	/// 监控处理器超时时间（秒）,默认值为1秒，只有IsMonitorMessageTimeOut为true时有效
 	/// </summary>
 	[Option("MonitorMessageTimeOutSeconds", Default = 1, HelpText = "处理器超时时间（秒）,默认值为1秒，只有IsMonitorMessageTimeOut为true时有效")]
 	public int MonitorMessageTimeOutSeconds { get; set; }
@@ -151,7 +153,7 @@ public sealed class LauncherOptions
 	/// <summary>
 	/// HTTP 端口
 	/// </summary>
-	[Option("HttpPort", Default = 28080, HelpText = "HTTP 端口")]
+	[Option("HttpPort", Default = (ushort)28080, HelpText = "HTTP 端口")]
 	public ushort HttpPort { get; set; }
 
 	/// <summary>
@@ -245,250 +247,177 @@ public sealed class LauncherOptions
 	public string TagName { get; set; }
 
 	/// <summary>
-	/// 检查APM监控端口
+	/// 检查APM 监控端口是否在允许的监听范围内。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckApmPort()
-	{
-		if (APMPort <= 10000 || APMPort >= ushort.MaxValue)
-		{
-			throw new ArgumentOutOfRangeException("APMPort", "APMPort必须大于10000且小于等于65535");
-		}
-	}
+	/// <exception cref="ArgumentOutOfRangeException">APM 监控端口小于 10001。</exception>
+	public void CheckApmPort() => CheckPort(APMPort, nameof(APMPort));
 
 	/// <summary>
-	/// 检查ServerId
+	/// 校验命令行指定的服务器编号。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
+	/// <exception cref="ArgumentOutOfRangeException">服号低于最小值或超过最大值。</exception>
 	public void CheckServerId()
 	{
-		if (ServerId <= 0)
+		if (ServerId is < GlobalConst.MinServerId or > GlobalConst.MaxServerId)
 		{
-			throw new ArgumentOutOfRangeException("ServerId", "ServerId必须大于0");
+			throw new ArgumentOutOfRangeException(nameof(ServerId), ServerId, $"[LauncherOptions] 服号必须在 {GlobalConst.MinServerId} 到 {GlobalConst.MaxServerId} 之间。");
 		}
 	}
 
 	/// <summary>
-	/// 检查InnerIp
+	/// 检查是否已指定内部 IP 地址。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
-	public void CheckInnerIp()
-	{
-		if (string.IsNullOrWhiteSpace(InnerIp))
-		{
-			throw new ArgumentNullException("InnerIp", "内部IP不能为空");
-		}
-	}
+	/// <exception cref="ArgumentNullException">内部 IP 地址为空或只含空白字符。</exception>
+	public void CheckInnerIp() => CheckRequired(InnerIp, nameof(InnerIp));
 
 	/// <summary>
-	/// 检查内部端口
+	/// 检查内部端口是否在允许的监听范围内。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckInnerPort()
-	{
-		if (InnerPort <= 10000 || InnerPort >= ushort.MaxValue)
-		{
-			throw new ArgumentOutOfRangeException("InnerPort", "内部端口必须大于10000且小于等于65535");
-		}
-	}
+	/// <exception cref="ArgumentOutOfRangeException">内部端口小于 10001。</exception>
+	public void CheckInnerPort() => CheckPort(InnerPort, nameof(InnerPort));
 
 	/// <summary>
-	/// 检查OuterIp
+	/// 检查是否已指定外部 IP 地址。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
-	public void CheckOuterIp()
-	{
-		if (string.IsNullOrWhiteSpace(OuterIp))
-		{
-			throw new ArgumentNullException("OuterIp", "外部IP不能为空");
-		}
-	}
+	/// <exception cref="ArgumentNullException">外部 IP 地址为空或只含空白字符。</exception>
+	public void CheckOuterIp() => CheckRequired(OuterIp, nameof(OuterIp));
 
 	/// <summary>
-	/// 检查外部端口
+	/// 检查外部端口是否在允许的监听范围内。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckOuterPort()
-	{
-		if (OuterPort <= 10000 || OuterPort >= ushort.MaxValue)
-		{
-			throw new ArgumentOutOfRangeException("OuterPort", "外部端口必须大于10000且小于等于65535");
-		}
-	}
+	/// <exception cref="ArgumentOutOfRangeException">外部端口小于 10001。</exception>
+	public void CheckOuterPort() => CheckPort(OuterPort, nameof(OuterPort));
 
 	/// <summary>
-	/// 检查HttpUrl
+	/// 检查 HTTP 接口根路径是否完整。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
+	/// <exception cref="ArgumentNullException">根路径为空或只含空白字符。</exception>
+	/// <exception cref="ArgumentException">根路径的开头或结尾缺少斜杠。</exception>
 	public void CheckHttpUrl()
 	{
-		if (HttpUrl.IsNullOrEmptyOrWhiteSpace())
+		CheckRequired(HttpUrl, nameof(HttpUrl));
+		if (!HttpUrl.StartsWith('/') || !HttpUrl.EndsWith('/'))
 		{
-			throw new ArgumentNullException("HttpUrl", "Http 地址不能为空");
-		}
-		if (!HttpUrl.StartsWith('/'))
-		{
-			throw new ArgumentException("HttpUrl", "Http 地址必须以/开头");
-		}
-		if (!HttpUrl.EndsWith('/'))
-		{
-			throw new ArgumentException("HttpUrl", "Http 地址必须以/结尾");
+			throw new ArgumentException("[LauncherOptions] HTTP 接口根路径必须以斜杠开头和结尾。", nameof(HttpUrl));
 		}
 	}
 
 	/// <summary>
-	/// 检查HttpPort
+	/// 检查HTTP 端口是否在允许的监听范围内。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckHttpPort()
+	/// <exception cref="ArgumentOutOfRangeException">HTTP 端口小于 10001。</exception>
+	public void CheckHttpPort() => CheckPort(HttpPort, nameof(HttpPort));
+
+	/// <summary>
+	/// 检查HTTPS 端口是否在允许的监听范围内。
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">HTTPS 端口小于 10001。</exception>
+	public void CheckHttpsPort() => CheckPort(HttpsPort, nameof(HttpsPort));
+
+	/// <summary>
+	/// 检查WebSocket 端口是否在允许的监听范围内。
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">WebSocket 端口小于 10001。</exception>
+	public void CheckWsPort() => CheckPort(WsPort, nameof(WsPort));
+
+	/// <summary>
+	/// 检查游戏逻辑服务器处理的最小模块编号。
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">模块编号不在 1 到 32756 之间。</exception>
+	public void CheckMinModuleId() => CheckModuleId(MinModuleId, nameof(MinModuleId));
+
+	/// <summary>
+	/// 检查游戏逻辑服务器处理的最大模块编号。
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">模块编号不在 1 到 32756 之间。</exception>
+	public void CheckMaxModuleId() => CheckModuleId(MaxModuleId, nameof(MaxModuleId));
+
+	/// <summary>
+	/// 检查加密 WebSocket 端口是否在允许的监听范围内。
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">加密 WebSocket 端口小于 10001。</exception>
+	public void CheckWssPort() => CheckPort(WssPort, nameof(WssPort));
+
+	/// <summary>
+	/// 检查是否已指定加密 WebSocket 的证书路径。
+	/// </summary>
+	/// <exception cref="ArgumentNullException">加密 WebSocket 的证书路径为空或只含空白字符。</exception>
+	public void CheckWssCertFilePath() => CheckRequired(WssCertFilePath, nameof(WssCertFilePath));
+
+	/// <summary>
+	/// 检查是否已指定数据库地址。
+	/// </summary>
+	/// <exception cref="ArgumentNullException">数据库地址为空或只含空白字符。</exception>
+	public void CheckDataBaseUrl() => CheckRequired(DataBaseUrl, nameof(DataBaseUrl));
+
+	/// <summary>
+	/// 检查是否已指定数据库名称。
+	/// </summary>
+	/// <exception cref="ArgumentNullException">数据库名称为空或只含空白字符。</exception>
+	public void CheckDataBaseName() => CheckRequired(DataBaseName, nameof(DataBaseName));
+
+	/// <summary>
+	/// 检查是否已指定发现中心地址。
+	/// </summary>
+	/// <exception cref="ArgumentNullException">发现中心地址为空或只含空白字符。</exception>
+	public void CheckDiscoveryCenterIp() => CheckRequired(DiscoveryCenterIp, nameof(DiscoveryCenterIp));
+
+	/// <summary>
+	/// 检查发现中心端口是否在允许的监听范围内。
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">发现中心端口小于 10001。</exception>
+	public void CheckDiscoveryCenterPort() => CheckPort(DiscoveryCenterPort, nameof(DiscoveryCenterPort));
+
+	/// <summary>
+	/// 检查是否已指定数据库服务连接地址。
+	/// </summary>
+	/// <exception cref="ArgumentNullException">数据库服务连接地址为空或只含空白字符。</exception>
+	public void CheckDbIp() => CheckRequired(DBIp, nameof(DBIp));
+
+	/// <summary>
+	/// 检查数据库服务连接端口是否在允许的监听范围内。
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">数据库服务连接端口小于 10001。</exception>
+	public void CheckDbPort() => CheckPort(DBPort, nameof(DBPort));
+
+	/// <summary>
+	/// 端口类型已限制上界为 65535，这里仅校验项目约定的下界。
+	/// </summary>
+	/// <param name="port">待检查的端口号。</param>
+	/// <param name="optionName">端口对应的启动参数名。</param>
+	private static void CheckPort(ushort port, string optionName)
 	{
-		if (HttpPort <= 10000 || HttpPort >= ushort.MaxValue)
+		const ushort MIN_PORT = 10001;
+		if (port < MIN_PORT)
 		{
-			throw new ArgumentOutOfRangeException("HttpPort", "Http 端口必须大于10000且小于等于65535");
+			throw new ArgumentOutOfRangeException(optionName, port, $"[LauncherOptions] 端口必须在 {MIN_PORT} 到 {ushort.MaxValue} 之间。");
 		}
 	}
 
 	/// <summary>
-	/// 检查HttpsPort
+	/// 模块范围的两个端点沿用相同的启动限制。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckHttpsPort()
+	/// <param name="moduleId">最小或最大模块编号。</param>
+	/// <param name="optionName">模块编号对应的启动参数名。</param>
+	private static void CheckModuleId(short moduleId, string optionName)
 	{
-		if (HttpsPort <= 10000 || HttpsPort >= ushort.MaxValue)
+		const short MAX_MODULE_ID = 32756;
+		if (moduleId is <= 0 or > MAX_MODULE_ID)
 		{
-			throw new ArgumentOutOfRangeException("HttpsPort", "Https 端口必须大于10000且小于等于65535");
+			throw new ArgumentOutOfRangeException(optionName, moduleId, $"[LauncherOptions] 模块编号必须在 1 到 {MAX_MODULE_ID} 之间。");
 		}
 	}
 
 	/// <summary>
-	/// 检查WsPort
+	/// 检查角色启动所需的文本参数，异常中只指出参数名。
 	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckWsPort()
+	/// <param name="value">待检查的地址、路径或名称。</param>
+	/// <param name="optionName">缺少内容时要报告的启动参数名。</param>
+	private static void CheckRequired(string value, string optionName)
 	{
-		if (WsPort <= 10000 || WsPort >= ushort.MaxValue)
+		if (value.IsNullOrEmptyOrWhiteSpace())
 		{
-			throw new ArgumentOutOfRangeException("WsPort", "Ws 端口必须大于10000且小于等于65535");
-		}
-	}
-
-	/// <summary>
-	/// 检查MinModuleId
-	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckMinModuleId()
-	{
-		if (MinModuleId <= 0 || MinModuleId >= 32757)
-		{
-			throw new ArgumentOutOfRangeException("MinModuleId", "游戏逻辑服务器的处理最小模块ID必须大于0且小于等于" + 32757);
-		}
-	}
-
-	/// <summary>
-	/// 检查MaxModuleId
-	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckMaxModuleId()
-	{
-		if (MaxModuleId <= 0 || MaxModuleId >= 32757)
-		{
-			throw new ArgumentOutOfRangeException("MaxModuleId", "游戏逻辑服务器的处理最小模块ID必须大于0且小于等于" + 32757);
-		}
-	}
-
-	/// <summary>
-	/// 检查WssPort
-	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckWssPort()
-	{
-		if (WssPort <= 10000 || WssPort >= ushort.MaxValue)
-		{
-			throw new ArgumentOutOfRangeException("WssPort", "Wss 端口必须大于10000且小于等于65535");
-		}
-	}
-
-	/// <summary>
-	/// 检查WssCertFilePath
-	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
-	public void CheckWssCertFilePath()
-	{
-		if (string.IsNullOrWhiteSpace(WssCertFilePath))
-		{
-			throw new ArgumentNullException("WssCertFilePath", "Wss 使用的证书路径不能为空");
-		}
-	}
-
-	/// <summary>
-	/// 检查DataBaseUrl
-	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
-	public void CheckDataBaseUrl()
-	{
-		if (string.IsNullOrWhiteSpace(DataBaseUrl))
-		{
-			throw new ArgumentNullException("DataBaseUrl", "数据库 地址不能为空");
-		}
-	}
-
-	/// <summary>
-	/// 检查DataBaseName
-	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
-	public void CheckDataBaseName()
-	{
-		if (string.IsNullOrWhiteSpace(DataBaseName))
-		{
-			throw new ArgumentNullException("DataBaseName", "数据库名称不能为空");
-		}
-	}
-
-	/// <summary>
-	/// 检查DiscoveryCenterIp
-	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
-	public void CheckDiscoveryCenterIp()
-	{
-		if (string.IsNullOrWhiteSpace(DiscoveryCenterIp))
-		{
-			throw new ArgumentNullException("DiscoveryCenterIp", "发现中心地址不能为空");
-		}
-	}
-
-	/// <summary>
-	/// 检查DiscoveryCenterPort
-	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckDiscoveryCenterPort()
-	{
-		if (DiscoveryCenterPort <= 10000 || DiscoveryCenterPort >= ushort.MaxValue)
-		{
-			throw new ArgumentOutOfRangeException("DiscoveryCenterPort", "发现中心端口必须大于10000且小于等于65535");
-		}
-	}
-
-	/// <summary>
-	/// 检查DBIp
-	/// </summary>
-	/// <exception cref="T:System.ArgumentNullException"></exception>
-	public void CheckDbIp()
-	{
-		if (string.IsNullOrWhiteSpace(DBIp))
-		{
-			throw new ArgumentNullException("DBIp", "数据库服务连接地址不能为空");
-		}
-	}
-
-	/// <summary>
-	/// 检查数据库服务连接端口
-	/// </summary>
-	/// <exception cref="T:System.ArgumentOutOfRangeException"></exception>
-	public void CheckDbPort()
-	{
-		if (DBPort <= 10000 || DBPort >= ushort.MaxValue)
-		{
-			throw new ArgumentOutOfRangeException("DBPort", "数据库服务连接端口必须大于10000且小于等于65535");
+			throw new ArgumentNullException(optionName, "[LauncherOptions] 必填参数不能为空或只包含空白字符。");
 		}
 	}
 }

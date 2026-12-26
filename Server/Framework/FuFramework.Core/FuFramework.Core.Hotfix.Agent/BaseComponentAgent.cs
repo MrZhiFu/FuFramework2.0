@@ -9,6 +9,7 @@ using FuFramework.Core.Components;
 using FuFramework.Core.Timer;
 using FuFramework.Core.Timer.Handler;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Hotfix.Agent;
 
 /// <summary>
@@ -59,6 +60,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	/// <summary>
 	/// 激活组件
 	/// </summary>
+	/// <returns>组件激活完成后结束，失败时传递异常。</returns>
 	public virtual Task Active()
 	{
 		return Task.CompletedTask;
@@ -194,7 +196,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public void Unscheduled(long id)
 	{
 		QuartzTimer.Remove(id);
-		ScheduleIdSet.Remove(id);
+		lock (ScheduleIdSet) ScheduleIdSet.Remove(id);
 	}
 
 	/// <summary>
@@ -226,9 +228,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long Delay<T>(DateTime time, GameEventArgs eventArgs = null, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.Delay<T>(ActorId, time - DateTime.Now, eventArgs);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.Delay<T>(ActorId, time - DateTime.Now, eventArgs);
 	}
 
 	/// <summary>
@@ -242,9 +242,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long Delay<T>(long time, GameEventArgs eventArgs = null, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.Delay<T>(ActorId, new DateTime(time) - DateTime.Now, eventArgs);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.Delay<T>(ActorId, new DateTime(time) - DateTime.Now, eventArgs);
 	}
 
 	/// <summary>
@@ -258,9 +256,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long Delay<T>(TimeSpan delay, GameEventArgs eventArgs = null, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.Delay<T>(ActorId, delay, eventArgs);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.Delay<T>(ActorId, delay, eventArgs);
 	}
 
 	/// <summary>
@@ -276,9 +272,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long Schedule<T>(TimeSpan delay, TimeSpan interval, GameEventArgs gameEventArgs = null, int repeatCount = -1, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.Schedule<T>(ActorId, delay, interval, gameEventArgs, repeatCount);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.Schedule<T>(ActorId, delay, interval, gameEventArgs, repeatCount);
 	}
 
 	/// <summary>
@@ -293,9 +287,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long Daily<T>(int hour = 0, int minute = 0, GameEventArgs gameEventArgs = null, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.Daily<T>(ActorId, hour, minute, gameEventArgs);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.Daily<T>(ActorId, hour, minute, gameEventArgs);
 	}
 
 	/// <summary>
@@ -311,9 +303,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long Weekly<T>(DayOfWeek dayOfWeek, int hour = 0, int minute = 0, GameEventArgs gameEventArgs = null, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.Weekly<T>(ActorId, dayOfWeek, hour, minute, gameEventArgs);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.Weekly<T>(ActorId, dayOfWeek, hour, minute, gameEventArgs);
 	}
 
 	/// <summary>
@@ -327,9 +317,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	/// <returns>新创建的定时任务ID，可用于后续取消该任务</returns>
 	public long WithDayOfWeeks<T>(int hour, int minute, GameEventArgs gameEventArgs, params DayOfWeek[] dayOfWeeks) where T : ITimerHandler
 	{
-		long num = QuartzTimer.WithDayOfWeeks<T>(ActorId, hour, minute, gameEventArgs, dayOfWeeks);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.WithDayOfWeeks<T>(ActorId, hour, minute, gameEventArgs, dayOfWeeks);
 	}
 
 	/// <summary>
@@ -345,9 +333,7 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long Monthly<T>(int dayOfMonth, int hour = 0, int minute = 0, GameEventArgs gameEventArgs = null, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.Monthly<T>(ActorId, dayOfMonth, hour, minute, gameEventArgs);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.Monthly<T>(ActorId, dayOfMonth, hour, minute, gameEventArgs);
 	}
 
 	/// <summary>
@@ -361,8 +347,6 @@ public abstract class BaseComponentAgent<TComponent> : IComponentAgent, IWorker 
 	public long WithCronExpression<T>(string cronExpression, GameEventArgs gameEventArgs = null, long unScheduleId = 0L) where T : ITimerHandler
 	{
 		Unscheduled(unScheduleId);
-		long num = QuartzTimer.WithCronExpression<T>(ActorId, cronExpression, gameEventArgs);
-		ScheduleIdSet.Add(num);
-		return num;
+		return QuartzTimer.WithCronExpression<T>(ActorId, cronExpression, gameEventArgs);
 	}
 }

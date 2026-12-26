@@ -2,29 +2,12 @@ using System.Text.Json.Serialization;
 using FuFramework.Foundation.Json;
 using ProtoBuf;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.HTTP;
 
 /// <summary>
-/// HTTP 版"消息包头/信封"：通过 HTTP 传输 protobuf 协议消息时，用本类把消息包成一封固定格式的信，
-/// 让服务器收到字节后能认出"这是什么类型的消息"。
+/// 为 HTTP 请求和响应提供协议编号与序列号，接收方用协议编号还原消息体。
 /// </summary>
-/// <remarks>
-/// 为什么需要这一层信封？
-/// 1. HTTP 协议没有 TCP 那样的自定义包头。TCP 长连接靠字节流最前端的"包头"（INetworkMessageHeader，
-///    含 MessageId/UniqueId）标识消息；HTTP 没有这一区段，于是用本类承载同样的信息。
-/// 2. 服务器收到一坨字节后，必须先知道消息类型才能反序列化；而"消息 ↔ 类型编号"的映射在外部注册表
-///    （MessageProtoHelper / 客户端 MessageIdRegistry）里，类型编号没法内嵌进消息体字节中——这是
-///    "先有鸡还是先有蛋"的死局。
-/// 3. 信封格式固定（永远只有 Id/UniqueId/Body 三字段），服务器必然第一步就能解析成功拿到 Id，
-///    再用 Id 查出真实类型，最后才按该类型反序列化 Body。
-///
-/// 收发链路（客户端与服务器各持一份同构类，即同一份协议）：
-///   发送：客户端 WebModule.PostPbReq → 套信封(Id/UniqueId/Body) → 整体 protobuf 序列化 → POST 出去；
-///   接收：本端 HttpHandler 先解信封 → 拿 Id 查 MessageProtoHelper 得类型 → 反序列化 Body →
-///         SetMessageId/SetUniqueId；
-///   响应：业务处理完同样套一封新信封返回（Id + 原请求 UniqueId 原样带回 + 响应 Body），
-///         客户端靠原样返回的 UniqueId 对上自己发出的请求（RPC 配对）。
-/// </remarks>
 [ProtoContract]
 public sealed class MessageHttpObject
 {
@@ -52,7 +35,7 @@ public sealed class MessageHttpObject
 	/// <summary>
 	/// 转换为字符串
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>只包含协议编号和消息序列号的 JSON 字符串。</returns>
 	public override string ToString()
 	{
 		return JsonHelper.Serialize(this);

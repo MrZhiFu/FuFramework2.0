@@ -1,7 +1,9 @@
+using System;
 using System.Threading.Tasks;
 using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Events;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Timer.Handler;
 
 /// <summary>
@@ -9,6 +11,11 @@ namespace FuFramework.Core.Timer.Handler;
 /// </summary>
 public interface ITimerHandler
 {
+	/// <summary>
+	/// 定时任务所属的组件代理类型，用于找到接收回调的 Actor 队列。
+	/// </summary>
+	Type AgentType { get; }
+
 	/// <summary>
 	/// 内部计时器处理器调用函数
 	/// </summary>

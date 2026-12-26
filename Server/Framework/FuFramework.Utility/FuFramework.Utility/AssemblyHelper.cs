@@ -1,24 +1,34 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using FuFramework.Utility.Extensions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility;
 
 /// <summary>
-/// 程序集辅助器
+/// 在首次调用时已加载的程序集内查找可用类型。
 /// </summary>
 public static class AssemblyHelper
 {
-	private static readonly Assembly[] Assemblies;
+	/// <summary>
+	/// 首次使用时已加载的程序集快照，供启动阶段扫描实现类。
+	/// </summary>
+	private static readonly Assembly[] sr_assemblies;
 
-	private static readonly Dictionary<string, Type> CachedTypes;
+	/// <summary>
+	/// 按调用方传入的完整名称缓存成功解析的类型。
+	/// </summary>
+	private static readonly ConcurrentDictionary<string, Type> sr_cachedTypes;
 
+	/// <summary>
+	/// 在首次查询前初始化类型索引并保留当时的程序集顺序。
+	/// </summary>
 	static AssemblyHelper()
 	{
-		CachedTypes = new Dictionary<string, Type>(StringComparer.Ordinal);
-		Assemblies = AppDomain.CurrentDomain.GetAssemblies();
+		sr_cachedTypes = new ConcurrentDictionary<string, Type>(StringComparer.Ordinal);
+		sr_assemblies = AppDomain.CurrentDomain.GetAssemblies();
 	}
 
 	/// <summary>
@@ -27,7 +37,7 @@ public static class AssemblyHelper
 	/// <returns>已加载的程序集数组。</returns>
 	public static Assembly[] GetAssemblies()
 	{
-		return Assemblies;
+		return sr_assemblies;
 	}
 
 	/// <summary>
@@ -36,12 +46,8 @@ public static class AssemblyHelper
 	/// <returns>已加载的程序集中的所有类型数组。</returns>
 	public static Type[] GetTypes()
 	{
-		List<Type> list = new List<Type>();
-		Assembly[] assemblies = Assemblies;
-		foreach (Assembly assembly in assemblies)
-		{
-			list.AddRange(assembly.GetTypes());
-		}
+		var list = new List<Type>();
+		GetTypes(list);
 		return list.ToArray();
 	}
 
@@ -51,13 +57,9 @@ public static class AssemblyHelper
 	/// <param name="results">用于存储结果的列表。</param>
 	public static void GetTypes(List<Type> results)
 	{
-		if (results == null)
-		{
-			throw new Exception("Results is invalid.");
-		}
+		ArgumentNullException.ThrowIfNull(results);
 		results.Clear();
-		Assembly[] assemblies = Assemblies;
-		foreach (Assembly assembly in assemblies)
+		foreach (var assembly in sr_assemblies)
 		{
 			results.AddRange(assembly.GetTypes());
 		}
@@ -70,27 +72,23 @@ public static class AssemblyHelper
 	/// <returns>已加载的程序集中的指定类型，如果未找到则返回 null。</returns>
 	public static Type GetType(string typeName)
 	{
-		if (string.IsNullOrEmpty(typeName))
-		{
-			throw new Exception("Type name is invalid.");
-		}
-		if (CachedTypes.TryGetValue(typeName, out var value))
+		ArgumentException.ThrowIfNullOrEmpty(typeName);
+		if (sr_cachedTypes.TryGetValue(typeName, out var value))
 		{
 			return value;
 		}
 		value = Type.GetType(typeName);
 		if (value != null)
 		{
-			CachedTypes.Add(typeName, value);
+			sr_cachedTypes.TryAdd(typeName, value);
 			return value;
 		}
-		Assembly[] assemblies = Assemblies;
-		foreach (Assembly assembly in assemblies)
+		foreach (var assembly in sr_assemblies)
 		{
 			value = Type.GetType(typeName + ", " + assembly.FullName);
 			if (value != null)
 			{
-				CachedTypes.Add(typeName, value);
+				sr_cachedTypes.TryAdd(typeName, value);
 				return value;
 			}
 		}
@@ -104,9 +102,9 @@ public static class AssemblyHelper
 	/// <returns>指定类型的子类实例化列表。</returns>
 	public static List<T> GetRuntimeImplementTypeNamesInstance<T>()
 	{
-		List<Type> runtimeImplementTypeNames = GetRuntimeImplementTypeNames(typeof(T));
-		List<T> list = new List<T>(runtimeImplementTypeNames.Count);
-		foreach (Type item in runtimeImplementTypeNames)
+		var runtimeImplementTypeNames = GetRuntimeImplementTypeNames(typeof(T));
+		var list = new List<T>(runtimeImplementTypeNames.Count);
+		foreach (var item in runtimeImplementTypeNames)
 		{
 			list.Add((T)Activator.CreateInstance(item));
 		}
@@ -131,9 +129,9 @@ public static class AssemblyHelper
 	/// <returns>指定类型的子类列表，且这些类型具有指定的特性。</returns>
 	public static List<Type> GetRuntimeImplementTypeNames<T, TAttribute>() where TAttribute : Attribute
 	{
-		return (from t in GetRuntimeImplementTypeNames(typeof(T))
-			where t.GetCustomAttribute<TAttribute>() != null
-			select t).ToList();
+		var types = GetRuntimeImplementTypeNames(typeof(T));
+		types.RemoveAll(static type => type.GetCustomAttribute<TAttribute>() == null);
+		return types;
 	}
 
 	/// <summary>
@@ -143,8 +141,8 @@ public static class AssemblyHelper
 	/// <returns>指定类型的子类列表的全名。</returns>
 	public static List<string> GetRuntimeTypeNames(Type type)
 	{
-		List<string> list = new List<string>();
-		foreach (Type runtimeImplementTypeName in GetRuntimeImplementTypeNames(type))
+		var list = new List<string>();
+		foreach (var runtimeImplementTypeName in GetRuntimeImplementTypeNames(type))
 		{
 			list.Add(runtimeImplementTypeName.FullName);
 		}
@@ -158,14 +156,12 @@ public static class AssemblyHelper
 	/// <returns>指定类型的子类列表。</returns>
 	public static List<Type> GetRuntimeImplementTypeNames(Type type)
 	{
-		Type[] types = GetTypes();
-		List<Type> list = new List<Type>();
-		Type[] array = types;
-		foreach (Type type2 in array)
+		var list = new List<Type>();
+		foreach (var candidate in GetTypes())
 		{
-			if (!type2.IsAbstract && type2.IsClass && (type2.IsSubclassOf(type) || type2.IsImplWithInterface(type)))
+			if (!candidate.IsAbstract && candidate.IsClass && (candidate.IsSubclassOf(type) || candidate.IsImplWithInterface(type)))
 			{
-				list.Add(type2);
+				list.Add(candidate);
 			}
 		}
 		return list;

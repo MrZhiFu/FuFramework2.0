@@ -3,68 +3,69 @@ using FuFramework.NetWork.Messages;
 using FuFramework.Utility.Setting;
 using ProtoBuf;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Proto.BuiltIn;
 
 /// <summary>
-/// 请求链接的服务
+/// 按服务器类型和编号请求连接地址。
 /// </summary>
 [MessageId(((short.MaxValue - 1) << 16) + 100)]
 public partial class ReqConnectServer : MessageObject, IRequestMessage
 {
-    /// <summary>
-    ///  服务器类型
-    /// </summary>
-    [ProtoMember(1)]
-    public ServerType ServerType { get; set; }
+	/// <summary>
+	/// 服务器类型
+	/// </summary>
+	[ProtoMember(1)]
+	public EServerType ServerType { get; set; }
 
-    /// <summary>
-    /// 服务器ID
-    /// </summary>
-    [ProtoMember(2)]
-    public long ServerID { get; set; }
+	/// <summary>
+	/// 服务器ID
+	/// </summary>
+	[ProtoMember(2)]
+	public long ServerID { get; set; }
 }
 
 /// <summary>
-/// 请求链接的服务返回
+/// 返回可连接的服务器地址和端口。
 /// </summary>
 [MessageId(((short.MaxValue - 1) << 16) + 101)]
 public partial class RspConnectServer : MessageObject, IResponseMessage
 {
-    /// <summary>
-    ///  服务器类型
-    /// </summary>
-    [ProtoMember(1)]
-    public ServerType ServerType { get; set; }
+	/// <summary>
+	/// 服务器类型
+	/// </summary>
+	[ProtoMember(1)]
+	public EServerType ServerType { get; set; }
 
-    /// <summary>
-    /// 服务器名称
-    /// </summary>
-    [ProtoMember(2)]
-    public string ServerName { get; set; }
+	/// <summary>
+	/// 服务器名称
+	/// </summary>
+	[ProtoMember(2)]
+	public string ServerName { get; set; }
 
-    /// <summary>
-    /// 服务器ID
-    /// </summary>
-    [ProtoMember(3)]
-    public long ServerID { get; set; }
+	/// <summary>
+	/// 服务器ID
+	/// </summary>
+	[ProtoMember(3)]
+	public long ServerID { get; set; }
 
-    /// <summary>
-    /// 服务器IP
-    /// </summary>
-    [ProtoMember(5)]
-    public string TargetIP { get; set; }
+	/// <summary>
+	/// 服务器IP
+	/// </summary>
+	[ProtoMember(5)]
+	public string TargetIP { get; set; }
 
-    /// <summary>
-    /// 服务器端口
-    /// </summary>
-    [ProtoMember(6)]
-    public ushort TargetPort { get; set; }
+	/// <summary>
+	/// 服务器端口
+	/// </summary>
+	[ProtoMember(6)]
+	public ushort TargetPort { get; set; }
 
-    /// <summary>
-    /// 返回的错误码
-    /// </summary>
-    [ProtoMember(888)]
-    public int ErrorCode { get; set; }
+	/// <summary>
+	/// 返回的错误码
+	/// </summary>
+	[ProtoMember(888)]
+	public int ErrorCode { get; set; }
 }
 
 /// <summary>
@@ -73,29 +74,29 @@ public partial class RspConnectServer : MessageObject, IResponseMessage
 [MessageId(((short.MaxValue - 1) << 16) + 102)]
 public partial class RspServerOnlineServer : MessageObject, IResponseMessage
 {
-    /// <summary>
-    ///  服务器类型
-    /// </summary>
-    [ProtoMember(1)]
-    public ServerType ServerType { get; set; }
+	/// <summary>
+	/// 服务器类型
+	/// </summary>
+	[ProtoMember(1)]
+	public EServerType ServerType { get; set; }
 
-    /// <summary>
-    /// 服务器名称
-    /// </summary>
-    [ProtoMember(2)]
-    public string ServerName { get; set; }
+	/// <summary>
+	/// 服务器名称
+	/// </summary>
+	[ProtoMember(2)]
+	public string ServerName { get; set; }
 
-    /// <summary>
-    /// 服务器ID
-    /// </summary>
-    [ProtoMember(3)]
-    public long ServerID { get; set; }
+	/// <summary>
+	/// 服务器ID
+	/// </summary>
+	[ProtoMember(3)]
+	public long ServerID { get; set; }
 
-    /// <summary>
-    /// 返回的错误码
-    /// </summary>
-    [ProtoMember(888)]
-    public int ErrorCode { get; set; }
+	/// <summary>
+	/// 返回的错误码
+	/// </summary>
+	[ProtoMember(888)]
+	public int ErrorCode { get; set; }
 }
 
 /// <summary>
@@ -104,29 +105,29 @@ public partial class RspServerOnlineServer : MessageObject, IResponseMessage
 [MessageId(((short.MaxValue - 1) << 16) + 103)]
 public partial class RspServerOfflineServer : MessageObject, IResponseMessage
 {
-    /// <summary>
-    ///  服务器类型
-    /// </summary>
-    [ProtoMember(1)]
-    public ServerType ServerType { get; set; }
+	/// <summary>
+	/// 服务器类型
+	/// </summary>
+	[ProtoMember(1)]
+	public EServerType ServerType { get; set; }
 
-    /// <summary>
-    /// 服务器名称
-    /// </summary>
-    [ProtoMember(2)]
-    public string ServerName { get; set; }
+	/// <summary>
+	/// 服务器名称
+	/// </summary>
+	[ProtoMember(2)]
+	public string ServerName { get; set; }
 
-    /// <summary>
-    /// 服务器ID
-    /// </summary>
-    [ProtoMember(3)]
-    public long ServerID { get; set; }
+	/// <summary>
+	/// 服务器ID
+	/// </summary>
+	[ProtoMember(3)]
+	public long ServerID { get; set; }
 
-    /// <summary>
-    /// 返回的错误码
-    /// </summary>
-    [ProtoMember(888)]
-    public int ErrorCode { get; set; }
+	/// <summary>
+	/// 返回的错误码
+	/// </summary>
+	[ProtoMember(888)]
+	public int ErrorCode { get; set; }
 }
 
 /// <summary>
@@ -135,47 +136,47 @@ public partial class RspServerOfflineServer : MessageObject, IResponseMessage
 [MessageId(((short.MaxValue - 1) << 16) + 104)]
 public partial class ReqRegisterServer : MessageObject, IRequestMessage
 {
-    /// <summary>
-    ///  服务器类型
-    /// </summary>
-    [ProtoMember(1)]
-    public ServerType ServerType { get; set; }
+	/// <summary>
+	/// 服务器类型
+	/// </summary>
+	[ProtoMember(1)]
+	public EServerType ServerType { get; set; }
 
-    /// <summary>
-    /// 服务器名称
-    /// </summary>
-    [ProtoMember(2)]
-    public string ServerName { get; set; }
+	/// <summary>
+	/// 服务器名称
+	/// </summary>
+	[ProtoMember(2)]
+	public string ServerName { get; set; }
 
-    /// <summary>
-    /// 内部服务器IP
-    /// </summary>
-    [ProtoMember(3)]
-    public string InnerIP { get; set; }
+	/// <summary>
+	/// 内部服务器IP
+	/// </summary>
+	[ProtoMember(3)]
+	public string InnerIP { get; set; }
 
-    /// <summary>
-    /// 内部服务器端口
-    /// </summary>
-    [ProtoMember(4)]
-    public ushort InnerPort { get; set; }
+	/// <summary>
+	/// 内部服务器端口
+	/// </summary>
+	[ProtoMember(4)]
+	public ushort InnerPort { get; set; }
 
-    /// <summary>
-    /// 外部服务器IP
-    /// </summary>
-    [ProtoMember(5)]
-    public string OuterIP { get; set; }
+	/// <summary>
+	/// 外部服务器IP
+	/// </summary>
+	[ProtoMember(5)]
+	public string OuterIP { get; set; }
 
-    /// <summary>
-    /// 外部服务器端口
-    /// </summary>
-    [ProtoMember(6)]
-    public ushort OuterPort { get; set; }
+	/// <summary>
+	/// 外部服务器端口
+	/// </summary>
+	[ProtoMember(6)]
+	public ushort OuterPort { get; set; }
 
-    /// <summary>
-    /// 服务器ID
-    /// </summary>
-    [ProtoMember(7)]
-    public long ServerID { get; set; }
+	/// <summary>
+	/// 服务器ID
+	/// </summary>
+	[ProtoMember(7)]
+	public long ServerID { get; set; }
 }
 
 /// <summary>
@@ -184,33 +185,33 @@ public partial class ReqRegisterServer : MessageObject, IRequestMessage
 [MessageId(((short.MaxValue - 1) << 16) + 204)]
 public partial class ReqRegisterGameServer : MessageObject, IRequestMessage
 {
-    /// <summary>
-    ///  服务器类型
-    /// </summary>
-    [ProtoMember(1)]
-    public ServerType ServerType { get; set; }
+	/// <summary>
+	/// 服务器类型
+	/// </summary>
+	[ProtoMember(1)]
+	public EServerType ServerType { get; set; }
 
-    /// <summary>
-    /// 服务器名称
-    /// </summary>
-    [ProtoMember(2)]
-    public string ServerName { get; set; }
+	/// <summary>
+	/// 服务器名称
+	/// </summary>
+	[ProtoMember(2)]
+	public string ServerName { get; set; }
 
-    /// <summary>
-    /// 最小模块消息ID
-    /// </summary>
-    [ProtoMember(3)]
-    public short MinModuleMessageID { get; set; }
+	/// <summary>
+	/// 最小模块消息ID
+	/// </summary>
+	[ProtoMember(3)]
+	public short MinModuleMessageID { get; set; }
 
-    /// <summary>
-    /// 最大模块消息ID
-    /// </summary>
-    [ProtoMember(4)]
-    public short MaxModuleMessageID { get; set; }
+	/// <summary>
+	/// 最大模块消息ID
+	/// </summary>
+	[ProtoMember(4)]
+	public short MaxModuleMessageID { get; set; }
 
-    /// <summary>
-    /// 服务器ID
-    /// </summary>
-    [ProtoMember(7)]
-    public long ServerID { get; set; }
+	/// <summary>
+	/// 服务器ID
+	/// </summary>
+	[ProtoMember(7)]
+	public long ServerID { get; set; }
 }

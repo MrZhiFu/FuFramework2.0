@@ -1,56 +1,33 @@
 using System;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Math;
 
 /// <summary>
-/// 表示一个四维向量结构。
+/// 使用定点分量表示的四维向量及其几何运算。
 /// </summary>
 [Serializable]
-public struct FPVector4
+public partial struct FPVector4
 {
-	private static FP ZeroEpsilonSq;
-
-	internal static FPVector4 InternalZero;
-
 	/// <summary>
-	/// 向量的 X 组件。
+	/// 向量的 X 分量。
 	/// </summary>
 	public FP x;
 
 	/// <summary>
-	/// 向量的 Y 组件。
+	/// 向量的 Y 分量。
 	/// </summary>
 	public FP y;
 
 	/// <summary>
-	/// 向量的 Z 组件。
+	/// 向量的 Z 分量。
 	/// </summary>
 	public FP z;
 
 	/// <summary>
-	/// 向量的 W 组件。
+	/// 向量的 W 分量。
 	/// </summary>
 	public FP w;
-
-	/// <summary>
-	/// 组件为 (0,0,0,0) 的向量。
-	/// </summary>
-	public static readonly FPVector4 zero;
-
-	/// <summary>
-	/// 组件为 (1,1,1,1) 的向量。
-	/// </summary>
-	public static readonly FPVector4 one;
-
-	/// <summary>
-	/// 组件为 (FP.MinValue,FP.MinValue,FP.MinValue) 的向量。
-	/// </summary>
-	public static readonly FPVector4 MinValue;
-
-	/// <summary>
-	/// 组件为 (FP.MaxValue,FP.MaxValue,FP.MaxValue) 的向量。
-	/// </summary>
-	public static readonly FPVector4 MaxValue;
 
 	/// <summary>
 	/// 获取向量的平方长度。
@@ -72,20 +49,10 @@ public struct FPVector4
 	{
 		get
 		{
-			FPVector4 result = new FPVector4(x, y, z, w);
+			var result = new FPVector4(x, y, z, w);
 			result.Normalize();
 			return result;
 		}
-	}
-
-	static FPVector4()
-	{
-		ZeroEpsilonSq = FPMath.Epsilon;
-		one = new FPVector4(1, 1, 1, 1);
-		zero = new FPVector4(0, 0, 0, 0);
-		MinValue = new FPVector4(FP.MinValue);
-		MaxValue = new FPVector4(FP.MaxValue);
-		InternalZero = zero;
 	}
 
 	/// <summary>
@@ -106,16 +73,19 @@ public struct FPVector4
 	/// <returns>返回限制后的向量。</returns>
 	public static FPVector4 ClampMagnitude(FPVector4 vector, FP maxLength)
 	{
-		return Normalize(vector) * maxLength;
+		if (maxLength <= FP.Zero) return zero;
+
+		var length = vector.magnitude;
+		return length <= maxLength ? vector : vector * (maxLength / length);
 	}
 
 	/// <summary>
 	/// 构造函数，初始化结构的新实例。
 	/// </summary>
-	/// <param name="x">向量的 X 组件。</param>
-	/// <param name="y">向量的 Y 组件。</param>
-	/// <param name="z">向量的 Z 组件。</param>
-	/// <param name="w">向量的 W 组件。</param>
+	/// <param name="x">向量的 X 分量。</param>
+	/// <param name="y">向量的 Y 分量。</param>
+	/// <param name="z">向量的 Z 分量。</param>
+	/// <param name="w">向量的 W 分量。</param>
 	public FPVector4(int x, int y, int z, int w)
 	{
 		this.x = x;
@@ -127,10 +97,10 @@ public struct FPVector4
 	/// <summary>
 	/// 构造函数，初始化结构的新实例。
 	/// </summary>
-	/// <param name="x">向量的 X 组件。</param>
-	/// <param name="y">向量的 Y 组件。</param>
-	/// <param name="z">向量的 Z 组件。</param>
-	/// <param name="w">向量的 W 组件。</param>
+	/// <param name="x">向量的 X 分量。</param>
+	/// <param name="y">向量的 Y 分量。</param>
+	/// <param name="z">向量的 Z 分量。</param>
+	/// <param name="w">向量的 W 分量。</param>
 	public FPVector4(FP x, FP y, FP z, FP w)
 	{
 		this.x = x;
@@ -140,7 +110,7 @@ public struct FPVector4
 	}
 
 	/// <summary>
-	/// 将向量的每个组件与提供的向量的相应组件相乘。
+	/// 将向量的每个分量与提供的向量的相应分量相乘。
 	/// </summary>
 	/// <param name="other">要与之相乘的向量。</param>
 	public void Scale(FPVector4 other)
@@ -152,12 +122,12 @@ public struct FPVector4
 	}
 
 	/// <summary>
-	/// 设置向量的所有组件为特定值。
+	/// 设置向量的所有分量为特定值。
 	/// </summary>
-	/// <param name="x">向量的 X 组件。</param>
-	/// <param name="y">向量的 Y 组件。</param>
-	/// <param name="z">向量的 Z 组件。</param>
-	/// <param name="w">向量的 W 组件。</param>
+	/// <param name="x">向量的 X 分量。</param>
+	/// <param name="y">向量的 Y 分量。</param>
+	/// <param name="z">向量的 Z 分量。</param>
+	/// <param name="w">向量的 W 分量。</param>
 	public void Set(FP x, FP y, FP z, FP w)
 	{
 		this.x = x;
@@ -169,7 +139,7 @@ public struct FPVector4
 	/// <summary>
 	/// 构造函数，初始化结构的新实例。
 	/// </summary>
-	/// <param name="xyzw">向量的所有组件都设置为 xyzw。</param>
+	/// <param name="xyzw">向量的所有分量都设置为 xyzw。</param>
 	public FPVector4(FP xyzw)
 	{
 		x = xyzw;
@@ -179,12 +149,12 @@ public struct FPVector4
 	}
 
 	/// <summary>
-	/// 在两个向量之间进行线性插值。
+	/// 沿起点和终点连线插值，允许越过端点。
 	/// </summary>
-	/// <param name="from">起始向量。</param>
-	/// <param name="to">目标向量。</param>
-	/// <param name="percent">插值参数。</param>
-	/// <returns>返回插值结果。</returns>
+	/// <param name="from">起点向量。</param>
+	/// <param name="to">终点向量。</param>
+	/// <param name="percent">从起点到终点的比例，不限制在零到一。</param>
+	/// <returns>按比例移动得到的向量。</returns>
 	public static FPVector4 Lerp(FPVector4 from, FPVector4 to, FP percent)
 	{
 		return from + (to - from) * percent;
@@ -193,7 +163,7 @@ public struct FPVector4
 	/// <summary>
 	/// 将向量转换为字符串。
 	/// </summary>
-	/// <returns>包含所有四个组件的字符串。</returns>
+	/// <returns>包含所有四个分量的字符串。</returns>
 	public override string ToString()
 	{
 		return $"({x.AsFloat():f5}, {y.AsFloat():f5}, {z.AsFloat():f5}, {w.AsFloat():f5})";
@@ -218,18 +188,18 @@ public struct FPVector4
 	}
 
 	/// <summary>
-	/// 将向量的每个组件与提供的向量的相应组件相乘。
+	/// 将向量的每个分量与提供的向量的相应分量相乘。
 	/// </summary>
 	/// <param name="vecA">第一个向量。</param>
 	/// <param name="vecB">第二个向量。</param>
 	/// <returns>返回相乘后的向量。</returns>
 	public static FPVector4 Scale(FPVector4 vecA, FPVector4 vecB)
 	{
-		FPVector4 result = default(FPVector4);
-		result.x = vecA.x * vecB.x;
-		result.y = vecA.y * vecB.y;
-		result.z = vecA.z * vecB.z;
-		result.w = vecA.w * vecB.w;
+		var result = default(FPVector4);
+		result.x   = vecA.x * vecB.x;
+		result.y   = vecA.y * vecB.y;
+		result.z   = vecA.z * vecB.z;
+		result.w   = vecA.w * vecB.w;
 		return result;
 	}
 
@@ -366,7 +336,7 @@ public struct FPVector4
 	/// <returns>如果向量接近零则返回 true，否则返回 false。</returns>
 	public bool IsNearlyZero()
 	{
-		return sqrMagnitude < ZeroEpsilonSq;
+		return sqrMagnitude < sr_zeroEpsilonSq;
 	}
 
 	/// <summary>
@@ -382,11 +352,11 @@ public struct FPVector4
 	}
 
 	/// <summary>
-	/// 通过给定的矩阵变换向量。
+	/// 将三维点的齐次分量补为一后进行矩阵变换。
 	/// </summary>
-	/// <param name="position">要变换的三维向量。</param>
-	/// <param name="matrix">变换矩阵。</param>
-	/// <returns>变换后的四维向量。</returns>
+	/// <param name="position">待变换的三维点。</param>
+	/// <param name="matrix">四阶变换矩阵。</param>
+	/// <returns>变换后的四维齐次坐标。</returns>
 	public static FPVector4 Transform(FPVector3 position, FPMatrix4x4 matrix)
 	{
 		Transform(ref position, ref matrix, out var result);
@@ -394,11 +364,11 @@ public struct FPVector4
 	}
 
 	/// <summary>
-	/// 通过给定的矩阵变换三维向量。
+	/// 将三维点的齐次分量补为一后进行矩阵变换。
 	/// </summary>
-	/// <param name="vector3">要变换的三维向量。</param>
-	/// <param name="matrix">变换矩阵。</param>
-	/// <param name="result">变换后的四维向量。</param>
+	/// <param name="vector3">待变换的三维点。</param>
+	/// <param name="matrix">四阶变换矩阵。</param>
+	/// <param name="result">变换后的四维齐次坐标。</param>
 	public static void Transform(ref FPVector3 vector3, ref FPMatrix4x4 matrix, out FPVector4 result)
 	{
 		result.x = vector3.x * matrix.M11 + vector3.y * matrix.M12 + vector3.z * matrix.M13 + matrix.M14;
@@ -444,297 +414,18 @@ public struct FPVector4
 	}
 
 	/// <summary>
-	/// 将两个向量相加。
+	/// 取出前两个坐标。
 	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>返回两个向量的和。</returns>
-	public static FPVector4 Add(FPVector4 value1, FPVector4 value2)
-	{
-		Add(ref value1, ref value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将两个向量相加。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <param name="result">返回两个向量的和。</param>
-	public static void Add(ref FPVector4 value1, ref FPVector4 value2, out FPVector4 result)
-	{
-		result.x = value1.x + value2.x;
-		result.y = value1.y + value2.y;
-		result.z = value1.z + value2.z;
-		result.w = value1.w + value2.w;
-	}
-
-	/// <summary>
-	/// 将向量除以一个因子。
-	/// </summary>
-	/// <param name="value1">要除的向量。</param>
-	/// <param name="scaleFactor">缩放因子。</param>
-	/// <returns>返回缩放后的向量。</returns>
-	public static FPVector4 Divide(FPVector4 value1, FP scaleFactor)
-	{
-		Divide(ref value1, scaleFactor, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将向量除以一个因子。
-	/// </summary>
-	/// <param name="value1">要除的向量。</param>
-	/// <param name="scaleFactor">缩放因子。</param>
-	/// <param name="result">返回缩放后的向量。</param>
-	public static void Divide(ref FPVector4 value1, FP scaleFactor, out FPVector4 result)
-	{
-		result.x = value1.x / scaleFactor;
-		result.y = value1.y / scaleFactor;
-		result.z = value1.z / scaleFactor;
-		result.w = value1.w / scaleFactor;
-	}
-
-	/// <summary>
-	/// 将两个向量相减。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>返回两个向量的差。</returns>
-	public static FPVector4 Subtract(FPVector4 value1, FPVector4 value2)
-	{
-		Subtract(ref value1, ref value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将两个向量相减。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <param name="result">返回两个向量的差。</param>
-	public static void Subtract(ref FPVector4 value1, ref FPVector4 value2, out FPVector4 result)
-	{
-		result.x = value1.x - value2.x;
-		result.y = value1.y - value2.y;
-		result.z = value1.z - value2.z;
-		result.w = value1.w - value2.w;
-	}
-
-	/// <summary>
-	/// 获取向量的哈希码。
-	/// </summary>
-	/// <returns>返回向量的哈希码。</returns>
-	public override int GetHashCode()
-	{
-		return x.GetHashCode() ^ y.GetHashCode() ^ z.GetHashCode() ^ w.GetHashCode();
-	}
-
-	/// <summary>
-	/// 反转向量的方向。
-	/// </summary>
-	public void Negate()
-	{
-		x = -x;
-		y = -y;
-		z = -z;
-		w = -w;
-	}
-
-	/// <summary>
-	/// 反转向量的方向。
-	/// </summary>
-	/// <param name="value">要反转的向量。</param>
-	/// <returns>返回反转后的向量。</returns>
-	public static FPVector4 Negate(FPVector4 value)
-	{
-		Negate(ref value, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 反转向量的方向。
-	/// </summary>
-	/// <param name="value">要反转的向量。</param>
-	/// <param name="result">返回反转后的向量。</param>
-	public static void Negate(ref FPVector4 value, out FPVector4 result)
-	{
-		result.x = -value.x;
-		result.y = -value.y;
-		result.z = -value.z;
-		result.w = -value.w;
-	}
-
-	/// <summary>
-	/// 归一化给定的向量。
-	/// </summary>
-	/// <param name="value">要归一化的向量。</param>
-	/// <returns>返回归一化后的向量。</returns>
-	public static FPVector4 Normalize(FPVector4 value)
-	{
-		Normalize(ref value, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 归一化此向量。
-	/// </summary>
-	public void Normalize()
-	{
-		FP fP = x * x + y * y + z * z + w * w;
-		FP fP2 = FP.One / FP.Sqrt(fP);
-		x *= fP2;
-		y *= fP2;
-		z *= fP2;
-		w *= fP2;
-	}
-
-	/// <summary>
-	/// 归一化给定的向量。
-	/// </summary>
-	/// <param name="value">要归一化的向量。</param>
-	/// <param name="result">返回归一化后的向量。</param>
-	public static void Normalize(ref FPVector4 value, out FPVector4 result)
-	{
-		FP fP = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
-		FP fP2 = FP.One / FP.Sqrt(fP);
-		result.x = value.x * fP2;
-		result.y = value.y * fP2;
-		result.z = value.z * fP2;
-		result.w = value.w * fP2;
-	}
-
-	/// <summary>
-	/// 交换两个向量的组件。
-	/// </summary>
-	/// <param name="vector1">第一个向量。</param>
-	/// <param name="vector2">第二个向量。</param>
-	public static void Swap(ref FPVector4 vector1, ref FPVector4 vector2)
-	{
-		FP fP = vector1.x;
-		vector1.x = vector2.x;
-		vector2.x = fP;
-		fP = vector1.y;
-		vector1.y = vector2.y;
-		vector2.y = fP;
-		fP = vector1.z;
-		vector1.z = vector2.z;
-		vector2.z = fP;
-		fP = vector1.w;
-		vector1.w = vector2.w;
-		vector2.w = fP;
-	}
-
-	/// <summary>
-	/// 将向量与因子相乘。
-	/// </summary>
-	/// <param name="value1">要乘的向量。</param>
-	/// <param name="scaleFactor">缩放因子。</param>
-	/// <returns>返回乘法后的向量。</returns>
-	public static FPVector4 Multiply(FPVector4 value1, FP scaleFactor)
-	{
-		Multiply(ref value1, scaleFactor, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将向量与因子相乘。
-	/// </summary>
-	/// <param name="value1">要乘的向量。</param>
-	/// <param name="scaleFactor">缩放因子。</param>
-	/// <param name="result">返回乘法后的向量。</param>
-	public static void Multiply(ref FPVector4 value1, FP scaleFactor, out FPVector4 result)
-	{
-		result.x = value1.x * scaleFactor;
-		result.y = value1.y * scaleFactor;
-		result.z = value1.z * scaleFactor;
-		result.w = value1.w * scaleFactor;
-	}
-
-	/// <summary>
-	/// 计算两个向量的点积。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>返回两个向量的点积。</returns>
-	public static FP operator *(FPVector4 value1, FPVector4 value2)
-	{
-		return Dot(ref value1, ref value2);
-	}
-
-	/// <summary>
-	/// 将向量与缩放因子相乘。
-	/// </summary>
-	/// <param name="value1">要缩放的向量。</param>
-	/// <param name="value2">缩放因子。</param>
-	/// <returns>返回缩放后的向量。</returns>
-	public static FPVector4 operator *(FPVector4 value1, FP value2)
-	{
-		Multiply(ref value1, value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将缩放因子与向量相乘。
-	/// </summary>
-	/// <param name="value1">缩放因子。</param>
-	/// <param name="value2">要缩放的向量。</param>
-	/// <returns>返回缩放后的向量。</returns>
-	public static FPVector4 operator *(FP value1, FPVector4 value2)
-	{
-		Multiply(ref value2, value1, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将两个向量相减。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>返回两个向量的差。</returns>
-	public static FPVector4 operator -(FPVector4 value1, FPVector4 value2)
-	{
-		Subtract(ref value1, ref value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将两个向量相加。
-	/// </summary>
-	/// <param name="value1">第一个向量。</param>
-	/// <param name="value2">第二个向量。</param>
-	/// <returns>返回两个向量的和。</returns>
-	public static FPVector4 operator +(FPVector4 value1, FPVector4 value2)
-	{
-		Add(ref value1, ref value2, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将向量除以因子。
-	/// </summary>
-	/// <param name="value1">要除的向量。</param>
-	/// <param name="scaleFactor">缩放因子。</param>
-	/// <returns>返回缩放后的向量。</returns>
-	public static FPVector4 operator /(FPVector4 value1, FP scaleFactor)
-	{
-		Divide(ref value1, scaleFactor, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 将向量转换为 FPVector2。
-	/// </summary>
-	/// <returns>返回转换后的 FPVector2。</returns>
+	/// <returns>由横坐标和纵坐标组成的二维向量。</returns>
 	public FPVector2 ToFPVector2()
 	{
 		return new FPVector2(x, y);
 	}
 
 	/// <summary>
-	/// 将向量转换为 FPVector3。
+	/// 丢弃第四个分量。
 	/// </summary>
-	/// <returns>返回转换后的 FPVector3。</returns>
+	/// <returns>保留前三个坐标的三维向量。</returns>
 	public FPVector3 ToFPVector()
 	{
 		return new FPVector3(x, y, z);

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
+/// 提供集合合并、按条件删除和随机抽取操作。
 /// </summary>
 public static class CollectionExtensions
 {
@@ -30,7 +32,7 @@ public static class CollectionExtensions
 	/// <param name="e">要添加的元素的可枚举集合。</param>
 	public static void AddRange<T>(this HashSet<T> c, IEnumerable<T> e)
 	{
-		foreach (T item in e)
+		foreach (var item in e)
 		{
 			c.Add(item);
 		}
@@ -91,8 +93,8 @@ public static class CollectionExtensions
 	/// <returns>移除的键值对数量。</returns>
 	public static int RemoveIf<TKey, TValue>(this Dictionary<TKey, TValue> self, Func<TKey, TValue, bool> predict)
 	{
-		int num = 0;
-		foreach (KeyValuePair<TKey, TValue> item in self)
+		var num = 0;
+		foreach (var item in self)
 		{
 			if (predict(item.Key, item.Value))
 			{
@@ -108,9 +110,10 @@ public static class CollectionExtensions
 	/// </summary>
 	/// <typeparam name="T">列表元素的类型。</typeparam>
 	/// <param name="list">要随机的列表。</param>
+	/// <returns>从非空列表中等概率选出的一个元素。</returns>
 	public static T Random<T>(this List<T> list)
 	{
-		int index = RandomHelper.Next(list.Count);
+		var index = RandomHelper.Next(list.Count);
 		return list[index];
 	}
 
@@ -121,16 +124,10 @@ public static class CollectionExtensions
 	/// <param name="list">要打乱顺序的列表。</param>
 	public static void Shuffer<T>(this List<T> list)
 	{
-		int count = list.Count;
-		for (int i = 0; i < count; i++)
+		for (var i = 0; i < list.Count; i++)
 		{
-			int num = RandomHelper.Next(i, count);
-			int index = i;
-			int index2 = num;
-			T value = list[num];
-			T value2 = list[i];
-			list[index] = value;
-			list[index2] = value2;
+			var other = RandomHelper.Next(i, list.Count);
+			(list[i], list[other]) = (list[other], list[i]);
 		}
 	}
 
@@ -142,9 +139,6 @@ public static class CollectionExtensions
 	/// <param name="condition">用于判断元素是否满足移除条件的委托。</param>
 	public static void RemoveIf<T>(this List<T> list, Predicate<T> condition)
 	{
-		for (int num = list.FindIndex(condition); num >= 0; num = list.FindIndex(condition))
-		{
-			list.RemoveAt(num);
-		}
+		list.RemoveAll(condition);
 	}
 }

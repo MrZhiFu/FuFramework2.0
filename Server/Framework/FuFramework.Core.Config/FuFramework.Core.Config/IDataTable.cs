@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Config;
 
 /// <summary>
@@ -20,6 +21,7 @@ public interface IDataTable
 	/// <returns>一个任务表示异步操作。</returns>
 	Task LoadAsync();
 }
+
 /// <summary>
 /// 泛型数据表基础接口。
 /// </summary>

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><LangVersion>10</LangVersion></PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\FuFramework.Monitor\FuFramework.Monitor.csproj" />
     <ProjectReference Include="..\FuFramework.NetWork.Abstractions\FuFramework.NetWork.Abstractions.csproj" />
     <ProjectReference Include="..\FuFramework.NetWork.HTTP\FuFramework.NetWork.HTTP.csproj" />
@@ -10,11 +11,13 @@
     <ProjectReference Include="..\FuFramework.SuperSocket.Udp\FuFramework.SuperSocket.Udp.csproj" />
     <PackageReference Include="CommandLineParser" Version="2.9.1" />
     <PackageReference Include="Grafana.OpenTelemetry" Version="1.2.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Http" Version="2.3.0" />
+    <!-- Grafana 的 Cassandra、Hangfire、MySQL 和 WCF 组件间接引用这两个包，显式指定含修复的最低版本。 -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <PackageReference Include="System.Drawing.Common" Version="4.7.2" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.12" />
-    <PackageReference Include="OpenTelemetry.Api" Version="1.11.2" />
+    <PackageReference Include="OpenTelemetry.Api" Version="1.15.3" />
     <PackageReference Include="OpenTelemetry.Exporter.Console" Version="1.11.2" />
-    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.11.2" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.3" />
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.11.2-beta.1" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.11.2" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.11.1" />

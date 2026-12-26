@@ -1,9 +1,10 @@
 using System;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using FuFramework.Foundation.Json;
+using System.Threading;
 using FuFramework.Foundation.Logger;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Setting;
 
 /// <summary>
@@ -12,17 +13,34 @@ namespace FuFramework.Utility.Setting;
 public sealed class AppSetting
 {
 	/// <summary>
-	/// 用于通知应用程序退出的任务完成源
+	/// 停服时取消完成信号，唤醒正在等待程序退出的调用方。
 	/// </summary>
 	[JsonIgnore]
-	public readonly TaskCompletionSource<bool> AppExitSource = new TaskCompletionSource<bool>();
-
-	private bool _appRunning;
-
-	private ServerType _serverType;
+	public readonly TaskCompletionSource<bool> AppExitSource = new();
 
 	/// <summary>
-	/// 获取应用程序退出的任务标记
+	/// 当前实例是否已完成启动。
+	/// </summary>
+	private bool m_appRunning;
+
+	/// <summary>
+	/// 由应用拥有，停服时通知仍在执行的请求。
+	/// </summary>
+	private readonly CancellationTokenSource m_shutdownIssuer = new();
+
+	/// <summary>
+	/// 停止接收请求时取消。最终存档使用数据库服务自身的生命周期令牌。
+	/// </summary>
+	[JsonIgnore]
+	public CancellationToken ShutdownToken => m_shutdownIssuer.Token;
+
+	/// <summary>
+	/// 服务角色，修改时同步更新显示名称。
+	/// </summary>
+	private EServerType m_serverType;
+
+	/// <summary>
+	/// 等待应用退出的信号，停服时进入取消状态。
 	/// </summary>
 	[JsonIgnore]
 	public Task<bool> AppExitToken => AppExitSource.Task;
@@ -40,7 +58,7 @@ public sealed class AppSetting
 	{
 		get
 		{
-			return _appRunning;
+			return m_appRunning;
 		}
 		set
 		{
@@ -52,14 +70,15 @@ public sealed class AppSetting
 					{
 						LogHelper.Error("AppRunning已经被设置为退出，不能再次开启...");
 					}
-					_appRunning = false;
+					m_appRunning = false;
 					return;
 				}
-				_appRunning = value;
+				m_appRunning = value;
 				if (!value && !AppExitSource.Task.IsCompleted)
 				{
-					LogHelper.Info("Set AppRunning false...");
+					LogHelper.Info("停止接受新请求");
 					AppExitSource.TrySetCanceled();
+					m_shutdownIssuer.Cancel();
 				}
 			}
 		}
@@ -68,15 +87,15 @@ public sealed class AppSetting
 	/// <summary>
 	/// 获取或设置服务器类型
 	/// </summary>
-	public ServerType ServerType
+	public EServerType ServerType
 	{
 		get
 		{
-			return _serverType;
+			return m_serverType;
 		}
 		set
 		{
-			_serverType = value;
+			m_serverType = value;
 			ServerName = value.ToString();
 		}
 	}
@@ -109,17 +128,17 @@ public sealed class AppSetting
 	public bool IsDebug { get; set; }
 
 	/// <summary>
-	/// 是否打印超时日志,
+	/// 是否打印超时日志。
 	/// </summary>
 	public bool IsMonitorTimeOut { get; set; }
 
 	/// <summary>
-	/// 处理器超时时间（秒）,默认值为1秒
+	/// 处理器超时时间，单位为秒。
 	/// </summary>
 	public int MonitorTimeOutSeconds { get; set; }
 
 	/// <summary>
-	/// 网络发送等待超时时间（秒）,默认值为5秒
+	/// 网络发送等待超时时间，单位为秒。
 	/// </summary>
 	public int NetWorkSendTimeOutSeconds { get; set; }
 
@@ -166,7 +185,7 @@ public sealed class AppSetting
 	/// <summary>
 	/// 保存数据的时间间隔（毫秒）
 	/// </summary>
-	public int SaveDataInterval { get; set; } = 300000;
+	public int SaveDataInterval { get; set; } = GlobalConst.SaveIntervalInMilliSeconds;
 
 	/// <summary>
 	/// 内部IP地址
@@ -289,7 +308,7 @@ public sealed class AppSetting
 	public short MaxModuleId { get; set; }
 
 	/// <summary>
-	/// 构造函数
+	/// 创建配置时记录本机启动时间。
 	/// </summary>
 	public AppSetting()
 	{
@@ -307,20 +326,20 @@ public sealed class AppSetting
 	}
 
 	/// <summary>
-	/// 将对象序列化为JSON字符串
+	/// 只显示运维所需的非敏感字段。
 	/// </summary>
-	/// <returns>JSON字符串</returns>
+	/// <returns>不包含凭据的配置摘要。</returns>
 	public override string ToString()
 	{
-		return JsonHelper.Serialize(this);
+		return $"类型={ServerType} 服号={ServerId} 实例={ServerInstanceId} TCP={InnerPort} HTTP={HttpPort} WS={WsPort} 慢消息监控={IsMonitorTimeOut} 阈值秒={MonitorTimeOutSeconds}";
 	}
 
 	/// <summary>
-	/// 将对象序列化为格式化的JSON字符串
+	/// 生成启动和停服使用的安全摘要。
 	/// </summary>
-	/// <returns>格式化的JSON字符串</returns>
+	/// <returns>不包含凭据的配置摘要。</returns>
 	public string ToFormatString()
 	{
-		return JsonHelper.SerializeFormat(this);
+		return ToString();
 	}
 }

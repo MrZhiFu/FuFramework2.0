@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FuFramework.Core.Abstractions;
@@ -9,8 +8,10 @@ using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Timer;
 using FuFramework.Core.Actors.Impl;
 using FuFramework.Core.Components;
+using FuFramework.Core.Hotfix;
 using FuFramework.Foundation.Logger;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Actors;
 
 /// <summary>
@@ -26,12 +27,27 @@ public sealed class Actor : IActor, IWorker
 	/// <summary>
 	/// 组件映射字典,用于存储当前Actor下的所有组件实例
 	/// </summary>
-	private readonly ConcurrentDictionary<Type, BaseComponent> _componentsMap = new ConcurrentDictionary<Type, BaseComponent>();
+	private readonly ConcurrentDictionary<Type, BaseComponent> m_componentsMap = new ConcurrentDictionary<Type, BaseComponent>();
 
 	/// <summary>
 	/// 判断Actor是否准备好进行反激活操作
 	/// </summary>
-	internal bool ReadyToDeActive => _componentsMap.Values.All((BaseComponent item) => item.ReadyToInactive);
+	internal bool ReadyToDeActive
+	{
+		get
+		{
+			foreach (var component in m_componentsMap.Values)
+			{
+				if (!component.ReadyToInactive) return false;
+			}
+			return true;
+		}
+	}
+
+	/// <summary>
+	/// 活动时间跟随 Actor 实例，重建同编号时不会沿用旧值。
+	/// </summary>
+	internal long m_LastActiveTicks = DateTime.UtcNow.Ticks;
 
 	/// <summary>
 	/// Actor的唯一标识符
@@ -68,17 +84,7 @@ public sealed class Actor : IActor, IWorker
 		Id = id;
 		Type = type;
 		WorkerActor = new WorkerActor(id);
-		if (type < 128)
-		{
-			Tell(delegate
-			{
-				SetAutoRecycle(autoRecycle: true);
-			});
-		}
-		else
-		{
-			Tell(() => ComponentRegister.ActiveComponents(this));
-		}
+		AutoRecycle = type < 128;
 	}
 
 	/// <summary>
@@ -87,10 +93,7 @@ public sealed class Actor : IActor, IWorker
 	/// <param name="autoRecycle">是否启用自动回收,true表示启用,false表示禁用</param>
 	public void SetAutoRecycle(bool autoRecycle)
 	{
-		Tell(delegate
-		{
-			AutoRecycle = autoRecycle;
-		});
+		AutoRecycle = autoRecycle;
 	}
 
 	/// <summary>
@@ -108,14 +111,14 @@ public sealed class Actor : IActor, IWorker
 	/// 获取所有已激活的组件代理实例
 	/// </summary>
 	/// <remarks>
-	/// 遍历组件映射字典(_componentsMap),筛选出所有处于激活状态(IsActive=true)的组件,
+	/// 遍历组件映射字典(m_componentsMap),筛选出所有处于激活状态(IsActive=true)的组件,
 	/// 并获取它们对应的代理实例。这个方法通常用于需要批量处理或遍历所有活跃组件的场景。
 	/// </remarks>
 	/// <returns>返回包含所有已激活组件代理实例的列表</returns>
 	public List<IComponentAgent> GetActiveComponentAgents()
 	{
 		List<IComponentAgent> list = new List<IComponentAgent>();
-		foreach (KeyValuePair<Type, BaseComponent> item in _componentsMap)
+		foreach (KeyValuePair<Type, BaseComponent> item in m_componentsMap)
 		{
 			if (item.Value.IsActive)
 			{
@@ -133,77 +136,44 @@ public sealed class Actor : IActor, IWorker
 	/// <returns>返回指定类型的组件代理实例</returns>
 	public async Task<IComponentAgent> GetComponentAgent(Type agentType, bool isNew = true)
 	{
-		Type key = agentType.BaseType.GetGenericArguments()[0];
-		BaseComponent comp = null!;
-		IComponentAgent agent;
-		if (isNew)
+		var key = HotfixManager.GetComponentType(agentType);
+		if (key == null) throw new InvalidOperationException($"组件代理未注册 {agentType.FullName}");
+		IComponentAgent agent = null;
+		await SendAsyncWithoutCheck(async () =>
 		{
-			comp = _componentsMap.GetOrAdd(key, GetOrAddFactory);
-			agent = comp.GetAgent(agentType);
-			if (!comp.IsActive)
+			if (!m_componentsMap.TryGetValue(key, out var component))
 			{
-				await SendAsyncWithoutCheck(Worker);
+				if (!isNew) return;
+				component = ComponentRegister.CreateComponent(this, key);
+				m_componentsMap[key] = component;
 			}
-			return agent;
-		}
-		if (!_componentsMap.TryGetValue(key, out var component))
-		{
-			return null;
-		}
-		agent = component.GetAgent(agentType);
-		if (!component.IsActive)
-		{
-			await SendAsyncWithoutCheck(Worker2);
-		}
-		return agent;
-		async Task Worker()
-		{
-			try
-			{
-				await comp.Active();
-			}
-			catch (Exception exception)
-			{
-				LogHelper.Fatal(exception);
-			}
-			try
-			{
-				await agent.Active();
-			}
-			catch (Exception exception2)
-			{
-				LogHelper.Fatal(exception2);
-			}
-		}
-		async Task Worker2()
-		{
+			agent = component.GetAgent(agentType);
+			if (component.IsActive) return;
+
 			try
 			{
 				await component.Active();
-			}
-			catch (Exception exception3)
-			{
-				LogHelper.Fatal(exception3);
-			}
-			try
-			{
 				await agent.Active();
 			}
-			catch (Exception exception4)
+			catch
 			{
-				LogHelper.Fatal(exception4);
+				m_componentsMap.TryRemove(key, out _);
+				if (component.IsActive) await component.Inactive();
+				throw;
 			}
-		}
+		});
+		return agent;
 	}
 
 	/// <summary>
 	/// 处理跨天逻辑,遍历所有组件并执行跨天操作
 	/// </summary>
 	/// <param name="openServerDay">开服天数</param>
+	/// <returns>该 Actor 的所有跨天回调完成后结束。</returns>
 	public async Task CrossDay(int openServerDay)
 	{
 		LogHelper.Debug($"actor跨天 id:{Id} type:{Type}");
-		foreach (BaseComponent value2 in _componentsMap.Values)
+		foreach (BaseComponent value2 in m_componentsMap.Values)
 		{
 			IComponentAgent agent = value2.GetAgent();
 			if (agent is ICrossDay crossDay)
@@ -223,9 +193,10 @@ public sealed class Actor : IActor, IWorker
 	/// <summary>
 	/// 反激活所有组件,使其进入非活动状态
 	/// </summary>
+	/// <returns>组件全部退出后完成。</returns>
 	public async Task Inactive()
 	{
-		foreach (BaseComponent value in _componentsMap.Values)
+		foreach (BaseComponent value in m_componentsMap.Values)
 		{
 			await value.Inactive();
 		}
@@ -236,28 +207,19 @@ public sealed class Actor : IActor, IWorker
 	/// </summary>
 	public void ClearAgent()
 	{
-		foreach (BaseComponent value in _componentsMap.Values)
+		foreach (BaseComponent value in m_componentsMap.Values)
 		{
 			value.ClearCacheAgent();
 		}
 	}
 
 	/// <summary>
-	/// 创建或获取指定类型的组件实例
-	/// </summary>
-	/// <param name="type">组件类型</param>
-	/// <returns>返回基础组件实例</returns>
-	private BaseComponent GetOrAddFactory(Type type)
-	{
-		return ComponentRegister.CreateComponent(this, type);
-	}
-
-	/// <summary>
 	/// 保存所有组件的当前状态
 	/// </summary>
+	/// <returns>当前 Actor 的所有组件写入后完成。</returns>
 	internal async Task SaveAllState()
 	{
-		foreach (KeyValuePair<Type, BaseComponent> item in _componentsMap)
+		foreach (KeyValuePair<Type, BaseComponent> item in m_componentsMap)
 		{
 			await item.Value.WriteStateAsync();
 		}

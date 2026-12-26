@@ -1,5 +1,6 @@
 using FuFramework.NetWork.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Messages;
 
 /// <summary>
@@ -25,7 +26,7 @@ public sealed class CommandInfo : ICommandInfo
 	/// <summary>
 	/// 创建指令对象
 	/// </summary>
-	/// <param name="messageId"></param>
+	/// <param name="messageId">由模块号和操作码合成的消息编号。</param>
 	public CommandInfo(int messageId)
 	{
 		MessageId = messageId;
@@ -36,8 +37,8 @@ public sealed class CommandInfo : ICommandInfo
 	/// <summary>
 	/// 创建指令对象
 	/// </summary>
-	/// <param name="mainId"></param>
-	/// <param name="subId"></param>
+	/// <param name="mainId">占高 16 位的模块号。</param>
+	/// <param name="subId">占低 16 位的操作码。</param>
 	public CommandInfo(int mainId, int subId)
 	{
 		MessageId = MessageIdUtility.GetMessageId(mainId, subId);
@@ -48,8 +49,8 @@ public sealed class CommandInfo : ICommandInfo
 	/// <summary>
 	/// 创建指令对象
 	/// </summary>
-	/// <param name="messageId"></param>
-	/// <returns></returns>
+	/// <param name="messageId">由模块号和操作码合成的消息编号。</param>
+	/// <returns>同时保留完整编号、模块号和操作码的指令。</returns>
 	public static CommandInfo Create(int messageId)
 	{
 		return new CommandInfo(messageId);
@@ -58,9 +59,9 @@ public sealed class CommandInfo : ICommandInfo
 	/// <summary>
 	/// 创建指令对象
 	/// </summary>
-	/// <param name="mainId"></param>
-	/// <param name="subId"></param>
-	/// <returns></returns>
+	/// <param name="mainId">占高 16 位的模块号。</param>
+	/// <param name="subId">占低 16 位的操作码。</param>
+	/// <returns>同时保留完整编号、模块号和操作码的指令。</returns>
 	public static CommandInfo Create(int mainId, int subId)
 	{
 		return new CommandInfo(mainId, subId);

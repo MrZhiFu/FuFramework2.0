@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Events;
 using FuFramework.Core.Actors;
 using FuFramework.Core.Hotfix;
@@ -13,13 +12,14 @@ using Quartz;
 using Quartz.Impl;
 using Quartz.Logging;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Timer;
 
 /// <summary>
 /// Quartz定时器
 /// 提供基于Quartz的定时任务调度功能,支持热更新和非热更新两种模式
 /// </summary>
-public static class QuartzTimer
+public static partial class QuartzTimer
 {
 	/// <summary>
 	/// 定时器任务执行助手类
@@ -34,102 +34,57 @@ public static class QuartzTimer
 		/// <returns>表示异步操作的任务</returns>
 		public async Task Execute(IJobExecutionContext context)
 		{
-			string handlerType = context.JobDetail.JobDataMap.GetString("timer");
+			string handlerType = context.JobDetail.JobDataMap.GetString(TIMER_KEY);
 			try
 			{
-				GameEventArgs eventArgs = context.JobDetail.JobDataMap.Get("param") as GameEventArgs;
+				GameEventArgs eventArgs = context.JobDetail.JobDataMap.Get(ParamKey) as GameEventArgs;
 				ITimerHandler handler = HotfixManager.GetInstance<ITimerHandler>(handlerType);
 				if (handler != null)
 				{
-					long @long = context.JobDetail.JobDataMap.GetLong("actor_id");
-					Type baseType = handler.GetType().BaseType;
-					if (baseType != null && baseType.GenericTypeArguments.Length != 0)
+					var actorId = context.JobDetail.JobDataMap.GetLong(ACTOR_ID_KEY);
+					var componentAgent = await ActorManager.GetComponentAgent(actorId, handler.AgentType);
+					if (componentAgent != null)
 					{
-						Type agentType = baseType.GenericTypeArguments[0];
-						IComponentAgent componentAgent = await ActorManager.GetComponentAgent(@long, agentType);
-						if (componentAgent != null)
-						{
-							componentAgent.Tell(() => handler.InnerHandleTimer(componentAgent, eventArgs));
-							return;
-						}
+						await componentAgent.SendAsync(() => handler.InnerHandleTimer(componentAgent, eventArgs),
+							checkLock: false, cancellationToken: context.CancellationToken);
+						return;
 					}
 				}
 				LogHelper.Error("错误的ITimerHandler类型，回调失败 type:" + handlerType);
 			}
 			catch (Exception ex)
 			{
-				LogHelper.Error(ex.ToString());
+				LogHelper.Error(ex);
 			}
-		}
-	}
-
-	/// <summary>
-	/// 控制台日志提供程序
-	/// 用于处理Quartz的日志输出
-	/// </summary>
-	private class ConsoleLogProvider : ILogProvider
-	{
-		/// <summary>
-		/// 获取日志记录器
-		/// </summary>
-		/// <param name="name">日志记录器名称</param>
-		/// <returns>日志记录委托</returns>
-		public Logger GetLogger(string name)
-		{
-			return delegate(LogLevel level, Func<string> func, Exception exception, object[] parameters)
+			finally
 			{
-				if (func != null && level >= LogLevel.Warn)
+				if (context.NextFireTimeUtc == null)
 				{
-					if (level == LogLevel.Warn)
+					var actorId = context.JobDetail.JobDataMap.GetLong(ACTOR_ID_KEY);
+					var ids = ActorManager.GetActor(actorId)?.ScheduleIdSet;
+					if (ids != null)
 					{
-						LogHelper.Warn(func(), parameters);
-					}
-					else
-					{
-						LogHelper.Error(func(), parameters);
+						lock (ids) ids.Remove(long.Parse(context.JobDetail.Key.Name));
 					}
 				}
-				return true;
-			};
-		}
-
-		/// <summary>
-		/// 打开映射上下文
-		/// </summary>
-		/// <param name="key">键</param>
-		/// <param name="value">值</param>
-		/// <param name="destructure">是否解构</param>
-		/// <returns>可释放的对象</returns>
-		public IDisposable OpenMappedContext(string key, object value, bool destructure = false)
-		{
-			throw new NotImplementedException();
-		}
-
-		/// <summary>
-		/// 打开嵌套上下文
-		/// </summary>
-		/// <param name="message">消息</param>
-		/// <returns>可释放的对象</returns>
-		public IDisposable OpenNestedContext(string message)
-		{
-			throw new NotImplementedException();
+			}
 		}
 	}
 
 	/// <summary>
 	/// 统计工具实例,用于记录定时器的使用情况
 	/// </summary>
-	private static readonly StatisticsTool StatisticsTool;
+	private static readonly StatisticsTool sr_statisticsTool;
 
 	/// <summary>
 	/// Quartz调度器实例
 	/// </summary>
-	private static IScheduler _scheduler;
+	private static IScheduler s_scheduler;
 
 	/// <summary>
 	/// 任务ID生成器的初始值,基于当前时间的Ticks
 	/// </summary>
-	private static long _id;
+	private static long s_id;
 
 	/// <summary>
 	/// 任务参数的键名
@@ -139,110 +94,12 @@ public static class QuartzTimer
 	/// <summary>
 	/// Actor ID的键名
 	/// </summary>
-	private const string ActorIdKey = "actor_id";
+	private const string ACTOR_ID_KEY = "actor_id";
 
 	/// <summary>
 	/// 定时器类型的键名
 	/// </summary>
-	private const string TimerKey = "timer";
-
-	/// <summary>
-	/// 取消订阅定时任务
-	/// </summary>
-	/// <param name="id">要取消的定时任务ID</param>
-	[Obsolete("请使用Remove(long id)")]
-	public static void UnSchedule(long id)
-	{
-		if (id > 0)
-		{
-			_scheduler.DeleteJob(JobKey.Create(id.ToString()));
-		}
-	}
-
-	/// <summary>
-	/// 批量取消订阅定时任务
-	/// </summary>
-	/// <param name="set">要取消的定时任务ID集合</param>
-	[Obsolete("请使用Remove(IEnumerable<long> set)")]
-	public static void UnSchedule(IEnumerable<long> set)
-	{
-		foreach (long item in set)
-		{
-			UnSchedule(item);
-		}
-	}
-
-	/// <summary>
-	/// 删除指定的定时任务
-	/// </summary>
-	/// <param name="id">要删除的定时任务ID</param>
-	public static void Remove(long id)
-	{
-		if (id > 0)
-		{
-			_scheduler.DeleteJob(JobKey.Create(id.ToString()));
-		}
-	}
-
-	/// <summary>
-	/// 批量删除定时任务
-	/// </summary>
-	/// <param name="set">要删除的定时任务ID集合</param>
-	public static void Remove(IEnumerable<long> set)
-	{
-		foreach (long item in set)
-		{
-			Remove(item);
-		}
-	}
-
-	/// <summary>
-	/// 暂停指定的定时任务
-	/// </summary>
-	/// <param name="id">要暂停的定时任务ID</param>
-	public static void Pause(long id)
-	{
-		if (id > 0)
-		{
-			_scheduler.PauseJob(JobKey.Create(id.ToString()));
-		}
-	}
-
-	/// <summary>
-	/// 批量暂停定时任务
-	/// </summary>
-	/// <param name="set">要暂停的定时任务ID集合</param>
-	public static void Pause(IEnumerable<long> set)
-	{
-		foreach (long item in set)
-		{
-			Pause(item);
-		}
-	}
-
-	/// <summary>
-	/// 恢复指定的定时任务
-	/// </summary>
-	/// <param name="id">要恢复的定时任务ID</param>
-	public static void Resume(long id)
-	{
-		if (id > 0)
-		{
-			_scheduler.ResumeJob(JobKey.Create(id.ToString()));
-		}
-	}
-
-	/// <summary>
-	/// 批量恢复定时任务
-	/// </summary>
-	/// <param name="set">要恢复的定时任务ID集合</param>
-	public static void Resume(IEnumerable<long> set)
-	{
-		foreach (long item in set)
-		{
-			Resume(item);
-		}
-	}
+	private const string TIMER_KEY = "timer";
 
 	/// <summary>
 	/// 每隔一段时间执行一次的定时任务
@@ -274,7 +131,7 @@ public static class QuartzTimer
 				simpleScheduleBuilder2.WithMisfireHandlingInstructionIgnoreMisfires();
 			}
 		}));
-		_scheduler.ScheduleJob(GetJobDetail<T>(num, actorId, eventArgs), triggerBuilder.Build());
+		Register(actorId, num, GetJobDetail<T>(num, actorId, eventArgs), triggerBuilder.Build());
 		return num;
 	}
 
@@ -295,7 +152,7 @@ public static class QuartzTimer
 			x.WithMisfireHandlingInstructionNextWithRemainingCount();
 		})
 			.Build();
-		_scheduler.ScheduleJob(GetJobDetail<T>(num, actorId, eventArgs), trigger);
+		Register(actorId, num, GetJobDetail<T>(num, actorId, eventArgs), trigger);
 		return num;
 	}
 
@@ -312,7 +169,7 @@ public static class QuartzTimer
 		long num = NextId();
 		ITrigger trigger = TriggerBuilder.Create().StartNow().WithCronSchedule(cronExpression)
 			.Build();
-		_scheduler.ScheduleJob(GetJobDetail<T>(num, actorId, eventArgs), trigger);
+		Register(actorId, num, GetJobDetail<T>(num, actorId, eventArgs), trigger);
 		return num;
 	}
 
@@ -335,7 +192,7 @@ public static class QuartzTimer
 		long num = NextId();
 		ITrigger trigger = TriggerBuilder.Create().StartNow().WithSchedule(CronScheduleBuilder.DailyAtHourAndMinute(hour, minute))
 			.Build();
-		_scheduler.ScheduleJob(GetJobDetail<T>(num, actorId, eventArgs), trigger);
+		Register(actorId, num, GetJobDetail<T>(num, actorId, eventArgs), trigger);
 		return num;
 	}
 
@@ -359,7 +216,7 @@ public static class QuartzTimer
 		long num = NextId();
 		ITrigger trigger = TriggerBuilder.Create().StartNow().WithSchedule(CronScheduleBuilder.AtHourAndMinuteOnGivenDaysOfWeek(hour, minute, dayOfWeeks))
 			.Build();
-		_scheduler.ScheduleJob(GetJobDetail<T>(num, actorId, gameEventArgs), trigger);
+		Register(actorId, num, GetJobDetail<T>(num, actorId, gameEventArgs), trigger);
 		return num;
 	}
 
@@ -378,7 +235,7 @@ public static class QuartzTimer
 		long num = NextId();
 		ITrigger trigger = TriggerBuilder.Create().StartNow().WithSchedule(CronScheduleBuilder.WeeklyOnDayAndHourAndMinute(dayOfWeek, hour, minute))
 			.Build();
-		_scheduler.ScheduleJob(GetJobDetail<T>(num, actorId, gameEventArgs), trigger);
+		Register(actorId, num, GetJobDetail<T>(num, actorId, gameEventArgs), trigger);
 		return num;
 	}
 
@@ -395,14 +252,14 @@ public static class QuartzTimer
 	/// <exception cref="T:System.ArgumentException">当dayOfMonth参数超出有效范围时抛出</exception>
 	public static long Monthly<T>(long actorId, int dayOfMonth, int hour, int minute, GameEventArgs gameEventArgs = null) where T : ITimerHandler
 	{
-		if ((dayOfMonth < 0 || dayOfMonth > 31) ? true : false)
+		if ((dayOfMonth < 1 || dayOfMonth > 31) ? true : false)
 		{
 			throw new ArgumentException($"定时器参数错误 TimerHandler:{typeof(T).FullName} {"dayOfMonth"}:{dayOfMonth} actorId:{actorId} actorType:{ActorIdGenerator.GetActorType(actorId)}");
 		}
 		long num = NextId();
 		ITrigger trigger = TriggerBuilder.Create().StartNow().WithSchedule(CronScheduleBuilder.MonthlyOnDayAndHourAndMinute(dayOfMonth, hour, minute))
 			.Build();
-		_scheduler.ScheduleJob(GetJobDetail<T>(num, actorId, gameEventArgs), trigger);
+		Register(actorId, num, GetJobDetail<T>(num, actorId, gameEventArgs), trigger);
 		return num;
 	}
 
@@ -412,10 +269,10 @@ public static class QuartzTimer
 	/// </summary>
 	static QuartzTimer()
 	{
-		StatisticsTool = new StatisticsTool();
-		_id = DateTime.UtcNow.Ticks;
-		Init().Wait();
-		Start().Wait();
+		sr_statisticsTool = new StatisticsTool();
+		s_id = DateTime.UtcNow.Ticks;
+		Init().GetAwaiter().GetResult();
+		Start().GetAwaiter().GetResult();
 	}
 
 	/// <summary>
@@ -424,10 +281,11 @@ public static class QuartzTimer
 	/// <remarks>
 	/// 设置日志提供程序并创建调度器实例
 	/// </remarks>
+	/// <returns>调度器就绪后完成。</returns>
 	private static async Task Init()
 	{
 		LogProvider.SetCurrentLogProvider(new ConsoleLogProvider());
-		_scheduler = await new StdSchedulerFactory().GetScheduler();
+		s_scheduler = await new StdSchedulerFactory().GetScheduler();
 	}
 
 	/// <summary>
@@ -439,7 +297,8 @@ public static class QuartzTimer
 	/// </remarks>
 	public static async Task Start()
 	{
-		await _scheduler.Start();
+		if (s_scheduler.IsShutdown) await Init();
+		await s_scheduler.Start();
 	}
 
 	/// <summary>
@@ -451,7 +310,7 @@ public static class QuartzTimer
 	/// </remarks>
 	public static Task Stop()
 	{
-		return _scheduler.Shutdown();
+		return s_scheduler.Shutdown(waitForJobsToComplete: true);
 	}
 
 	/// <summary>
@@ -460,7 +319,7 @@ public static class QuartzTimer
 	/// <returns>新的任务ID</returns>
 	private static long NextId()
 	{
-		return Interlocked.Increment(ref _id);
+		return Interlocked.Increment(ref s_id);
 	}
 
 	/// <summary>
@@ -468,22 +327,22 @@ public static class QuartzTimer
 	/// </summary>
 	/// <typeparam name="T">定时器处理器类型</typeparam>
 	/// <param name="id">任务ID</param>
-	/// <param name="actorId">Actor ID</param>
+	/// <param name="actorId">目标 Actor 的唯一编号。</param>
 	/// <param name="eventArgs">任务参数</param>
 	/// <returns>作业详情对象</returns>
 	/// <exception cref="T:System.Exception">当定时器不在热更新程序集中时抛出</exception>
 	private static IJobDetail GetJobDetail<T>(long id, long actorId, GameEventArgs eventArgs) where T : ITimerHandler
 	{
 		Type typeFromHandle = typeof(T);
-		StatisticsTool.Count(typeFromHandle.FullName);
+		sr_statisticsTool.Count(typeFromHandle.FullName);
 		if (typeFromHandle.Assembly != HotfixManager.HotfixAssembly)
 		{
 			throw new Exception("定时器代码需要在热更项目里");
 		}
 		IJobDetail jobDetail = JobBuilder.Create<TimerJobHelper>().WithIdentity(id + string.Empty).Build();
-		jobDetail.JobDataMap.Add("param", eventArgs);
-		jobDetail.JobDataMap.Add("actor_id", actorId);
-		jobDetail.JobDataMap.Add("timer", typeFromHandle.FullName);
+		jobDetail.JobDataMap.Add(ParamKey, eventArgs);
+		jobDetail.JobDataMap.Add(ACTOR_ID_KEY, actorId);
+		jobDetail.JobDataMap.Add(TIMER_KEY, typeFromHandle.FullName);
 		return jobDetail;
 	}
 
@@ -496,9 +355,38 @@ public static class QuartzTimer
 	/// <returns>作业详情对象</returns>
 	private static IJobDetail GetJobDetail<T>(long id, GameEventArgs gameEventArgs) where T : NotHotfixTimerHandler
 	{
-		StatisticsTool.Count(typeof(T).FullName);
+		sr_statisticsTool.Count(typeof(T).FullName);
 		IJobDetail jobDetail = JobBuilder.Create<T>().WithIdentity(id + string.Empty).Build();
-		jobDetail.JobDataMap.Add("param", gameEventArgs);
+		jobDetail.JobDataMap.Add(ParamKey, gameEventArgs);
 		return jobDetail;
+	}
+
+	/// <summary>
+	/// 在调度前登记编号，避免零延迟回调先于登记完成；提交失败则撤回登记。
+	/// </summary>
+	/// <param name="actorId">任务所属 Actor。</param>
+	/// <param name="id">任务编号。</param>
+	/// <param name="job">Quartz 作业。</param>
+	/// <param name="trigger">触发条件。</param>
+	private static void Register(long actorId, long id, IJobDetail job, ITrigger trigger)
+	{
+		var ids = ActorManager.GetActor(actorId)?.ScheduleIdSet;
+		if (ids != null)
+		{
+			lock (ids) ids.Add(id);
+		}
+		try
+		{
+			// 调度接口同步返回编号，Quartz 接收前不能向业务报告成功。
+			s_scheduler.ScheduleJob(job, trigger).GetAwaiter().GetResult();
+		}
+		catch
+		{
+			if (ids != null)
+			{
+				lock (ids) ids.Remove(id);
+			}
+			throw;
+		}
 	}
 }

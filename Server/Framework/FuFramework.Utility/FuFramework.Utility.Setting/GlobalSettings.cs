@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FuFramework.Foundation.Json;
 using FuFramework.Foundation.Logger;
 using FuFramework.Utility.Extensions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Setting;
 
 /// <summary>
@@ -16,7 +16,7 @@ public static class GlobalSettings
 	/// <summary>
 	/// 存储应用设置的列表
 	/// </summary>
-	private static readonly List<AppSetting> Settings = new List<AppSetting>(16);
+	private static readonly List<AppSetting> sr_settings = new(16);
 
 	/// <summary>
 	/// 获取当前应用程序设置
@@ -42,25 +42,22 @@ public static class GlobalSettings
 	/// </summary>
 	/// <param name="path">配置文件路径</param>
 	/// <exception cref="T:System.InvalidOperationException">当配置文件解析失败时抛出</exception>
-	/// <exception cref="T:System.Exception">当服务器ID不在合法范围内时抛出</exception>
+	/// <exception cref="T:System.InvalidOperationException">当服务器ID不在合法范围内时抛出</exception>
 	public static void Load(string path)
 	{
-		Settings.Clear();
+		sr_settings.Clear();
 		if (!File.Exists(path))
 		{
-			Console.BackgroundColor = ConsoleColor.Yellow;
-			Console.Write("配置文件不存在。可能会导致启动失败==>>>" + path);
-			Console.ResetColor();
-			Console.WriteLine();
+			LogHelper.WarnConsole("未找到配置文件，尝试使用启动选项");
 			return;
 		}
 		foreach (AppSetting item in JsonHelper.Deserialize<List<AppSetting>>(File.ReadAllText(path)) ?? throw new InvalidOperationException())
 		{
-			if (item.ServerId < 1000 || item.ServerId > 9999)
+			if (item.ServerId < GlobalConst.MinServerId || item.ServerId > GlobalConst.MaxServerId)
 			{
-				throw new Exception($"ServerId不合法{item.ServerId},需要在[{1000},{9999}]范围之内");
+				throw new InvalidOperationException($"[GlobalSettings] 服务器编号 {item.ServerId} 须在 {GlobalConst.MinServerId} 到 {GlobalConst.MaxServerId} 之间。");
 			}
-			Settings.Add(item);
+			sr_settings.Add(item);
 		}
 	}
 
@@ -72,22 +69,22 @@ public static class GlobalSettings
 	/// 此方法用于更新全局的当前设置。
 	/// 通常在应用程序启动时或需要切换配置时调用。
 	/// 该方法具有以下特点:
-	/// 1. 只能设置一次，重复设置会抛出异常
+	/// 1. 运行中不能更换配置实例，停服后可重新设置
 	/// 2. 不允许传入null值
 	/// 3. 会自动校正SaveDataInterval的值，如果小于5000毫秒则使用默认值
 	/// </remarks>
 	/// <exception cref="T:System.ArgumentNullException">当传入的setting参数为null时抛出此异常</exception>
 	public static void SetCurrentSetting(AppSetting setting)
 	{
-		if (CurrentSetting.IsNotNull())
+		if (CurrentSetting.IsNotNull() && !CurrentSetting.ShutdownToken.IsCancellationRequested)
 		{
-			LogHelper.WarnConsole("当前设置已经存在，不能再次设置");
+			if (!ReferenceEquals(CurrentSetting, setting)) throw new InvalidOperationException("[GlobalSettings] 运行中不能切换服务器配置");
 			return;
 		}
-		ArgumentNullException.ThrowIfNull(setting, "setting");
+		ArgumentNullException.ThrowIfNull(setting);
 		if (setting.SaveDataInterval < 5000)
 		{
-			setting.SaveDataInterval = 300000;
+			setting.SaveDataInterval = GlobalConst.SaveIntervalInMilliSeconds;
 		}
 		CurrentSetting = setting;
 	}
@@ -98,7 +95,7 @@ public static class GlobalSettings
 	/// <returns>返回所有设置的列表</returns>
 	public static List<AppSetting> GetSettings()
 	{
-		return Settings.ToList();
+		return new List<AppSetting>(sr_settings);
 	}
 
 	/// <summary>
@@ -106,12 +103,12 @@ public static class GlobalSettings
 	/// </summary>
 	/// <param name="serverType">服务器类型</param>
 	/// <returns>返回匹配的设置列表</returns>
-	public static List<AppSetting> GetSettings(ServerType serverType)
+	public static List<AppSetting> GetSettings(EServerType serverType)
 	{
-		List<AppSetting> list = new List<AppSetting>();
-		foreach (AppSetting setting in Settings)
+		var list = new List<AppSetting>();
+		foreach (AppSetting setting in sr_settings)
 		{
-			if ((setting.ServerType & serverType) != 0)
+			if (Matches(setting.ServerType, serverType))
 			{
 				list.Add(setting);
 			}
@@ -129,7 +126,7 @@ public static class GlobalSettings
 	public static AppSetting GetSettingByServerName<T>(string serverName)
 	{
 		ArgumentNullException.ThrowIfNull(serverName, "serverName");
-		foreach (AppSetting setting in Settings)
+		foreach (AppSetting setting in sr_settings)
 		{
 			if (setting.ServerName == serverName)
 			{
@@ -148,7 +145,7 @@ public static class GlobalSettings
 	/// <remarks>此方法不会对传入的serverId进行有效性验证，请确保传入的值在有效范围内</remarks>
 	public static AppSetting GetSettingByServerId<T>(int tagName)
 	{
-		foreach (AppSetting setting in Settings)
+		foreach (AppSetting setting in sr_settings)
 		{
 			if (setting.ServerId == tagName)
 			{
@@ -168,7 +165,7 @@ public static class GlobalSettings
 	public static AppSetting GetSettingByTagName<T>(string tagName)
 	{
 		ArgumentNullException.ThrowIfNull(tagName, "tagName");
-		foreach (AppSetting setting in Settings)
+		foreach (AppSetting setting in sr_settings)
 		{
 			if (setting.TagName == tagName)
 			{
@@ -184,15 +181,28 @@ public static class GlobalSettings
 	/// <param name="serverType">服务器类型</param>
 	/// <typeparam name="T">设置类型</typeparam>
 	/// <returns>返回匹配的设置，如果没有找到则返回null</returns>
-	public static AppSetting GetSetting<T>(ServerType serverType)
+	public static AppSetting GetSetting<T>(EServerType serverType)
 	{
-		foreach (AppSetting setting in Settings)
+		foreach (AppSetting setting in sr_settings)
 		{
-			if ((setting.ServerType & serverType) != 0)
+			if (Matches(setting.ServerType, serverType))
 			{
 				return setting;
 			}
 		}
 		return null;
+	}
+
+	/// <summary>
+	/// 保持旧配置中的枚举数值，单独解释非位掩码的特殊值。
+	/// </summary>
+	/// <param name="role">配置声明的角色。</param>
+	/// <param name="filter">希望查找的角色。</param>
+	/// <returns>配置是否命中。</returns>
+	private static bool Matches(EServerType role, EServerType filter)
+	{
+		if (role == EServerType.None || filter == EServerType.None) return false;
+		if (role == EServerType.Client || filter == EServerType.Client) return role == filter;
+		return role == EServerType.All || filter == EServerType.All || (role & filter) != 0;
 	}
 }

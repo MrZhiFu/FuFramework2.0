@@ -11,6 +11,7 @@ using Hotfix.Game.UI;
 using Hotfix.Game.Proto;
 using Hotfix.Game.Manager_ToDelete;
 
+// ReSharper disable once CheckNamespace
 namespace Hotfix.Game.Network
 {
 	/// <summary>
@@ -47,7 +48,7 @@ namespace Hotfix.Game.Network
 				ModuleManager.GetModule<EventModule>().Unsubscribe<NetworkClosedEventArgs>(OnNetworkClosed);
 			}
 
-			NotifyMessageHandlerRegistry.SetTerminalFilter(IsKickedPrompt);
+			NotifyMessageHandlerRegistry.SetTerminalFilter(IsTerminalNotice);
 			ModuleManager.GetModule<EventModule>().Subscribe<NetworkClosedEventArgs>(OnNetworkClosed);
 			m_initialized    = true;
 			m_isReconnecting = false;
@@ -65,7 +66,7 @@ namespace Hotfix.Game.Network
 		/// </summary>
 		/// <param name="msg">已解析的消息。</param>
 		/// <returns>服务端要求返回登录页时返回 true。</returns>
-		private static bool IsKickedPrompt(MessageObject msg) => msg is NotifyPrompt { Type: 5 };
+		private static bool IsTerminalNotice(MessageObject msg) => msg is NotifyServerFullyLoaded or NotifyPrompt { Type: 5 };
 
 		#region 事件处理
 
@@ -86,7 +87,7 @@ namespace Hotfix.Game.Network
 		[NotifyMessageHandler(typeof(NotifyPrompt), nameof(OnNotifyPrompt))]
 		internal void OnNotifyPrompt(NotifyPrompt msg)
 		{
-			if (!IsKickedPrompt(msg)) return;
+			if (!IsTerminalNotice(msg)) return;
 			if (!HasActivePlayer() && !GameSessionFlow.IsEntering) return;
 
 			var content = string.IsNullOrEmpty(msg.Content) ? "您的账号已在其他设备登录。" : msg.Content;
@@ -94,7 +95,17 @@ namespace Hotfix.Game.Network
 		}
 
 		/// <summary>
-		/// 心跳校时：NotifyHeartBeat 携带服务器时间戳（服务器 ReplyHeartBeat 回发）。
+		/// 满员通知可能早于登录请求到达，立即结束连接并在登录页告知玩家。
+		/// </summary>
+		/// <param name="msg">服务端拒绝新连接时发出的空通知。</param>
+		[NotifyMessageHandler(typeof(NotifyServerFullyLoaded), nameof(OnNotifyServerFullyLoaded))]
+		internal void OnNotifyServerFullyLoaded(NotifyServerFullyLoaded msg)
+		{
+			GameSessionFlow.LogoutFlowAsync("服务器人数已满，请稍后重试。").Forget();
+		}
+
+		/// <summary>
+		/// 心跳校时：NotifyHeartBeat 携带服务器时间戳。
 		/// SyncServerTime 内部有 2s 死区（偏差变化小于阈值不校准，防网络往返抖动导致倒计时跳变）。
 		/// </summary>
 		[NotifyMessageHandler(typeof(NotifyHeartBeat), nameof(OnNotifyHeartBeat))]
@@ -114,8 +125,8 @@ namespace Hotfix.Game.Network
 			if (!HasActivePlayer()) return;
 			if (m_isReconnecting) return; // 重入防护：已有重连事务在跑
 
-			// 服务器地址来自当前选中的服务器；缺失/非法时放弃本轮自动重连（原因由 TryGetTcpUri 记录）。
-			if (!ServerSelection.TryGetTcpUri(out var serverUri)) return;
+			// 服务器地址来自当前选中的服务器；缺失/非法时放弃本轮自动重连（原因由 TryGetSocketUri 记录）。
+			if (!ServerSelection.TryGetSocketUri(out var serverUri)) return;
 			StartReconnectFlowAsync(serverUri).Forget();
 		}
 
@@ -127,6 +138,8 @@ namespace Hotfix.Game.Network
 		/// 失败 → "重连失败"框（再试一次=从拨号重头 / 返回登录）；取消 → 走登出。
 		/// 重入防护：m_isReconnecting 在分流处检查；本方法负责置位/复位。
 		/// </summary>
+		/// <param name="address">当前选服对应的平台长连接地址。</param>
+		/// <returns>重连、登录以及界面恢复结束时完成。</returns>
 		private async UniTask StartReconnectFlowAsync(Uri address)
 		{
 			m_isReconnecting = true;

@@ -1,5 +1,6 @@
 using FuFramework.Core.Components;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Hotfix.Agent;
 
 /// <summary>

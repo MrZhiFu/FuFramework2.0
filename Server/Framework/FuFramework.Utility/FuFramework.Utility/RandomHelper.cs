@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using FuFramework.Utility.Extensions;
 using Tedd.RandomUtils;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility;
 
 /// <summary>
@@ -11,17 +11,15 @@ namespace FuFramework.Utility;
 /// </summary>
 public static class RandomHelper
 {
-	private static readonly Random RandomShared = Random.Shared;
-
 	/// <summary>
 	/// 获取UInt32范围内的随机数。
 	/// </summary>
-	/// <returns>一个大于等于零且小于 UInt32.MaxValue 的 32 位无符号整数。</returns>
+	/// <returns>所有位均可取值的 32 位无符号整数。</returns>
 	public static uint NextUInt32()
 	{
-		byte[] array = new byte[4];
-		RandomShared.NextBytes(array);
-		return BitConverter.ToUInt32(array, 0);
+		Span<byte> bytes = stackalloc byte[sizeof(uint)];
+		Random.Shared.NextBytes(bytes);
+		return BitConverter.ToUInt32(bytes);
 	}
 
 	/// <summary>
@@ -30,7 +28,7 @@ public static class RandomHelper
 	/// <returns>大于等于零且小于 System.Int32.MaxValue 的 32 位带符号整数。</returns>
 	public static int Next()
 	{
-		return RandomShared.Next();
+		return Random.Shared.Next();
 	}
 
 	/// <summary>
@@ -40,7 +38,7 @@ public static class RandomHelper
 	/// <returns>大于等于零且小于 maxValue 的 32 位带符号整数，即：返回值的范围通常包括零但不包括 maxValue。不过，如果 maxValue 等于零，则返回 maxValue。</returns>
 	public static int Next(int maxValue)
 	{
-		return RandomShared.Next(maxValue);
+		return Random.Shared.Next(maxValue);
 	}
 
 	/// <summary>
@@ -51,7 +49,7 @@ public static class RandomHelper
 	/// <returns>一个大于等于 minValue 且小于 maxValue 的 32 位带符号整数，即：返回的值范围包括 minValue 但不包括 maxValue。如果 minValue 等于 maxValue，则返回 minValue。</returns>
 	public static int Next(int minValue, int maxValue)
 	{
-		return RandomShared.Next(minValue, maxValue);
+		return Random.Shared.Next(minValue, maxValue);
 	}
 
 	/// <summary>
@@ -60,7 +58,7 @@ public static class RandomHelper
 	/// <returns>大于等于零且小于 System.Int64.MaxValue 的 64 位带符号整数。</returns>
 	public static long NextInt64()
 	{
-		return RandomShared.NextInt64();
+		return Random.Shared.NextInt64();
 	}
 
 	/// <summary>
@@ -70,7 +68,7 @@ public static class RandomHelper
 	/// <returns>大于等于零且小于 maxValue 的 64 位带符号整数，即：返回值的范围通常包括零但不包括 maxValue。不过，如果 maxValue 等于零，则返回 maxValue。</returns>
 	public static long NextInt64(int maxValue)
 	{
-		return RandomShared.NextInt64(maxValue);
+		return Random.Shared.NextInt64(maxValue);
 	}
 
 	/// <summary>
@@ -81,18 +79,18 @@ public static class RandomHelper
 	/// <returns>一个大于等于 minValue 且小于 maxValue 的 64 位带符号整数，即：返回的值范围包括 minValue 但不包括 maxValue。如果 minValue 等于 maxValue，则返回 minValue。</returns>
 	public static long NxtInt64(long minValue, long maxValue)
 	{
-		return RandomShared.NextInt64(minValue, maxValue);
+		return Random.Shared.NextInt64(minValue, maxValue);
 	}
 
 	/// <summary>
 	/// 获取UInt64范围内的随机数。
 	/// </summary>
-	/// <returns>一个大于等于零且小于 UInt64.MaxValue 的 64 位无符号整数。</returns>
+	/// <returns>所有位均可取值的 64 位无符号整数。</returns>
 	public static ulong NextUInt64()
 	{
-		byte[] array = new byte[8];
-		RandomShared.NextBytes(array);
-		return BitConverter.ToUInt64(array, 0);
+		Span<byte> bytes = stackalloc byte[sizeof(ulong)];
+		Random.Shared.NextBytes(bytes);
+		return BitConverter.ToUInt64(bytes);
 	}
 
 	/// <summary>
@@ -101,7 +99,7 @@ public static class RandomHelper
 	/// <returns>大于等于 0.0 并且小于 1.0 的双精度浮点数。</returns>
 	public static double NextDouble()
 	{
-		return RandomShared.NextDouble();
+		return Random.Shared.NextDouble();
 	}
 
 	/// <summary>
@@ -110,35 +108,33 @@ public static class RandomHelper
 	/// <param name="buffer">包含随机数的字节数组。</param>
 	public static void NextBytes(byte[] buffer)
 	{
-		RandomShared.NextBytes(buffer);
+		Random.Shared.NextBytes(buffer);
 	}
 
 	/// <summary>
-	/// 从1~n中随机选取m个数，m小于n
+	/// 从零到上限之前等概率抽取指定数量的不重复下标。
 	/// </summary>
 	/// <param name="m">需要选取的数量</param>
 	/// <param name="n">范围上限</param>
 	/// <returns>包含随机选取的m个数的集合</returns>
-	/// <exception cref="T:System.ArgumentOutOfRangeException">当m大于n时抛出此异常</exception>
+	/// <exception cref="T:System.ArgumentOutOfRangeException">抽取数量为负数或大于范围上限时抛出此异常。</exception>
 	public static HashSet<int> RandomSelect(int m, int n)
 	{
-		if (m == 0)
+		ArgumentOutOfRangeException.ThrowIfNegative(m);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(m, n);
+		// 每轮把上限扩大一位，抽到重复项时改用本轮新加入的下标。
+		var selected = new HashSet<int>(m);
+		for (var i = n - m; i < n; i++)
 		{
-			return new HashSet<int>();
+			var candidate = ConcurrentCryptoRandom.Next(0, i + 1);
+			if (!selected.Add(candidate)) selected.Add(i);
 		}
-		if (m > n)
-		{
-			throw new ArgumentOutOfRangeException("m", "m must less than n");
-		}
-		HashSet<int> hashSet = RandomSelect(m - 1, n - 1);
-		int num = ConcurrentCryptoRandom.Next(0, n);
-		hashSet.Add(hashSet.Contains(num) ? (n - 1) : num);
-		return hashSet;
+
+		return selected;
 	}
 
 	/// <summary>
-	/// 根据权重随机选取，如果需求数量超过权重和（除以权重最大公约数后的），那么按照权重比例加入id，剩余数量再进行随机
-	/// 不可重复随机num一定小于等于id数量
+	/// 解析文本中的权重行，再按指定列选择候选项。
 	/// </summary>
 	/// <param name="weightStr">权重字符串，格式为"id1+weight1;id2+weight2;..."</param>
 	/// <param name="num">需要选取的数量</param>
@@ -152,8 +148,7 @@ public static class RandomHelper
 	}
 
 	/// <summary>
-	/// 根据权重随机选取，如果需求数量超过权重和（除以权重最大公约数后的），那么按照权重比例加入id，剩余数量再进行随机
-	/// 不可重复随机num一定小于等于id数量
+	/// 按权重选择指定数量的行，不允许重复时最多抽取全部候选项。
 	/// </summary>
 	/// <param name="array">权重数组，每个元素为[id, weight]</param>
 	/// <param name="num">需要选取的数量</param>
@@ -169,7 +164,7 @@ public static class RandomHelper
 		}
 		if (num > array.Length)
 		{
-			throw new ArgumentException($"can't repeat random arg error, num:{num} is great than id count:{array.Length}");
+			throw new ArgumentException($"[RandomHelper] 不重复抽取数量 {num} 超出候选行数 {array.Length}。", nameof(num));
 		}
 		return NoRepeatRandom(num, weightIndex, array);
 	}
@@ -183,12 +178,12 @@ public static class RandomHelper
 	/// <returns>包含随机选取的结果数组列表</returns>
 	private static List<int[]> NoRepeatRandom(int num, int weightIndex, int[][] array)
 	{
-		List<int[]> list = new List<int[]>();
-		HashSet<int> hashSet = new HashSet<int>();
-		for (int i = 0; i < num; i++)
+		var list = new List<int[]>();
+		var hashSet = new HashSet<int>();
+		for (var i = 0; i < num; i++)
 		{
 			int num2 = 0;
-			for (int j = 0; j < array.Length; j++)
+			for (var j = 0; j < array.Length; j++)
 			{
 				if (!hashSet.Contains(j))
 				{
@@ -198,7 +193,7 @@ public static class RandomHelper
 			int num3 = ConcurrentCryptoRandom.Next(num2);
 			int num4 = 0;
 			int num5 = 0;
-			for (int k = 0; k < array.Length; k++)
+			for (var k = 0; k < array.Length; k++)
 			{
 				if (!hashSet.Contains(k))
 				{
@@ -226,12 +221,12 @@ public static class RandomHelper
 	private static List<int[]> CanRepeatRandom(int[][] array, int num, int weightIndex)
 	{
 		int num2 = 0;
-		foreach (int[] array2 in array)
+		foreach (var array2 in array)
 		{
 			num2 += array2[weightIndex];
 		}
-		List<int[]> list = new List<int[]>(num);
-		for (int j = 0; j < num; j++)
+		var list = new List<int[]>(num);
+		for (var j = 0; j < num; j++)
 		{
 			list.Add(SingleRandom(array, num2, weightIndex));
 		}
@@ -261,7 +256,7 @@ public static class RandomHelper
 	{
 		int num = ConcurrentCryptoRandom.Next(totalWeight);
 		int num2 = 0;
-		foreach (int[] array2 in array)
+		foreach (var array2 in array)
 		{
 			num2 += array2[weightIndex];
 			if (num2 > num)
@@ -279,9 +274,15 @@ public static class RandomHelper
 	/// <returns>随机选取的id索引</returns>
 	public static int Idx(int[] weights)
 	{
-		int num = ConcurrentCryptoRandom.Next(weights.Sum());
+		var total = 0;
+		foreach (var weight in weights)
+		{
+			total = checked(total + weight);
+		}
+
+		var num = ConcurrentCryptoRandom.Next(total);
 		int num2 = 0;
-		for (int i = 0; i < weights.Length; i++)
+		for (var i = 0; i < weights.Length; i++)
 		{
 			num2 += weights[i];
 			if (num2 > num)
@@ -301,13 +302,13 @@ public static class RandomHelper
 	public static int Idx(int[][] array, int weightIndex = 1)
 	{
 		int num = 0;
-		foreach (int[] array2 in array)
+		foreach (var array2 in array)
 		{
 			num += array2[weightIndex];
 		}
 		int num2 = ConcurrentCryptoRandom.Next(num);
 		int num3 = 0;
-		for (int j = 0; j < array.Length; j++)
+		for (var j = 0; j < array.Length; j++)
 		{
 			int[] array3 = array[j];
 			num3 += array3[weightIndex];
@@ -328,8 +329,7 @@ public static class RandomHelper
 	/// <returns>包含随机选取的id列表</returns>
 	public static List<int> Ids(int[][] array, int num, bool isCanRepeat = true)
 	{
-		return (from t in RandomSelect(array, num, 1, isCanRepeat)
-			select t[0]).ToList();
+		return RandomSelect(array, num, 1, isCanRepeat).ConvertAll(static row => row[0]);
 	}
 
 	/// <summary>
@@ -341,8 +341,7 @@ public static class RandomHelper
 	/// <returns>包含随机选取的id列表</returns>
 	public static List<int> Ids(string str, int num, bool isCanRepeat = true)
 	{
-		return (from t in RandomSelect(str, num, 1, isCanRepeat)
-			select t[0]).ToList();
+		return Ids(str.SplitTo2IntArray(), num, isCanRepeat);
 	}
 
 	/// <summary>
@@ -385,7 +384,7 @@ public static class RandomHelper
 			return input[0];
 		}
 		int num = input[0];
-		for (int i = 1; i < input.Length; i++)
+		for (var i = 1; i < input.Length; i++)
 		{
 			num = Gcd(num, input[i]);
 		}

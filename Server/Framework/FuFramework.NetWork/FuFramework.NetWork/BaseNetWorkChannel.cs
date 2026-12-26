@@ -1,16 +1,15 @@
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using FuFramework.Foundation.Logger;
 using FuFramework.NetWork.Abstractions;
-using FuFramework.SuperSocket.Server;
+using FuFramework.SuperSocket.Connection;
 using FuFramework.SuperSocket.Server.Abstractions.Session;
-using FuFramework.SuperSocket.WebSocket.Server;
 using FuFramework.Utility.Extensions;
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork;
 
 /// <summary>
@@ -19,23 +18,34 @@ namespace FuFramework.NetWork;
 public class BaseNetWorkChannel : INetWorkChannel
 {
 	/// <summary>
-	/// WebSocket会话
+	/// 确保本地取消和底层关闭只由第一个请求执行。
 	/// </summary>
-	private readonly WebSocketSession _webSocketSession;
+	private int m_closed;
+
+	/// <summary>
+	/// 连接关闭后取消当前频道上尚未完成的业务写入。
+	/// </summary>
+	public CancellationToken ClosedToken => m_closedIssuer.Token;
 
 	/// <summary>
 	/// 关闭源
 	/// </summary>
-	protected readonly CancellationTokenSource CancellationTokenSource = new CancellationTokenSource();
+	private readonly CancellationTokenSource m_closedIssuer = new();
 
 	/// <summary>
 	/// 网络发送超时时间,单位秒
 	/// </summary>
-	protected readonly TimeSpan NetWorkSendTimeOutSecondsTimeSpan;
+	private readonly TimeSpan m_sendTimeout;
 
-	private readonly ConcurrentDictionary<string, object> _userDataKv = new ConcurrentDictionary<string, object>();
+	/// <summary>
+	/// 保存当前连接绑定的会话号、角色号等信息。
+	/// </summary>
+	private readonly ConcurrentDictionary<string, object> m_userData = new ConcurrentDictionary<string, object>();
 
-	private long _lastReceiveMessageTime;
+	/// <summary>
+	/// 最近一次收到消息的 UTC 时间刻度。
+	/// </summary>
+	private long m_lastReceiveMessageTime;
 
 	/// <summary>
 	/// 是否是WebSocket
@@ -58,12 +68,12 @@ public class BaseNetWorkChannel : INetWorkChannel
 	public IRpcSession RpcSession { get; }
 
 	/// <summary>
-	/// 初始化
+	/// 记录连接、协议种类与当前应用的发送超时设置。
 	/// </summary>
-	/// <param name="session"></param>
-	/// <param name="setting"></param>
-	/// <param name="rpcSession"></param>
-	/// <param name="isWebSocket"></param>
+	/// <param name="session">负责实际收发的会话。</param>
+	/// <param name="setting">启动配置及停服令牌来源。</param>
+	/// <param name="rpcSession">可选的请求等待队列。</param>
+	/// <param name="isWebSocket">当前连接是否使用 WebSocket。</param>
 	public BaseNetWorkChannel(IGameAppSession session, AppSetting setting, IRpcSession rpcSession, bool isWebSocket)
 	{
 		setting.CheckNotNull("setting");
@@ -71,27 +81,30 @@ public class BaseNetWorkChannel : INetWorkChannel
 		IsWebSocket = isWebSocket;
 		Setting = setting;
 		RpcSession = rpcSession;
-		NetWorkSendTimeOutSecondsTimeSpan = TimeSpan.FromSeconds(Setting.NetWorkSendTimeOutSeconds);
-		if (isWebSocket)
-		{
-			_webSocketSession = (WebSocketSession)session;
-		}
+		m_sendTimeout = TimeSpan.FromSeconds(Setting.NetWorkSendTimeOutSeconds);
 	}
 
 	/// <summary>
-	/// 异步写入消息
+	/// 编码并写入消息，调用方取消、频道断开、停服或超时都会结束等待。
 	/// </summary>
-	/// <param name="messageObject">消息对象</param>
-	/// <param name="errorCode">错误码</param>
-	/// <returns></returns>
-	public virtual async Task WriteAsync(INetworkMessage messageObject, int errorCode = 0)
+	/// <param name="messageObject">要发送的协议消息。</param>
+	/// <param name="cancellationToken">业务调用方的取消令牌。</param>
+	/// <param name="errorCode">只补充尚未指定错误码的响应消息。</param>
+	/// <returns>写入结束时完成，取消或传输失败时向调用方抛出异常。</returns>
+	public virtual async ValueTask WriteAsync(INetworkMessage messageObject, CancellationToken cancellationToken, int errorCode = 0)
 	{
 		messageObject.CheckNotNull("messageObject");
+		cancellationToken.ThrowIfCancellationRequested();
+		ClosedToken.ThrowIfCancellationRequested();
+		if (!GameAppSession.IsConnected)
+			throw new InvalidOperationException("连接已断开");
+
+		Setting.ShutdownToken.ThrowIfCancellationRequested();
 		if (messageObject is IResponseMessage { ErrorCode: 0 } responseMessage && errorCode != 0)
 		{
 			responseMessage.ErrorCode = errorCode;
 		}
-		byte[] data = MessageHelper.EncoderHandler.Handler(messageObject);
+		var data = MessageHelper.EncoderHandler.Handler(messageObject);
 		if (Setting.IsDebug && Setting.IsDebugSend)
 		{
 			if (messageObject is IHeartBeatMessage)
@@ -106,49 +119,49 @@ public class BaseNetWorkChannel : INetWorkChannel
 				LogHelper.Debug("---发送" + messageObject.ToFormatMessageString());
 			}
 		}
-		if (!GameAppSession.IsConnected)
-		{
-			return;
-		}
-		using CancellationTokenSource cancellationTokenSource = new CancellationTokenSource(NetWorkSendTimeOutSecondsTimeSpan);
-		_ = 1;
-		try
-		{
-			if (!IsWebSocket)
-			{
-				await GameAppSession.SendAsync(data, cancellationTokenSource.Token);
-			}
-			else
-			{
-				await ((AppSession)_webSocketSession).SendAsync(data, cancellationTokenSource.Token);
-			}
-		}
-		catch (OperationCanceledException ex)
-		{
-			LogHelper.Error("消息发送超时被取消:" + ex.Message);
-		}
-		catch (Exception exception)
-		{
-			LogHelper.Error(exception);
-		}
+		using var lifetime = cancellationToken == ClosedToken
+			? CancellationTokenSource.CreateLinkedTokenSource(ClosedToken, Setting.ShutdownToken)
+			: CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ClosedToken, Setting.ShutdownToken);
+		lifetime.CancelAfter(m_sendTimeout);
+		lifetime.Token.ThrowIfCancellationRequested();
+		await GameAppSession.SendAsync(data, lifetime.Token);
 	}
 
 	/// <summary>
-	/// 关闭
+	/// 原子标记连接已关闭，清空附加信息并取消在途发送。
 	/// </summary>
-	public virtual void Close()
+	/// <returns>本次调用首次关闭连接时返回真。</returns>
+	private bool MarkClosed()
 	{
+		if (Interlocked.Exchange(ref m_closed, 1) != 0)
+			return false;
 		ClearData();
-		CancellationTokenSource.Cancel();
+		m_closedIssuer.Cancel();
+		return true;
 	}
 
 	/// <summary>
-	/// 是否关闭
+	/// 由断开回调通知通道。
 	/// </summary>
-	/// <returns></returns>
+	public virtual void Close() => MarkClosed();
+
+	/// <summary>
+	/// 取消本地写入后请求底层连接断开。
+	/// </summary>
+	/// <returns>底层关闭请求处理完成时返回，重复关闭直接返回。</returns>
+	public virtual async ValueTask CloseAsync()
+	{
+		if (MarkClosed() && GameAppSession is IAppSession { IsConnected: true } session)
+			await session.CloseAsync(CloseReason.LocalClosing);
+	}
+
+	/// <summary>
+	/// 检查此频道是否已收到关闭通知。
+	/// </summary>
+	/// <returns>已停止发送时返回真。</returns>
 	public virtual bool IsClosed()
 	{
-		return CancellationTokenSource.IsCancellationRequested;
+		return m_closedIssuer.IsCancellationRequested;
 	}
 
 	/// <summary>
@@ -161,7 +174,7 @@ public class BaseNetWorkChannel : INetWorkChannel
 	/// <returns>用户数据对象</returns>
 	public T GetData<T>(string key)
 	{
-		if (_userDataKv.TryGetValue(key, out var value))
+		if (m_userData.TryGetValue(key, out var value))
 		{
 			return (T)value;
 		}
@@ -173,49 +186,44 @@ public class BaseNetWorkChannel : INetWorkChannel
 	/// </summary>
 	public void ClearData()
 	{
-		_userDataKv.Clear();
+		m_userData.Clear();
 	}
 
 	/// <summary>
-	/// 删除自定义数据
+	/// 清除当前连接的一项附加信息。
 	/// </summary>
-	/// <param name="key"></param>
+	/// <param name="key">要移除的字段名。</param>
 	public void RemoveData(string key)
 	{
-		_userDataKv.Remove(key, out var _);
+		m_userData.TryRemove(key, out _);
 	}
 
 	/// <summary>
-	/// 设置自定义数据
+	/// 保存当前连接的附加信息。
 	/// </summary>
-	/// <param name="key"></param>
-	/// <param name="value"></param>
+	/// <param name="key">字段名。</param>
+	/// <param name="value">会话、角色等关联值。</param>
 	public void SetData(string key, object value)
 	{
-		_userDataKv[key] = value;
+		m_userData[key] = value;
 	}
 
 	/// <summary>
-	/// 更新接收消息的时间
+	/// 记录本次收到有效消息的时间。
 	/// </summary>
-	/// <param name="offsetTicks"></param>
+	/// <param name="offsetTicks">需要叠加的时间刻度。</param>
 	public void UpdateReceiveMessageTime(long offsetTicks = 0L)
 	{
-		_lastReceiveMessageTime = DateTime.UtcNow.Ticks + offsetTicks;
+		m_lastReceiveMessageTime = DateTime.UtcNow.Ticks + offsetTicks;
 	}
 
 	/// <summary>
-	/// 获取最后接收消息到现在的时间。单位秒
+	/// 计算距上次收到消息的时长。
 	/// </summary>
-	/// <param name="utcTime"></param>
-	/// <returns></returns>
+	/// <param name="utcTime">检查时的 UTC 时间。</param>
+	/// <returns>当前连接未收到新消息的秒数。</returns>
 	public long GetLastMessageTimeSecond(in DateTime utcTime)
 	{
-		return (utcTime.Ticks - _lastReceiveMessageTime) / 10000000;
-	}
-
-	long INetWorkChannel.GetLastMessageTimeSecond(in DateTime utcTime)
-	{
-		return GetLastMessageTimeSecond(in utcTime);
+		return (utcTime.Ticks - m_lastReceiveMessageTime) / TimeSpan.TicksPerSecond;
 	}
 }

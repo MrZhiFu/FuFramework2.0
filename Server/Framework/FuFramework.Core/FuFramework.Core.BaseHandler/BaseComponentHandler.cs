@@ -5,6 +5,7 @@ using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Actors;
 using FuFramework.NetWork.Abstractions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.BaseHandler;
 
 /// <summary>
@@ -28,9 +29,14 @@ public abstract class BaseComponentHandler : BaseMessageHandler
 	public IComponentAgent CacheComponent { get; protected set; }
 
 	/// <summary>
-	/// 初始化
+	/// 不符合角色路由条件时返回给客户端的响应，不进入角色队列。
 	/// </summary>
-	/// <returns>初始化任务</returns>
+	protected IResponseMessage Rejection { get; set; }
+
+	/// <summary>
+	/// 确定目标角色或设置拒绝响应。
+	/// </summary>
+	/// <returns>角色路由检查任务。</returns>
 	protected abstract Task InitActor();
 
 	/// <summary>
@@ -42,7 +48,10 @@ public abstract class BaseComponentHandler : BaseMessageHandler
 	public override async Task Init(INetworkMessage message, INetWorkChannel netWorkChannel)
 	{
 		await base.Init(message, netWorkChannel);
+		Rejection = null;
 		await InitActor();
+		if (Rejection != null) return;
+
 		if (CacheComponent == null)
 		{
 			CacheComponent = await ActorManager.GetComponentAgent(ActorId, ComponentAgentType);
@@ -50,15 +59,21 @@ public abstract class BaseComponentHandler : BaseMessageHandler
 	}
 
 	/// <summary>
-	/// 内部执行
+	/// 拒绝响应直接发回原连接，合法请求由角色队列在出队时复核连接是否关闭。
 	/// </summary>
-	/// <param name="timeout">执行超时时间，单位毫秒，默认30秒</param>
-	/// <param name="cancellationToken">取消令牌</param>
+	/// <param name="timeout">处理超时毫秒数，由消息入口指定。</param>
+	/// <param name="cancellationToken">接收请求的连接关闭时，取消尚未开始的业务。</param>
 	/// <returns>内部执行任务</returns>
-	public override Task InnerAction(int timeout = 30000, CancellationToken cancellationToken = default(CancellationToken))
+	public override Task InnerAction(int timeout, CancellationToken cancellationToken)
 	{
-		CacheComponent.Tell((Func<Task>)base.InnerActionAsync, timeout, cancellationToken);
-		return Task.CompletedTask;
+		cancellationToken.ThrowIfCancellationRequested();
+		if (Rejection != null)
+		{
+			Rejection.SetUniqueId(Message.UniqueId);
+			return NetWorkChannel.WriteAsync(Rejection, cancellationToken).AsTask();
+		}
+
+		return CacheComponent.SendAsync(base.InnerActionAsync, timeout, cancellationToken: cancellationToken);
 	}
 
 	/// <summary>

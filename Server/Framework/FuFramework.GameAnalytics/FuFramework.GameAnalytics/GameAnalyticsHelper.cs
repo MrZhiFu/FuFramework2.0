@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using GameAnalyticsSDK.Net;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.GameAnalytics;
 
 /// <summary>
@@ -9,23 +10,25 @@ namespace FuFramework.GameAnalytics;
 /// </summary>
 public static class GameAnalyticsHelper
 {
-	private static bool _isInit;
+	/// <summary>
+	/// 只有分析服务已完成初始化时才允许上报。
+	/// </summary>
+	private static volatile bool s_isInit;
 
 	/// <summary>
-	/// 初始化,
-	/// https://docs.gameanalytics.com/integrations/sdk/c-sharp#initialize-the-sdk
+	/// 使用启动器注入的凭据初始化分析服务。
 	/// </summary>
-	/// <param name="gameKey"></param>
-	/// <param name="gameSecret"></param>
+	/// <param name="gameKey">分析服务分配的游戏标识。</param>
+	/// <param name="gameSecret">由部署环境提供的密钥。</param>
 	/// <param name="version">程序集版本</param>
 	public static void Init(string gameKey, string gameSecret, string version)
 	{
-		ArgumentNullException.ThrowIfNull(gameKey, "gameKey");
-		ArgumentNullException.ThrowIfNull(gameSecret, "gameSecret");
-		ArgumentNullException.ThrowIfNull(version, "version");
+		ArgumentException.ThrowIfNullOrWhiteSpace(gameKey);
+		ArgumentException.ThrowIfNullOrWhiteSpace(gameSecret);
+		ArgumentException.ThrowIfNullOrWhiteSpace(version);
 		GameAnalyticsSDK.Net.GameAnalytics.ConfigureBuild("game_frame_x server " + version);
 		GameAnalyticsSDK.Net.GameAnalytics.Initialize(gameKey, gameSecret);
-		_isInit = true;
+		s_isInit = true;
 	}
 
 	/// <summary>
@@ -34,9 +37,9 @@ public static class GameAnalyticsHelper
 	/// <param name="customFields">自定义参数</param>
 	public static void SetGlobalCustomEventFields(Dictionary<string, object> customFields)
 	{
-		if (_isInit)
+		if (s_isInit)
 		{
-			ArgumentNullException.ThrowIfNull(customFields, "customFields");
+			ArgumentNullException.ThrowIfNull(customFields);
 			GameAnalyticsSDK.Net.GameAnalytics.SetGlobalCustomEventFields(customFields);
 		}
 	}
@@ -48,9 +51,9 @@ public static class GameAnalyticsHelper
 	/// <param name="customFields">自定义参数</param>
 	public static void Event(string eventId, Dictionary<string, object> customFields = null)
 	{
-		if (_isInit)
+		if (s_isInit)
 		{
-			ArgumentNullException.ThrowIfNull(eventId, "eventId");
+			ArgumentException.ThrowIfNullOrWhiteSpace(eventId);
 			GameAnalyticsSDK.Net.GameAnalytics.AddDesignEvent(eventId, customFields);
 		}
 	}
@@ -67,7 +70,7 @@ public static class GameAnalyticsHelper
 	/// <param name="mergeFields">是否合并参数</param>
 	public static void Business(string currency, int amount, string itemType, string itemId, string cartType, IDictionary<string, object> customFields = null, bool mergeFields = false)
 	{
-		if (_isInit)
+		if (s_isInit)
 		{
 			GameAnalyticsSDK.Net.GameAnalytics.AddBusinessEvent(currency, amount, itemType, itemId, cartType, customFields, mergeFields);
 		}
@@ -83,20 +86,20 @@ public static class GameAnalyticsHelper
 	/// <param name="score">分数</param>
 	/// <param name="customFields">自定义参数</param>
 	/// <param name="mergeFields">是否合并参数</param>
-	public static void Progression(ProgressionStatus progressionStatus, string progression01, string progression02, string progression03, double score, IDictionary<string, object> customFields = null, bool mergeFields = false)
+	public static void Progression(EProgressionStatus progressionStatus, string progression01, string progression02, string progression03, double score, IDictionary<string, object> customFields = null, bool mergeFields = false)
 	{
-		if (_isInit)
+		if (s_isInit)
 		{
-			EGAProgressionStatus progressionStatus2 = EGAProgressionStatus.Undefined;
+			var progressionStatus2 = EGAProgressionStatus.Undefined;
 			switch (progressionStatus)
 			{
-			case ProgressionStatus.Start:
+			case EProgressionStatus.Start:
 				progressionStatus2 = EGAProgressionStatus.Start;
 				break;
-			case ProgressionStatus.Complete:
+			case EProgressionStatus.Complete:
 				progressionStatus2 = EGAProgressionStatus.Complete;
 				break;
-			case ProgressionStatus.Fail:
+			case EProgressionStatus.Fail:
 				progressionStatus2 = EGAProgressionStatus.Fail;
 				break;
 			}
@@ -105,7 +108,7 @@ public static class GameAnalyticsHelper
 	}
 
 	/// <summary>
-	/// 管理虚拟货币的流动 - 如 gems 或 lives
+	/// 记录虚拟资源的获取和消耗。
 	/// </summary>
 	/// <param name="resourceFlowType">资源流动类型</param>
 	/// <param name="currency">货币</param>
@@ -114,17 +117,17 @@ public static class GameAnalyticsHelper
 	/// <param name="itemId">道具ID</param>
 	/// <param name="customFields">自定义字段</param>
 	/// <param name="mergeFields">是否合并字段</param>
-	public static void Resource(ResourceFlowType resourceFlowType, string currency, float amount, string itemType, string itemId, IDictionary<string, object> customFields = null, bool mergeFields = false)
+	public static void Resource(EResourceFlowType resourceFlowType, string currency, float amount, string itemType, string itemId, IDictionary<string, object> customFields = null, bool mergeFields = false)
 	{
-		if (_isInit)
+		if (s_isInit)
 		{
-			EGAResourceFlowType flowType = EGAResourceFlowType.Undefined;
+			var flowType = EGAResourceFlowType.Undefined;
 			switch (resourceFlowType)
 			{
-			case ResourceFlowType.Source:
+			case EResourceFlowType.Source:
 				flowType = EGAResourceFlowType.Source;
 				break;
-			case ResourceFlowType.Sink:
+			case EResourceFlowType.Sink:
 				flowType = EGAResourceFlowType.Sink;
 				break;
 			}
@@ -141,9 +144,9 @@ public static class GameAnalyticsHelper
 	/// <param name="mergeFields">是否合并字段</param>
 	public static void Error(ErrorLevel errorLevel, string message, IDictionary<string, object> customFields = null, bool mergeFields = false)
 	{
-		if (_isInit)
+		if (s_isInit)
 		{
-			EGAErrorSeverity severity = EGAErrorSeverity.Undefined;
+			var severity = EGAErrorSeverity.Undefined;
 			switch (errorLevel)
 			{
 			case ErrorLevel.Undefined:

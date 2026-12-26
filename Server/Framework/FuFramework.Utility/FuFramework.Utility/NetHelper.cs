@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility;
 
 /// <summary>
@@ -30,13 +31,12 @@ public static class NetHelper
 	/// <returns>第一个可用的端口号，如果没有可用端口号则返回-1</returns>
 	public static int GetFirstAvailablePort(int startPort = 667, int maxPort = 65535)
 	{
-		for (int i = startPort; i < maxPort; i++)
+		var occupied = new HashSet<int>(PortIsUsed());
+		for (var port = startPort; port < maxPort; port++)
 		{
-			if (PortIsAvailable(i))
-			{
-				return i;
-			}
+			if (!occupied.Contains(port)) return port;
 		}
+
 		return -1;
 	}
 
@@ -46,27 +46,24 @@ public static class NetHelper
 	/// <returns>包含已用端口号的列表</returns>
 	public static List<int> PortIsUsed()
 	{
-		IPGlobalProperties iPGlobalProperties = IPGlobalProperties.GetIPGlobalProperties();
-		IPEndPoint[] activeTcpListeners = iPGlobalProperties.GetActiveTcpListeners();
-		IPEndPoint[] activeUdpListeners = iPGlobalProperties.GetActiveUdpListeners();
-		TcpConnectionInformation[] activeTcpConnections = iPGlobalProperties.GetActiveTcpConnections();
-		List<int> list = new List<int>();
-		IPEndPoint[] array = activeTcpListeners;
-		foreach (IPEndPoint iPEndPoint in array)
+		var properties = IPGlobalProperties.GetIPGlobalProperties();
+		var ports = new List<int>();
+		foreach (var listener in properties.GetActiveTcpListeners())
 		{
-			list.Add(iPEndPoint.Port);
+			ports.Add(listener.Port);
 		}
-		array = activeUdpListeners;
-		foreach (IPEndPoint iPEndPoint2 in array)
+
+		foreach (var listener in properties.GetActiveUdpListeners())
 		{
-			list.Add(iPEndPoint2.Port);
+			ports.Add(listener.Port);
 		}
-		TcpConnectionInformation[] array2 = activeTcpConnections;
-		foreach (TcpConnectionInformation tcpConnectionInformation in array2)
+
+		foreach (var connection in properties.GetActiveTcpConnections())
 		{
-			list.Add(tcpConnectionInformation.LocalEndPoint.Port);
+			ports.Add(connection.LocalEndPoint.Port);
 		}
-		return list;
+
+		return ports;
 	}
 
 	/// <summary>
@@ -76,16 +73,7 @@ public static class NetHelper
 	/// <returns>如果端口未被使用，返回true；否则返回false</returns>
 	public static bool PortIsAvailable(int port)
 	{
-		bool result = true;
-		foreach (int item in PortIsUsed())
-		{
-			if (item == port)
-			{
-				result = false;
-				break;
-			}
-		}
-		return result;
+		return !PortIsUsed().Contains(port);
 	}
 
 	/// <summary>
@@ -95,23 +83,23 @@ public static class NetHelper
 	/// <returns>本地IP地址列表</returns>
 	public static List<string> GetLocalIpList(AddressFamily addressFamily = AddressFamily.InterNetwork)
 	{
-		List<string> list = new List<string>();
+		var list = new List<string>();
 		try
 		{
-			NetworkInterface[] allNetworkInterfaces = NetworkInterface.GetAllNetworkInterfaces();
-			foreach (NetworkInterface networkInterface in allNetworkInterfaces)
+			var allNetworkInterfaces = NetworkInterface.GetAllNetworkInterfaces();
+			foreach (var networkInterface in allNetworkInterfaces)
 			{
 				if (networkInterface.OperationalStatus != OperationalStatus.Up || networkInterface.NetworkInterfaceType == NetworkInterfaceType.Loopback)
 				{
 					continue;
 				}
-				IPInterfaceProperties iPProperties = networkInterface.GetIPProperties();
-				GatewayIPAddressInformationCollection gatewayAddresses = iPProperties.GatewayAddresses;
+				var iPProperties = networkInterface.GetIPProperties();
+				var gatewayAddresses = iPProperties.GatewayAddresses;
 				if (gatewayAddresses == null || gatewayAddresses.Count == 0)
 				{
 					continue;
 				}
-				foreach (UnicastIPAddressInformation unicastAddress in iPProperties.UnicastAddresses)
+				foreach (var unicastAddress in iPProperties.UnicastAddresses)
 				{
 					if (unicastAddress.Address.AddressFamily == addressFamily)
 					{

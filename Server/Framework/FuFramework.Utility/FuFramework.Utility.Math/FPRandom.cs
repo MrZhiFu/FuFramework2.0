@@ -1,57 +1,32 @@
 using System;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Math;
 
 /// <summary>
-/// 生成基于确定性方法的随机数。
+/// 用相同的种子生成可重复的整数和定点数序列。
 /// </summary>
-public sealed class FPRandom
+public sealed partial class FPRandom
 {
-	private const int N = 624;
-
-	private const int M = 397;
-
-	private const uint MATRIX_A = 2567483615u;
-
-	private const uint UPPER_MASK = 2147483648u;
-
-	private const uint LOWER_MASK = 2147483647u;
-
-	private const int MAX_RAND_INT = int.MaxValue;
-
 	/// <summary>
-	/// 使用种子 1 的 {@link TSRandom} 的静态实例。
+	/// 默认种子固定为 1，静态入口首次访问即可生成可重复的序列。
 	/// </summary>
-	public static FPRandom instance;
-
-	private readonly uint[] mag01 = new uint[2] { 0u, 2567483615u };
-
-	private readonly uint[] mt = new uint[624];
-
-	private int mti = 625;
+	public static FPRandom instance = New(DEFAULT_SEED);
 
 	/// <summary>
-	/// 获取最大随机整数值。
+	/// 右移一位去掉符号位后的最大整数。
 	/// </summary>
-	public static int MaxRandomInt => int.MaxValue;
+	public static int MaxRandomInt => MAX_RAND_INT;
 
 	/// <summary>
-	/// 返回一个 {@link FP} 值，范围在 0.0 [包含] 到 1.0 [包含] 之间。
+	/// 从共享序列中取一个零到一之间的定点数，包含两端。
 	/// </summary>
 	public static FP value => instance.NextFP();
 
 	/// <summary>
-	/// 返回一个随机的 {@link TSVector}，表示半径为 1 的球体内的一个点。
+	/// 从共享序列连续取三个分量，各自位于零到一之间，结果未按球面裁剪。
 	/// </summary>
 	public static FPVector3 insideUnitSphere => new FPVector3(value, value, value);
-
-	/// <summary>
-	/// 初始化一个新的实例，使用当前时间的毫秒数作为种子。
-	/// </summary>
-	private FPRandom()
-	{
-		init_genrand((uint)DateTime.Now.Millisecond);
-	}
 
 	/// <summary>
 	/// 使用指定的种子初始化一个新的实例。
@@ -59,26 +34,15 @@ public sealed class FPRandom
 	/// <param name="seed">用于初始化的种子。</param>
 	private FPRandom(int seed)
 	{
-		init_genrand((uint)seed);
+		SeedState((uint)seed);
 	}
 
 	/// <summary>
-	/// 使用指定的初始化数组初始化一个新的实例。
+	/// 将静态实例重置回默认种子序列的起点。
 	/// </summary>
-	/// <param name="init">初始化数组。</param>
-	private FPRandom(int[] init)
-	{
-		uint[] array = new uint[init.Length];
-		for (int i = 0; i < init.Length; i++)
-		{
-			array[i] = (uint)init[i];
-		}
-		init_by_array(array, (uint)array.Length);
-	}
-
 	internal static void Init()
 	{
-		instance = New(1);
+		instance = New(DEFAULT_SEED);
 	}
 
 	/// <summary>
@@ -92,58 +56,47 @@ public sealed class FPRandom
 	}
 
 	/// <summary>
-	/// 返回一个随机整数。
+	/// 从当前序列中取出一个非负整数。
 	/// </summary>
-	/// <returns>生成的随机整数。</returns>
+	/// <returns>范围从零到有符号整数最大值，包含两端。</returns>
 	public int Next()
 	{
-		return genrand_int31();
+		return (int)(NextUInt32() >> 1);
 	}
 
 	/// <summary>
-	/// 返回一个随机整数。
+	/// 从共享序列中取出一个非负整数。
 	/// </summary>
-	/// <returns>生成的随机整数。</returns>
+	/// <returns>范围从零到有符号整数最大值，包含两端。</returns>
 	public static int CallNext()
 	{
 		return instance.Next();
 	}
 
 	/// <summary>
-	/// 返回一个介于 minValue [包含] 和 maxValue [不包含] 之间的整数。
+	/// 将下一个随机整数映射到指定区间，自动交换颠倒的边界。
 	/// </summary>
-	/// <param name="minValue">最小值。</param>
-	/// <param name="maxValue">最大值。</param>
-	/// <returns>生成的随机整数。</returns>
+	/// <param name="minValue">较小边界，包含在结果中。</param>
+	/// <param name="maxValue">较大边界，必须与较小边界不同。</param>
+	/// <returns>包含较小边界、不含较大边界的整数。</returns>
 	public int Next(int minValue, int maxValue)
 	{
-		if (minValue > maxValue)
-		{
-			int num = minValue;
-			minValue = maxValue;
-			maxValue = num;
-		}
-		int num2 = maxValue - minValue;
-		return minValue + Next() % num2;
+		if (minValue > maxValue) (minValue, maxValue) = (maxValue, minValue);
+		return minValue + Next() % (maxValue - minValue);
 	}
 
 	/// <summary>
-	/// 返回一个 {@link FP} 值，范围在 minValue [包含] 到 maxValue [包含] 之间。
+	/// 将端点换算成千分位整数后取样。
 	/// </summary>
-	/// <param name="minValue">最小值。</param>
-	/// <param name="maxValue">最大值。</param>
-	/// <returns>生成的随机 FP 值。</returns>
+	/// <param name="minValue">区间一端。</param>
+	/// <param name="maxValue">区间另一端。</param>
+	/// <returns>按千分之一递增的定点数，抽到一时可超过上界一步。</returns>
 	public FP Next(float minValue, float maxValue)
 	{
-		int num = (int)(minValue * 1000f);
-		int num2 = (int)(maxValue * 1000f);
-		if (num > num2)
-		{
-			int num3 = num;
-			num = num2;
-			num2 = num3;
-		}
-		return FP.Floor((num2 - num + 1) * NextFP() + num) / 1000;
+		var lower = (int)(minValue * RANGE_SCALE);
+		var upper = (int)(maxValue * RANGE_SCALE);
+		if (lower > upper) (lower, upper) = (upper, lower);
+		return FP.Floor((upper - lower + 1) * NextFP() + lower) / RANGE_SCALE;
 	}
 
 	/// <summary>
@@ -158,66 +111,23 @@ public sealed class FPRandom
 	}
 
 	/// <summary>
-	/// 返回一个 {@link FP} 值，范围在 minValue [包含] 到 maxValue [包含] 之间。
+	/// 从共享序列按千分位取样。
 	/// </summary>
-	/// <param name="minValue">最小值。</param>
-	/// <param name="maxValue">最大值。</param>
-	/// <returns>生成的随机 FP 值。</returns>
+	/// <param name="minValue">区间一端。</param>
+	/// <param name="maxValue">区间另一端。</param>
+	/// <returns>按千分之一递增的定点数，抽到一时可超过上界一步。</returns>
 	public static FP Range(float minValue, float maxValue)
 	{
 		return instance.Next(minValue, maxValue);
 	}
 
 	/// <summary>
-	/// 返回一个 {@link FP} 值，范围在 0.0 [包含] 到 1.0 [包含] 之间。
+	/// 将随机整数除以整数上限。
 	/// </summary>
-	/// <returns>生成的随机 FP 值。</returns>
+	/// <returns>零到一之间的定点数，包含两端。</returns>
 	public FP NextFP()
 	{
 		return (FP)Next() / (FP)MaxRandomInt;
-	}
-
-	private float NextFloat()
-	{
-		return (float)genrand_real2();
-	}
-
-	private float NextFloat(bool includeOne)
-	{
-		if (includeOne)
-		{
-			return (float)genrand_real1();
-		}
-		return (float)genrand_real2();
-	}
-
-	private float NextFloatPositive()
-	{
-		return (float)genrand_real3();
-	}
-
-	private double NextDouble()
-	{
-		return genrand_real2();
-	}
-
-	private double NextDouble(bool includeOne)
-	{
-		if (includeOne)
-		{
-			return genrand_real1();
-		}
-		return genrand_real2();
-	}
-
-	private double NextDoublePositive()
-	{
-		return genrand_real3();
-	}
-
-	private double Next53BitRes()
-	{
-		return genrand_res53();
 	}
 
 	/// <summary>
@@ -225,7 +135,7 @@ public sealed class FPRandom
 	/// </summary>
 	public void Initialize()
 	{
-		init_genrand((uint)DateTime.Now.Millisecond);
+		SeedState((uint)DateTime.Now.Millisecond);
 	}
 
 	/// <summary>
@@ -234,7 +144,7 @@ public sealed class FPRandom
 	/// <param name="seed">用于初始化的种子。</param>
 	public void Initialize(int seed)
 	{
-		init_genrand((uint)seed);
+		SeedState((uint)seed);
 	}
 
 	/// <summary>
@@ -243,119 +153,6 @@ public sealed class FPRandom
 	/// <param name="init">初始化数组。</param>
 	public void Initialize(int[] init)
 	{
-		uint[] array = new uint[init.Length];
-		for (int i = 0; i < init.Length; i++)
-		{
-			array[i] = (uint)init[i];
-		}
-		init_by_array(array, (uint)array.Length);
-	}
-
-	private void init_genrand(uint s)
-	{
-		mt[0] = s & 0xFFFFFFFFu;
-		for (mti = 1; mti < 624; mti++)
-		{
-			mt[mti] = (uint)(1812433253 * (mt[mti - 1] ^ (mt[mti - 1] >> 30)) + mti);
-			mt[mti] &= uint.MaxValue;
-		}
-	}
-
-	private void init_by_array(uint[] init_key, uint key_length)
-	{
-		init_genrand(19650218u);
-		int num = 1;
-		int num2 = 0;
-		for (int num3 = (int)((624 > key_length) ? 624 : key_length); num3 > 0; num3--)
-		{
-			mt[num] = (uint)((mt[num] ^ ((mt[num - 1] ^ (mt[num - 1] >> 30)) * 1664525)) + init_key[num2] + num2);
-			mt[num] &= uint.MaxValue;
-			num++;
-			num2++;
-			if (num >= 624)
-			{
-				mt[0] = mt[623];
-				num = 1;
-			}
-			if (num2 >= key_length)
-			{
-				num2 = 0;
-			}
-		}
-		for (int num3 = 623; num3 > 0; num3--)
-		{
-			mt[num] = (uint)((mt[num] ^ ((mt[num - 1] ^ (mt[num - 1] >> 30)) * 1566083941)) - num);
-			mt[num] &= uint.MaxValue;
-			num++;
-			if (num >= 624)
-			{
-				mt[0] = mt[623];
-				num = 1;
-			}
-		}
-		mt[0] = 2147483648u;
-	}
-
-	private uint genrand_int32()
-	{
-		uint num;
-		if (mti >= 624)
-		{
-			if (mti == 625)
-			{
-				init_genrand(5489u);
-			}
-			int i;
-			for (i = 0; i < 227; i++)
-			{
-				num = (mt[i] & 0x80000000u) | (mt[i + 1] & 0x7FFFFFFF);
-				mt[i] = mt[i + 397] ^ (num >> 1) ^ mag01[num & 1];
-			}
-			for (; i < 623; i++)
-			{
-				num = (mt[i] & 0x80000000u) | (mt[i + 1] & 0x7FFFFFFF);
-				mt[i] = mt[i + -227] ^ (num >> 1) ^ mag01[num & 1];
-			}
-			num = (mt[623] & 0x80000000u) | (mt[0] & 0x7FFFFFFF);
-			mt[623] = mt[396] ^ (num >> 1) ^ mag01[num & 1];
-			mti = 0;
-		}
-		num = mt[mti++];
-		num ^= num >> 11;
-		num ^= (num << 7) & 0x9D2C5680u;
-		num ^= (num << 15) & 0xEFC60000u;
-		return num ^ (num >> 18);
-	}
-
-	private int genrand_int31()
-	{
-		return (int)(genrand_int32() >> 1);
-	}
-
-	private FP genrand_FP()
-	{
-		return genrand_int32() * (FP.One / 4294967295L);
-	}
-
-	private double genrand_real1()
-	{
-		return (double)genrand_int32() * 2.3283064370807974E-10;
-	}
-
-	private double genrand_real2()
-	{
-		return (double)genrand_int32() * 2.3283064365386963E-10;
-	}
-
-	private double genrand_real3()
-	{
-		return ((double)genrand_int32() + 0.5) * 2.3283064365386963E-10;
-	}
-
-	private double genrand_res53()
-	{
-		uint num = genrand_int32() >> 5;
-		uint num2 = genrand_int32() >> 6;
-		return ((double)num * 67108864.0 + (double)num2) * 1.1102230246251565E-16;
+		SeedFromArray(init);
 	}
 }

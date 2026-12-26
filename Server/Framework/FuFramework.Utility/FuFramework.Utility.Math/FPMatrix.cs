@@ -1,9 +1,10 @@
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Math;
 
 /// <summary>
-/// 表示一个3x3矩阵。
+/// 三阶定点矩阵及其算术运算。
 /// </summary>
-public struct FPMatrix
+public partial struct FPMatrix
 {
 	/// <summary>
 	/// 矩阵的第1行第1列元素。
@@ -50,181 +51,19 @@ public struct FPMatrix
 	/// </summary>
 	public FP M33;
 
-	internal static FPMatrix InternalIdentity;
-
 	/// <summary>
-	/// 单位矩阵。
-	/// </summary>
-	public static readonly FPMatrix Identity;
-
-	/// <summary>
-	/// 零矩阵。
-	/// </summary>
-	public static readonly FPMatrix Zero;
-
-	/// <summary>
-	/// 获取矩阵的欧拉角。
+	/// 读取绕三个坐标轴旋转的欧拉角，单位为度。
 	/// </summary>
 	public FPVector3 eulerAngles
 	{
 		get
 		{
-			FPVector3 fPVector = default(FPVector3);
-			fPVector.x = FPMath.Atan2(M32, M33) * FP.Rad2Deg;
-			fPVector.y = FPMath.Atan2(-M31, FPMath.Sqrt(M32 * M32 + M33 * M33)) * FP.Rad2Deg;
-			fPVector.z = FPMath.Atan2(M21, M11) * FP.Rad2Deg;
+			var fPVector = default(FPVector3);
+			fPVector.x   = FPMath.Atan2(M32, M33) * FP.Rad2Deg;
+			fPVector.y   = FPMath.Atan2(-M31, FPMath.Sqrt(M32 * M32 + M33 * M33)) * FP.Rad2Deg;
+			fPVector.z   = FPMath.Atan2(M21, M11) * FP.Rad2Deg;
 			return fPVector * -1;
 		}
-	}
-
-	static FPMatrix()
-	{
-		Zero = default(FPMatrix);
-		Identity = default(FPMatrix);
-		Identity.M11 = FP.One;
-		Identity.M22 = FP.One;
-		Identity.M33 = FP.One;
-		InternalIdentity = Identity;
-	}
-
-	/// <summary>
-	/// 根据偏航、俯仰和滚转角度创建旋转矩阵。
-	/// </summary>
-	/// <param name="yaw">偏航角度。</param>
-	/// <param name="pitch">俯仰角度。</param>
-	/// <param name="roll">滚转角度。</param>
-	/// <returns>生成的旋转矩阵。</returns>
-	public static FPMatrix CreateFromYawPitchRoll(FP yaw, FP pitch, FP roll)
-	{
-		FPQuaternion.CreateFromYawPitchRoll(yaw, pitch, roll, out var result);
-		CreateFromQuaternion(ref result, out var result2);
-		return result2;
-	}
-
-	/// <summary>
-	/// 创建绕X轴旋转的矩阵。
-	/// </summary>
-	/// <param name="radians">旋转角度（弧度）。</param>
-	/// <returns>生成的旋转矩阵。</returns>
-	public static FPMatrix CreateRotationX(FP radians)
-	{
-		FP fP = FP.Cos(radians);
-		FP fP2 = FP.Sin(radians);
-		FPMatrix result = default(FPMatrix);
-		result.M11 = FP.One;
-		result.M12 = FP.Zero;
-		result.M13 = FP.Zero;
-		result.M21 = FP.Zero;
-		result.M22 = fP;
-		result.M23 = fP2;
-		result.M31 = FP.Zero;
-		result.M32 = -fP2;
-		result.M33 = fP;
-		return result;
-	}
-
-	/// <summary>
-	/// 创建绕X轴旋转的矩阵，并将结果输出到指定的矩阵。
-	/// </summary>
-	/// <param name="radians">旋转角度（弧度）。</param>
-	/// <param name="result">输出的旋转矩阵。</param>
-	public static void CreateRotationX(FP radians, out FPMatrix result)
-	{
-		FP fP = FP.Cos(radians);
-		FP fP2 = FP.Sin(radians);
-		result.M11 = FP.One;
-		result.M12 = FP.Zero;
-		result.M13 = FP.Zero;
-		result.M21 = FP.Zero;
-		result.M22 = fP;
-		result.M23 = fP2;
-		result.M31 = FP.Zero;
-		result.M32 = -fP2;
-		result.M33 = fP;
-	}
-
-	/// <summary>
-	/// 创建绕Y轴旋转的矩阵。
-	/// </summary>
-	/// <param name="radians">旋转角度（弧度）。</param>
-	/// <returns>生成的旋转矩阵。</returns>
-	public static FPMatrix CreateRotationY(FP radians)
-	{
-		FP fP = FP.Cos(radians);
-		FP fP2 = FP.Sin(radians);
-		FPMatrix result = default(FPMatrix);
-		result.M11 = fP;
-		result.M12 = FP.Zero;
-		result.M13 = -fP2;
-		result.M21 = FP.Zero;
-		result.M22 = FP.One;
-		result.M23 = FP.Zero;
-		result.M31 = fP2;
-		result.M32 = FP.Zero;
-		result.M33 = fP;
-		return result;
-	}
-
-	/// <summary>
-	/// 创建绕Y轴旋转的矩阵，并将结果输出到指定的矩阵。
-	/// </summary>
-	/// <param name="radians">旋转角度（弧度）。</param>
-	/// <param name="result">输出的旋转矩阵。</param>
-	public static void CreateRotationY(FP radians, out FPMatrix result)
-	{
-		FP fP = FP.Cos(radians);
-		FP fP2 = FP.Sin(radians);
-		result.M11 = fP;
-		result.M12 = FP.Zero;
-		result.M13 = -fP2;
-		result.M21 = FP.Zero;
-		result.M22 = FP.One;
-		result.M23 = FP.Zero;
-		result.M31 = fP2;
-		result.M32 = FP.Zero;
-		result.M33 = fP;
-	}
-
-	/// <summary>
-	/// 创建绕Z轴旋转的矩阵。
-	/// </summary>
-	/// <param name="radians">旋转角度（弧度）。</param>
-	/// <returns>生成的旋转矩阵。</returns>
-	public static FPMatrix CreateRotationZ(FP radians)
-	{
-		FP fP = FP.Cos(radians);
-		FP fP2 = FP.Sin(radians);
-		FPMatrix result = default(FPMatrix);
-		result.M11 = fP;
-		result.M12 = fP2;
-		result.M13 = FP.Zero;
-		result.M21 = -fP2;
-		result.M22 = fP;
-		result.M23 = FP.Zero;
-		result.M31 = FP.Zero;
-		result.M32 = FP.Zero;
-		result.M33 = FP.One;
-		return result;
-	}
-
-	/// <summary>
-	/// 创建绕Z轴旋转的矩阵，并将结果输出到指定的矩阵。
-	/// </summary>
-	/// <param name="radians">旋转角度（弧度）。</param>
-	/// <param name="result">输出的旋转矩阵。</param>
-	public static void CreateRotationZ(FP radians, out FPMatrix result)
-	{
-		FP fP = FP.Cos(radians);
-		FP fP2 = FP.Sin(radians);
-		result.M11 = fP;
-		result.M12 = fP2;
-		result.M13 = FP.Zero;
-		result.M21 = -fP2;
-		result.M22 = fP;
-		result.M23 = FP.Zero;
-		result.M31 = FP.Zero;
-		result.M32 = FP.Zero;
-		result.M33 = FP.One;
 	}
 
 	/// <summary>
@@ -272,15 +111,15 @@ public struct FPMatrix
 	/// <param name="result">两个矩阵的乘积。</param>
 	public static void Multiply(ref FPMatrix matrix1, ref FPMatrix matrix2, out FPMatrix result)
 	{
-		FP m = matrix1.M11 * matrix2.M11 + matrix1.M12 * matrix2.M21 + matrix1.M13 * matrix2.M31;
-		FP m2 = matrix1.M11 * matrix2.M12 + matrix1.M12 * matrix2.M22 + matrix1.M13 * matrix2.M32;
-		FP m3 = matrix1.M11 * matrix2.M13 + matrix1.M12 * matrix2.M23 + matrix1.M13 * matrix2.M33;
-		FP m4 = matrix1.M21 * matrix2.M11 + matrix1.M22 * matrix2.M21 + matrix1.M23 * matrix2.M31;
-		FP m5 = matrix1.M21 * matrix2.M12 + matrix1.M22 * matrix2.M22 + matrix1.M23 * matrix2.M32;
-		FP m6 = matrix1.M21 * matrix2.M13 + matrix1.M22 * matrix2.M23 + matrix1.M23 * matrix2.M33;
-		FP m7 = matrix1.M31 * matrix2.M11 + matrix1.M32 * matrix2.M21 + matrix1.M33 * matrix2.M31;
-		FP m8 = matrix1.M31 * matrix2.M12 + matrix1.M32 * matrix2.M22 + matrix1.M33 * matrix2.M32;
-		FP m9 = matrix1.M31 * matrix2.M13 + matrix1.M32 * matrix2.M23 + matrix1.M33 * matrix2.M33;
+		var m      = matrix1.M11 * matrix2.M11 + matrix1.M12 * matrix2.M21 + matrix1.M13 * matrix2.M31;
+		var m2     = matrix1.M11 * matrix2.M12 + matrix1.M12 * matrix2.M22 + matrix1.M13 * matrix2.M32;
+		var m3     = matrix1.M11 * matrix2.M13 + matrix1.M12 * matrix2.M23 + matrix1.M13 * matrix2.M33;
+		var m4     = matrix1.M21 * matrix2.M11 + matrix1.M22 * matrix2.M21 + matrix1.M23 * matrix2.M31;
+		var m5     = matrix1.M21 * matrix2.M12 + matrix1.M22 * matrix2.M22 + matrix1.M23 * matrix2.M32;
+		var m6     = matrix1.M21 * matrix2.M13 + matrix1.M22 * matrix2.M23 + matrix1.M23 * matrix2.M33;
+		var m7     = matrix1.M31 * matrix2.M11 + matrix1.M32 * matrix2.M21 + matrix1.M33 * matrix2.M31;
+		var m8     = matrix1.M31 * matrix2.M12 + matrix1.M32 * matrix2.M22 + matrix1.M33 * matrix2.M32;
+		var m9     = matrix1.M31 * matrix2.M13 + matrix1.M32 * matrix2.M23 + matrix1.M33 * matrix2.M33;
 		result.M11 = m;
 		result.M12 = m2;
 		result.M13 = m3;
@@ -350,16 +189,16 @@ public struct FPMatrix
 	/// <param name="result">逆矩阵。</param>
 	public static void Invert(ref FPMatrix matrix, out FPMatrix result)
 	{
-		FP fP = 1 / matrix.Determinant();
-		FP m = (matrix.M22 * matrix.M33 - matrix.M23 * matrix.M32) * fP;
-		FP m2 = (matrix.M13 * matrix.M32 - matrix.M33 * matrix.M12) * fP;
-		FP m3 = (matrix.M12 * matrix.M23 - matrix.M22 * matrix.M13) * fP;
-		FP m4 = (matrix.M23 * matrix.M31 - matrix.M21 * matrix.M33) * fP;
-		FP m5 = (matrix.M11 * matrix.M33 - matrix.M13 * matrix.M31) * fP;
-		FP m6 = (matrix.M13 * matrix.M21 - matrix.M11 * matrix.M23) * fP;
-		FP m7 = (matrix.M21 * matrix.M32 - matrix.M22 * matrix.M31) * fP;
-		FP m8 = (matrix.M12 * matrix.M31 - matrix.M11 * matrix.M32) * fP;
-		FP m9 = (matrix.M11 * matrix.M22 - matrix.M12 * matrix.M21) * fP;
+		var fP     = 1 / matrix.Determinant();
+		var m      = (matrix.M22 * matrix.M33 - matrix.M23 * matrix.M32) * fP;
+		var m2     = (matrix.M13 * matrix.M32 - matrix.M33 * matrix.M12) * fP;
+		var m3     = (matrix.M12 * matrix.M23 - matrix.M22 * matrix.M13) * fP;
+		var m4     = (matrix.M23 * matrix.M31 - matrix.M21 * matrix.M33) * fP;
+		var m5     = (matrix.M11 * matrix.M33 - matrix.M13 * matrix.M31) * fP;
+		var m6     = (matrix.M13 * matrix.M21 - matrix.M11 * matrix.M23) * fP;
+		var m7     = (matrix.M21 * matrix.M32 - matrix.M22 * matrix.M31) * fP;
+		var m8     = (matrix.M12 * matrix.M31 - matrix.M11 * matrix.M32) * fP;
+		var m9     = (matrix.M11 * matrix.M22 - matrix.M12 * matrix.M21) * fP;
 		result.M11 = m;
 		result.M12 = m2;
 		result.M13 = m3;
@@ -372,22 +211,22 @@ public struct FPMatrix
 	}
 
 	/// <summary>
-	/// Calculates the inverse of a give matrix.
+	/// 将行列式和余子式同步放大后求逆，减少定点精度损失。
 	/// </summary>
-	/// <param name="matrix">The matrix to invert.</param>
-	/// <param name="result">The inverted JMatrix.</param>
+	/// <param name="matrix">待求逆的矩阵。</param>
+	/// <param name="result">逆矩阵，行列式为零时各元素均为正无穷。</param>
 	public static void Inverse(ref FPMatrix matrix, out FPMatrix result)
 	{
-		FP fP = 1024 * matrix.M11 * matrix.M22 * matrix.M33 - 1024 * matrix.M11 * matrix.M23 * matrix.M32 - 1024 * matrix.M12 * matrix.M21 * matrix.M33 + 1024 * matrix.M12 * matrix.M23 * matrix.M31 + 1024 * matrix.M13 * matrix.M21 * matrix.M32 - 1024 * matrix.M13 * matrix.M22 * matrix.M31;
-		FP fP2 = 1024 * matrix.M22 * matrix.M33 - 1024 * matrix.M23 * matrix.M32;
-		FP fP3 = 1024 * matrix.M13 * matrix.M32 - 1024 * matrix.M12 * matrix.M33;
-		FP fP4 = 1024 * matrix.M12 * matrix.M23 - 1024 * matrix.M22 * matrix.M13;
-		FP fP5 = 1024 * matrix.M23 * matrix.M31 - 1024 * matrix.M33 * matrix.M21;
-		FP fP6 = 1024 * matrix.M11 * matrix.M33 - 1024 * matrix.M31 * matrix.M13;
-		FP fP7 = 1024 * matrix.M13 * matrix.M21 - 1024 * matrix.M23 * matrix.M11;
-		FP fP8 = 1024 * matrix.M21 * matrix.M32 - 1024 * matrix.M31 * matrix.M22;
-		FP fP9 = 1024 * matrix.M12 * matrix.M31 - 1024 * matrix.M32 * matrix.M11;
-		FP fP10 = 1024 * matrix.M11 * matrix.M22 - 1024 * matrix.M21 * matrix.M12;
+		var fP   = 1024 * matrix.M11 * matrix.M22 * matrix.M33 - 1024 * matrix.M11 * matrix.M23 * matrix.M32 - 1024 * matrix.M12 * matrix.M21 * matrix.M33 + 1024 * matrix.M12 * matrix.M23 * matrix.M31 + 1024 * matrix.M13 * matrix.M21 * matrix.M32 - 1024 * matrix.M13 * matrix.M22 * matrix.M31;
+		var fP2  = 1024 * matrix.M22 * matrix.M33 - 1024 * matrix.M23 * matrix.M32;
+		var fP3  = 1024 * matrix.M13 * matrix.M32 - 1024 * matrix.M12 * matrix.M33;
+		var fP4  = 1024 * matrix.M12 * matrix.M23 - 1024 * matrix.M22 * matrix.M13;
+		var fP5  = 1024 * matrix.M23 * matrix.M31 - 1024 * matrix.M33 * matrix.M21;
+		var fP6  = 1024 * matrix.M11 * matrix.M33 - 1024 * matrix.M31 * matrix.M13;
+		var fP7  = 1024 * matrix.M13 * matrix.M21 - 1024 * matrix.M23 * matrix.M11;
+		var fP8  = 1024 * matrix.M21 * matrix.M32 - 1024 * matrix.M31 * matrix.M22;
+		var fP9  = 1024 * matrix.M12 * matrix.M31 - 1024 * matrix.M32 * matrix.M11;
+		var fP10 = 1024 * matrix.M11 * matrix.M22 - 1024 * matrix.M21 * matrix.M12;
 		if (fP == 0)
 		{
 			result.M11 = FP.PositiveInfinity;
@@ -427,18 +266,6 @@ public struct FPMatrix
 	}
 
 	/// <summary>
-	/// 根据位置和目标创建视图矩阵
-	/// </summary>
-	/// <param name="position">观察者的位置</param>
-	/// <param name="target">观察目标的位置</param>
-	/// <returns>返回一个新的视图矩阵</returns>
-	public static FPMatrix CreateFromLookAt(FPVector3 position, FPVector3 target)
-	{
-		LookAt(target - position, FPVector3.up, out var result);
-		return result;
-	}
-
-	/// <summary>
 	/// 将矩阵乘以一个缩放因子，并将结果输出到指定的矩阵。
 	/// </summary>
 	/// <param name="matrix1">要缩放的矩阵。</param>
@@ -455,80 +282,6 @@ public struct FPMatrix
 		result.M31 = matrix1.M31 * scaleFactor;
 		result.M32 = matrix1.M32 * scaleFactor;
 		result.M33 = matrix1.M33 * scaleFactor;
-	}
-
-	/// <summary>
-	/// 创建一个观察矩阵。
-	/// </summary>
-	/// <param name="forward">前向向量。</param>
-	/// <param name="upwards">向上向量。</param>
-	/// <returns>观察矩阵。</returns>
-	public static FPMatrix LookAt(FPVector3 forward, FPVector3 upwards)
-	{
-		LookAt(forward, upwards, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 创建一个观察矩阵。
-	/// </summary>
-	/// <param name="forward">前向向量。</param>
-	/// <param name="upwards">向上向量。</param>
-	/// <param name="result">输出的观察矩阵。</param>
-	public static void LookAt(FPVector3 forward, FPVector3 upwards, out FPMatrix result)
-	{
-		FPVector3 fPVector = forward;
-		fPVector.Normalize();
-		FPVector3 vector = FPVector3.Cross(upwards, fPVector);
-		vector.Normalize();
-		FPVector3 fPVector2 = FPVector3.Cross(fPVector, vector);
-		result.M11 = vector.x;
-		result.M21 = fPVector2.x;
-		result.M31 = fPVector.x;
-		result.M12 = vector.y;
-		result.M22 = fPVector2.y;
-		result.M32 = fPVector.y;
-		result.M13 = vector.z;
-		result.M23 = fPVector2.z;
-		result.M33 = fPVector.z;
-	}
-
-	/// <summary>
-	/// 根据四元数创建表示方向的矩阵。
-	/// </summary>
-	/// <param name="quaternion">用于创建矩阵的四元数。</param>
-	/// <returns>表示方向的矩阵。</returns>
-	public static FPMatrix CreateFromQuaternion(FPQuaternion quaternion)
-	{
-		CreateFromQuaternion(ref quaternion, out var result);
-		return result;
-	}
-
-	/// <summary>
-	/// 根据四元数创建表示方向的矩阵。
-	/// </summary>
-	/// <param name="quaternion">用于创建矩阵的四元数。</param>
-	/// <param name="result">表示方向的矩阵。</param>
-	public static void CreateFromQuaternion(ref FPQuaternion quaternion, out FPMatrix result)
-	{
-		FP fP = quaternion.x * quaternion.x;
-		FP fP2 = quaternion.y * quaternion.y;
-		FP fP3 = quaternion.z * quaternion.z;
-		FP fP4 = quaternion.x * quaternion.y;
-		FP fP5 = quaternion.z * quaternion.w;
-		FP fP6 = quaternion.z * quaternion.x;
-		FP fP7 = quaternion.y * quaternion.w;
-		FP fP8 = quaternion.y * quaternion.z;
-		FP fP9 = quaternion.x * quaternion.w;
-		result.M11 = FP.One - 2 * (fP2 + fP3);
-		result.M12 = 2 * (fP4 + fP5);
-		result.M13 = 2 * (fP6 - fP7);
-		result.M21 = 2 * (fP4 - fP5);
-		result.M22 = FP.One - 2 * (fP3 + fP);
-		result.M23 = 2 * (fP8 + fP9);
-		result.M31 = 2 * (fP6 + fP7);
-		result.M32 = 2 * (fP8 - fP9);
-		result.M33 = FP.One - 2 * (fP2 + fP);
 	}
 
 	/// <summary>
@@ -661,48 +414,6 @@ public struct FPMatrix
 	public override int GetHashCode()
 	{
 		return M11.GetHashCode() ^ M12.GetHashCode() ^ M13.GetHashCode() ^ M21.GetHashCode() ^ M22.GetHashCode() ^ M23.GetHashCode() ^ M31.GetHashCode() ^ M32.GetHashCode() ^ M33.GetHashCode();
-	}
-
-	/// <summary>
-	/// 根据给定轴和角度创建旋转矩阵。
-	/// </summary>
-	/// <param name="axis">旋转轴。</param>
-	/// <param name="angle">旋转角度。</param>
-	/// <param name="result">输出的旋转矩阵。</param>
-	public static void CreateFromAxisAngle(ref FPVector3 axis, FP angle, out FPMatrix result)
-	{
-		FP x = axis.x;
-		FP y = axis.y;
-		FP z = axis.z;
-		FP fP = FP.Sin(angle);
-		FP fP2 = FP.Cos(angle);
-		FP fP3 = x * x;
-		FP fP4 = y * y;
-		FP fP5 = z * z;
-		FP fP6 = x * y;
-		FP fP7 = x * z;
-		FP fP8 = y * z;
-		result.M11 = fP3 + fP2 * (FP.One - fP3);
-		result.M12 = fP6 - fP2 * fP6 + fP * z;
-		result.M13 = fP7 - fP2 * fP7 - fP * y;
-		result.M21 = fP6 - fP2 * fP6 - fP * z;
-		result.M22 = fP4 + fP2 * (FP.One - fP4);
-		result.M23 = fP8 - fP2 * fP8 + fP * x;
-		result.M31 = fP7 - fP2 * fP7 + fP * y;
-		result.M32 = fP8 - fP2 * fP8 - fP * x;
-		result.M33 = fP5 + fP2 * (FP.One - fP5);
-	}
-
-	/// <summary>
-	/// 根据给定轴和角度创建旋转矩阵。
-	/// </summary>
-	/// <param name="axis">旋转轴。</param>
-	/// <param name="angle">旋转角度。</param>
-	/// <returns>生成的旋转矩阵。</returns>
-	public static FPMatrix AngleAxis(FP angle, FPVector3 axis)
-	{
-		CreateFromAxisAngle(ref axis, angle, out var result);
-		return result;
 	}
 
 	/// <summary>

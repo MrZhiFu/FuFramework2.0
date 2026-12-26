@@ -2,6 +2,7 @@ using System;
 using System.Security.Cryptography;
 using System.Text;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Foundation.Hash;
 
 /// <summary>

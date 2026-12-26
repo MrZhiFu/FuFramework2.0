@@ -1,6 +1,7 @@
 using FuFramework.NetWork.Abstractions;
 using ProtoBuf;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Messages;
 
 /// <summary>
@@ -19,7 +20,7 @@ public class MessageObjectHeader : INetworkMessageHeader
 	/// 操作类型
 	/// </summary>
 	[ProtoMember(2)]
-	public MessageOperationType OperationType { get; set; }
+	public EMessageOperationType OperationType { get; set; }
 
 	/// <summary>
 	/// 压缩标记

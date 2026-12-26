@@ -1,6 +1,7 @@
 using System;
 using System.Linq.Expressions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility.Extensions;
 
 /// <summary>
@@ -18,13 +19,12 @@ public static class ExpressionExtension
 	/// <exception cref="T:System.ArgumentNullException">当 leftExpression 或 rightExpression 为 null 时抛出。</exception>
 	public static Expression<Func<T, bool>> And<T>(this Expression<Func<T, bool>> leftExpression, Expression<Func<T, bool>> rightExpression)
 	{
-		ArgumentNullException.ThrowIfNull(leftExpression, "leftExpression");
-		ArgumentNullException.ThrowIfNull(rightExpression, "rightExpression");
-		ParameterExpression parameterExpression = Expression.Parameter(typeof(T), "And");
-		ExpressionVisitorCustom expressionVisitorCustom = new ExpressionVisitorCustom(parameterExpression);
-		Expression left = expressionVisitorCustom.Visit(leftExpression.Body);
-		Expression right = expressionVisitorCustom.Visit(rightExpression.Body);
-		return Expression.Lambda<Func<T, bool>>(Expression.AndAlso(left, right), new ParameterExpression[1] { parameterExpression });
+		ArgumentNullException.ThrowIfNull(leftExpression);
+		ArgumentNullException.ThrowIfNull(rightExpression);
+
+		var parameter = leftExpression.Parameters[0];
+		var right = new ExpressionVisitorCustom(rightExpression.Parameters[0], parameter).Visit(rightExpression.Body);
+		return Expression.Lambda<Func<T, bool>>(Expression.AndAlso(leftExpression.Body, right), parameter);
 	}
 
 	/// <summary>
@@ -39,18 +39,10 @@ public static class ExpressionExtension
 	/// <exception cref="T:System.ArgumentNullException">当任何参数为null时抛出。</exception>
 	public static Expression<Func<T, bool>> AndIf<T>(this Expression<Func<T, bool>> leftExpression, Func<bool> condition, Expression<Func<T, bool>> rightExpression)
 	{
-		ArgumentNullException.ThrowIfNull(leftExpression, "leftExpression");
-		ArgumentNullException.ThrowIfNull(condition, "condition");
-		ArgumentNullException.ThrowIfNull(rightExpression, "rightExpression");
-		if (!condition())
-		{
-			return leftExpression;
-		}
-		ParameterExpression parameterExpression = Expression.Parameter(typeof(T), "AndIf");
-		ExpressionVisitorCustom expressionVisitorCustom = new ExpressionVisitorCustom(parameterExpression);
-		Expression left = expressionVisitorCustom.Visit(leftExpression.Body);
-		Expression right = expressionVisitorCustom.Visit(rightExpression.Body);
-		return Expression.Lambda<Func<T, bool>>(Expression.AndAlso(left, right), new ParameterExpression[1] { parameterExpression });
+		ArgumentNullException.ThrowIfNull(leftExpression);
+		ArgumentNullException.ThrowIfNull(rightExpression);
+		ArgumentNullException.ThrowIfNull(condition);
+		return condition() ? leftExpression.And(rightExpression) : leftExpression;
 	}
 
 	/// <summary>
@@ -63,13 +55,12 @@ public static class ExpressionExtension
 	/// <exception cref="T:System.ArgumentNullException">当 leftExpression 或 rightExpression 为 null 时抛出。</exception>
 	public static Expression<Func<T, bool>> Or<T>(this Expression<Func<T, bool>> leftExpression, Expression<Func<T, bool>> rightExpression)
 	{
-		ArgumentNullException.ThrowIfNull(leftExpression, "leftExpression");
-		ArgumentNullException.ThrowIfNull(rightExpression, "rightExpression");
-		ParameterExpression parameterExpression = Expression.Parameter(typeof(T), "Or");
-		ExpressionVisitorCustom expressionVisitorCustom = new ExpressionVisitorCustom(parameterExpression);
-		Expression left = expressionVisitorCustom.Visit(leftExpression.Body);
-		Expression right = expressionVisitorCustom.Visit(rightExpression.Body);
-		return Expression.Lambda<Func<T, bool>>(Expression.OrElse(left, right), new ParameterExpression[1] { parameterExpression });
+		ArgumentNullException.ThrowIfNull(leftExpression);
+		ArgumentNullException.ThrowIfNull(rightExpression);
+
+		var parameter = leftExpression.Parameters[0];
+		var right = new ExpressionVisitorCustom(rightExpression.Parameters[0], parameter).Visit(rightExpression.Body);
+		return Expression.Lambda<Func<T, bool>>(Expression.OrElse(leftExpression.Body, right), parameter);
 	}
 
 	/// <summary>
@@ -84,18 +75,10 @@ public static class ExpressionExtension
 	/// <exception cref="T:System.ArgumentNullException">当任何参数为null时抛出。</exception>
 	public static Expression<Func<T, bool>> OrIf<T>(this Expression<Func<T, bool>> leftExpression, Func<bool> condition, Expression<Func<T, bool>> rightExpression)
 	{
-		ArgumentNullException.ThrowIfNull(leftExpression, "leftExpression");
-		ArgumentNullException.ThrowIfNull(condition, "condition");
-		ArgumentNullException.ThrowIfNull(rightExpression, "rightExpression");
-		if (!condition())
-		{
-			return leftExpression;
-		}
-		ParameterExpression parameterExpression = Expression.Parameter(typeof(T), "OrIf");
-		ExpressionVisitorCustom expressionVisitorCustom = new ExpressionVisitorCustom(parameterExpression);
-		Expression left = expressionVisitorCustom.Visit(leftExpression.Body);
-		Expression right = expressionVisitorCustom.Visit(rightExpression.Body);
-		return Expression.Lambda<Func<T, bool>>(Expression.OrElse(left, right), new ParameterExpression[1] { parameterExpression });
+		ArgumentNullException.ThrowIfNull(leftExpression);
+		ArgumentNullException.ThrowIfNull(rightExpression);
+		ArgumentNullException.ThrowIfNull(condition);
+		return condition() ? leftExpression.Or(rightExpression) : leftExpression;
 	}
 
 	/// <summary>
@@ -110,8 +93,7 @@ public static class ExpressionExtension
 	/// </remarks>
 	public static Expression<Func<T, bool>> Not<T>(this Expression<Func<T, bool>> expr)
 	{
-		ArgumentNullException.ThrowIfNull(expr, "expr");
-		ParameterExpression parameterExpression = expr.Parameters[0];
-		return Expression.Lambda<Func<T, bool>>(Expression.Not(expr.Body), new ParameterExpression[1] { parameterExpression });
+		ArgumentNullException.ThrowIfNull(expr);
+		return Expression.Lambda<Func<T, bool>>(Expression.Not(expr.Body), expr.Parameters);
 	}
 }

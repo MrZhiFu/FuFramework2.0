@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using System.Runtime.Loader;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Hotfix;
 
 /// <summary>
@@ -18,9 +19,7 @@ internal sealed class DllLoader
 		/// 构造函数，初始化加载上下文。
 		/// </summary>
 		public HostAssemblyLoadContext()
-			: base(isCollectible: true)
-		{
-		}
+			: base(isCollectible: true) { }
 
 		/// <summary>
 		/// 覆盖默认的程序集加载行为。

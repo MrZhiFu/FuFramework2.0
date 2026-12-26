@@ -1,10 +1,12 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using FuFramework.Foundation.Logger;
 using FuFramework.StartUp.Abstractions;
 using FuFramework.Utility.Extensions;
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.StartUp;
 
 /// <summary>
@@ -12,50 +14,64 @@ namespace FuFramework.StartUp;
 /// </summary>
 internal static class AppEnter
 {
-	private static volatile bool _exitCalled;
+	/// <summary>
+	/// 多个退出信号只允许首个执行停服。
+	/// </summary>
+	private static int s_exitCalled;
 
-	private static volatile Task _gameLoopTask;
+	/// <summary>
+	/// 从启动到停服回存的完整执行过程。
+	/// </summary>
+	private static volatile Task s_gameLoopTask;
 
-	private static volatile IAppStartUp _appStartUp;
+	/// <summary>
+	/// 接收退出通知的当前启动器。
+	/// </summary>
+	private static volatile IAppStartUp s_appStartUp;
 
 	/// <summary>
 	/// 启动
 	/// </summary>
 	/// <param name="appStartUp">启动对象</param>
+	/// <returns>启动、运行与停服全部完成后结束。</returns>
 	internal static async Task Entry(IAppStartUp appStartUp)
 	{
 		appStartUp.CheckNotNull("appStartUp");
+		s_appStartUp = appStartUp;
+		Interlocked.Exchange(ref s_exitCalled, 0);
+		AppExitHandler.Init(HandleExit, appStartUp.Setting);
 		try
 		{
-			_appStartUp = appStartUp;
-			AppExitHandler.Init(HandleExit, appStartUp.Setting);
-			_gameLoopTask = appStartUp.StartAsync();
-			await _gameLoopTask;
+			s_gameLoopTask = appStartUp.StartAsync();
+			await s_gameLoopTask;
 		}
-		catch (Exception value)
+		finally
 		{
-			if (GlobalSettings.IsAppRunning)
-			{
-				LogHelper.InfoConsole($"服务器运行时异常 e:{value}");
-			}
-			else
-			{
-				LogHelper.InfoConsole($"启动服务器失败 e:{value}");
-			}
+			Interlocked.Exchange(ref s_exitCalled, 1);
+			AppExitHandler.Kill();
 		}
 	}
 
+	/// <summary>
+	/// 进程退出回调是同步边界，必须等热更桥完成最终存档。
+	/// </summary>
+	/// <param name="message">退出信号说明。</param>
 	private static void HandleExit(string message)
 	{
-		if (!_exitCalled)
+		if (Interlocked.Exchange(ref s_exitCalled, 1) != 0) return;
+		GlobalSettings.IsAppRunning = false;
+		try
 		{
-			_exitCalled = true;
-			LogHelper.InfoConsole("监听到退出程序消息");
-			GlobalSettings.IsAppRunning = false;
-			_appStartUp.StopAsync(message).Wait();
-			AppExitHandler.Kill();
-			LogHelper.InfoConsole("退出程序");
-			_gameLoopTask?.Wait();
+			s_appStartUp.StopAsync(message).GetAwaiter().GetResult();
+			s_gameLoopTask?.GetAwaiter().GetResult();
+		}
+		catch (Exception error)
+		{
+			Environment.ExitCode = 1;
+			LogHelper.ErrorConsole($"停服失败，异常类型 {error.GetType().Name}");
+		}
+		finally
+		{
 			LogHelper.FlushAndSave();
 		}
 	}

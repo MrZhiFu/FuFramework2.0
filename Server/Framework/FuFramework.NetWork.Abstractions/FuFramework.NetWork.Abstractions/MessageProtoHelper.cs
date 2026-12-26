@@ -5,6 +5,7 @@ using System.Reflection;
 using FuFramework.Foundation.Logger;
 using FuFramework.Utility.Extensions;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.NetWork.Abstractions;
 
 /// <summary>
@@ -12,21 +13,36 @@ namespace FuFramework.NetWork.Abstractions;
 /// </summary>
 public static class MessageProtoHelper
 {
-	private static readonly BidirectionalDictionary<int, Type> RequestDictionary = new BidirectionalDictionary<int, Type>();
-
-	private static readonly BidirectionalDictionary<int, Type> AllMessageDictionary = new BidirectionalDictionary<int, Type>();
-
-	private static readonly BidirectionalDictionary<int, Type> ResponseDictionary = new BidirectionalDictionary<int, Type>();
-
-	private static readonly ConcurrentDictionary<Type, MessageOperationType> OperationType = new ConcurrentDictionary<Type, MessageOperationType>();
-
-	private static readonly List<Type> HeartBeatList = new List<Type>();
+	/// <summary>
+	/// 仅收录请求协议，用于检查请求编号。
+	/// </summary>
+	private static readonly BidirectionalDictionary<int, Type> sr_requests = new BidirectionalDictionary<int, Type>();
 
 	/// <summary>
-	/// 获取消息ID,如果没有找到则返回 -1
+	/// 全部消息类型与协议编号的双向索引，包含响应和推送。
 	/// </summary>
-	/// <param name="message">消息对象</param>
-	/// <returns></returns>
+	private static readonly BidirectionalDictionary<int, Type> sr_allMessages = new BidirectionalDictionary<int, Type>();
+
+	/// <summary>
+	/// 响应和推送共用的编号索引。
+	/// </summary>
+	private static readonly BidirectionalDictionary<int, Type> sr_responses = new BidirectionalDictionary<int, Type>();
+
+	/// <summary>
+	/// 保存每种协议注册时声明的操作类型。
+	/// </summary>
+	private static readonly ConcurrentDictionary<Type, EMessageOperationType> sr_operationTypes = new ConcurrentDictionary<Type, EMessageOperationType>();
+
+	/// <summary>
+	/// 在编解码时按心跳处理的消息类型。
+	/// </summary>
+	private static readonly List<Type> sr_heartbeats = new List<Type>();
+
+	/// <summary>
+	/// 根据待发送对象查协议编号。
+	/// </summary>
+	/// <param name="message">已构造的消息。</param>
+	/// <returns>协议编号，未注册时返回 -1。</returns>
 	public static int GetMessageIdByType(INetworkMessage message)
 	{
 		message.CheckNotNull("message");
@@ -34,13 +50,13 @@ public static class MessageProtoHelper
 	}
 
 	/// <summary>
-	/// 获取消息ID,如果没有找到则返回 -1
+	/// 根据消息类型反查协议编号。
 	/// </summary>
-	/// <param name="type">消息类型</param>
-	/// <returns></returns>
+	/// <param name="type">协议类。</param>
+	/// <returns>协议编号，未注册时返回 -1。</returns>
 	public static int GetMessageIdByType(Type type)
 	{
-		if (AllMessageDictionary.TryGetKey(type, out var key))
+		if (sr_allMessages.TryGetKey(type, out var key))
 		{
 			return key;
 		}
@@ -48,43 +64,43 @@ public static class MessageProtoHelper
 	}
 
 	/// <summary>
-	/// 获取消息类型，如果没有则返回null
+	/// 按接收到的协议编号查找解码类型。
 	/// </summary>
-	/// <param name="messageId">消息ID</param>
-	/// <returns></returns>
+	/// <param name="messageId">帧头中的协议编号。</param>
+	/// <returns>注册的协议类型，未注册时为空。</returns>
 	public static Type GetMessageTypeById(int messageId)
 	{
-		AllMessageDictionary.TryGetValue(messageId, out var value);
+		sr_allMessages.TryGetValue(messageId, out var value);
 		return value;
 	}
 
 	/// <summary>
-	/// 获取消息操作类型
+	/// 确定待发送消息在包头使用的操作类型。
 	/// </summary>
-	/// <param name="message">消息对象</param>
-	/// <returns></returns>
-	public static MessageOperationType GetMessageOperationType(INetworkMessage message)
+	/// <param name="message">待发送消息。</param>
+	/// <returns>消息对应的操作类型，未登记时返回空操作。</returns>
+	public static EMessageOperationType GetMessageOperationType(INetworkMessage message)
 	{
 		message.CheckNotNull("message");
 		return GetMessageOperationType(message.GetType());
 	}
 
 	/// <summary>
-	/// 获取消息操作类型
+	/// 优先按心跳协议识别，再查普通消息的操作类型。
 	/// </summary>
-	/// <param name="type">消息类型</param>
-	/// <returns></returns>
-	public static MessageOperationType GetMessageOperationType(Type type)
+	/// <param name="type">协议类。</param>
+	/// <returns>对应操作类型，未登记时返回空操作。</returns>
+	public static EMessageOperationType GetMessageOperationType(Type type)
 	{
 		if (IsHeartbeat(type))
 		{
-			return MessageOperationType.HeartBeat;
+			return EMessageOperationType.HeartBeat;
 		}
-		if (OperationType.TryGetValue(type, out var value))
+		if (sr_operationTypes.TryGetValue(type, out var value))
 		{
 			return value;
 		}
-		return MessageOperationType.None;
+		return EMessageOperationType.None;
 	}
 
 	/// <summary>
@@ -99,10 +115,10 @@ public static class MessageProtoHelper
 	}
 
 	/// <summary>
-	/// 获取消息类型是否是心跳类型
+	/// 判断本次发送是否使用心跳标记。
 	/// </summary>
-	/// <param name="message">消息对象</param>
-	/// <returns></returns>
+	/// <param name="message">待编码的消息。</param>
+	/// <returns>属于心跳协议时返回真。</returns>
 	public static bool IsHeartbeat(INetworkMessage message)
 	{
 		message.CheckNotNull("message");
@@ -110,13 +126,13 @@ public static class MessageProtoHelper
 	}
 
 	/// <summary>
-	/// 获取消息类型是否是心跳类型
+	/// 检查协议是否列入心跳类型表。
 	/// </summary>
-	/// <param name="type">消息类型</param>
-	/// <returns></returns>
+	/// <param name="type">消息类型。</param>
+	/// <returns>已列入心跳表时返回真。</returns>
 	public static bool IsHeartbeat(Type type)
 	{
-		return HeartBeatList.Contains(type);
+		return sr_heartbeats.Contains(type);
 	}
 
 	/// <summary>
@@ -127,11 +143,11 @@ public static class MessageProtoHelper
 	public static void Init(params Assembly[] assemblies)
 	{
 		assemblies.CheckNotNull("assemblies");
-		AllMessageDictionary.Clear();
-		RequestDictionary.Clear();
-		ResponseDictionary.Clear();
-		HeartBeatList.Clear();
-		OperationType.Clear();
+		sr_allMessages.Clear();
+		sr_requests.Clear();
+		sr_responses.Clear();
+		sr_heartbeats.Clear();
+		sr_operationTypes.Clear();
 		for (int i = 0; i < assemblies.Length; i++)
 		{
 			Type[] types = assemblies[i].GetTypes();
@@ -141,34 +157,34 @@ public static class MessageProtoHelper
 				{
 					continue;
 				}
-				if (!AllMessageDictionary.TryAdd(MessageIdAttribute.MessageId, type))
+				if (!sr_allMessages.TryAdd(MessageIdAttribute.MessageId, type))
 				{
-					RequestDictionary.TryGetValue(MessageIdAttribute.MessageId, out var value);
-					throw new AlreadyArgumentException($"消息Id重复==>当前ID:{MessageIdAttribute.MessageId},已有ID类型:{value.FullName}");
+					sr_allMessages.TryGetValue(MessageIdAttribute.MessageId, out var value);
+					throw new AlreadyArgumentException($"消息Id重复==>当前ID:{MessageIdAttribute.MessageId},已有ID类型:{value?.FullName},冲突类型:{type.FullName}");
 				}
-				OperationType.TryAdd(type, MessageIdAttribute.OperationType);
+				sr_operationTypes.TryAdd(type, MessageIdAttribute.OperationType);
 				if (type.IsImplWithInterface(typeof(IHeartBeatMessage)))
 				{
-					if (HeartBeatList.Contains(type))
+					if (sr_heartbeats.Contains(type))
 					{
 						LogHelper.Error("心跳消息重复==>类型:" + type.FullName);
 					}
 					else
 					{
-						HeartBeatList.Add(type);
+						sr_heartbeats.Add(type);
 					}
 				}
 				if (type.IsImplWithInterface(typeof(IRequestMessage)))
 				{
-					if (!RequestDictionary.TryAdd(MessageIdAttribute.MessageId, type))
+					if (!sr_requests.TryAdd(MessageIdAttribute.MessageId, type))
 					{
-						RequestDictionary.TryGetValue(MessageIdAttribute.MessageId, out var value2);
+						sr_requests.TryGetValue(MessageIdAttribute.MessageId, out var value2);
 						throw new AlreadyArgumentException($"请求Id重复==>当前ID:{MessageIdAttribute.MessageId},已有ID类型:{value2.FullName}");
 					}
 				}
-				else if ((type.IsImplWithInterface(typeof(IResponseMessage)) || type.IsImplWithInterface(typeof(INotifyMessage))) && !ResponseDictionary.TryAdd(MessageIdAttribute.MessageId, type))
+				else if ((type.IsImplWithInterface(typeof(IResponseMessage)) || type.IsImplWithInterface(typeof(INotifyMessage))) && !sr_responses.TryAdd(MessageIdAttribute.MessageId, type))
 				{
-					ResponseDictionary.TryGetValue(MessageIdAttribute.MessageId, out var value3);
+					sr_responses.TryGetValue(MessageIdAttribute.MessageId, out var value3);
 					throw new AlreadyArgumentException($"返回Id重复==>当前ID:{MessageIdAttribute.MessageId},已有ID类型:{value3.FullName}");
 				}
 			}

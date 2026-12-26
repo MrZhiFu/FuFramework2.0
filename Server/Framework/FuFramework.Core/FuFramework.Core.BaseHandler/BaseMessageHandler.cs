@@ -7,6 +7,7 @@ using FuFramework.NetWork;
 using FuFramework.NetWork.Abstractions;
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.BaseHandler;
 
 /// <summary>
@@ -14,12 +15,15 @@ namespace FuFramework.Core.BaseHandler;
 /// </summary>
 public abstract class BaseMessageHandler : IMessageHandler
 {
-	private bool _isInit;
+	/// <summary>
+	/// 确保消息与连接都已绑定，才能执行处理器。
+	/// </summary>
+	private bool m_isInit;
 
 	/// <summary>
 	/// 监控器
 	/// </summary>
-	private Stopwatch _stopwatch;
+	private Stopwatch m_stopwatch;
 
 	/// <summary>
 	/// 网络频道
@@ -40,40 +44,36 @@ public abstract class BaseMessageHandler : IMessageHandler
 	/// <returns>初始化任务</returns>
 	public virtual Task Init(INetworkMessage message, INetWorkChannel netWorkChannel)
 	{
-		_stopwatch = new Stopwatch();
-		Message = message;
+		m_stopwatch    = new Stopwatch();
+		Message        = message;
 		NetWorkChannel = netWorkChannel;
-		_isInit = true;
+		m_isInit       = true;
 		return Task.CompletedTask;
 	}
 
 	/// <summary>
-	/// 执行
+	/// 在业务开始前检查连接，业务已启动时等待它退出再交还会话。
 	/// </summary>
-	/// <param name="timeout">执行超时时间，单位毫秒，默认30秒</param>
-	/// <param name="cancellationToken">取消令牌</param>
+	/// <param name="timeout">处理超时毫秒数，由消息入口指定。</param>
+	/// <param name="cancellationToken">接收请求的连接关闭时，取消尚未开始的业务。</param>
 	/// <returns>执行任务</returns>
-	public virtual async Task InnerAction(int timeout = 30000, CancellationToken cancellationToken = default(CancellationToken))
+	public virtual async Task InnerAction(int timeout, CancellationToken cancellationToken)
 	{
-		if (!_isInit)
+		if (!m_isInit)
 		{
 			throw new Exception("消息处理器未初始化,请调用先Init方法，如果已经子类实现了Init方法，请调用在子类Init中调用父类Init方法");
 		}
+		cancellationToken.ThrowIfCancellationRequested();
+		var task = InnerActionAsync();
 		try
 		{
-			Task task = InnerActionAsync();
-			try
-			{
-				await task.WaitAsync(TimeSpan.FromMilliseconds(timeout), cancellationToken);
-			}
-			catch (TimeoutException ex)
-			{
-				LogHelper.Fatal("执行超时:" + ex.Message);
-			}
+			await task.WaitAsync(TimeSpan.FromMilliseconds(timeout), cancellationToken);
 		}
-		catch (Exception exception)
+		catch when (!task.IsCompletedSuccessfully)
 		{
-			LogHelper.Fatal(exception);
+			// 处理器仍持有会话，收包循环不能在它退出前继续派发。
+			await task;
+			throw;
 		}
 	}
 
@@ -92,20 +92,20 @@ public abstract class BaseMessageHandler : IMessageHandler
 	{
 		if (GlobalSettings.CurrentSetting.IsMonitorTimeOut)
 		{
-			_stopwatch.Restart();
+			m_stopwatch.Restart();
 			await ActionAsync();
-			_stopwatch.Stop();
-			if (_stopwatch.Elapsed.Seconds >= GlobalSettings.CurrentSetting.MonitorTimeOutSeconds)
+			m_stopwatch.Stop();
+			if (m_stopwatch.Elapsed.TotalSeconds >= GlobalSettings.CurrentSetting.MonitorTimeOutSeconds)
 			{
-				LogHelper.Warn($"消息处理器：{GetType().Name},UniqueId：{Message.UniqueId} 执行耗时：{_stopwatch.ElapsedMilliseconds} ms");
+				LogHelper.Warn($"消息处理器：{GetType().Name},UniqueId：{Message.UniqueId} 执行耗时：{m_stopwatch.ElapsedMilliseconds} ms");
 			}
 		}
 		else if (GlobalSettings.CurrentSetting.IsDebug)
 		{
-			_stopwatch.Restart();
+			m_stopwatch.Restart();
 			await ActionAsync();
-			_stopwatch.Stop();
-			LogHelper.Debug($"消息处理器：{GetType().Name},UniqueId：{Message.UniqueId} 执行耗时：{_stopwatch.ElapsedMilliseconds} ms");
+			m_stopwatch.Stop();
+			LogHelper.Debug($"消息处理器：{GetType().Name},UniqueId：{Message.UniqueId} 执行耗时：{m_stopwatch.ElapsedMilliseconds} ms");
 		}
 		else
 		{

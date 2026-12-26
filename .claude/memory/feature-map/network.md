@@ -25,5 +25,6 @@
 | 服务器地址与环境切换 | 启动配置 `AOT/EnvironmentConfig.cs`（构建期生成 `Resources/EnvironmentConfig`，CDN/当前分类/策略）；服务器列表 `Config/Excels/Tables/S-Server-c-服务器表.xlsx` → `TbServer`；运行期 `Hotfix/Game/Network/ServerSelection.cs`（分类过滤/IsDefault/持久化） |
 | 游戏层会话流 / 重连 | `Hotfix/Game/Network/GameSessionFlow.cs`、`ReconnectManager.cs` |
 | 服务端协议与处理器 | `Server/`（含 `FuFramework.Proto`） |
+| 服务端网络及回环集成测试 | `Server/FuFramework.Tests/NetworkTests.cs`、`Server/FuFramework.Tests/DataTests.Grants.cs`、`Server/FuFramework.Tests/DataTests.QueuedDisconnect.cs` |
 
 相关规则：`rules/framework/network-protocol.md`

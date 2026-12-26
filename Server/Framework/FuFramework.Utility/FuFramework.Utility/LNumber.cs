@@ -1,106 +1,38 @@
 using System;
 using FuFramework.Foundation.Logger;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Utility;
 
 /// <summary>
+/// 使用 14 位二进制小数的有符号定点数。
 /// </summary>
-public struct LNumber : IComparable<LNumber>, IEquatable<LNumber>
+public partial struct LNumber : IComparable<LNumber>, IEquatable<LNumber>
 {
 	/// <summary>
-	/// </summary>
-	public const int FRACTION_BITS = 14;
-
-	private const int INTEGER_BITS = 50;
-
-	private const int FRACTION_MASK = 16383;
-
-	private const int INTEGER_MASK = -16384;
-
-	private const int FRACTION_RANGE = 16384;
-
-	/// <summary>
-	/// </summary>
-	public const long Max = 562949953421311L;
-
-	/// <summary>
-	/// </summary>
-	public const long FMax = 9999L;
-
-	/// <summary>
-	/// </summary>
-	public static readonly LNumber MaxValue = Create_Row(562949953421311L);
-
-	/// <summary>
-	/// 最小值
-	/// </summary>
-	public static readonly LNumber MinValue = Create_Row(-562949953421311L);
-
-	/// <summary>
-	/// 0
-	/// </summary>
-	public static readonly LNumber zero = Create_Row(0L);
-
-	/// <summary>
-	/// 1
-	/// </summary>
-	public static readonly LNumber one = 1;
-
-	/// <summary>
-	/// -1
-	/// </summary>
-	public static readonly LNumber minus_one = -one;
-
-	/// <summary>
-	/// 1
-	/// </summary>
-	public static readonly LNumber epsilon = Create_Row(1L);
-
-	/// <summary>
-	/// 0
-	/// </summary>
-	public static readonly LNumber Zero = default(LNumber);
-
-	private const int Muti_FACTOR = 16384;
-
-	/// <summary>
+	/// 已按 2 的 14 次幂放大的有符号整数。
 	/// </summary>
 	public long Raw;
 
 	/// <summary>
-	/// 天花板数
+	/// 向上取整后的长整数。
 	/// </summary>
-	public long Ceiling
-	{
-		get
-		{
-			LNumber lNumber = default(LNumber);
-			lNumber.Raw = (Raw + 16383) & -16384;
-			return (long)lNumber;
-		}
-	}
+	public long Ceiling => (Raw + FRACTION_MASK) >> FRACTION_BITS;
 
 	/// <summary>
-	/// 地板数
+	/// 向下取整后的长整数。
 	/// </summary>
-	public long Floor
-	{
-		get
-		{
-			LNumber lNumber = default(LNumber);
-			lNumber.Raw = Raw & -16384;
-			return (long)lNumber;
-		}
-	}
+	public long Floor => Raw >> FRACTION_BITS;
 
 	/// <summary>
+	/// 将整数和万分位小数组合为定点数。
 	/// </summary>
-	/// <param name="i"></param>
-	/// <param name="f"></param>
-	/// <returns></returns>
+	/// <param name="i">整数部分。</param>
+	/// <param name="f">以万分之一为单位的小数部分，超出定点精度的部分截断。</param>
+	/// <returns>两部分符号不同时为负数，否则为非负数。</returns>
 	public static LNumber Create(long i, long f)
 	{
-		int num = (((i ^ f) >= 0) ? 1 : (-1));
+		var sign = (i ^ f) >= 0 ? 1 : -1;
 		if (i < 0)
 		{
 			i = -i;
@@ -109,148 +41,119 @@ public struct LNumber : IComparable<LNumber>, IEquatable<LNumber>
 		{
 			f = -f;
 		}
-		i <<= 14;
-		f = (f << 14) / 10000;
-		LNumber result = default(LNumber);
-		result.Raw = num * (i + f);
-		return result;
+
+		var integer  = i << FRACTION_BITS;
+		var fraction = (f << FRACTION_BITS) / (FMax + 1);
+		return Create_Row(sign * (integer + fraction));
 	}
 
 	/// <summary>
+	/// 使用已缩放的值构造定点数。
 	/// </summary>
-	/// <param name="i"></param>
-	/// <returns></returns>
+	/// <param name="i">包含 14 位小数的原始整数。</param>
+	/// <returns>原始值与输入相同的定点数。</returns>
 	public static LNumber Create_Row(long i)
 	{
-		LNumber result = default(LNumber);
-		result.Raw = i;
-		return result;
-	}
-
-	/// <summary>Compares the current instance with another object of the same type and returns an integer that indicates whether the current instance precedes, follows, or occurs in the same position in the sort order as the other object.</summary>
-	/// <param name="other">An object to compare with this instance.</param>
-	/// <returns>
-	/// A value that indicates the relative order of the objects being compared. The return value has these meanings:
-	/// <list type="table">
-	///     <listheader>
-	///         <term> Value</term><description> Meaning</description>
-	///     </listheader>
-	///     <item>
-	///         <term> Less than zero</term><description> This instance precedes <paramref name="other" /> in the sort order.</description>
-	///     </item>
-	///     <item>
-	///         <term> Zero</term><description> This instance occurs in the same position in the sort order as <paramref name="other" />.</description>
-	///     </item>
-	///     <item>
-	///         <term> Greater than zero</term><description> This instance follows <paramref name="other" /> in the sort order.</description>
-	///     </item>
-	/// </list>
-	/// </returns>
-	public int CompareTo(LNumber other)
-	{
-		return CompareTo(other.Raw);
-	}
-
-	private int CompareTo(long other)
-	{
-		return Raw.CompareTo(other);
+		return new LNumber { Raw = i };
 	}
 
 	/// <summary>
-	/// 判断是否相等
+	/// 比较两数的原始值以确定顺序。
 	/// </summary>
-	/// <param name="other"></param>
-	/// <returns></returns>
+	/// <param name="other">与当前实例比较的定点数。</param>
+	/// <returns>当前值较小、相等或较大时分别返回负数、零或正数。</returns>
+	public int CompareTo(LNumber other)
+	{
+		return Raw.CompareTo(other.Raw);
+	}
+
+	/// <summary>
+	/// 逐位比较两个定点数。
+	/// </summary>
+	/// <param name="other">与当前实例比较的定点数。</param>
+	/// <returns>所有位都相同时为真。</returns>
 	public bool Equals(LNumber other)
 	{
 		return Raw == other.Raw;
 	}
 
-	/// <summary>Indicates whether this instance and a specified object are equal.</summary>
-	/// <param name="obj">The object to compare with the current instance.</param>
-	/// <returns>
-	/// <see langword="true" /> if <paramref name="obj" /> and this instance are the same type and represent the same value; otherwise, <see langword="false" />.
-	/// </returns>
+	/// <summary>
+	/// 比较对象的类型和定点数值。
+	/// </summary>
+	/// <param name="obj">待比较的对象。</param>
+	/// <returns>对象为原始值相同的定点数时为真。</returns>
 	public override bool Equals(object obj)
 	{
-		if (obj is LNumber)
-		{
-			return (LNumber)obj == this;
-		}
-		return false;
+		return obj is LNumber other && Equals(other);
 	}
 
 	/// <summary>
-	/// 获取哈希
+	/// 根据完整的原始值计算哈希码。
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>用于哈希表查找的整数。</returns>
 	public override int GetHashCode()
 	{
 		return Raw.GetHashCode();
 	}
 
 	/// <summary>
-	/// 转为字符串
+	/// 按当前区域设置保留四位十进制小数。
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>保留四位小数的数字文本。</returns>
 	public override string ToString()
 	{
 		return ((double)this).ToString("f4");
 	}
 
 	/// <summary>
-	/// 格式化
+	/// 按指定格式显示双精度近似值。
 	/// </summary>
-	/// <param name="str"></param>
-	/// <returns></returns>
+	/// <param name="str">数字格式字符串。</param>
+	/// <returns>按格式生成的数字文本。</returns>
 	public string ToString(string str)
 	{
 		return ((double)this).ToString(str);
 	}
 
 	/// <summary>
-	/// 二元操作符 +
+	/// 计算两个定点数的和。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">第一个加数。</param>
+	/// <param name="rhs">第二个加数。</param>
+	/// <returns>按原始值相加所得的定点数。</returns>
 	public static LNumber operator +(LNumber lhs, LNumber rhs)
 	{
-		LNumber result = default(LNumber);
-		result.Raw = lhs.Raw + rhs.Raw;
-		return result;
+		return Create_Row(lhs.Raw + rhs.Raw);
 	}
 
 	/// <summary>
-	/// 二元操作符 -
+	/// 计算两个定点数的差。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">被减数。</param>
+	/// <param name="rhs">减数。</param>
+	/// <returns>按原始值相减所得的定点数。</returns>
 	public static LNumber operator -(LNumber lhs, LNumber rhs)
 	{
-		LNumber result = default(LNumber);
-		result.Raw = lhs.Raw - rhs.Raw;
-		return result;
+		return Create_Row(lhs.Raw - rhs.Raw);
 	}
 
 	/// <summary>
-	/// 二元操作符 *
+	/// 乘积加半个最小步长后向下取整。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">第一个因数。</param>
+	/// <param name="rhs">第二个因数。</param>
+	/// <returns>保留 14 位小数的乘积，越界时截到长整数边界。</returns>
 	public static LNumber operator *(LNumber lhs, LNumber rhs)
 	{
-		LNumber result = default(LNumber);
+		var result = default(LNumber);
 		if (lhs.Raw > int.MaxValue || rhs.Raw > int.MaxValue || lhs.Raw < int.MinValue || rhs.Raw < int.MinValue)
 		{
-			BigInteger bigInteger = lhs.Raw;
+			BigInteger bigInteger  = lhs.Raw;
 			BigInteger bigInteger2 = rhs.Raw;
-			BigInteger bigInteger3 = bigInteger * bigInteger2 + 8192 >> 14;
+			var bigInteger3        = bigInteger * bigInteger2 + (FRACTION_RANGE / 2) >> FRACTION_BITS;
 			if (bigInteger3 > long.MinValue && bigInteger3 < long.MaxValue)
 			{
-				result.Raw = long.Parse(bigInteger3.ToString());
+				result.Raw = bigInteger3.LongValue();
 			}
 			else if ((lhs > 0 && rhs > 0) || (lhs < 0 && rhs < 0))
 			{
@@ -265,199 +168,170 @@ public struct LNumber : IComparable<LNumber>, IEquatable<LNumber>
 		}
 		else
 		{
-			result.Raw = lhs.Raw * rhs.Raw + 8192 >> 14;
+			result.Raw = lhs.Raw * rhs.Raw + (FRACTION_RANGE / 2) >> FRACTION_BITS;
 		}
 		return result;
 	}
 
 	/// <summary>
-	/// 二元操作符 /
+	/// 定点除法。最接近的两个表示值等距时，取离零更远的一个。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">被除数。</param>
+	/// <param name="rhs">除数，零除数沿用原约定返回零。</param>
+	/// <returns>舍入后的定点商，超过原始值范围时取对应边界。</returns>
 	public static LNumber operator /(LNumber lhs, LNumber rhs)
 	{
-		if (lhs.Raw == 0L)
+		if (rhs.Raw == 0) return zero;
+
+		// 先扩大位宽，避免放大被除数时丢失高位或符号。
+		var numerator   = (Int128)lhs.Raw << FRACTION_BITS;
+		var denominator = (Int128)rhs.Raw;
+		var quotient    = numerator / denominator;
+		var remainder   = numerator % denominator;
+		if (Int128.Abs(remainder) * 2 >= Int128.Abs(denominator))
 		{
-			return 0;
+			quotient += (numerator < 0) == (denominator < 0) ? 1 : -1;
 		}
-		int num = 1;
-		if (rhs.Raw < 0)
-		{
-			num = -1;
-		}
-		if (rhs.Raw + num >> 1 == 0L)
-		{
-			return 0;
-		}
-		LNumber result = default(LNumber);
-		if (lhs.Raw > 281474976710656L)
-		{
-			BigInteger bigInteger = lhs.Raw;
-			BigInteger bigInteger2 = rhs.Raw;
-			BigInteger bigInteger3 = (bigInteger << 15) / bigInteger2 + num >> 1;
-			if (bigInteger3 > long.MinValue && bigInteger3 < long.MaxValue)
-			{
-				result.Raw = long.Parse(bigInteger3.ToString());
-			}
-			else if ((lhs > 0 && rhs > 0) || (lhs < 0 && rhs < 0))
-			{
-				LogHelper.Error("LNumber/已越界>" + bigInteger3);
-				result.Raw = long.MaxValue;
-			}
-			else
-			{
-				LogHelper.Error("LNumber/已越界>" + bigInteger3);
-				result.Raw = long.MinValue;
-			}
-		}
-		else
-		{
-			result.Raw = (lhs.Raw << 15) / rhs.Raw + num >> 1;
-		}
-		return result;
+
+		return Create_Row((long)Int128.Clamp(quotient, long.MinValue, long.MaxValue));
 	}
 
 	/// <summary>
-	/// 一元操作符 - (负数操作)
+	/// 取定点数的相反数。
 	/// </summary>
-	/// <param name="x"></param>
-	/// <returns></returns>
+	/// <param name="x">待取反的定点数。</param>
+	/// <returns>原始值取反后的定点数。</returns>
 	public static LNumber operator -(LNumber x)
 	{
-		LNumber result = default(LNumber);
-		result.Raw = -x.Raw;
-		return result;
+		return Create_Row(-x.Raw);
 	}
 
 	/// <summary>
-	/// 二元操作符 %
+	/// 计算定点余数。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">被除数。</param>
+	/// <param name="rhs">非零除数。</param>
+	/// <returns>原始值取余后构成的定点数。</returns>
 	public static LNumber operator %(LNumber lhs, LNumber rhs)
 	{
-		LNumber result = default(LNumber);
-		result.Raw = lhs.Raw % rhs.Raw;
-		return result;
+		return Create_Row(lhs.Raw % rhs.Raw);
 	}
 
 	/// <summary>
-	/// 比较运算符 小于
+	/// 比较两个定点数的原始值。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">左侧定点数。</param>
+	/// <param name="rhs">右侧定点数。</param>
+	/// <returns>左值小于右值时为真。</returns>
 	public static bool operator <(LNumber lhs, LNumber rhs)
 	{
 		return lhs.Raw < rhs.Raw;
 	}
 
 	/// <summary>
-	/// 比较运算符 小于等于
+	/// 比较两个定点数的原始值。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">左侧定点数。</param>
+	/// <param name="rhs">右侧定点数。</param>
+	/// <returns>左值小于或等于右值时为真。</returns>
 	public static bool operator <=(LNumber lhs, LNumber rhs)
 	{
 		return lhs.Raw <= rhs.Raw;
 	}
 
 	/// <summary>
-	/// 比较运算符 &gt;
+	/// 比较两个定点数的原始值。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">左侧定点数。</param>
+	/// <param name="rhs">右侧定点数。</param>
+	/// <returns>左值大于右值时为真。</returns>
 	public static bool operator >(LNumber lhs, LNumber rhs)
 	{
 		return lhs.Raw > rhs.Raw;
 	}
 
 	/// <summary>
-	/// 比较运算符 &gt;=
+	/// 比较两个定点数的原始值。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">左侧定点数。</param>
+	/// <param name="rhs">右侧定点数。</param>
+	/// <returns>左值大于或等于右值时为真。</returns>
 	public static bool operator >=(LNumber lhs, LNumber rhs)
 	{
 		return lhs.Raw >= rhs.Raw;
 	}
 
 	/// <summary>
-	/// 比较运算符 ==
+	/// 比较两个定点数的原始值。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">左侧定点数。</param>
+	/// <param name="rhs">右侧定点数。</param>
+	/// <returns>左值等于右值时为真。</returns>
 	public static bool operator ==(LNumber lhs, LNumber rhs)
 	{
 		return lhs.Raw == rhs.Raw;
 	}
 
 	/// <summary>
-	/// 比较运算符 !=
+	/// 比较两个定点数的原始值。
 	/// </summary>
-	/// <param name="lhs"></param>
-	/// <param name="rhs"></param>
-	/// <returns></returns>
+	/// <param name="lhs">左侧定点数。</param>
+	/// <param name="rhs">右侧定点数。</param>
+	/// <returns>左值不等于右值时为真。</returns>
 	public static bool operator !=(LNumber lhs, LNumber rhs)
 	{
 		return lhs.Raw != rhs.Raw;
 	}
 
 	/// <summary>
-	/// long类型转换
+	/// 向零截断小数位。
 	/// </summary>
-	/// <param name="number"></param>
-	/// <returns></returns>
+	/// <param name="number">待转换的定点数。</param>
+	/// <returns>去掉小数部分的长整数。</returns>
 	public static explicit operator long(LNumber number)
 	{
 		if (number.Raw > 0)
 		{
-			return number.Raw >> 14;
+			return number.Raw >> FRACTION_BITS;
 		}
-		return number.Raw + 16383 >> 14;
+		return number.Raw + FRACTION_MASK >> FRACTION_BITS;
 	}
 
 	/// <summary>
-	/// double类型转换
+	/// 分别换算整数部分和小数部分。
 	/// </summary>
-	/// <param name="number"></param>
-	/// <returns></returns>
+	/// <param name="number">待转换的定点数。</param>
+	/// <returns>合并后的双精度值。</returns>
 	public static explicit operator double(LNumber number)
 	{
-		return (double)(number.Raw >> 14) + (double)(number.Raw & 0x3FFF) / 16384.0;
+		return (double)(number.Raw >> FRACTION_BITS) + (double)(number.Raw & FRACTION_MASK) / FRACTION_RANGE;
 	}
 
 	/// <summary>
-	/// float 类型转换
+	/// 将双精度结果转为单精度。
 	/// </summary>
-	/// <param name="number"></param>
-	/// <returns></returns>
+	/// <param name="number">待转换的定点数。</param>
+	/// <returns>单精度近似值。</returns>
 	public static implicit operator float(LNumber number)
 	{
 		return (float)(double)number;
 	}
 
 	/// <summary>
-	/// 赋值运算
+	/// 将整数换算为定点数。
 	/// </summary>
-	/// <param name="value"></param>
+	/// <param name="value">待转换的整数。</param>
+	/// <returns>小数部分为零的定点数。</returns>
 	public static implicit operator LNumber(long value)
 	{
 		return Create(value, 0L);
 	}
 
 	/// <summary>
-	/// 赋值运算
+	/// 将整数换算为定点数。
 	/// </summary>
-	/// <param name="value"></param>
-	/// <returns></returns>
+	/// <param name="value">待转换的整数。</param>
+	/// <returns>小数部分为零的定点数。</returns>
 	public static implicit operator LNumber(int value)
 	{
 		return Create(value, 0L);

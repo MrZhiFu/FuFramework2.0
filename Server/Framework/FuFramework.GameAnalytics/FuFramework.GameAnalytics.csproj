@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><LangVersion>10</LangVersion></PropertyGroup>
-  <ItemGroup><PackageReference Include="GameAnalytics.Net.Core.SDK" Version="3.4.0" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="GameAnalytics.Net.Core.SDK" Version="3.4.0" />
+    <!-- 更新分析服务间接引入的 SQLite 本机库，保留现有托管接口。 -->
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.12" />
+  </ItemGroup>
 </Project>

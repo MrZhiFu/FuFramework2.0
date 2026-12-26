@@ -9,3 +9,5 @@ bin
 *.user
 docs/_site
 running
+.env
+.env.*

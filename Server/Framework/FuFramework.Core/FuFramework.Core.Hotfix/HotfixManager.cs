@@ -3,7 +3,9 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
+using FuFramework.Foundation.Logger;
 using FuFramework.Core.Abstractions.Agent;
 using FuFramework.Core.Abstractions.Events;
 using FuFramework.Core.BaseHandler;
@@ -12,6 +14,7 @@ using FuFramework.NetWork.HTTP;
 using FuFramework.Utility.Extensions;
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Core.Hotfix;
 
 /// <summary>
@@ -22,32 +25,57 @@ public static class HotfixManager
 	/// <summary>
 	/// 标识是否正在进行热更新操作
 	/// </summary>
-	internal static volatile bool DoingHotfix;
+	internal static bool DoingHotfix => !sr_oldModuleMap.IsEmpty;
 
 	/// <summary>
 	/// 当前使用的热更新模块
 	/// </summary>
-	private static volatile HotfixModule _module;
+	private static volatile HotfixModule s_module;
 
 	/// <summary>
 	/// 基础配置信息
 	/// </summary>
-	private static AppSetting _baseSetting;
+	private static AppSetting s_baseSetting;
 
 	/// <summary>
 	/// 存储旧的热更新模块的映射表，用于处理热更新过渡期间的请求
 	/// </summary>
-	private static readonly ConcurrentDictionary<int, HotfixModule> OldModuleMap = new ConcurrentDictionary<int, HotfixModule>();
+	private static readonly ConcurrentDictionary<int, HotfixModule> sr_oldModuleMap = new ConcurrentDictionary<int, HotfixModule>();
+
+	/// <summary>
+	/// 序列化装载和停服，避免两个请求同时替换当前版本。
+	/// </summary>
+	private static readonly SemaphoreSlim sr_loadGate = new(1, 1);
+
+	/// <summary>
+	/// 首次启动的桥持有实际监听端口，最后由同一个实例关闭。
+	/// </summary>
+	private static HotfixModule s_host;
+
+	/// <summary>
+	/// 旧模块延迟释放期间仍可能有业务正在执行。
+	/// </summary>
+	private static readonly List<ValueTask> sr_pendingUnloads = new();
+
+	/// <summary>
+	/// 同一进程内顺序分配旧模块编号，避免对象哈希冲突。
+	/// </summary>
+	private static int s_version;
+
+	/// <summary>
+	/// 最近一次成功发布的版本目录名。
+	/// </summary>
+	public static string CurrentVersion { get; private set; }
 
 	/// <summary>
 	/// 空的事件监听器列表，用于在找不到监听器时返回
 	/// </summary>
-	private static readonly List<IEventListener> EmptyListenerList = new List<IEventListener>();
+	private static readonly List<IEventListener> sr_emptyListenerList = new List<IEventListener>();
 
 	/// <summary>
 	/// 热更新程序集
 	/// </summary>
-	public static Assembly HotfixAssembly => _module?.HotfixAssembly;
+	public static Assembly HotfixAssembly => s_module?.HotfixAssembly;
 
 	/// <summary>
 	/// 最近一次热更新重载的时间
@@ -66,72 +94,171 @@ public static class HotfixManager
 	{
 		dllPath.CheckNotNullOrEmptyOrWhiteSpace("dllPath");
 		hotfixDllName.CheckNotNullOrEmptyOrWhiteSpace("hotfixDllName");
-		if (setting != null)
+		if (!await sr_loadGate.WaitAsync(0)) return false;
+		try
 		{
-			_baseSetting = setting;
+			var reload = s_module != null;
+			var activeSetting = reload ? s_baseSetting : setting;
+			if (activeSetting == null || activeSetting.ShutdownToken.IsCancellationRequested) return false;
+			var directory = string.IsNullOrEmpty(dllVersion) ? dllPath : dllVersion;
+			var candidate = new HotfixModule(Path.Combine(Environment.CurrentDirectory, directory, hotfixDllName));
+			if (!candidate.Init(reload))
+			{
+				candidate.Unload();
+				return false;
+			}
+
+			if (!await Load(candidate, activeSetting, reload)) return false;
+			CurrentVersion = Path.GetFileName(Path.TrimEndingDirectorySeparator(directory));
+			ReloadTime = DateTime.Now;
+			LogHelper.InfoConsole($"热更生效版本 {CurrentVersion}");
+			return true;
 		}
-		HotfixModule hotfixModule = new HotfixModule(Path.Combine(Environment.CurrentDirectory, string.IsNullOrEmpty(dllVersion) ? dllPath : (dllVersion ?? ""), hotfixDllName));
-		bool reload = _module != null;
-		if (!hotfixModule.Init(reload))
+		finally
 		{
-			return false;
+			sr_loadGate.Release();
 		}
-		return await Load(hotfixModule, _baseSetting, reload);
 	}
 
 	/// <summary>
-	/// 加载新的热更新模块
+	/// 初次启动需要先提供组件注册表，热更时则等待候选桥确认后再发布。
 	/// </summary>
-	/// <param name="newModule">新的热更新模块</param>
-	/// <param name="setting">应用程序配置</param>
-	/// <param name="reload">是否为重新加载</param>
-	/// <returns>返回加载是否成功</returns>
-	private static async Task<bool> Load(HotfixModule newModule, AppSetting setting, bool reload)
+	/// <param name="candidate">新加载的模块。</param>
+	/// <param name="setting">首次启动的配置。</param>
+	/// <param name="reload">是否替换已有模块。</param>
+	/// <returns>候选模块是否成功接管请求。</returns>
+	private static async ValueTask<bool> Load(HotfixModule candidate, AppSetting setting, bool reload)
 	{
-		ReloadTime = DateTime.Now;
-		if (reload)
+		if (!reload)
 		{
-			HotfixModule oldModule = _module;
-			DoingHotfix = true;
-			int oldModuleHash = oldModule.GetHashCode();
-			OldModuleMap.TryAdd(oldModuleHash, oldModule);
-			Task.Run(async delegate
+			s_baseSetting = setting;
+			s_host = s_module = candidate;
+			return await candidate.HotfixBridge.OnLoadSuccess(setting, false);
+		}
+
+		try
+		{
+			if (!await candidate.HotfixBridge.OnLoadSuccess(setting, true) || setting.ShutdownToken.IsCancellationRequested)
 			{
-				await Task.Delay(TimeSpan.FromMinutes(10.0));
-				OldModuleMap.TryRemove(oldModuleHash, out var _);
-				oldModule.Unload();
-				DoingHotfix = !OldModuleMap.IsEmpty;
-			});
+				candidate.Unload();
+				return false;
+			}
 		}
-		_module = newModule;
-		if (_module.HotfixBridge != null)
+		catch (Exception error)
 		{
-			return await _module.HotfixBridge.OnLoadSuccess(setting, reload);
+			candidate.Unload();
+			LogHelper.Error($"热更入口执行失败，保留 {CurrentVersion}，异常类型 {error.GetType().Name}");
+			return false;
 		}
+
+		var key = ++s_version;
+		sr_oldModuleMap[key] = s_module;
+		s_module = candidate;
+		Actors.ActorManager.ClearAgent();
+		for (var i = sr_pendingUnloads.Count - 1; i >= 0; i--)
+		{
+			if (!sr_pendingUnloads[i].IsCompleted) continue;
+			await sr_pendingUnloads[i];
+			sr_pendingUnloads.RemoveAt(i);
+		}
+		sr_pendingUnloads.Add(RetireAsync(key, setting.ShutdownToken));
 		return true;
 	}
 
 	/// <summary>
-	/// 停止热更新模块
+	/// 给旧代理留出退出时间，停服时提前结束等待并由宿主收回所有模块。
 	/// </summary>
-	/// <param name="message">停止原因</param>
-	/// <returns></returns>
-	public static Task Stop(string message = "")
+	/// <param name="key">已退出服务的模块序号。</param>
+	/// <param name="token">宿主停止令牌。</param>
+	/// <returns>旧注册表已移除，卸载失败会记录日志。</returns>
+	private static async ValueTask RetireAsync(int key, CancellationToken token)
 	{
-		return _module?.HotfixBridge?.Stop(message) ?? Task.CompletedTask;
+		try
+		{
+			await Task.Delay(TimeSpan.FromMinutes(10), token);
+		}
+		catch (OperationCanceledException) when (token.IsCancellationRequested)
+		{
+			return;
+		}
+		if (sr_oldModuleMap.TryRemove(key, out var old) && old != s_host)
+		{
+			Unload(old);
+		}
+	}
+
+	/// <summary>
+	/// 记录单个模块卸载失败，继续收回其余模块。
+	/// </summary>
+	/// <param name="module">已经退出服务的模块。</param>
+	private static void Unload(HotfixModule module)
+	{
+		try
+		{
+			module.Unload();
+		}
+		catch (Exception error)
+		{
+			LogHelper.Error($"热更模块卸载失败，异常类型 {error.GetType().Name}");
+		}
+	}
+
+	/// <summary>
+	/// 由持有端口的原始桥停止接入和保存数据，待清理完成后释放全部注册表。
+	/// </summary>
+	/// <param name="message">停止原因。</param>
+	/// <returns>停服过程，存档失败向上传递。</returns>
+	public static async Task Stop(string message = "")
+	{
+		await sr_loadGate.WaitAsync();
+		var host = s_host;
+		if (host == null)
+		{
+			sr_loadGate.Release();
+			return;
+		}
+		try
+		{
+			s_baseSetting.AppRunning = false;
+			await host.HotfixBridge.Stop(message);
+		}
+		finally
+		{
+			try
+			{
+				foreach (var pending in sr_pendingUnloads) await pending;
+				sr_pendingUnloads.Clear();
+				foreach (var old in sr_oldModuleMap.Values)
+				{
+					if (old != host) Unload(old);
+				}
+				sr_oldModuleMap.Clear();
+				if (s_module != host) Unload(s_module);
+				Unload(host);
+				s_host = s_module = null;
+				s_baseSetting = null;
+				CurrentVersion = null;
+			}
+			finally
+			{
+				sr_loadGate.Release();
+			}
+		}
 	}
 
 	/// <summary>
 	/// 获取组件对应的代理类型
 	/// </summary>
+	/// <param name="compType">已登记的组件类型。</param>
+	/// <returns>对应的代理类型，未注册时为空。</returns>
 	internal static Type GetAgentType(Type compType)
 	{
-		if (OldModuleMap.IsEmpty)
+		if (sr_oldModuleMap.IsEmpty)
 		{
-			return _module.GetAgentType(compType);
+			return s_module.GetAgentType(compType);
 		}
 		Assembly assembly = compType.Assembly;
-		foreach (KeyValuePair<int, HotfixModule> item in OldModuleMap)
+		foreach (KeyValuePair<int, HotfixModule> item in sr_oldModuleMap)
 		{
 			HotfixModule value = item.Value;
 			if (assembly == value.HotfixAssembly)
@@ -139,20 +266,22 @@ public static class HotfixManager
 				return value.GetAgentType(compType);
 			}
 		}
-		return _module.GetAgentType(compType);
+		return s_module.GetAgentType(compType);
 	}
 
 	/// <summary>
 	/// 获取代理对应的组件类型
 	/// </summary>
+	/// <param name="agentType">当前或过渡期的代理类型。</param>
+	/// <returns>对应的组件类型，未注册时为空。</returns>
 	internal static Type GetComponentType(Type agentType)
 	{
-		if (OldModuleMap.IsEmpty)
+		if (sr_oldModuleMap.IsEmpty)
 		{
-			return _module.GetComponentType(agentType);
+			return s_module.GetComponentType(agentType);
 		}
 		Assembly assembly = agentType.Assembly;
-		foreach (KeyValuePair<int, HotfixModule> item in OldModuleMap)
+		foreach (KeyValuePair<int, HotfixModule> item in sr_oldModuleMap)
 		{
 			HotfixModule value = item.Value;
 			if (assembly == value.HotfixAssembly)
@@ -160,7 +289,7 @@ public static class HotfixManager
 				return value.GetComponentType(agentType);
 			}
 		}
-		return _module.GetComponentType(agentType);
+		return s_module.GetComponentType(agentType);
 	}
 
 	/// <summary>
@@ -172,13 +301,13 @@ public static class HotfixManager
 	/// <returns>返回代理实例</returns>
 	public static T GetAgent<T>(BaseComponent component, Type refAssemblyType) where T : IComponentAgent
 	{
-		if (OldModuleMap.IsEmpty)
+		if (sr_oldModuleMap.IsEmpty)
 		{
-			return _module.GetAgent<T>(component);
+			return s_module.GetAgent<T>(component);
 		}
 		Assembly assembly = typeof(T).Assembly;
 		Assembly assembly2 = refAssemblyType?.Assembly;
-		foreach (KeyValuePair<int, HotfixModule> item in OldModuleMap)
+		foreach (KeyValuePair<int, HotfixModule> item in sr_oldModuleMap)
 		{
 			HotfixModule value = item.Value;
 			if (assembly == value.HotfixAssembly || assembly2 == value.HotfixAssembly)
@@ -186,7 +315,7 @@ public static class HotfixManager
 				return value.GetAgent<T>(component);
 			}
 		}
-		return _module.GetAgent<T>(component);
+		return s_module.GetAgent<T>(component);
 	}
 
 	/// <summary>
@@ -196,7 +325,7 @@ public static class HotfixManager
 	/// <returns>返回对应的消息处理器</returns>
 	public static BaseMessageHandler GetTcpHandler(int msgId)
 	{
-		return _module.GetTcpHandler(msgId);
+		return s_module.GetTcpHandler(msgId);
 	}
 
 	/// <summary>
@@ -206,7 +335,7 @@ public static class HotfixManager
 	/// <returns>返回对应的HTTP处理器</returns>
 	public static BaseHttpHandler GetHttpHandler(string cmd)
 	{
-		return _module.GetHttpHandler(cmd);
+		return s_module.GetHttpHandler(cmd);
 	}
 
 	/// <summary>
@@ -215,7 +344,7 @@ public static class HotfixManager
 	/// <returns>返回HTTP处理器列表</returns>
 	public static List<BaseHttpHandler> GetListHttpHandler()
 	{
-		return _module.GetListHttpHandler();
+		return s_module.GetListHttpHandler();
 	}
 
 	/// <summary>
@@ -226,7 +355,7 @@ public static class HotfixManager
 	/// <returns>返回监听器列表，如果没有则返回空列表</returns>
 	public static List<IEventListener> FindListeners(ushort actorType, int eventId)
 	{
-		return _module.FindListeners(actorType, eventId) ?? EmptyListenerList;
+		return s_module.FindListeners(actorType, eventId) ?? sr_emptyListenerList;
 	}
 
 	/// <summary>
@@ -236,7 +365,7 @@ public static class HotfixManager
 	/// <returns>返回监听器列表，如果没有则返回空列表</returns>
 	public static List<IEventListener> FindListeners(int eventId)
 	{
-		return _module.FindListeners(eventId) ?? EmptyListenerList;
+		return s_module.FindListeners(eventId) ?? sr_emptyListenerList;
 	}
 
 	/// <summary>
@@ -253,12 +382,12 @@ public static class HotfixManager
 		{
 			return default(T);
 		}
-		if (OldModuleMap.IsEmpty)
+		if (sr_oldModuleMap.IsEmpty)
 		{
-			return _module.GetInstance<T>(typeName);
+			return s_module.GetInstance<T>(typeName);
 		}
 		Assembly assembly = refAssemblyType?.Assembly;
-		foreach (KeyValuePair<int, HotfixModule> item in OldModuleMap)
+		foreach (KeyValuePair<int, HotfixModule> item in sr_oldModuleMap)
 		{
 			HotfixModule value = item.Value;
 			if (assembly == value.HotfixAssembly)
@@ -266,6 +395,6 @@ public static class HotfixManager
 				return value.GetInstance<T>(typeName);
 			}
 		}
-		return _module.GetInstance<T>(typeName);
+		return s_module.GetInstance<T>(typeName);
 	}
 }

@@ -1,193 +1,292 @@
-﻿using System.Linq;
-using System.Threading.Tasks;
-using FuFramework.Apps.Common.Event;
-using FuFramework.NetWork.Abstractions;
-using FuFramework.Utility.Setting;
+﻿using System.Threading;
+using FuFramework.SuperSocket.Server.Abstractions.Session;
+using FuFramework.Foundation.Logger;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.Apps.Common.Session;
 
 /// <summary>
-/// 管理玩家session，一个玩家一个，下线之后移除，顶号之后释放之前的channel，替换channel
+/// 连接容量按已登记的连接统计，在线人数和分页只统计绑定角色的会话。
 /// </summary>
 public static class SessionManager
 {
-    private static readonly ConcurrentDictionary<string, Session> SessionMap = new();
+	/// <summary>
+	/// 连接容量、角色索引和分页顺序在同一把锁内更新。
+	/// </summary>
+	private static readonly object sr_gate = new();
 
-    /// <summary>
-    /// 获取当前在线玩家的数量。
-    /// </summary>
-    /// <returns>当前在线玩家的数量。</returns>
-    public static int Count()
-    {
-        return SessionMap.Count;
-    }
+	/// <summary>
+	/// 全部已接纳的连接，包含还没登录的玩家。
+	/// </summary>
+	private static readonly Dictionary<string, Session> sr_connections = new();
 
-    /// <summary>
-    /// 获取分页的玩家列表。
-    /// </summary>
-    /// <param name="pageSize">每页的玩家数量。</param>
-    /// <param name="pageIndex">当前页的索引，从0开始。</param>
-    /// <returns>指定页的玩家会话列表。</returns>
-    public static List<Session> GetPageList(int pageSize, int pageIndex)
-    {
-        var result = SessionMap.Values.OrderBy(m => m.CreateTime)
-            .Where(m => ActorManager.HasActor(m.RoleId))
-            .Skip(pageIndex * pageSize)
-            .Take(pageSize)
-            .ToList();
-        return result;
-    }
+	/// <summary>
+	/// 每个已登录角色仅指向当前有效连接。
+	/// </summary>
+	private static readonly Dictionary<long, Session> sr_roles = new();
 
-    /// <summary>
-    /// 踢掉指定角色ID的玩家，移除其会话。
-    /// </summary>
-    /// <param name="roleId">要踢掉的玩家的角色ID。</param>
-    public static void KickOffLineByUserId(long roleId)
-    {
-        var roleSession = Get(m => m.RoleId == roleId);
-        if (roleSession != null)
-        {
-            if (SessionMap.TryRemove(roleSession.Id, out var value) && ActorManager.HasActor(roleSession.RoleId))
-            {
-                EventDispatcher.Dispatch(roleSession.RoleId, (int)EventId.SessionRemove);
-            }
-        }
-    }
+	/// <summary>
+	/// 按连接时间和编号排序，分页不需要复制和排序全部连接。
+	/// </summary>
+	private static readonly SortedSet<Session> sr_online = new(Comparer<Session>.Create(static (left, right) =>
+	{
+		var order = left.CreateTime.CompareTo(right.CreateTime);
+		return order != 0 ? order : string.CompareOrdinal(left.Id, right.Id);
+	}));
 
-    /// <summary>
-    /// 根据角色ID获取对应的会话对象。
-    /// 会话对象必须已经存在才会返回。
-    /// </summary>
-    /// <param name="roleId">角色ID。</param>
-    /// <returns>对应的会话对象，如果不存在则返回null。</returns>
-    public static Session GetByRoleId(long roleId)
-    {
-        var roleSession = Get(m => m.RoleId == roleId);
-        if (roleSession != null && ActorManager.HasActor(roleSession.RoleId))
-        {
-            return roleSession;
-        }
+	/// <summary>
+	/// 在登记连接时同时检查容量和编号，避免并发接入超额。
+	/// </summary>
+	/// <param name="session">新建的游戏会话。</param>
+	/// <param name="maxCount">包括未登录连接在内的数量上限。</param>
+	/// <returns>接纳新连接时返回真，已断开、重复或满员时返回假。</returns>
+	public static bool TryAdd(Session session, int maxCount)
+	{
+		lock (sr_gate)
+		{
+			if (sr_connections.Count >= maxCount || session.WorkChannel.IsClosed() || sr_connections.ContainsKey(session.Id))
+				return false;
 
-        return roleSession;
-    }
+			session.WorkChannel.SetData(GlobalConst.SessionIdKey, session.Id);
+			sr_connections.Add(session.Id, session);
+			return true;
+		}
+	}
 
-    /// <summary>
-    /// 根据会话ID获取连接的会话对象。
-    /// </summary>
-    /// <param name="sessionId">会话ID。</param>
-    /// <returns>对应的会话对象，如果不存在则返回null。</returns>
-    public static Session Get(string sessionId)
-    {
-        SessionMap.TryGetValue(sessionId, out var value);
-        return value;
-    }
+	/// <summary>
+	/// 统计已成功绑定角色的连接。
+	/// </summary>
+	/// <returns>可在在线列表中查询的玩家数量。</returns>
+	public static int Count()
+	{
+		lock (sr_gate)
+			return sr_roles.Count;
+	}
 
-    /// <summary>
-    /// 根据指定的查询条件获取会话对象。
-    /// </summary>
-    /// <param name="predicate">查询条件的委托。</param>
-    /// <returns>符合条件的会话对象，如果不存在则返回null。</returns>
-    public static Session Get(Func<Session, bool> predicate)
-    {
-        return SessionMap.Values.FirstOrDefault(predicate);
-    }
+	/// <summary>
+	/// 按连接时间和编号顺序摘取一页当前在线玩家。
+	/// </summary>
+	/// <param name="pageSize">每页最多返回的玩家数。</param>
+	/// <param name="pageIndex">从零开始的页码。</param>
+	/// <returns>指定页的会话快照，参数无效或超出范围时返回空列表。</returns>
+	public static List<Session> GetPageList(int pageSize, int pageIndex)
+	{
+		var skip = (long)pageSize * pageIndex;
+		lock (sr_gate)
+		{
+			if (pageSize <= 0 || pageIndex < 0 || skip >= sr_online.Count)
+				return new List<Session>();
 
-    /// <summary>
-    /// 根据指定的查询条件获取会话对象列表。
-    /// </summary>
-    /// <param name="predicate">查询条件的委托。</param>
-    /// <returns>符合条件的会话对象列表。</returns>
-    public static List<Session> GetList(Func<Session, bool> predicate)
-    {
-        return SessionMap.Values.Where(predicate).ToList();
-    }
+			var result = new List<Session>(Math.Min(pageSize, sr_online.Count));
+			foreach (var session in sr_online)
+			{
+				if (skip-- > 0)
+					continue;
+				result.Add(session);
+				if (result.Count == pageSize)
+					break;
+			}
+			return result;
+		}
+	}
 
-    /// <summary>
-    /// 移除指定会话ID的玩家。
-    /// </summary>
-    /// <param name="sessionId">要移除的会话ID。</param>
-    /// <returns>被移除的会话对象，如果不存在则返回null。</returns>
-    public static Session Remove(string sessionId)
-    {
-        if (SessionMap.TryRemove(sessionId, out var value) && ActorManager.HasActor(value.RoleId))
-        {
-            EventDispatcher.Dispatch(value.RoleId, (int)EventId.SessionRemove);
-        }
+	/// <summary>
+	/// 根据角色直接查当前连接。
+	/// </summary>
+	/// <param name="roleId">角色编号。</param>
+	/// <returns>当前绑定会话，离线时为空。</returns>
+	public static Session GetByRoleId(long roleId)
+	{
+		lock (sr_gate)
+			return sr_roles.GetValueOrDefault(roleId);
+	}
 
-        return value;
-    }
+	/// <summary>
+	/// 查询指定连接的登记记录。
+	/// </summary>
+	/// <param name="sessionId">底层连接编号。</param>
+	/// <returns>仍登记的会话，移除后为空。</returns>
+	public static Session Get(string sessionId)
+	{
+		lock (sr_gate)
+			return sr_connections.GetValueOrDefault(sessionId);
+	}
 
-    /// <summary>
-    /// 移除所有在线玩家的会话。
-    /// </summary>
-    /// <returns>一个表示异步操作的任务。</returns>
-    public static Task RemoveAll()
-    {
-        foreach (var session in SessionMap.Values)
-        {
-            if (ActorManager.HasActor(session.RoleId))
-            {
-                EventDispatcher.Dispatch(session.RoleId, (int)EventId.SessionRemove);
-            }
-        }
+	/// <summary>
+	/// 查询当前可以接收业务消息的频道。
+	/// </summary>
+	/// <param name="sessionId">消息来源的会话编号。</param>
+	/// <returns>对应的频道，旧连接已被替换时为空。</returns>
+	public static INetWorkChannel GetChannel(string sessionId) => Get(sessionId)?.WorkChannel;
 
-        SessionMap.Clear();
-        return Task.CompletedTask;
-    }
+	/// <summary>
+	/// 在锁内完成换端，锁外发送顶号通知并关闭旧连接。
+	/// </summary>
+	/// <param name="channel">请求登录的实际频道。</param>
+	/// <param name="roleId">已加载的角色编号。</param>
+	/// <param name="sign">用于标记会话的登录信息。</param>
+	/// <param name="cancellationToken">当前登录请求的取消令牌。</param>
+	/// <returns>新连接仍拥有该角色时返回真，连接已失效或绑定了其他角色时返回假。</returns>
+	public static async ValueTask<bool> UpdateSessionAsync(INetWorkChannel channel, long roleId, string sign, CancellationToken cancellationToken)
+	{
+		cancellationToken.ThrowIfCancellationRequested();
+		Session session;
+		Session previous;
+		lock (sr_gate)
+		{
+			if (!sr_connections.TryGetValue(channel.GameAppSession.SessionID, out session) ||
+				session.WorkChannel != channel || channel.IsClosed() || roleId <= 0)
+				return false;
+			if (session.RoleId != 0)
+				return session.RoleId == roleId;
 
-    /// <summary>
-    /// 获取指定会话ID的网络连接通道。
-    /// </summary>
-    /// <param name="sessionId">会话ID。</param>
-    /// <returns>对应的网络连接通道，如果不存在则返回null。</returns>
-    public static INetWorkChannel GetChannel(string sessionId)
-    {
-        SessionMap.TryGetValue(sessionId, out var session);
-        return session?.WorkChannel;
-    }
+			if (sr_roles.TryGetValue(roleId, out previous))
+				Detach(previous);
 
-    /// <summary>
-    /// 添加新的连接会话。
-    /// </summary>
-    /// <param name="session">要添加的会话对象。</param>
-    public static void Add(Session session)
-    {
-        session.WorkChannel.SetData(GlobalConst.SessionIdKey, session.Id);
-        SessionMap[session.Id] = session;
-    }
+			session.SetRoleId(roleId);
+			session.SetSign(sign);
+			channel.SetData(GlobalConst.ActorIdKey, roleId);
+			sr_roles.Add(roleId, session);
+			sr_online.Add(session);
+		}
 
-    /// <summary>
-    /// 更新会话，处理角色ID和签名的更新。
-    /// 如果角色ID已在其他设备上登录，则会通知旧会话并关闭其连接。
-    /// </summary>
-    /// <param name="sessionId">会话ID，用于标识当前会话</param>
-    /// <param name="roleId">角色ID，表示当前会话所关联的角色</param>
-    /// <param name="sign">签名，用于验证会话的唯一性</param>
-    public static async void UpdateSession(string sessionId, long roleId, string sign)
-    {
-        // 获取与角色ID关联的旧会话
-        var oldSession = GetByRoleId(roleId);
-        if (oldSession != null)
-        {
-            // 创建提示消息，通知用户其账号已在其他设备上登录
-            var msg = new NotifyPrompt
-            {
-                Type = 5,
-                Content = "你的账号已在其他设备上登陆",
-            };
-            // 发送消息给旧会话
-            await oldSession.WriteAsync(msg);
-            // 清除旧会话的连接数据并关闭连接
-            oldSession.WorkChannel.ClearData();
-            oldSession.WorkChannel.Close();
+		if (previous != null)
+			await DisconnectPreviousAsync(previous, cancellationToken);
 
-            // 这里先移除，等待Disconnected回调断开太慢了
-            Remove(oldSession.Id);
-        }
+		return GetByRoleId(roleId) == session && !channel.IsClosed();
+	}
 
-        // 获取当前会话并更新角色ID和签名
-        var session = Get(sessionId);
-        session.SetRoleId(roleId);
-        session.SetSign(sign);
-    }
+	/// <summary>
+	/// 换端时优先发出提示，通知失败也要清除旧频道。
+	/// </summary>
+	/// <param name="previous">已从索引移出的旧会话。</param>
+	/// <param name="cancellationToken">触发换端的新登录请求令牌。</param>
+	/// <returns>旧连接关闭处理完成时返回，底层关闭错误只记录到日志。</returns>
+	private static async ValueTask DisconnectPreviousAsync(Session previous, CancellationToken cancellationToken)
+	{
+		try
+		{
+			await previous.WriteAsync(new NotifyPrompt { Type = 5, Content = "你的账号已在其他设备上登录" }, cancellationToken);
+		}
+		catch (Exception exception)
+		{
+			LogHelper.Warn($"顶号通知未送达，仍将关闭旧连接: {exception.GetType().Name}");
+		}
+		finally
+		{
+			try
+			{
+				await previous.WorkChannel.CloseAsync();
+			}
+			catch (Exception exception)
+			{
+				// 新会话已登记，旧连接的底层异常不应打断新玩家的上线流程。
+				LogHelper.Error(exception);
+			}
+		}
+	}
+
+	/// <summary>
+	/// 持有会话锁时移除同一会话的所有索引，锁外再触发回调。
+	/// </summary>
+	/// <param name="session">当前仍在表中的会话。</param>
+	private static void Detach(Session session)
+	{
+		sr_connections.Remove(session.Id);
+		if (session.RoleId == 0)
+			return;
+		sr_roles.Remove(session.RoleId);
+		sr_online.Remove(session);
+	}
+
+	/// <summary>
+	/// 只通知已登录且仍有角色实例的玩家执行退出。
+	/// </summary>
+	/// <param name="session">已经从会话表中移除的连接。</param>
+	private static void NotifyLogout(Session session)
+	{
+		if (session.RoleId != 0 && ActorManager.HasActor(session.RoleId))
+			EventDispatcher.Dispatch(session.RoleId, (int)EventId.SessionRemove);
+	}
+
+	/// <summary>
+	/// 处理网络断开回调，忽略已被新连接替换的旧会话。
+	/// </summary>
+	/// <param name="connection">实际断开的底层连接。</param>
+	public static void Disconnected(IGameAppSession connection)
+	{
+		Session session;
+		lock (sr_gate)
+		{
+			if (!sr_connections.TryGetValue(connection.SessionID, out session) || session.WorkChannel.GameAppSession != connection)
+				return;
+			Detach(session);
+		}
+		session.WorkChannel.Close();
+		NotifyLogout(session);
+	}
+
+	/// <summary>
+	/// 移除在线角色并关闭其实际连接。
+	/// </summary>
+	/// <param name="roleId">要踢下线的角色编号。</param>
+	/// <returns>离线处理已派发且底层关闭完成，角色不在线时直接返回。</returns>
+	public static async ValueTask KickOffLineByUserIdAsync(long roleId)
+	{
+		Session session;
+		lock (sr_gate)
+		{
+			if (!sr_roles.TryGetValue(roleId, out session))
+				return;
+			Detach(session);
+		}
+		await DisconnectAsync(session);
+	}
+
+	/// <summary>
+	/// 断开底层连接，即使关闭失败也通知角色清理在线标记。
+	/// </summary>
+	/// <param name="session">已经移出会话表的连接。</param>
+	/// <returns>底层关闭结束时完成，关闭失败会抛出异常。</returns>
+	private static async ValueTask DisconnectAsync(Session session)
+	{
+		try
+		{
+			await session.WorkChannel.CloseAsync();
+		}
+		finally
+		{
+			NotifyLogout(session);
+		}
+	}
+
+	/// <summary>
+	/// 停服时摘除全部会话并逐一请求关闭。
+	/// </summary>
+	/// <returns>全部连接均已处理后完成，失败时汇总抛出异常。</returns>
+	public static async ValueTask RemoveAllAsync()
+	{
+		List<Session> sessions;
+		lock (sr_gate)
+		{
+			sessions = new List<Session>(sr_connections.Values);
+			sr_connections.Clear();
+			sr_roles.Clear();
+			sr_online.Clear();
+		}
+		List<Exception> failures = null;
+		foreach (var session in sessions)
+		{
+			try
+			{
+				await DisconnectAsync(session);
+			}
+			catch (Exception exception)
+			{
+				(failures ??= new()).Add(exception);
+			}
+		}
+		if (failures != null)
+			throw new AggregateException(failures);
+	}
 }

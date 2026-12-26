@@ -1,6 +1,7 @@
 using System;
 using FuFramework.Utility.Setting;
 
+// ReSharper disable once CheckNamespace
 namespace FuFramework.StartUp;
 
 /// <summary>
@@ -17,14 +18,14 @@ public class StartUpTagAttribute : Attribute
 	/// <summary>
 	/// 服务器类型
 	/// </summary>
-	public readonly ServerType ServerType;
+	public readonly EServerType ServerType;
 
 	/// <summary>
 	/// 构建启动属性
 	/// </summary>
 	/// <param name="serverType">服务器类型</param>
 	/// <param name="priority">优先级，默认为1000</param>
-	public StartUpTagAttribute(ServerType serverType, int priority = 1000)
+	public StartUpTagAttribute(EServerType serverType, int priority = 1000)
 	{
 		ServerType = serverType;
 		Priority = priority;
