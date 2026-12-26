@@ -160,11 +160,18 @@ namespace Hotfix.Framework.UI
 			m_capturingBlur = true;
 			try
 			{
-				var stacked = previous != null;
-				frame.Allocate(stacked);
-				var captured = stacked
-					? CaptureStack(frame.Original)
-					: await UICapture.CaptureAsync(StageCamera.main, frame.Original, token);
+				frame.Allocate(previous != null);
+				var captured = previous != null
+					? CaptureStack(frame)
+					: await UICapture.CaptureAsync(StageCamera.main, frame.Original, (int)layer, token);
+
+				// 前景不能随主屏颜色一起冻结。只在本次请求仍有效时改为带模板缓冲的独立取景。
+				if (!captured && previous == null && TopBlur == null && !token.IsCancellationRequested && !IsLoadingAborted(serialId))
+				{
+					frame.Release();
+					frame.Allocate(true);
+					captured = UICapture.CaptureScreen(frame.Original, (int)layer);
+				}
 
 				if (captured && !token.IsCancellationRequested && !IsLoadingAborted(serialId) && previous == TopBlur)
 				{
@@ -191,14 +198,14 @@ namespace Hotfix.Framework.UI
 		/// <summary>
 		/// 离屏绘制时临时切回原色，避免上层再次模糊和压暗下层背景。
 		/// </summary>
-		/// <param name="target">带模板缓冲的原色目标。</param>
+		/// <param name="frame">目标窗口的层级和原色纹理。</param>
 		/// <returns>离屏相机是否成功完成绘制。</returns>
-		private bool CaptureStack(RenderTexture target)
+		private bool CaptureStack(BlurFrame frame)
 		{
 			try
 			{
 				SetBlurProgress(0f);
-				return UICapture.CaptureUI(StageCamera.main, target);
+				return UICapture.CaptureUI(StageCamera.main, frame.Original, (int)frame.Layer);
 			}
 			finally
 			{
@@ -268,11 +275,20 @@ namespace Hotfix.Framework.UI
 			if (previous == null || m_capturingBlur || (previous.IsValid && previous.MatchesScreen)) return;
 			if (Token.IsCancellationRequested || Screen.width < BLUR_DOWNSAMPLE || Screen.height < BLUR_DOWNSAMPLE) return;
 
+			// 被同组窗口临时盖住时保留登记，揭开后才租纹理并补拍。
+			var win = GetGroup(previous.Layer)?.Get(previous.SerialId);
+			if (win == null)
+			{
+				RemoveBlur(previous.SerialId);
+				return;
+			}
+			if (!win.Visible) return;
+
 			m_capturingBlur = true;
 			var frame = new BlurFrame(previous.SerialId, previous.Layer);
 			try
 			{
-				if (!RestoreOriginal(previous, frame))
+				if (!RestoreOriginal(win, previous, frame))
 				{
 					FuLogger.LogWarning("补拍背景失败，本次窗口跳过背景模糊。");
 					return;
@@ -308,10 +324,11 @@ namespace Hotfix.Framework.UI
 		/// <summary>
 		/// 等比缩放可复用原图。取景比例改变、原图缺失或缓存失效时重新捕获场景与下层 UI。
 		/// </summary>
+		/// <param name="win">当前已可见的栈顶窗口。</param>
 		/// <param name="previous">原有画面。</param>
 		/// <param name="frame">待接管新纹理的窗口记录。</param>
 		/// <returns>新原图是否准备完成。</returns>
-		private bool RestoreOriginal(BlurFrame previous, BlurFrame frame)
+		private bool RestoreOriginal(WinBase win, BlurFrame previous, BlurFrame frame)
 		{
 			var reuse = previous.Original && previous.Original.IsCreated() && previous.MatchesAspect;
 			frame.Allocate(!reuse);
@@ -329,14 +346,11 @@ namespace Hotfix.Framework.UI
 				}
 			}
 
-			var win = Get(previous.SerialId);
-			if (win == null || !win.Visible) return false;
-
 			try
 			{
 				HideBlur();
 				win.WinUI.visible = false;
-				return UICapture.CaptureScreen(frame.Original);
+				return UICapture.CaptureScreen(frame.Original, (int)frame.Layer);
 			}
 			finally
 			{

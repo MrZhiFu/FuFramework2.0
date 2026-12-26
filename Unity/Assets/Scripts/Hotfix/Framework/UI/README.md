@@ -598,13 +598,16 @@ Debug.Log($"Layer={config.Layer}, TweenType={config.TweenType}, Blur={config.Blu
 
 | 时机 | 取景和恢复方式 |
 |---|---|
-| 首个模糊窗口打开前 | `OnWinOpeningAsync` 调用 `UICapture.CaptureAsync`。`UIBlurCaptureFeature` 只在 `StageCamera.main` 有请求时入队，在 `AfterRenderingTransparents` 用 `Blitter` 拷贝场景和已绘制的 UI。最多等待 3 帧，超时则跳过本次模糊。 |
+| 首个模糊窗口打开前 | `OnWinOpeningAsync` 调用 `UICapture.CaptureAsync`，最多等待 3 帧。`UIBlurCaptureFeature` 在通道入队前调用 `UICapture.CanCopy`。只有 `StageCamera.main` 有待处理请求且目标组上方没有可绘制的前景时，才在 `AfterRenderingTransparents` 用 `Blitter` 拷贝场景和已绘制的 UI。 |
+| 首拍时发现前景或主屏拷贝返回 `false` | 发现前景时跳过拷贝，下一帧即可结束等待。若开窗请求仍有效且模糊栈仍为空，归还首拍纹理，换用带模板缓冲的原图，调用 `UICapture.CaptureScreen` 同步重绘一次相机栈。仍失败时窗口照常打开，跳过模糊。 |
 | 在有效背板之上再开窗口 | `CaptureStack` 临时将渐入进度设为零，露出未压暗的原图。`UICapture.CaptureUI` 使用独立的 `UIOffscreenCamera`（Renderer 2）同步绘制下层 UI，完成后在 `finally` 恢复显示进度。 |
-| 先开对话框，再开层级更低的背包 | 背包先登记序号，等成为栈顶时再取景，避免将对话框拍进背包背景。 |
-| 栈顶原图缺失或屏幕宽高比变化 | `RestoreBlurIfNeeded` 临时隐藏顶窗和背板，`UICapture.CaptureScreen` 通过 `RenderPipeline.StandardRequest` 同步重画整个相机栈。同帧还原相机目标、活动纹理和仍在组内的原窗口，再显示重建的背板。 |
+| 依次打开确认框、背包和加载窗 | 背包在确认框下方，先登记序号。关闭确认框后，背包已在模糊栈顶，但仍被同组的加载窗盖住。此时保留登记，不租纹理、不抓屏。加载窗关闭、背包可见后才补拍一次。 |
+| 栈顶窗口可见，原图缺失或屏幕宽高比变化 | `RestoreOriginal` 临时隐藏顶窗和背板，`UICapture.CaptureScreen` 通过 `RenderPipeline.StandardRequest` 同步重画整个相机栈。同帧还原相机目标、活动纹理和仍在组内的原窗口，再显示重建的背板。 |
 | 等比调整分辨率或仅模糊图丢失 | 若原图仍有效，缩放原图并重新计算模糊，省去相机重拍。 |
 
-`Stage.afterUpdate` 在布局更新后检查栈顶缓存。若本帧舞台已更新，关窗时发现新栈顶缓存失效会立即处理。恢复后调用 `Stage.ForceUpdate()` 刷新排序。
+`UICapture` 仅在有取景请求时，从高到低检查 `GRoot` 下排序值高于目标窗口组的可见子节点。即使引导和提示未启用模糊，也要排除它们，避免在背景中留下残影。空容器、未启用或已屏蔽的渲染器不会触发重绘。`CaptureScreen` 和 `CaptureUI` 同步绘制时，通过 `Renderer.forceRenderingOff` 暂时屏蔽可绘制的前景，在 `finally` 中还原本次修改过的渲染器。前景的 FairyGUI 可见性和触摸状态保持不变。
+
+`Stage.afterUpdate` 在布局更新后检查栈顶缓存。若本帧舞台已更新，关窗时发现新栈顶缓存失效会立即检查。`RestoreBlurIfNeeded` 在分配纹理前按组和序号查找窗口，已移除则清理登记，暂时不可见则等待。恢复后调用 `Stage.ForceUpdate()` 刷新排序。
 
 **Dual Kawase 烘焙与显示**
 
@@ -621,7 +624,7 @@ Debug.Log($"Layer={config.Layer}, TweenType={config.TweenType}, Blur={config.Blu
 
 1. `InitBlur` 订阅舞台更新，通过 YooAsset 异步加载 `Assets/Bundles/Shader/UIBlurBackground.shader`。若加载完成时模块令牌已取消或已更换，则释放旧句柄，不写回材质。加载或截屏失败时，窗口仍可打开。
 2. 开窗任务先持有背景。`CreateFuiWin` 在 `_OnOpen` 和界面组刷新后核对序号及组内状态，再由 `OnWinOpened` 接管。取消、开窗失败或窗口在 `OnOpen` 内自关时，未移交的纹理由开窗任务归还。
-3. `Close` 和 `CloseNow` 都通过 `OnWinClosed` 按序号释放背景。关闭栈顶时立即显示下层的有效缓存。若先关闭下层窗口，所有可能拍入该窗口的上层缓存都会失效，按成为栈顶的顺序重建。
+3. `Close` 和 `CloseNow` 都通过 `OnWinClosed` 按序号释放背景。关闭栈顶时立即显示下层的有效缓存。若先关闭下层窗口，所有可能拍入该窗口的上层缓存都会失效，等各自成为栈顶且窗口可见后再重建。
 4. `ReleaseBlur` 退订舞台回调、取消在途操作、解除场景遮挡并归还全部纹理，同时释放背板、离屏相机和材质。释放 Shader 句柄后调用 `AssetModule.UnloadAsset` 卸载资源。
 
 ## 4. 使用示例
@@ -1183,7 +1186,7 @@ Hotfix.Framework/UI/
 6. **事件清理**：界面关闭时清理所有事件监听
 7. **模糊 Shader** 已加入 Always Included Shaders。`Assets/Rendering/UI.shadervariants` 由 `Launcher.WarmupAsync` 分帧预热。降、升采样通道同属 `PassType.ScriptableRenderPipeline`，均无额外关键字。显示通道用 `BLUR_FADE` 区分渐入和稳定显示。修改关键字或通道时同步检查 `UIShaderVariants.GetVariants`，再执行 `FuFramework/渲染/收集界面着色器变体`。
 8. **冻结画面**只保留取景时的内容。若背后有转圈动画，模糊图中的转圈会停在截取时的状态。
-9. **排查重复截屏**时观察 `UICapture.ScreenCaptures`（首拍及整栈补拍）和 `UICapture.OverlayCaptures`（叠层离屏拍摄）的增量。窗口稳定显示且未发生缓存失效时，两者都应保持不变。`BlurCacheCount` 统计已登记的窗口，不能据此推算已分配的纹理数。
+9. **排查重复截屏**时观察 `UICapture.ScreenCaptures`（主屏拷贝和整栈重绘合计）和 `UICapture.OverlayCaptures`（叠层离屏拍摄）的增量。稳定显示时两者都应保持不变。`BlurCacheCount` 统计已登记的窗口。例如背包被加载窗盖住、等待首次补拍时，可看到 `BlurCacheCount = 1`、`BlurLevels = 0`，揭开后 `ScreenCaptures` 才增加 1。
 10. **取消与重启**遵循 §3.1 和 §3.12 的资源释放约定。
 
 ### 外部图片加载与复用

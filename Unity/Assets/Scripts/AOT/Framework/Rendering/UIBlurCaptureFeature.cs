@@ -29,7 +29,7 @@ namespace AOT.Framework.Rendering
 		/// <param name="renderingData">本帧渲染参数。</param>
 		public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
 		{
-			if (UICapture.IsPending(renderingData.cameraData.camera))
+			if (UICapture.CanCopy(renderingData.cameraData.camera))
 				renderer.EnqueuePass(m_pass);
 		}
 

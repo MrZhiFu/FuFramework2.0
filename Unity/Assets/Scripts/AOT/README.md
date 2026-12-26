@@ -100,4 +100,6 @@ native 构建默认走 `OfflinePlayMode`；需要联机热更时通过 `m_playMo
 - **默认包初始化**：`LaunchAssetHelper` 在 AOT 阶段创建并初始化默认包，热更侧 `AssetModule` 直接复用（不重复初始化）
 - **`ILaunchView`**：定义在 AOT，供 HotfixLauncher 通过接口调用 `SetTip`/`Close`，保证契约解耦
 - **`GameSetting.Instance`**：AOT 侧 MonoBehaviour 单例，Hotfix 通过 AOT 引用直接访问
-- [RenderingModule](../Hotfix/Framework/Rendering/README.md) 维护业务场景的相机快照，调用 AOT 的 `RenderService` 应用画质和可见性。[UIModule](../Hotfix/Framework/UI/README.md#312-背景模糊background-blur) 通过 `UICapture` 取景，自行管理窗口的模糊纹理。
+- [RenderingModule](../Hotfix/Framework/Rendering/README.md) 维护业务场景的相机快照，调用 AOT 的 `RenderService` 应用画质和可见性。
+- [UIModule](../Hotfix/Framework/UI/README.md#312-背景模糊background-blur) 管理窗口的模糊纹理。调用 [UICapture](Framework/Rendering/UICapture.cs) 的 `CaptureAsync`、`CaptureScreen` 和 `CaptureUI` 时，`windowOrder` 传目标窗口组的排序值 `(int)layer`。AOT 据此排除更高层的前景。
+- **发包兼容性** 旧版热更程序集仍可调用不带 `windowOrder` 的重载，按 `int.MaxValue` 取整个舞台。使用新重载的 `HotFix.Framework` 必须配套包含这些重载的 AOT 包，不能单独下发给旧包。
