@@ -1,4 +1,6 @@
-﻿using FuFramework.GameAnalytics;
+﻿#if ENABLE_GAME_ANALYTICS
+using FuFramework.GameAnalytics;
+#endif
 using FuFramework.NetWork.Abstractions;
 
 // ReSharper disable once CheckNamespace
@@ -18,12 +20,14 @@ internal static class Program
 	{
 		try
 		{
+#if ENABLE_GAME_ANALYTICS
 			var key = Environment.GetEnvironmentVariable("FU_ANALYTICS_GAME_KEY");
 			var secret = Environment.GetEnvironmentVariable("FU_ANALYTICS_GAME_SECRET");
 			if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(secret))
 			{
 				GameAnalyticsHelper.Init(key, secret, Environment.Version.ToString());
 			}
+#endif
 			await GameApp.Entry(args, () =>
 			{
 				CacheStateTypeManager.Init();

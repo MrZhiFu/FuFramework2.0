@@ -63,10 +63,12 @@ public abstract partial class AppStartUpBase
 				throw new NotImplementedException("HTTPS 未实现,请取消HTTPS端口配置");
 			}
 		});
+#if FU_OPENTELEMETRY
 		if (Setting.IsOpenTelemetry)
 		{
 			host.ConfigureServices(services => ConfigureTelemetry(services, isHttp: true));
 		}
+#endif
 
 		host.ConfigureLogging(logging => ConfigureLogging(logging, minimumLevelLogLevel));
 		var app = m_httpServer = builder.Build();

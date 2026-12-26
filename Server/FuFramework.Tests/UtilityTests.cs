@@ -22,6 +22,8 @@ public static partial class UtilityTests
 	public static async ValueTask RunAsync()
 	{
 		CheckLaunchPorts();
+		CheckLaunchSettings();
+		CheckRandomWeights();
 		CheckShuffle();
 		CheckByteBuf();
 		CheckDictionary();

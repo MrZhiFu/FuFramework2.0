@@ -17,7 +17,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="Mapster" Version="7.4.0" />
       <ProjectReference Include="..\Framework\FuFramework.Core\FuFramework.Core.csproj" />
       <ProjectReference Include="..\Framework\FuFramework.Monitor\FuFramework.Monitor.csproj" />
     </ItemGroup>

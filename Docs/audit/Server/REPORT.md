@@ -2064,7 +2064,7 @@ D10 至 D13 已确认控制流和快照差异。实际匹配、批写顺序、�
 | 672 | [Logic/Player/Pet/PetComponentAgent.cs](../../../Server/FuFramework.Hotfix/Logic/Player/Pet/PetComponentAgent.cs) | 29 | 源码 | 含示例注释 | D6 S8 Z |
 | 673 | [Logic/Server/ServerComponentAgent.cs](../../../Server/FuFramework.Hotfix/Logic/Server/ServerComponentAgent.cs) | 174 | 源码 | [D12](#d12)、[A02](#a02)、[A12](#a12)、[N05](#n05)、[N10](#n10)、生成代理对照 | T13 D11 P24 V13 S13 Z |
 | 674 | [StartUp/AppStartUpHotfixGameByEntry.cs](../../../Server/FuFramework.Hotfix/StartUp/AppStartUpHotfixGameByEntry.cs) | 28 | 源码 | [A02](#a02)、[O01](#o01)、[O07](#o07) | T7 D5 P7 V7 S7 Z |
-| 675 | [StartUp/AppStartUpHotfixGameByGateWay.cs](../../../Server/FuFramework.Hotfix/StartUp/AppStartUpHotfixGameByGateWay.cs) | 160 | 注释 | 全文注释 | S15 Z |
+| 675 | `StartUp/AppStartUpHotfixGameByGateWay.cs`（[精简时移除](../../Server/服务器依赖精简与发布验收.md)，可从 1bfffa73 查看） | 160 | 注释 | 全文注释 | S15 Z |
 | 676 | [StartUp/AppStartUpHotfixGameByHeart.cs](../../../Server/FuFramework.Hotfix/StartUp/AppStartUpHotfixGameByHeart.cs) | 26 | 源码 | [D03](#d03)、[N06](#n06)、[N08](#n08)、[N09](#n09) | F5 D3 S5 Z |
 | 677 | [StartUp/AppStartUpHotfixGameByMain.cs](../../../Server/FuFramework.Hotfix/StartUp/AppStartUpHotfixGameByMain.cs) | 116 | 源码 | [D03](#d03)、[A06](#a06)、[N02](#n02)、[N06](#n06)、[N07](#n07)、[N08](#n08)、[N14](#n14)、[N15](#n15)、[O01](#o01)、[O07](#o07) | T17 D17 P24 V17 S17 Z |
 

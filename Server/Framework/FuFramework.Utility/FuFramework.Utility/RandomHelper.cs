@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
 using FuFramework.Utility.Extensions;
-using Tedd.RandomUtils;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.Utility;
@@ -126,11 +126,21 @@ public static class RandomHelper
 		var selected = new HashSet<int>(m);
 		for (var i = n - m; i < n; i++)
 		{
-			var candidate = ConcurrentCryptoRandom.Next(0, i + 1);
+			var candidate = RandomNumberGenerator.GetInt32(i + 1);
 			if (!selected.Add(candidate)) selected.Add(i);
 		}
 
 		return selected;
+	}
+
+	/// <summary>
+	/// 总权重为零时沿用原有的首项回退逻辑，负权重总和仍由随机数接口拒绝。
+	/// </summary>
+	/// <param name="totalWeight">候选项的总权重。</param>
+	/// <returns>小于总权重的非负整数，总权重为零时返回零。</returns>
+	private static int NextWeight(int totalWeight)
+	{
+		return totalWeight == 0 ? 0 : RandomNumberGenerator.GetInt32(totalWeight);
 	}
 
 	/// <summary>
@@ -190,7 +200,7 @@ public static class RandomHelper
 					num2 += array[j][weightIndex];
 				}
 			}
-			int num3 = ConcurrentCryptoRandom.Next(num2);
+			int num3 = NextWeight(num2);
 			int num4 = 0;
 			int num5 = 0;
 			for (var k = 0; k < array.Length; k++)
@@ -254,7 +264,7 @@ public static class RandomHelper
 	/// <returns>随机选取的结果数组</returns>
 	private static int[] SingleRandom(int[][] array, int totalWeight, int weightIndex)
 	{
-		int num = ConcurrentCryptoRandom.Next(totalWeight);
+		int num = NextWeight(totalWeight);
 		int num2 = 0;
 		foreach (var array2 in array)
 		{
@@ -280,7 +290,7 @@ public static class RandomHelper
 			total = checked(total + weight);
 		}
 
-		var num = ConcurrentCryptoRandom.Next(total);
+		var num = NextWeight(total);
 		int num2 = 0;
 		for (var i = 0; i < weights.Length; i++)
 		{
@@ -306,7 +316,7 @@ public static class RandomHelper
 		{
 			num += array2[weightIndex];
 		}
-		int num2 = ConcurrentCryptoRandom.Next(num);
+		int num2 = NextWeight(num);
 		int num3 = 0;
 		for (var j = 0; j < array.Length; j++)
 		{

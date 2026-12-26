@@ -28,7 +28,6 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\Framework\FuFramework.Core\FuFramework.Core.csproj" />
-		<ProjectReference Include="..\Framework\FuFramework.SuperSocket.ClientEngine\FuFramework.SuperSocket.ClientEngine.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -8,22 +8,28 @@
     <ProjectReference Include="..\FuFramework.NetWork.Message\FuFramework.NetWork.Message.csproj" />
     <ProjectReference Include="..\FuFramework.Utility\FuFramework.Utility.csproj" />
     <ProjectReference Include="..\FuFramework.SuperSocket.Server\FuFramework.SuperSocket.Server.csproj" />
-    <ProjectReference Include="..\FuFramework.SuperSocket.Udp\FuFramework.SuperSocket.Udp.csproj" />
     <PackageReference Include="CommandLineParser" Version="2.9.1" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.12" />
+    <PackageReference Include="Swashbuckle.AspNetCore.Swagger" Version="8.1.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="8.1.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="8.1.1" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(EnableOpenTelemetry)' == 'true'">
+    <DefineConstants>$(DefineConstants);FU_OPENTELEMETRY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EnableOpenTelemetry)' == 'true'">
     <PackageReference Include="Grafana.OpenTelemetry" Version="1.2.0" />
     <!-- Grafana 的 Cassandra、Hangfire、MySQL 和 WCF 组件间接引用这两个包，显式指定含修复的最低版本。 -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageReference Include="System.Drawing.Common" Version="4.7.2" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.12" />
-    <PackageReference Include="OpenTelemetry.Api" Version="1.15.3" />
+    <!-- 覆盖 Grafana 间接引入的旧版主机资源检测器，修复 GHSA-v8pv-4842-x354。 -->
+    <PackageReference Include="OpenTelemetry.Resources.Host" Version="1.16.0-beta.2" />
+    <PackageReference Include="OpenTelemetry.Api" Version="1.16.0" />
     <PackageReference Include="OpenTelemetry.Exporter.Console" Version="1.11.2" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.15.3" />
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.11.2-beta.1" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.11.2" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.11.1" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.11.1" />
-    <PackageReference Include="Swashbuckle.AspNetCore.Swagger" Version="8.1.1" />
-    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="8.1.1" />
-    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="8.1.1" />
   </ItemGroup>
 </Project>

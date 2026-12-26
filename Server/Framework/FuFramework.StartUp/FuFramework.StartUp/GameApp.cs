@@ -9,7 +9,6 @@ using FuFramework.StartUp.Options;
 using FuFramework.Utility;
 using FuFramework.Utility.Extensions;
 using FuFramework.Utility.Setting;
-using Mapster;
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.StartUp;
@@ -58,13 +57,7 @@ public static class GameApp
 		foreach (var entry in entries)
 		{
 			var setting = settings.Find(item => item.ServerType == entry.Value.ServerType);
-			if (setting == null && selected != EServerType.None)
-			{
-				LauncherOptionsValidate(options);
-				setting = options.Adapt<AppSetting>();
-				setting.IsMonitorTimeOut = options.IsMonitorMessageTimeOut;
-				setting.MonitorTimeOutSeconds = options.MonitorMessageTimeOutSeconds;
-			}
+			setting = ResolveSetting(setting, options, selected);
 			tasks.Add(Start(args, entry.Key, entry.Value.ServerType, setting));
 		}
 		await Task.WhenAll(tasks);
@@ -155,42 +148,94 @@ public static class GameApp
 	}
 
 	/// <summary>
+	/// 优先使用已匹配的文件配置，只在单服启动且缺少配置时读取启动参数。
+	/// </summary>
+	/// <param name="configured">文件中匹配当前入口的配置，未匹配时为空。</param>
+	/// <param name="options">命令行和环境变量解析出的启动参数。</param>
+	/// <param name="selected">已解析的服务器类型，未指定时为 None。</param>
+	/// <returns>当前入口的配置，未指定类型且文件未匹配时返回空。</returns>
+	public static AppSetting ResolveSetting(AppSetting configured, LauncherOptions options, EServerType selected)
+	{
+		if (configured != null || selected == EServerType.None) return configured;
+		LauncherOptionsValidate(options, selected);
+		return new AppSetting
+		{
+			ServerType                = selected,
+			APMPort                   = options.APMPort,
+			IsOpenTelemetryMetrics    = options.IsOpenTelemetryMetrics,
+			IsOpenTelemetryTracing    = options.IsOpenTelemetryTracing,
+			IsOpenTelemetry           = options.IsOpenTelemetry,
+			IsMonitorTimeOut          = options.IsMonitorMessageTimeOut,
+			MonitorTimeOutSeconds     = options.MonitorMessageTimeOutSeconds,
+			NetWorkSendTimeOutSeconds = options.NetWorkSendTimeOutSeconds,
+			IsDebug                   = options.IsDebug,
+			IsDebugSend               = options.IsDebugSend,
+			IsDebugSendHeartBeat      = options.IsDebugSendHeartBeat,
+			IsDebugReceive            = options.IsDebugReceive,
+			IsDebugReceiveHeartBeat   = options.IsDebugReceiveHeartBeat,
+			ServerId                  = options.ServerId,
+			ServerInstanceId          = options.ServerInstanceId,
+			SaveDataInterval          = options.SaveDataInterval,
+			InnerIp                   = options.InnerIp,
+			InnerPort                 = options.InnerPort,
+			OuterIp                   = options.OuterIp,
+			OuterPort                 = options.OuterPort,
+			HttpUrl                   = options.HttpUrl,
+			HttpIsDevelopment         = options.HttpIsDevelopment,
+			HttpPort                  = options.HttpPort,
+			HttpsPort                 = options.HttpsPort,
+			WsPort                    = options.WsPort,
+			MinModuleId               = options.MinModuleId,
+			MaxModuleId               = options.MaxModuleId,
+			WssPort                   = options.WssPort,
+			WssCertFilePath           = options.WssCertFilePath,
+			DataBaseUrl               = options.DataBaseUrl,
+			DataBaseName              = options.DataBaseName,
+			Language                  = options.Language,
+			DataCenter                = options.DataCenter,
+			DiscoveryCenterIp         = options.DiscoveryCenterIp,
+			DiscoveryCenterPort       = options.DiscoveryCenterPort,
+			DBIp                      = options.DBIp,
+			DBPort                    = options.DBPort,
+			TagName                   = options.TagName,
+		};
+	}
+
+	/// <summary>
 	/// 无匹配文件配置时检查各角色必需的命令行参数。
 	/// </summary>
 	/// <param name="options">待校验选项。</param>
-	private static void LauncherOptionsValidate(LauncherOptions options)
+	/// <param name="selected">已解析的服务器类型。</param>
+	private static void LauncherOptionsValidate(LauncherOptions options, EServerType selected)
 	{
-		if (!options.ServerType.IsNullOrEmpty() && Enum.TryParse<EServerType>(options.ServerType, out var result))
+		options.CheckServerId();
+		switch (selected)
 		{
-			options.CheckServerId();
-			switch (result)
-			{
-			case EServerType.DataBase:
-				options.CheckDataBaseUrl();
-				options.CheckDataBaseName();
-				options.CheckOuterIp();
-				options.CheckOuterPort();
-				break;
-			case EServerType.Gateway:
-				options.CheckOuterIp();
-				options.CheckOuterPort();
-				break;
-			case EServerType.Router:
-				options.CheckOuterIp();
-				options.CheckOuterPort();
-				options.CheckWsPort();
-				options.CheckDiscoveryCenterIp();
-				options.CheckDiscoveryCenterPort();
-				break;
-			case EServerType.DiscoveryCenter:
-				options.CheckOuterIp();
-				options.CheckOuterPort();
-				break;
-			case EServerType.Game:
-				options.CheckDataBaseUrl();
-				options.CheckDataBaseName();
-				break;
-			}
+		case EServerType.DataBase:
+			options.CheckDataBaseUrl();
+			options.CheckDataBaseName();
+			options.CheckOuterIp();
+			options.CheckOuterPort();
+			break;
+		case EServerType.Gateway:
+			options.CheckOuterIp();
+			options.CheckOuterPort();
+			break;
+		case EServerType.Router:
+			options.CheckOuterIp();
+			options.CheckOuterPort();
+			options.CheckWsPort();
+			options.CheckDiscoveryCenterIp();
+			options.CheckDiscoveryCenterPort();
+			break;
+		case EServerType.DiscoveryCenter:
+			options.CheckOuterIp();
+			options.CheckOuterPort();
+			break;
+		case EServerType.Game:
+			options.CheckDataBaseUrl();
+			options.CheckDataBaseName();
+			break;
 		}
 	}
 

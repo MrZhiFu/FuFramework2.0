@@ -34,8 +34,12 @@
         <ProjectReference Include="..\FuFramework.Proto\FuFramework.Proto.csproj" />
     </ItemGroup>
 
+    <PropertyGroup Condition="'$(EnableGameAnalytics)' == 'true'">
+        <DefineConstants>$(DefineConstants);ENABLE_GAME_ANALYTICS</DefineConstants>
+    </PropertyGroup>
+
     <ItemGroup>
-      <ProjectReference Include="..\Framework\FuFramework.GameAnalytics\FuFramework.GameAnalytics.csproj" />
+      <ProjectReference Condition="'$(EnableGameAnalytics)' == 'true'" Include="..\Framework\FuFramework.GameAnalytics\FuFramework.GameAnalytics.csproj" />
       <ProjectReference Include="..\Framework\FuFramework.StartUp\FuFramework.StartUp.csproj" />
     </ItemGroup>
 </Project>

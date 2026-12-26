@@ -17,7 +17,11 @@ services:
     networks:
       - backend
   fuframework:
-    build: .
+    build:
+      context: .
+      args:
+        EnableGameAnalytics: "${EnableGameAnalytics:-false}"
+        EnableOpenTelemetry: "${EnableOpenTelemetry:-false}"
     image: fuframework/server.launcher:1.0.0
     container_name: fuframework
     depends_on:

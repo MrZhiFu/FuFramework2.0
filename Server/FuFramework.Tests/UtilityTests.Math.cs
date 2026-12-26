@@ -106,4 +106,18 @@ public static partial class UtilityTests
 			Check(left.Next() == right.Next(), "U21 同种子序列不同");
 		}
 	}
+
+	/// <summary>
+	/// 验证零权重回退、负权重拒绝和唯一有效候选项。
+	/// </summary>
+	private static void CheckRandomWeights()
+	{
+		var rows = new[] { new[] { 10, 0 }, new[] { 20, 0 } };
+		Check(RandomHelper.Idx(new[] { 0, 0 }) == 0 && RandomHelper.Idx(rows) == 0, "U23 零权重下标");
+		Check(RandomHelper.Ids(rows, 1)[0] == 10 && RandomHelper.Ids(rows, 1, false)[0] == 10, "U23 零权重首项");
+		NUnit.Framework.Assert.Throws<System.ArgumentOutOfRangeException>(() => RandomHelper.Idx(new[] { -1 }));
+		rows[1][1] = 1;
+		Check(RandomHelper.Idx(rows) == 1 && RandomHelper.Ids(rows, 1)[0] == 20, "U23 唯一正权重");
+		Check(RandomHelper.RandomSelect(3, 3).SetEquals(new[] { 0, 1, 2 }), "U23 全量不重复抽样");
+	}
 }

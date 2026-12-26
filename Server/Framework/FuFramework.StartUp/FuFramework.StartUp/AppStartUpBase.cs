@@ -21,16 +21,18 @@ using FuFramework.SuperSocket.WebSocket.Server;
 using FuFramework.Utility;
 using FuFramework.Utility.Extensions;
 using FuFramework.Utility.Setting;
-using Grafana.OpenTelemetry;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Serilog;
+#if FU_OPENTELEMETRY
+using Grafana.OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
-using Serilog;
+#endif
 
 // ReSharper disable once CheckNamespace
 namespace FuFramework.StartUp;
@@ -314,7 +316,11 @@ public abstract partial class AppStartUpBase : IAppStartUp
 		await StartHttpServer(baseHandler, httpFactory, aopHandlerTypes, minimumLevelLogLevel);
 		if (Setting.IsOpenTelemetry)
 		{
+#if FU_OPENTELEMETRY
 			host.ConfigureServices(services => ConfigureTelemetry(services, isHttp: false));
+#else
+			LogHelper.WarnConsole("当前版本未编入 OpenTelemetry，已忽略 IsOpenTelemetry。请使用 -p:EnableOpenTelemetry=true 重新发布。");
+#endif
 		}
 
 		host.ConfigureLogging(logging => ConfigureLogging(logging, minimumLevelLogLevel));
@@ -339,6 +345,7 @@ public abstract partial class AppStartUpBase : IAppStartUp
 		});
 	}
 
+#if FU_OPENTELEMETRY
 	/// <summary>
 	/// 共用指标和追踪配置，保留两个宿主各自的服务名称、追踪来源及导出器。
 	/// </summary>
@@ -378,6 +385,7 @@ public abstract partial class AppStartUpBase : IAppStartUp
 
 		if (!isHttp) telemetry.UseGrafana();
 	}
+#endif
 
 	/// <summary>
 	/// 将宿主日志交给统一的日志服务，启用遥测时同时导出至 Grafana。
@@ -389,7 +397,9 @@ public abstract partial class AppStartUpBase : IAppStartUp
 		logging.ClearProviders();
 		logging.AddSerilog(Log.Logger);
 		logging.SetMinimumLevel(minimumLevel);
+#if FU_OPENTELEMETRY
 		if (Setting.IsOpenTelemetry) logging.AddOpenTelemetry(options => options.UseGrafana());
+#endif
 	}
 
 	/// <summary>
