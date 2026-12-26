@@ -4,6 +4,7 @@
 
 | 症状 | 先查 |
 |---|---|
+| Editor 正常，Android 热更调用新增 AOT 入口时出现 MethodNotFind | 检查 GenerateAll 期间首次 Player 脚本编译是否失败。后续编译成功仍可能留下按旧 DLL 生成的 link.xml。核对当前热更 DLL 的引用、保留名单与 ManagedStripped 中的方法签名，重新生成并构建后再装机 |
 | 条件构建的 NuGet 包列表未报问题，但还原出现 NU1903 | 对齐还原与列包使用的 MSBuild 属性和包源。每套开关分别执行 `dotnet restore --force -p:NuGetAudit=true -p:NuGetAuditMode=all`，检查还原日志中的 NU 告警，再核对发布目录的 `.deps.json` |
 | CI 参数含引号或反斜杠时，请求 JSON 解析失败或值改变 | 检查是否把输入直接插值到 JSON 文本。按接收端字段类型构造 Map，使用 `JsonOutput.toJson` 序列化，再用含引号、反斜杠和换行的输入验证解析后的内容与类型 |
 | CI 写出请求后 Unity 找不到文件，或日志路径在空格处截断 | 比对代理工作区、写入位置和命令解析后的参数。启动时分别传入加引号的工程、请求和日志绝对路径。用带空格的工作区验证从仓库根和工程根读取同一请求 |

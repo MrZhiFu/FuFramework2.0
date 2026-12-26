@@ -25,6 +25,8 @@
 | 本地存档（protobuf） | `Save/README.md`、`Save/SaveModule*.cs`、`Save/Service/SaveService*.cs`、`Save/Storage/SaveFileStore.cs`、`Save/Core/{SaveBinding,SaveFileHeader,ELoadStatus}.cs`、`Save/Serialization/`；模块持久化接口 `Localization/ILocalizationPersistence.cs`、`Sound/ISoundPersistence.cs`、`RedDot/IRedDotPersistence.cs`（Game 层实现位于 `Game/Save/*Persistence.cs`，存档键 `Game/Save/SaveKeys.cs`） |
 | 音效 | `Sound/SoundModule*.cs` |
 | 场景 | `Scene/SceneModule.cs` |
+| 场景渲染与画质切换 | `Rendering/README.md`、`Rendering/RenderingModule.cs`、`Unity/Assets/Scripts/AOT/Framework/Rendering/{RenderService,RenderConfig}.cs`、`Unity/Assets/Rendering/RenderConfig.asset` |
+| URP 管线与渲染器 | `Unity/ProjectSettings/{GraphicsSettings,QualitySettings}.asset`、`Unity/Assets/Rendering/{Universal,SceneRenderer,UIRenderer,CaptureRenderer}.asset` |
 | 下载 | `Download/DownloadModule*.cs`、`Download/Agent/`、`Download/Task/` |
 | 实体 | `Entity/EntityModule*.cs`、`Entity/Info/` |
 | 引导 | Framework：`Guide/GuideModule*.cs`（含 `.Const/.Types/.Save/.TriggerIndex/.TriggerFlush/.TriggerCounter/.InitialCheck/.Idle/.Events/.Interface/.Queue/.Scheduling`）、`Guide/GuideRunner.cs`、`Guide/IGuidePersistence.cs`、`Guide/Event/`；Game：`Game/Guide/Data/{GuidanceData,DialogueData}.cs`、`Game/Guide/GuiPathFinder.cs`、`Game/Guide/Nodes/`、`Game/UI/Guide/{WinGuidance,WinGuidance.Hole,WinDialogue,WinWaitSecondsMask}.cs`、`Game/Save/GuidePersistence.cs`、`Game/Save/SaveKeys.cs`（`Guide`）、`LocalData/Guide.proto`；配置表 `Config/Excels/Tables/G-GuideGroup-c-引导组表.xlsx`、`G-GuideStep-c-引导步骤表.xlsx`、`G-Dialogue-c-对话表.xlsx`；行为树 `Unity/Assets/Bundles/BT/` |

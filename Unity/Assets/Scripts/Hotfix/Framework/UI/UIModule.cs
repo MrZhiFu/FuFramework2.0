@@ -142,7 +142,7 @@ namespace Hotfix.Framework.UI
 				FuLogger.LogError($"添加UI组 '{layer.ToString()}' 失败 .");
 			}
 
-			// 初始化 UI 背景模糊功能（挂载截屏组件 + 预热 Shader）
+			// 初始化 UI 背景模糊功能（预热模糊材质）
 			InitBlur();
 		}
 
@@ -153,6 +153,7 @@ namespace Hotfix.Framework.UI
 		{
 			// 检测安全区变化（方向切换等）
 			SafeAreaHelper.OnUpdate();
+			UpdateBlur(unscaledDeltaTime);
 
 			// 回收等待回收的界面
 			while (m_waitRecycleQueue.Count > 0)

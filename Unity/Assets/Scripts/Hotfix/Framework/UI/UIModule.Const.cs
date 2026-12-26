@@ -1,3 +1,5 @@
+using UnityEngine;
+
 // ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.UI
 {
@@ -33,14 +35,89 @@ namespace Hotfix.Framework.UI
 		private const string BLUR_SHADER_NAME = "UIBlurBackground";
 
 		/// <summary>
-		/// 模糊采样步长（BRP 半分辨率纹素翻倍 → URP 0.8 × 2）。
+		/// 普通界面和低画质最多降到屏幕宽高的八分之一。
 		/// </summary>
-		private const float BLUR_SIZE = 1.6f;
+		private const int BLUR_NORMAL_LEVELS = 2;
 
 		/// <summary>
-		/// 压暗强度（0=不压暗，1=全黑）。参考文档 Blur 类型：强模糊 + 强压暗。
+		/// 中高画质的弹窗多降一级，弱化下层界面的文字和按钮。
 		/// </summary>
-		private const float MASK_POWER = 0.35f;
+		private const int BLUR_WINDOW_LEVELS = 3;
+
+		/// <summary>
+		/// 普通界面的背景压暗强度。
+		/// </summary>
+		private const float BLUR_NORMAL_MASK = 0.30f;
+
+		/// <summary>
+		/// 弹窗及以上层级的背景压暗强度。
+		/// </summary>
+		private const float BLUR_WINDOW_MASK = 0.35f;
+
+		/// <summary>
+		/// 普通界面的背景渐入秒数。
+		/// </summary>
+		private const float BLUR_NORMAL_DURATION = 0.25f;
+
+		/// <summary>
+		/// 弹窗及以上层级的背景渐入秒数。
+		/// </summary>
+		private const float BLUR_WINDOW_DURATION = 0.20f;
+
+		/// <summary>
+		/// 在最后一次升采样时保留的色彩饱和度。
+		/// </summary>
+		private const float BLUR_SATURATION = 0.85f;
+
+		/// <summary>
+		/// 每边缩小一半，保持屏幕宽高比。
+		/// </summary>
+		private const int BLUR_DOWNSAMPLE = 2;
+
+		/// <summary>
+		/// 离屏绘制 UI 时为模板遮罩申请的深度位数。
+		/// </summary>
+		private const int BLUR_STENCIL_DEPTH = 24;
+
+		/// <summary>
+		/// Dual Kawase 降采样通道索引，显示通道在前。
+		/// </summary>
+		private const int BLUR_DOWN_PASS = 1;
+
+		/// <summary>
+		/// Dual Kawase 升采样通道索引。
+		/// </summary>
+		private const int BLUR_UP_PASS = 2;
+
+		/// <summary>
+		/// 背板节点名。
+		/// </summary>
+		private const string BLUR_IMAGE_NAME = "__UIBlurBackground";
+
+		/// <summary>
+		/// 未压暗的背景原图。
+		/// </summary>
+		private static readonly int sr_blurRawTex = Shader.PropertyToID("_BlurRawTex");
+
+		/// <summary>
+		/// 已计算的模糊图。
+		/// </summary>
+		private static readonly int sr_blurBgTex = Shader.PropertyToID("_BlurBGTex");
+
+		/// <summary>
+		/// 升采样输出的色彩饱和度。
+		/// </summary>
+		private static readonly int sr_blurSaturation = Shader.PropertyToID("_BlurSaturation");
+
+		/// <summary>
+		/// 背板的压暗强度。
+		/// </summary>
+		private static readonly int sr_maskPower = Shader.PropertyToID("_MaskPower");
+
+		/// <summary>
+		/// 模糊渐入进度。
+		/// </summary>
+		private static readonly int sr_blurProgress = Shader.PropertyToID("_BlurProgress");
 
 		#endregion
 

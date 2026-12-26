@@ -4,7 +4,7 @@
 
 AOT（Ahead-of-Time）是游戏随包体预编译的代码，负责**极简启动流程**：显示加载界面 → 初始化资源包 → 检查更新 → 下载资源 → 加载热更程序集（`HotFix.Framework`、`HotFix.Game`）→ 进入热更。
 
-基于 HybridCLR，AOT 仅保留必需的启动代码、`GameSetting` 全局配置和少量基础工具（日志、路径、JSON 等），所有框架模块和游戏逻辑均在两个热更程序集（`HotFix.Framework` / `HotFix.Game`）中。
+基于 HybridCLR，AOT 包含启动代码、`GameSetting` 全局配置、基础工具和 URP 渲染服务。框架模块和游戏逻辑位于两个热更程序集（`HotFix.Framework` / `HotFix.Game`）中。
 
 ## 2. 目录结构
 
@@ -26,9 +26,10 @@ AOT/
 │   ├── UI/                      # 加载界面 FairyGUI 自动生成代码
 │   └── UpdateConfig/            # 远端更新配置
 │       └── RemoteUpdateConfig.cs
-└── Framework/               # AOT 侧基础工具
+└── Framework/               # AOT 侧基础工具与渲染服务
     ├── Log/                 # 日志系统（FuLogger）
     ├── Extension/           # C# 类型扩展方法
+    ├── Rendering/           # 常驻相机、画质、舞台抓屏与离屏渲染
     └── Utility/             # 静态工具类（Application、File、Json、Path、Version）
 ```
 
@@ -72,7 +73,11 @@ AOT/
 
 ## 4. Launcher（AOT 入口）
 
-`Launcher` 是挂载在首个场景的 MonoBehaviour，在 `Start()` 中调用 `LaunchProcess.RunAsync(m_launchCts.Token)` 启动流程（`ILaunchView` 由 `LaunchView` 实现），`Awake` 中 `DontDestroyOnLoad` 保证 `GameSetting` 跨场景存活。
+[Launcher.cs](Launcher.cs) 挂在 [Launcher.unity](../../Scenes/Launcher.unity) 的根对象上，与 `GameSetting` 及子节点上的 Main Camera、Stage Camera 一起跨场景存活。
+
+- `Awake()` 调用 `DontDestroyOnLoad`，再用主相机和 [RenderConfig.asset](../../Rendering/RenderConfig.asset) 初始化 `RenderService`。启动和登录期间主相机保持启用，场景可见层为零，以便继续驱动 FairyGUI 的 Overlay 相机。
+- `Start()` 分别启动 `WarmupAsync` 和 `LaunchProcess.RunAsync`，两者共用 `m_launchCts.Token`。启动流程无需等待预热结束。`WarmupAsync` 按 `RenderConfig.WarmupBudget` 分帧预热 [UI.shadervariants](../../Rendering/UI.shadervariants)。变体收集入口见 [Editor 菜单](../../Editor/README.md#菜单入口)。
+- `OnDestroy()` 取消并释放启动令牌源，调用 `RenderService.Shutdown()` 恢复原有渲染比例、阴影距离和 LOD 偏移，释放常驻引用。
 
 ## 5. 启动流程
 
@@ -95,3 +100,4 @@ native 构建默认走 `OfflinePlayMode`；需要联机热更时通过 `m_playMo
 - **默认包初始化**：`LaunchAssetHelper` 在 AOT 阶段创建并初始化默认包，热更侧 `AssetModule` 直接复用（不重复初始化）
 - **`ILaunchView`**：定义在 AOT，供 HotfixLauncher 通过接口调用 `SetTip`/`Close`，保证契约解耦
 - **`GameSetting.Instance`**：AOT 侧 MonoBehaviour 单例，Hotfix 通过 AOT 引用直接访问
+- [RenderingModule](../Hotfix/Framework/Rendering/README.md) 维护业务场景的相机快照，调用 AOT 的 `RenderService` 应用画质和可见性。[UIModule](../Hotfix/Framework/UI/README.md#312-背景模糊background-blur) 通过 `UICapture` 取景，自行管理窗口的模糊纹理。

@@ -13,6 +13,10 @@
     <type fullname="AOT.Framework.ModuleSetting.Runtime.EBuildSelectionPolicy" preserve="all" />
     <type fullname="AOT.Framework.ModuleSetting.Runtime.EnvironmentConfig" preserve="all" />
     <type fullname="AOT.Framework.ModuleSetting.Runtime.GameSetting" preserve="all" />
+    <type fullname="AOT.Framework.Rendering.ERenderQuality" preserve="all" />
+    <type fullname="AOT.Framework.Rendering.RenderService" preserve="all" />
+    <type fullname="AOT.Framework.Rendering.SceneRenderProfile" preserve="all" />
+    <type fullname="AOT.Framework.Rendering.UICapture" preserve="all" />
     <type fullname="AOT.Launch.ILaunchView" preserve="all" />
     <type fullname="AOT.Launch.LaunchProcess" preserve="all" />
     <type fullname="AOT.Launch.Localization.ELanguage" preserve="all" />
@@ -149,6 +153,7 @@
     <type fullname="System.Text.RegularExpressions.Match" preserve="all" />
     <type fullname="System.Text.RegularExpressions.Regex" preserve="all" />
     <type fullname="System.Uri" preserve="all" />
+    <type fullname="System.UriBuilder" preserve="all" />
     <type fullname="System.UriKind" preserve="all" />
   </assembly>
   <assembly fullname="System.Core">
@@ -243,6 +248,7 @@
     <type fullname="UnityEngine.Texture" preserve="all" />
     <type fullname="UnityEngine.Texture2D" preserve="all" />
     <type fullname="UnityEngine.TextureFormat" preserve="all" />
+    <type fullname="UnityEngine.TextureWrapMode" preserve="all" />
     <type fullname="UnityEngine.Time" preserve="all" />
     <type fullname="UnityEngine.Transform" preserve="all" />
     <type fullname="UnityEngine.Vector2" preserve="all" />
@@ -261,7 +267,6 @@
     <type fullname="UnityEngine.JsonUtility" preserve="all" />
   </assembly>
   <assembly fullname="UnityEngine.UnityWebRequestModule">
-    <type fullname="UnityEngine.Networking.CertificateHandler" preserve="all" />
     <type fullname="UnityEngine.Networking.DownloadHandler" preserve="all" />
     <type fullname="UnityEngine.Networking.DownloadHandlerBuffer" preserve="all" />
     <type fullname="UnityEngine.Networking.DownloadHandlerScript" preserve="all" />
@@ -370,12 +375,14 @@
     <type fullname="System.Environment" preserve="all" />
     <type fullname="System.EventHandler`1" preserve="all" />
     <type fullname="System.Exception" preserve="all" />
+    <type fullname="System.FormattableString" preserve="all" />
     <type fullname="System.Func`1" preserve="all" />
     <type fullname="System.Func`2" preserve="all" />
     <type fullname="System.Func`3" preserve="all" />
     <type fullname="System.GC" preserve="all" />
     <type fullname="System.Globalization.CultureInfo" preserve="all" />
     <type fullname="System.Globalization.NumberStyles" preserve="all" />
+    <type fullname="System.Guid" preserve="all" />
     <type fullname="System.IAsyncDisposable" preserve="all" />
     <type fullname="System.IAsyncResult" preserve="all" />
     <type fullname="System.IComparable`1" preserve="all" />
@@ -388,13 +395,18 @@
     <type fullname="System.IO.DirectoryInfo" preserve="all" />
     <type fullname="System.IO.File" preserve="all" />
     <type fullname="System.IO.FileAccess" preserve="all" />
+    <type fullname="System.IO.FileAttributes" preserve="all" />
     <type fullname="System.IO.FileMode" preserve="all" />
+    <type fullname="System.IO.FileNotFoundException" preserve="all" />
     <type fullname="System.IO.FileShare" preserve="all" />
     <type fullname="System.IO.FileStream" preserve="all" />
+    <type fullname="System.IO.IOException" preserve="all" />
     <type fullname="System.IO.MemoryStream" preserve="all" />
     <type fullname="System.IO.Path" preserve="all" />
     <type fullname="System.IO.SeekOrigin" preserve="all" />
     <type fullname="System.IO.Stream" preserve="all" />
+    <type fullname="System.IO.StreamReader" preserve="all" />
+    <type fullname="System.IO.TextReader" preserve="all" />
     <type fullname="System.IProgress`1" preserve="all" />
     <type fullname="System.IndexOutOfRangeException" preserve="all" />
     <type fullname="System.Int16" preserve="all" />
@@ -410,6 +422,7 @@
     <type fullname="System.Nullable`1" preserve="all" />
     <type fullname="System.Object" preserve="all" />
     <type fullname="System.ObjectDisposedException" preserve="all" />
+    <type fullname="System.ObsoleteAttribute" preserve="all" />
     <type fullname="System.OperationCanceledException" preserve="all" />
     <type fullname="System.ParamArrayAttribute" preserve="all" />
     <type fullname="System.PlatformNotSupportedException" preserve="all" />
@@ -429,12 +442,13 @@
     <type fullname="System.Reflection.PropertyInfo" preserve="all" />
     <type fullname="System.Reflection.TargetInvocationException" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.AsyncStateMachineAttribute" preserve="all" />
-    <type fullname="System.Runtime.CompilerServices.AsyncVoidMethodBuilder" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.CompilationRelaxationsAttribute" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.CompilerGeneratedAttribute" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.ExtensionAttribute" preserve="all" />
+    <type fullname="System.Runtime.CompilerServices.FormattableStringFactory" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.IAsyncStateMachine" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.IsReadOnlyAttribute" preserve="all" />
+    <type fullname="System.Runtime.CompilerServices.IsVolatile" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.IteratorStateMachineAttribute" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.RuntimeCompatibilityAttribute" preserve="all" />
     <type fullname="System.Runtime.CompilerServices.RuntimeHelpers" preserve="all" />
@@ -461,6 +475,7 @@
     <type fullname="System.Security.Cryptography.RSACryptoServiceProvider" preserve="all" />
     <type fullname="System.Security.Cryptography.Rfc2898DeriveBytes" preserve="all" />
     <type fullname="System.Security.Cryptography.SHA1CryptoServiceProvider" preserve="all" />
+    <type fullname="System.Security.Cryptography.SHA256" preserve="all" />
     <type fullname="System.Security.Cryptography.SymmetricAlgorithm" preserve="all" />
     <type fullname="System.Security.Permissions.SecurityAction" preserve="all" />
     <type fullname="System.Security.Permissions.SecurityPermissionAttribute" preserve="all" />
@@ -493,7 +508,9 @@
     <type fullname="System.UInt16" preserve="all" />
     <type fullname="System.UInt32" preserve="all" />
     <type fullname="System.UInt64" preserve="all" />
+    <type fullname="System.UnauthorizedAccessException" preserve="all" />
     <type fullname="System.ValueTuple`2" preserve="all" />
+    <type fullname="System.ValueTuple`3" preserve="all" />
     <type fullname="System.ValueType" preserve="all" />
     <type fullname="System.Void" preserve="all" />
   </assembly>

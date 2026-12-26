@@ -3,6 +3,7 @@
 | 功能 | 路径 |
 |---|---|
 | 入口 MonoBehaviour | `Unity/Assets/Scripts/AOT/Launcher.cs` |
+| 常驻相机栈与界面着色器预热 | `Unity/Assets/Scenes/Launcher.unity`、`Unity/Assets/Scripts/AOT/Launcher.cs`、`Unity/Assets/Rendering/UI.shadervariants` |
 | 启动流程编排 | `AOT/Launch/LaunchProcess.cs`（有界重试 + 失败重试/退出） |
 | 启动界面 | `AOT/Launch/LaunchView.cs`、`ILaunchView.cs`（含启动失败对话框） |
 | 启动资源加载 | `AOT/Launch/LaunchAssetHelper.cs` |

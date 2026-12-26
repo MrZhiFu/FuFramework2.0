@@ -30,6 +30,13 @@
 	<assembly fullname="AOT">
 		<!-- AOT 启动流程用 Newtonsoft 反序列化；setter 无直接调用点，不保留会得到全默认值对象。 -->
 		<type fullname="AOT.Launch.UpdateConfig.RemoteUpdateConfig" preserve="all" />
+		<!-- 渲染切场景、切档和抓屏由热更 DLL 调用，旧版热更引用名单会漏掉这些首包入口。 -->
+		<type fullname="AOT.Framework.Rendering.RenderService" preserve="all" />
+		<type fullname="AOT.Framework.Rendering.ERenderQuality" preserve="all" />
+		<type fullname="AOT.Framework.Rendering.SceneRenderProfile" preserve="all" />
+		<type fullname="AOT.Framework.Rendering.UICapture" preserve="all" />
+		<type fullname="AOT.Framework.Rendering.UIOffscreenCamera" preserve="all" />
+		<type fullname="AOT.Framework.Rendering.UIBlurCaptureFeature" preserve="all" />
 	</assembly>
 	<assembly fullname="Kurisu.AkiBT" preserve="all">
 		<!-- 行为树节点经 [SerializeReference] 存于 .asset，内置节点（Root/Sequence 等）只出现在资产数据、

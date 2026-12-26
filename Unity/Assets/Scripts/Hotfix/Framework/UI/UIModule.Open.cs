@@ -80,6 +80,7 @@ namespace Hotfix.Framework.UI
 			m_loadingDict.TryAdd(tempSerialId, winName);
 
 			WinObject winObj = null;
+			BlurFrame blur   = null;
 			try
 			{
 				// 获取界面实例对象，如果对象池中存在，则直接使用对象池中的对象
@@ -98,7 +99,7 @@ namespace Hotfix.Framework.UI
 				{
 					// Blur=true：先截屏冻结"UI界面出现前"的画面
 					if (needBlur)
-						await OnWinOpeningAsync();
+						blur = await OnWinOpeningAsync(tempSerialId, uiConfig.Layer, token);
 
 					// 模块已销毁（token 取消）或本次加载已被 CloseAllLoading 取消：销毁已获取的界面实例对象
 					// 并中止，不再创建/登记窗口（否则 CloseAll 之后窗口仍会照常上屏）。
@@ -109,7 +110,7 @@ namespace Hotfix.Framework.UI
 					}
 
 					// 使用临时序列号创建Fui界面
-					return CreateFuiWin(win, tempSerialId, false, userData);
+					return CreateFuiWin(win, tempSerialId, false, userData, blur);
 				}
 
 				// 创建界面实例对象
@@ -137,7 +138,7 @@ namespace Hotfix.Framework.UI
 						winObj = pooledObj;
 
 						// Blur=true：先截屏冻结"UI界面出现前"的画面
-						if (needBlur) await OnWinOpeningAsync();
+						if (needBlur) blur = await OnWinOpeningAsync(tempSerialId, uiConfig.Layer, token);
 
 						if (token.IsCancellationRequested || IsLoadingAborted(tempSerialId))
 						{
@@ -146,7 +147,7 @@ namespace Hotfix.Framework.UI
 						}
 
 						// 使用临时序列号创建Fui界面
-						return CreateFuiWin(win, tempSerialId, false, userData);
+						return CreateFuiWin(win, tempSerialId, false, userData, blur);
 					}
 				}
 
@@ -158,7 +159,7 @@ namespace Hotfix.Framework.UI
 				{
 					// Blur=true：先截屏冻结"UI界面出现前"的画面
 					if (needBlur)
-						await OnWinOpeningAsync();
+						blur = await OnWinOpeningAsync(tempSerialId, uiConfig.Layer, token);
 
 					if (token.IsCancellationRequested || IsLoadingAborted(tempSerialId))
 					{
@@ -167,7 +168,7 @@ namespace Hotfix.Framework.UI
 					}
 
 					// 使用临时序列号创建Fui界面
-					return CreateFuiWin(win, tempSerialId, true, userData);
+					return CreateFuiWin(win, tempSerialId, true, userData, blur);
 				}
 
 				// UI包没有加载过，则等待加载UI包，加载完成后再创建Fui界面
@@ -180,7 +181,7 @@ namespace Hotfix.Framework.UI
 				}
 
 				// Blur=true：先截屏冻结"UI界面出现前"的画面
-				if (needBlur) await OnWinOpeningAsync();
+				if (needBlur) blur = await OnWinOpeningAsync(tempSerialId, uiConfig.Layer, token);
 
 				if (token.IsCancellationRequested || IsLoadingAborted(tempSerialId))
 				{
@@ -189,7 +190,7 @@ namespace Hotfix.Framework.UI
 				}
 
 				// 使用临时序列号创建Fui界面
-				return CreateFuiWin(win, tempSerialId, true, userData);
+				return CreateFuiWin(win, tempSerialId, true, userData, blur);
 			}
 			catch
 			{
@@ -201,6 +202,8 @@ namespace Hotfix.Framework.UI
 			}
 			finally
 			{
+				if (blur != null && !blur.Attached) blur.Release();
+
 				// 确保从加载字典与在途取消集合中移除（本方法无论走哪条路径/是否被中止都会执行）
 				m_loadingDict.Remove(tempSerialId);
 				m_cancelLoadingSet.Remove(tempSerialId);
@@ -221,8 +224,9 @@ namespace Hotfix.Framework.UI
 		/// <param name="serialId">界面序列号。</param>
 		/// <param name="isNewWin">是否是新实例。</param>
 		/// <param name="userData">用户自定义数据。</param>
+		/// <param name="blur">本次开窗前捕获的背景，未开启或抓图失败时为空。</param>
 		/// <returns>创建成功返回界面实例；失败时销毁该实例并返回已存在界面或 null。</returns>
-		private T CreateFuiWin<T>(T win, int serialId, bool isNewWin, object userData = null) where T : WinBase, new()
+		private T CreateFuiWin<T>(T win, int serialId, bool isNewWin, object userData, BlurFrame blur) where T : WinBase, new()
 		{
 			try
 			{
@@ -251,12 +255,17 @@ namespace Hotfix.Framework.UI
 				uiGroup.AddChild(win.WinUI);
 				uiGroup.Add(win);
 
+				// 模糊窗口在 OnOpen 内自关时，Close 必须能正常移除已入组的窗口。
+				if (win.UIConfig?.Blur == true) m_loadingDict.Remove(serialId);
 				win._OnOpen();     // 界面打开回调
 				uiGroup.Refresh(); // 刷新界面组
 
 				// 模糊界面：显示模糊覆盖层并播放渐入
 				if (win.UIConfig?.Blur == true)
-					OnWinOpened(win);
+				{
+					if (win.SerialId != serialId || !uiGroup.Has(serialId)) return null;
+					if (blur != null) OnWinOpened(win, blur);
+				}
 
 				// 广播界面打开成功事件
 				var openUISuccessEventArgs = OpenUISuccessEventArgs.Create(win, userData);
@@ -268,6 +277,7 @@ namespace Hotfix.Framework.UI
 			{
 				// 若失败发生在 uiGroup.Add 之后，先把界面从组内移除，再销毁实例：
 				// 组内残留 WinInfo 会使 Has(winName) 恒为 true，该界面名此后每次打开都被判为"已经存在"。
+				if (blur is { Attached: true }) RemoveBlur(serialId);
 				RemoveWinFromGroup(win);
 
 				// 打开失败：彻底销毁该界面实例对象（从池中移除 + Dispose），避免半成品留在池中被后续打开复用

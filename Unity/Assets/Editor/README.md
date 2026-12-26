@@ -23,6 +23,7 @@ Editor/
     │   ├── Cropping/               # 代码防裁剪工具窗口
     │   ├── MiniGame/               # 微信 / 抖音小游戏宏定义开关
     │   ├── Misc/                   # 杂项：打开目录、删除本地数据、启动 HttpCDN、批处理 / 可执行文件执行
+    │   ├── Rendering/              # 收集界面着色器变体、构建前校验变体集合
     │   ├── Symbol/                 # 脚本宏定义：日志级别、网络日志、网络类型、SRDebugger
     │   ├── Toolbar/                # 编辑器顶部工具栏扩展（快速切场景、打开 C# 工程）
     │   ├── Debug/                  # 调试面板基础设施：DebugWindowBase 基类（工具栏/Play 守卫/自动刷新骨架；`SupportsNonPlayMode` 默认 false，覆写 true 可非 Play 使用；反射调用走 InvokeOrLog，EnsureReflection 配 IsReflectionReady 判定）、HotfixReflection（Hotfix 类型全名按静态属性集中登记，含按约定解析存档 DTO 的 ResolveSaveDto）
@@ -53,7 +54,14 @@ Editor/
 | 多语言检查 | 报告生成 / 查看 / 清理 |
 | 网络 | 导出 Proto（客户端 / 服务端 / 全部）、重新生成推送注册表 / 校验推送注册表一致性、网络类型设置（WebSocket 强制开关） |
 | 工具类（顶级菜单项） | 代码防裁剪工具、删除本地游戏数据、启动 HttpCDN 服务器 |
+| 渲染 | 收集界面着色器变体 |
 | 调试 | 配置 / 对象池 / 红点 / 引用池 / 事件 / 计时器 / Web / 网络 / 本地化 / 存档 调试面板（默认仅 Play 模式；存档调试面板支持非 Play 离线模式，直接读写磁盘存档） |
+
+## 界面着色器变体
+
+调整 FairyGUI 着色器关键字或模糊着色器通道后，核对 [UIShaderVariants.GetVariants](FuFramework/Common/Rendering/UIShaderVariants.cs)，执行 `FuFramework/渲染/收集界面着色器变体`。该菜单重建 [UI.shadervariants](../Rendering/UI.shadervariants)，供启动器分帧预热。
+
+构建 Player 时，`OnPreprocessBuild` 逐项检查集合。着色器加载或编译失败、集合不存在、所需变体缺失都会中止构建。校验不会自动重建集合。
 
 ## 构建数据保存时机
 

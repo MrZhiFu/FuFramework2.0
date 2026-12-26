@@ -10,6 +10,7 @@ using AOT.Launch.Localization;
 using Hotfix.Framework.Config;
 using Hotfix.Framework.Guide;
 using Hotfix.Framework.RedDot;
+using Hotfix.Framework.Rendering;
 using Hotfix.Framework.Network;
 using Hotfix.Framework.Core;
 using Hotfix.Framework.Asset;
@@ -132,6 +133,7 @@ namespace Hotfix
 			ModuleManager.RegisterModule<ObjectPoolModule>();
 			ModuleManager.RegisterModule<TimerModule>();
 			ModuleManager.RegisterModule<AssetModule>();
+			ModuleManager.RegisterModule<RenderingModule>();
 			ModuleManager.RegisterModule<UIModule>();
 			ModuleManager.RegisterModule<SaveModule>();
 			ModuleManager.RegisterModule<LocalizationModule>();

@@ -369,6 +369,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Action<Kurisu.AkiBT.ObservableVariable.Subscription<float>>
 	// System.Action<Kurisu.AkiBT.ObservableVariable.Subscription<int>>
 	// System.Action<Kurisu.AkiBT.ObservableVariable.Subscription<object>>
+	// System.Action<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Action<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Action<System.ValueTuple<object,object>>
 	// System.Action<UnityEngine.Vector2>
 	// System.Action<UnityEngine.Vector3>
@@ -386,13 +388,25 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Action<object>
 	// System.ArraySegment.Enumerator<byte>
 	// System.ArraySegment<byte>
+	// System.Buffers.ArrayPool<System.ValueTuple<int,object,long>>
 	// System.Buffers.ArrayPool<byte>
+	// System.Buffers.ArrayPool<int>
+	// System.Buffers.ConfigurableArrayPool.Bucket<System.ValueTuple<int,object,long>>
 	// System.Buffers.ConfigurableArrayPool.Bucket<byte>
+	// System.Buffers.ConfigurableArrayPool.Bucket<int>
+	// System.Buffers.ConfigurableArrayPool<System.ValueTuple<int,object,long>>
 	// System.Buffers.ConfigurableArrayPool<byte>
+	// System.Buffers.ConfigurableArrayPool<int>
 	// System.Buffers.MemoryManager<byte>
+	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool.LockedStack<System.ValueTuple<int,object,long>>
 	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool.LockedStack<byte>
+	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool.LockedStack<int>
+	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool.PerCoreLockedStacks<System.ValueTuple<int,object,long>>
 	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool.PerCoreLockedStacks<byte>
+	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool.PerCoreLockedStacks<int>
+	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool<System.ValueTuple<int,object,long>>
 	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool<byte>
+	// System.Buffers.TlsOverPerCoreLockedStacksArrayPool<int>
 	// System.ByReference<byte>
 	// System.Collections.Concurrent.ConcurrentDictionary.<GetEnumerator>d__35<int,object>
 	// System.Collections.Concurrent.ConcurrentDictionary.<GetEnumerator>d__35<long,object>
@@ -413,6 +427,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.ArraySortHelper<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.Generic.ArraySortHelper<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.Generic.ArraySortHelper<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.ArraySortHelper<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Collections.Generic.ArraySortHelper<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.ArraySortHelper<System.ValueTuple<object,object>>
 	// System.Collections.Generic.ArraySortHelper<UnityEngine.Vector2>
 	// System.Collections.Generic.ArraySortHelper<int>
@@ -424,8 +440,10 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Comparer<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.Generic.Comparer<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.Generic.Comparer<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.Comparer<System.Collections.Generic.KeyValuePair<int,object>>
 	// System.Collections.Generic.Comparer<System.DateTimeOffset>
 	// System.Collections.Generic.Comparer<System.ValueTuple<System.DateTimeOffset,object>>
+	// System.Collections.Generic.Comparer<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.Comparer<System.ValueTuple<byte,System.DateTimeOffset>>
 	// System.Collections.Generic.Comparer<System.ValueTuple<byte,System.ValueTuple<System.DateTimeOffset,object>>>
 	// System.Collections.Generic.Comparer<System.ValueTuple<byte,System.ValueTuple<byte,System.DateTimeOffset>>>
@@ -467,6 +485,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Comparer<System.ValueTuple<byte,int>>
 	// System.Collections.Generic.Comparer<System.ValueTuple<byte,object>>
 	// System.Collections.Generic.Comparer<System.ValueTuple<object,object>>
+	// System.Collections.Generic.Comparer<UnityEngine.SceneManagement.Scene>
 	// System.Collections.Generic.Comparer<UnityEngine.Vector2>
 	// System.Collections.Generic.Comparer<byte>
 	// System.Collections.Generic.Comparer<int>
@@ -483,6 +502,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Dictionary.Enumerator<int,object>
 	// System.Collections.Generic.Dictionary.Enumerator<long,object>
 	// System.Collections.Generic.Dictionary.Enumerator<object,Hotfix.Framework.Core.FuLinkedListRange<object>>
+	// System.Collections.Generic.Dictionary.Enumerator<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
+	// System.Collections.Generic.Dictionary.Enumerator<object,System.ValueTuple<byte,long>>
 	// System.Collections.Generic.Dictionary.Enumerator<object,float>
 	// System.Collections.Generic.Dictionary.Enumerator<object,int>
 	// System.Collections.Generic.Dictionary.Enumerator<object,long>
@@ -498,6 +519,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<int,object>
 	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<long,object>
 	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<object,Hotfix.Framework.Core.FuLinkedListRange<object>>
+	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
+	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<object,System.ValueTuple<byte,long>>
 	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<object,float>
 	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<object,int>
 	// System.Collections.Generic.Dictionary.KeyCollection.Enumerator<object,long>
@@ -513,6 +536,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Dictionary.KeyCollection<int,object>
 	// System.Collections.Generic.Dictionary.KeyCollection<long,object>
 	// System.Collections.Generic.Dictionary.KeyCollection<object,Hotfix.Framework.Core.FuLinkedListRange<object>>
+	// System.Collections.Generic.Dictionary.KeyCollection<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
+	// System.Collections.Generic.Dictionary.KeyCollection<object,System.ValueTuple<byte,long>>
 	// System.Collections.Generic.Dictionary.KeyCollection<object,float>
 	// System.Collections.Generic.Dictionary.KeyCollection<object,int>
 	// System.Collections.Generic.Dictionary.KeyCollection<object,long>
@@ -528,6 +553,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<int,object>
 	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<long,object>
 	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<object,Hotfix.Framework.Core.FuLinkedListRange<object>>
+	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
+	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<object,System.ValueTuple<byte,long>>
 	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<object,float>
 	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<object,int>
 	// System.Collections.Generic.Dictionary.ValueCollection.Enumerator<object,long>
@@ -543,6 +570,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Dictionary.ValueCollection<int,object>
 	// System.Collections.Generic.Dictionary.ValueCollection<long,object>
 	// System.Collections.Generic.Dictionary.ValueCollection<object,Hotfix.Framework.Core.FuLinkedListRange<object>>
+	// System.Collections.Generic.Dictionary.ValueCollection<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
+	// System.Collections.Generic.Dictionary.ValueCollection<object,System.ValueTuple<byte,long>>
 	// System.Collections.Generic.Dictionary.ValueCollection<object,float>
 	// System.Collections.Generic.Dictionary.ValueCollection<object,int>
 	// System.Collections.Generic.Dictionary.ValueCollection<object,long>
@@ -558,6 +587,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.Dictionary<int,object>
 	// System.Collections.Generic.Dictionary<long,object>
 	// System.Collections.Generic.Dictionary<object,Hotfix.Framework.Core.FuLinkedListRange<object>>
+	// System.Collections.Generic.Dictionary<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
+	// System.Collections.Generic.Dictionary<object,System.ValueTuple<byte,long>>
 	// System.Collections.Generic.Dictionary<object,float>
 	// System.Collections.Generic.Dictionary<object,int>
 	// System.Collections.Generic.Dictionary<object,long>
@@ -566,6 +597,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.EqualityComparer<Hotfix.Framework.Core.FuLinkedListRange<object>>
 	// System.Collections.Generic.EqualityComparer<Hotfix.Framework.Core.TypeNamePair>
 	// System.Collections.Generic.EqualityComparer<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.EqualityComparer<Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
 	// System.Collections.Generic.EqualityComparer<System.DateTimeOffset>
 	// System.Collections.Generic.EqualityComparer<System.ValueTuple<System.DateTimeOffset,object>>
 	// System.Collections.Generic.EqualityComparer<System.ValueTuple<byte,System.DateTimeOffset>>
@@ -607,8 +639,10 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.EqualityComparer<System.ValueTuple<byte,System.ValueTuple<byte,object>>>
 	// System.Collections.Generic.EqualityComparer<System.ValueTuple<byte,byte>>
 	// System.Collections.Generic.EqualityComparer<System.ValueTuple<byte,int>>
+	// System.Collections.Generic.EqualityComparer<System.ValueTuple<byte,long>>
 	// System.Collections.Generic.EqualityComparer<System.ValueTuple<byte,object>>
 	// System.Collections.Generic.EqualityComparer<System.ValueTuple<int,object>>
+	// System.Collections.Generic.EqualityComparer<UnityEngine.SceneManagement.Scene>
 	// System.Collections.Generic.EqualityComparer<byte>
 	// System.Collections.Generic.EqualityComparer<float>
 	// System.Collections.Generic.EqualityComparer<int>
@@ -646,10 +680,13 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<int,object>>
 	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<long,object>>
 	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Core.FuLinkedListRange<object>>>
+	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>>
+	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<object,System.ValueTuple<byte,long>>>
 	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<object,float>>
 	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<object,int>>
 	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<object,long>>
 	// System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<object,object>>
+	// System.Collections.Generic.ICollection<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.ICollection<System.ValueTuple<int,object>>
 	// System.Collections.Generic.ICollection<System.ValueTuple<object,object>>
 	// System.Collections.Generic.ICollection<UnityEngine.Vector2>
@@ -662,6 +699,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.IComparer<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.Generic.IComparer<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.Generic.IComparer<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.IComparer<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Collections.Generic.IComparer<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.IComparer<System.ValueTuple<object,object>>
 	// System.Collections.Generic.IComparer<UnityEngine.Vector2>
 	// System.Collections.Generic.IComparer<int>
@@ -686,10 +725,13 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<int,object>>
 	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<long,object>>
 	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Core.FuLinkedListRange<object>>>
+	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>>
+	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object,System.ValueTuple<byte,long>>>
 	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object,float>>
 	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object,int>>
 	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object,long>>
 	// System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<object,object>>
+	// System.Collections.Generic.IEnumerable<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.IEnumerable<System.ValueTuple<int,object>>
 	// System.Collections.Generic.IEnumerable<System.ValueTuple<object,object>>
 	// System.Collections.Generic.IEnumerable<UnityEngine.Vector2>
@@ -713,10 +755,13 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<int,object>>
 	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<long,object>>
 	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Core.FuLinkedListRange<object>>>
+	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>>
+	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<object,System.ValueTuple<byte,long>>>
 	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<object,float>>
 	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<object,int>>
 	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<object,long>>
 	// System.Collections.Generic.IEnumerator<System.Collections.Generic.KeyValuePair<object,object>>
+	// System.Collections.Generic.IEnumerator<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.IEnumerator<System.ValueTuple<int,object>>
 	// System.Collections.Generic.IEnumerator<System.ValueTuple<object,object>>
 	// System.Collections.Generic.IEnumerator<UnityEngine.Vector2>
@@ -736,6 +781,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.IList<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.Generic.IList<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.Generic.IList<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.IList<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Collections.Generic.IList<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.IList<System.ValueTuple<object,object>>
 	// System.Collections.Generic.IList<UnityEngine.Vector2>
 	// System.Collections.Generic.IList<int>
@@ -760,6 +807,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.KeyValuePair<int,object>
 	// System.Collections.Generic.KeyValuePair<long,object>
 	// System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Core.FuLinkedListRange<object>>
+	// System.Collections.Generic.KeyValuePair<object,Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
+	// System.Collections.Generic.KeyValuePair<object,System.ValueTuple<byte,long>>
 	// System.Collections.Generic.KeyValuePair<object,float>
 	// System.Collections.Generic.KeyValuePair<object,int>
 	// System.Collections.Generic.KeyValuePair<object,long>
@@ -773,6 +822,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.List.Enumerator<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.Generic.List.Enumerator<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.Generic.List.Enumerator<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.List.Enumerator<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Collections.Generic.List.Enumerator<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.List.Enumerator<System.ValueTuple<object,object>>
 	// System.Collections.Generic.List.Enumerator<UnityEngine.Vector2>
 	// System.Collections.Generic.List.Enumerator<int>
@@ -784,6 +835,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.List<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.Generic.List<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.Generic.List<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Collections.Generic.List<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.List<System.ValueTuple<object,object>>
 	// System.Collections.Generic.List<UnityEngine.Vector2>
 	// System.Collections.Generic.List<int>
@@ -795,8 +848,10 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.ObjectComparer<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.Generic.ObjectComparer<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.Generic.ObjectComparer<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.ObjectComparer<System.Collections.Generic.KeyValuePair<int,object>>
 	// System.Collections.Generic.ObjectComparer<System.DateTimeOffset>
 	// System.Collections.Generic.ObjectComparer<System.ValueTuple<System.DateTimeOffset,object>>
+	// System.Collections.Generic.ObjectComparer<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.Generic.ObjectComparer<System.ValueTuple<byte,System.DateTimeOffset>>
 	// System.Collections.Generic.ObjectComparer<System.ValueTuple<byte,System.ValueTuple<System.DateTimeOffset,object>>>
 	// System.Collections.Generic.ObjectComparer<System.ValueTuple<byte,System.ValueTuple<byte,System.DateTimeOffset>>>
@@ -833,6 +888,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.ObjectComparer<System.ValueTuple<byte,int>>
 	// System.Collections.Generic.ObjectComparer<System.ValueTuple<byte,object>>
 	// System.Collections.Generic.ObjectComparer<System.ValueTuple<object,object>>
+	// System.Collections.Generic.ObjectComparer<UnityEngine.SceneManagement.Scene>
 	// System.Collections.Generic.ObjectComparer<UnityEngine.Vector2>
 	// System.Collections.Generic.ObjectComparer<byte>
 	// System.Collections.Generic.ObjectComparer<int>
@@ -842,6 +898,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.ObjectEqualityComparer<Hotfix.Framework.Core.FuLinkedListRange<object>>
 	// System.Collections.Generic.ObjectEqualityComparer<Hotfix.Framework.Core.TypeNamePair>
 	// System.Collections.Generic.ObjectEqualityComparer<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.Generic.ObjectEqualityComparer<Hotfix.Framework.Scene.SceneModule.LoadedSceneData>
 	// System.Collections.Generic.ObjectEqualityComparer<System.DateTimeOffset>
 	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<System.DateTimeOffset,object>>
 	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<byte,System.DateTimeOffset>>
@@ -878,8 +935,10 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<byte,System.ValueTuple<byte,object>>>
 	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<byte,byte>>
 	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<byte,int>>
+	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<byte,long>>
 	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<byte,object>>
 	// System.Collections.Generic.ObjectEqualityComparer<System.ValueTuple<int,object>>
+	// System.Collections.Generic.ObjectEqualityComparer<UnityEngine.SceneManagement.Scene>
 	// System.Collections.Generic.ObjectEqualityComparer<byte>
 	// System.Collections.Generic.ObjectEqualityComparer<float>
 	// System.Collections.Generic.ObjectEqualityComparer<int>
@@ -895,6 +954,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Collections.ObjectModel.ReadOnlyCollection<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Collections.ObjectModel.ReadOnlyCollection<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Collections.ObjectModel.ReadOnlyCollection<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Collections.ObjectModel.ReadOnlyCollection<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Collections.ObjectModel.ReadOnlyCollection<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Collections.ObjectModel.ReadOnlyCollection<System.ValueTuple<object,object>>
 	// System.Collections.ObjectModel.ReadOnlyCollection<UnityEngine.Vector2>
 	// System.Collections.ObjectModel.ReadOnlyCollection<int>
@@ -906,13 +967,14 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Comparison<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Comparison<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Comparison<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Comparison<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Comparison<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Comparison<System.ValueTuple<object,object>>
 	// System.Comparison<UnityEngine.Vector2>
 	// System.Comparison<int>
 	// System.Comparison<long>
 	// System.Comparison<object>
 	// System.EventHandler<object>
-	// System.Func<Cysharp.Threading.Tasks.UniTask<byte>>
 	// System.Func<Cysharp.Threading.Tasks.UniTask<object>>
 	// System.Func<Cysharp.Threading.Tasks.UniTask>
 	// System.Func<System.DateTimeOffset>
@@ -957,6 +1019,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Func<UnityEngine.Vector3>
 	// System.Func<byte>
 	// System.Func<float>
+	// System.Func<int,System.Threading.CancellationToken,Cysharp.Threading.Tasks.UniTask<object>>
 	// System.Func<int,object,object>
 	// System.Func<int,object>
 	// System.Func<int>
@@ -1019,16 +1082,20 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.IProgress<float>
 	// System.Memory<byte>
 	// System.Nullable<System.DateTime>
+	// System.Nullable<System.Threading.CancellationToken>
 	// System.Nullable<UnityEngine.Rect>
 	// System.Nullable<byte>
 	// System.Nullable<double>
 	// System.Nullable<int>
+	// System.Nullable<long>
 	// System.Predicate<Cysharp.Threading.Tasks.UniTask>
 	// System.Predicate<Hotfix.Framework.Asset.LoadKey>
 	// System.Predicate<Hotfix.Framework.Core.TaskInfo>
 	// System.Predicate<Hotfix.Framework.Network.NotifyMessageHandlerRegistry.HandlerEntry>
 	// System.Predicate<Hotfix.Framework.ObjectPool.ObjectInfo>
 	// System.Predicate<Hotfix.Framework.RedDot.RedDotKey>
+	// System.Predicate<System.Collections.Generic.KeyValuePair<int,object>>
+	// System.Predicate<System.ValueTuple<UnityEngine.SceneManagement.Scene,object>>
 	// System.Predicate<System.ValueTuple<int,object>>
 	// System.Predicate<System.ValueTuple<object,object>>
 	// System.Predicate<UnityEngine.Vector2>
@@ -1671,6 +1738,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.Threading.Tasks.ValueTask<int>
 	// System.Threading.Tasks.ValueTask<object>
 	// System.ValueTuple<System.DateTimeOffset,object>
+	// System.ValueTuple<UnityEngine.SceneManagement.Scene,object>
 	// System.ValueTuple<byte,System.DateTimeOffset>
 	// System.ValueTuple<byte,System.ValueTuple<System.DateTimeOffset,object>>
 	// System.ValueTuple<byte,System.ValueTuple<byte,System.DateTimeOffset>>
@@ -1720,7 +1788,9 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// System.ValueTuple<byte,System.ValueTuple<byte,object>>
 	// System.ValueTuple<byte,byte>
 	// System.ValueTuple<byte,int>
+	// System.ValueTuple<byte,long>
 	// System.ValueTuple<byte,object>
+	// System.ValueTuple<int,object,long>
 	// System.ValueTuple<int,object>
 	// System.ValueTuple<object,object>
 	// UnityEngine.Events.UnityAction<UnityEngine.SceneManagement.Scene,UnityEngine.SceneManagement.Scene>
@@ -1732,12 +1802,14 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	{
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter,object>(Cysharp.Threading.Tasks.UniTask.Awaiter&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter<byte>,object>(Cysharp.Threading.Tasks.UniTask.Awaiter<byte>&,object&)
+		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter<int>,object>(Cysharp.Threading.Tasks.UniTask.Awaiter<int>&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter<object>,object>(Cysharp.Threading.Tasks.UniTask.Awaiter<object>&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<System.DateTimeOffset>.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter,object>(Cysharp.Threading.Tasks.UniTask.Awaiter&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<System.DateTimeOffset>.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter<System.ValueTuple<System.DateTimeOffset,object>>,object>(Cysharp.Threading.Tasks.UniTask.Awaiter<System.ValueTuple<System.DateTimeOffset,object>>&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<System.ValueTuple<System.DateTimeOffset,object>>.AwaitUnsafeOnCompleted<System.Runtime.CompilerServices.TaskAwaiter,object>(System.Runtime.CompilerServices.TaskAwaiter&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<System.ValueTuple<System.DateTimeOffset,object>>.AwaitUnsafeOnCompleted<System.Runtime.CompilerServices.TaskAwaiter<object>,object>(System.Runtime.CompilerServices.TaskAwaiter<object>&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<System.ValueTuple<System.DateTimeOffset,object>>.AwaitUnsafeOnCompleted<System.Runtime.CompilerServices.ValueTaskAwaiter<int>,object>(System.Runtime.CompilerServices.ValueTaskAwaiter<int>&,object&)
+		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<byte>.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.SwitchToMainThreadAwaitable.Awaiter,object>(Cysharp.Threading.Tasks.SwitchToMainThreadAwaitable.Awaiter&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<byte>.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter,object>(Cysharp.Threading.Tasks.UniTask.Awaiter&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<byte>.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter<byte>,object>(Cysharp.Threading.Tasks.UniTask.Awaiter<byte>&,object&)
 		// System.Void Cysharp.Threading.Tasks.CompilerServices.AsyncUniTaskMethodBuilder<byte>.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter<int>,object>(Cysharp.Threading.Tasks.UniTask.Awaiter<int>&,object&)
@@ -1768,6 +1840,7 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 		// Cysharp.Threading.Tasks.Internal.StateTuple<Cysharp.Threading.Tasks.UniTask.Awaiter<object>> Cysharp.Threading.Tasks.Internal.StateTuple.Create<Cysharp.Threading.Tasks.UniTask.Awaiter<object>>(Cysharp.Threading.Tasks.UniTask.Awaiter<object>)
 		// Cysharp.Threading.Tasks.UniTask<byte> Cysharp.Threading.Tasks.UniTask.FromCanceled<byte>(System.Threading.CancellationToken)
 		// Cysharp.Threading.Tasks.UniTask<object> Cysharp.Threading.Tasks.UniTask.FromCanceled<object>(System.Threading.CancellationToken)
+		// Cysharp.Threading.Tasks.UniTask<byte> Cysharp.Threading.Tasks.UniTask.FromResult<byte>(byte)
 		// Cysharp.Threading.Tasks.UniTask<object> Cysharp.Threading.Tasks.UniTask.FromResult<object>(object)
 		// Cysharp.Threading.Tasks.UniTask<byte> Cysharp.Threading.Tasks.UniTask.RunOnThreadPool<byte>(System.Func<byte>,bool,System.Threading.CancellationToken)
 		// Cysharp.Threading.Tasks.UniTask<object> Cysharp.Threading.Tasks.UniTask.RunOnThreadPool<object>(System.Func<object>,bool,System.Threading.CancellationToken)
@@ -1802,9 +1875,8 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 		// object System.Collections.Generic.CollectionExtensions.GetValueOrDefault<object,object>(System.Collections.Generic.IReadOnlyDictionary<object,object>,object)
 		// object System.Collections.Generic.CollectionExtensions.GetValueOrDefault<object,object>(System.Collections.Generic.IReadOnlyDictionary<object,object>,object,object)
 		// bool System.Enum.TryParse<int>(string,bool,int&)
+		// bool System.Enum.TryParse<int>(string,int&)
 		// System.Span<byte> System.MemoryExtensions.AsSpan<byte>(byte[],int,int)
-		// System.Void System.Runtime.CompilerServices.AsyncVoidMethodBuilder.AwaitUnsafeOnCompleted<Cysharp.Threading.Tasks.UniTask.Awaiter<object>,object>(Cysharp.Threading.Tasks.UniTask.Awaiter<object>&,object&)
-		// System.Void System.Runtime.CompilerServices.AsyncVoidMethodBuilder.Start<object>(object&)
 		// object& System.Runtime.CompilerServices.Unsafe.As<object,object>(object&)
 		// System.Void* System.Runtime.CompilerServices.Unsafe.AsPointer<object>(object&)
 		// object UnityEngine.Component.GetComponent<object>()

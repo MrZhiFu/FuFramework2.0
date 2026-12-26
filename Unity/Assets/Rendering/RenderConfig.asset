@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cdd179f4d3e27354c9ee22ed2af244fe, type: 3}
+  m_Name: RenderConfig
+  m_EditorClassIdentifier: 
+  m_mediumMemoryMB: 4096
+  m_highMemoryMB: 8192
+  m_mediumCores: 4
+  m_highCores: 8
+  m_low:
+    m_RenderScale: 1
+    m_ShadowDistance: 0
+    m_LodBias: 0.7
+  m_medium:
+    m_RenderScale: 1
+    m_ShadowDistance: 25
+    m_LodBias: 1
+  m_high:
+    m_RenderScale: 1
+    m_ShadowDistance: 50
+    m_LodBias: 1.5
+  m_warmupBudget: 4
+  m_Scenes:
+  - m_Path: Assets/Bundles/Scene/Main.unity
+    m_Layers:
+      serializedVersion: 2
+      m_Bits: 23
+    m_FieldOfView: 60
+    m_ClearFlags: 1
+    m_DepthTexture: 0
+    m_Shadows: 1

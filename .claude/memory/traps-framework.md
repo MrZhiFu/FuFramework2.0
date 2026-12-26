@@ -2,6 +2,14 @@
 
 规范见 `rules/framework/`、`rules/architecture/`。本文件记 rules 未覆盖的实操反例。
 
+### JNI 类引用跨帧使用前需要提升为全局引用
+违反：缓存 AndroidJNI.FindClass 的局部引用，后续帧调用静态方法可能触发 invalid local reference 并终止进程。
+必须：在局部引用有效时调用 NewGlobalRef，finally 中 DeleteLocalRef，所有者最后一次调用后 DeleteGlobalRef。用跨帧重复取值验证。
+
+### SRP 帧事件订阅可能让相机列表每帧转换为数组
+违反：在 Unity 2022.3 订阅 beginFrameRendering 会进入相机列表的 ToArray 路径，两相机的 ARM64 设备实测每帧分配 48 B。
+必须：只需枚举相机时使用 beginContextRendering 的现有列表，销毁时退订。在 Profiler 的 BeginContextRendering 下核对 GC.Alloc。
+
 ### 复用的委托快照应在本轮分发退出时清空
 违反：等到下次分发才清空列表，即使订阅数已经归零，快照仍可能持有上轮委托及其目标对象。
 必须：由使用共享列表的外层调用在 finally 中清空引用，嵌套调用不能提前清空外层快照。验证时在完全退订后、下次分发前检查快照内容。

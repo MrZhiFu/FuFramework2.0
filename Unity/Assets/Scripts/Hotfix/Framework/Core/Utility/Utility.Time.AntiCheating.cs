@@ -242,13 +242,22 @@ namespace Hotfix.Framework.Core
 			// 先置退出标志（下方 GetUtcNow 会经过 TryRecheckNetTime，退出时不能再发起 NTP 去访问已释放的签发器），
 			// 再取消并释放 NTP 异步链的生命周期所有者，避免退出后仍有裸异步任务在跑
 			s_quitting = true;
-			sr_ntpIssuer.Dispose();
+			try
+			{
+				sr_ntpIssuer.Dispose();
 
-			var now          = GetUtcNow();
-			var nowTimestamp = Time2Timestamp(now);
-			SaveTime(LAST_UTC_TIME_KEY,  nowTimestamp);
-			SaveTime(LAST_TICK_TIME_KEY, TickCount);
-			FuLogger.LogInfo($"TimeAntiCheating: 离开游戏最后保存在本地的Utc时间：{now}, 时间戳：{nowTimestamp}, 系统启动时间：{TickCount}");
+				var now          = GetUtcNow();
+				var nowTimestamp = Time2Timestamp(now);
+				SaveTime(LAST_UTC_TIME_KEY,  nowTimestamp);
+				SaveTime(LAST_TICK_TIME_KEY, TickCount);
+				FuLogger.LogInfo($"TimeAntiCheating: 离开游戏最后保存在本地的Utc时间：{now}, 时间戳：{nowTimestamp}, 系统启动时间：{TickCount}");
+			}
+			finally
+			{
+#if UNITY_ANDROID && !UNITY_EDITOR
+				ReleaseAndroidClock();
+#endif
+			}
 		}
 
 		/// <summary>

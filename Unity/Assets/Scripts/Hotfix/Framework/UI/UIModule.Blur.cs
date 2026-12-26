@@ -1,490 +1,332 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using FairyGUI;
-using UnityEngine;
-using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
+using AOT.Framework.Rendering;
+using Cysharp.Threading.Tasks;
+using FairyGUI;
 using Hotfix.Framework.Asset;
-using Hotfix.Framework.Core;
 using Hotfix.Framework.Config;
+using Hotfix.Framework.Core;
+using UnityEngine;
 using YooAsset;
 using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 
-// ReSharper disable once CheckNamespace 禁用命名空间检查
+// ReSharper disable once CheckNamespace
 namespace Hotfix.Framework.UI
 {
 	/// <summary>
-	/// UI管理模块分部：为 UIConfig.Blur == true 的界面提供全屏背景模糊（3D 场景 + 下方 UI）——
-	/// 截屏冻结帧、全屏 GImage 覆盖层采样渲染于对话框层下方、驱动 _BlurProgress 渐入与开屏 Fade 同步。
-	/// 原理：StageCamera 的 clearFlags=Depth（只清深度保留颜色），其 OnRenderImage 的 source 即
-	/// "3D 场景 + UI"完整合成帧；冻结帧采集于对话框上屏前，不含对话框自身，避免自反馈；
-	/// 三级星型模糊 Shader 的 _BlurSize/_MaskPower/_BlurProgress 控制模糊强度、压暗与渐变进度。
-	/// 流程：OnInit → InitBlur（挂 BlurCapture + 加载 Shader 建材质）→ 开 Blur 界面时捕获冻结 →
-	/// CreateFuiWin 时注入覆盖层播放渐入 → 关闭时隐藏（叠加时复用冻结帧）→ OnDispose 释放 RT/材质/覆盖层/Shader。
+	/// 每个模糊窗口保留自己的冻结画面，栈顶共用一张全屏背板。
 	/// </summary>
 	public sealed partial class UIModule
 	{
 		/// <summary>
-		/// 截屏组件（挂在 FairyGUI StageCamera 上）。
+		/// 按界面层级从低到高排列，关闭栈顶可立即还原前一张图。
 		/// </summary>
-		private BlurCaptureComp m_blurCaptureComp;
-
+		private readonly List<BlurFrame> m_blurFrames = new();
 
 		/// <summary>
-		/// 模糊 Shader（加载完成后有效）。
+		/// 已登记的模糊窗口数，包含暂被高层挡住、等待重建的窗口。
 		/// </summary>
-		private Shader m_blurShader;
+		public int BlurCacheCount => m_blurFrames.Count;
 
 		/// <summary>
-		/// 模糊材质单例（HideFlags.HideAndDontSave，不随场景保存）。
+		/// 栈顶背景实际使用的降采样级数，尚未生成时为零。
 		/// </summary>
-		private Material m_blurMat;
+		public int BlurLevels => TopBlur?.Levels ?? 0;
 
 		/// <summary>
-		/// 半分辨率截屏 RT。
+		/// 当前可见背板所属的冻结画面。
 		/// </summary>
-		private RenderTexture m_blurRT;
+		private BlurFrame TopBlur => m_blurFrames.Count == 0 ? null : m_blurFrames[m_blurFrames.Count - 1];
 
 		/// <summary>
-		/// 全屏模糊Image。
-		/// </summary>
-		private GImage m_blurImg;
-
-		/// <summary>
-		/// 当前可见模糊界面的层级集合（判断叠加 + 定位最上层）。
-		/// </summary>
-		private readonly List<EUILayer> m_activeBlurLayers = new();
-
-
-		/// <summary>
-		/// 模糊 Shader 资源句柄（模块生命周期内保持引用，释放时 Release）。
-		/// </summary>
-		private AssetHandle m_blurShaderHandle;
-
-		/// <summary>
-		/// Shader 在途加载任务（OnWinOpeningAsync 惰性等待，防冷启动竞态）。
-		/// </summary>
-		private UniTaskCompletionSource<Shader> m_loadShaderTask;
-
-		/// <summary>
-		/// 渐入动画取消令牌。
-		/// </summary>
-		private CancellationTokenSource m_blurAnimCts;
-
-		/// <summary>
-		/// 取消栅栏：内部 CTS + 在途计数 + 全部完成信号。每次 InitBlur 重建（新生命周期 = 新 Token）。
-		/// ReleaseBlur（OnDispose）时 Cancel，在途 Shader 加载随之取消；框架重启前经 CancelAllAsync 等待取消清理完成。
+		/// 加载、重启及开窗共用的模块生命周期。
 		/// </summary>
 		private CancellationBarrier m_barrier = new();
 
-
 		/// <summary>
-		/// Shader 属性 ID - 模糊背景纹理。
-		/// </summary>
-		private static readonly int sr_blurBgTex = Shader.PropertyToID("_BlurBGTex");
-
-		/// <summary>
-		/// Shader 属性 ID - 模糊采样步长。
-		/// </summary>
-		private static readonly int sr_blurSize = Shader.PropertyToID("_BlurSize");
-
-		/// <summary>
-		/// Shader 属性 ID - 压暗强度。
-		/// </summary>
-		private static readonly int sr_maskPower = Shader.PropertyToID("_MaskPower");
-
-		/// <summary>
-		/// Shader 属性 ID - 渐变进度。
-		/// </summary>
-		private static readonly int sr_blurProgress = Shader.PropertyToID("_BlurProgress");
-
-
-		/// <summary>
-		/// 取消令牌：模块销毁（OnDispose）后触发，在途操作观察它并中止。
+		/// 模块令牌。
 		/// </summary>
 		public CancellationToken Token => m_barrier.Token;
 
 		/// <summary>
-		/// 触发取消并等待在途操作完成清理后才返回。供框架重启取消清理。
+		/// 取消本轮 UI 操作并等待资源清理。
 		/// </summary>
+		/// <returns>当前所有在途任务退出的信号。</returns>
 		public UniTask CancelAsync() => m_barrier.CancelAsync();
 
 		/// <summary>
-		/// 模糊 Shader 资源路径（Assets/Bundles/Shader/UIBlurBackground.shader）。
+		/// 模糊着色器路径，沿用资源包中的原有标识。
 		/// </summary>
 		private static string BlurShaderPath => UtilityAOT.AssetPath.GetShaderPath($"{BLUR_SHADER_NAME}.shader");
 
+		/// <summary>
+		/// 着色器资源句柄。
+		/// </summary>
+		private AssetHandle m_blurShaderHandle;
 
 		/// <summary>
-		/// 初始化模糊功能（UIModule.OnInit 调用）。
-		/// 挂载截屏组件 + 异步预热 Shader 与材质。
+		/// 首次开窗等待的加载信号。
+		/// </summary>
+		private UniTaskCompletionSource m_loadShaderTask;
+
+		/// <summary>
+		/// 渐变和显示共用材质。
+		/// </summary>
+		private Material m_blurMat;
+
+		/// <summary>
+		/// 只参与显示，不拦截点击。
+		/// </summary>
+		private GImage m_blurImg;
+
+		/// <summary>
+		/// 保留订阅时的舞台，避免退出时重新创建单例。
+		/// </summary>
+		private Stage m_blurStage;
+
+		/// <summary>
+		/// 若关窗晚于本帧舞台更新，需要立即重建背板。
+		/// </summary>
+		private int m_blurStageFrame;
+
+		/// <summary>
+		/// 同时发起多个开窗操作时，保证前一个窗口上屏后再捕获。
+		/// </summary>
+		private bool m_capturingBlur;
+
+		/// <summary>
+		/// 渐入总时长，零表示已切换至稳定显示。
+		/// </summary>
+		private float m_blurDuration;
+
+		/// <summary>
+		/// 当前渐入进度，用于离屏绘制完成后还原显示。
+		/// </summary>
+		private float m_blurProgress;
+
+		/// <summary>
+		/// 确保首次显示时能绘制一次未模糊的背景。
+		/// </summary>
+		private int m_blurStartFrame;
+
+		/// <summary>
+		/// 在首次开窗前异步预热材质。
 		/// </summary>
 		private void InitBlur()
 		{
-			m_barrier = new CancellationBarrier(); // 新生命周期 = 新 Token
-
-			if (StageCamera.main != null)
-			{
-				// 检查 StageCamera 是否已挂载截屏组件，未挂载则挂载一个。
-				var go = StageCamera.main.gameObject;
-				m_blurCaptureComp         = go.GetComponent<BlurCaptureComp>() ?? go.AddComponent<BlurCaptureComp>();
-				m_blurCaptureComp.enabled = false; // 默认禁用
-			}
-
-			m_loadShaderTask = new UniTaskCompletionSource<Shader>();
-
-			// 异步加载模糊 Shader 并创建材质。
-			LoadBlurShaderAsync().Forget();
+			m_barrier        = new CancellationBarrier();
+			m_loadShaderTask = new UniTaskCompletionSource();
+			m_blurStage      = Stage.inst;
+			m_blurStageFrame = Time.frameCount - 1;
+			m_blurStage.afterUpdate += OnBlurStageUpdated;
+			LoadBlurShaderAsync(m_loadShaderTask, Token).Forget();
 		}
 
 		/// <summary>
-		/// 异步加载模糊 Shader 并创建材质。
+		/// 加载失败时也唤醒等待窗口，允许不带模糊正常打开。
 		/// </summary>
-		private async UniTaskVoid LoadBlurShaderAsync()
+		/// <param name="ready">本轮初始化的完成信号。</param>
+		/// <param name="token">初始化时的模块令牌。</param>
+		/// <returns>材质准备任务。</returns>
+		private async UniTaskVoid LoadBlurShaderAsync(UniTaskCompletionSource ready, CancellationToken token)
 		{
-			// 本次加载负责置位的完成源：捕获本地引用，避免中途 InitBlur 替换字段后误写新生命周期的任务状态
-			var loadTaskSource = m_loadShaderTask;
-			if (loadTaskSource == null) return;
-
-			// 在途任务把句柄存局部变量，epoch 校验通过后才提交共享字段，杜绝旧生命周期任务覆盖新任务状态
+			using var ticket = m_barrier.Register();
+			var assets = ModuleManager.GetModule<AssetModule>();
 			AssetHandle handle = null;
-
-			// 发起时捕获生命周期 Token：重启后旧任务据此识别并拒绝覆盖新任务状态
-			var capturedToken = m_barrier.Token;
-
 			try
 			{
-				var assetModule = ModuleManager.GetModule<AssetModule>();
-				if (assetModule == null)
-				{
-					FuLogger.LogError("资源模块不存在，UI背景模糊 Shader 加载失败，模糊功能禁用，已忽略本次加载");
+				handle = await assets.LoadAssetAsync<Shader>(BlurShaderPath, token);
+				if (token.IsCancellationRequested || token != Token) return;
 
-					// 必须置位完成源：OnWinOpeningAsync 可能已 await 它，不置位会永久挂起并卡死整条开窗链
-					loadTaskSource.TrySetCanceled();
-					return;
-				}
-
-				handle = await assetModule.LoadAssetAsync<Shader>(BlurShaderPath, m_barrier.Token);
 				var shader = handle.GetAssetObject<Shader>();
-				if (shader == null)
+				if (!shader || !shader.isSupported || shader.passCount <= BLUR_UP_PASS)
 				{
-					FuLogger.LogError($"Shader '{BlurShaderPath}' 类型不匹配，UI背景模糊 Shader 加载失败，模糊功能禁用，已忽略本次加载");
-
-					// 释放失败句柄，避免 provider 引用残留；跨生命周期时配对卸载，防 bundle 残留（与成功分支/取消分支口径一致）
-					handle.Release();
-					handle = null;
-					if (capturedToken.IsCancellationRequested || capturedToken != m_barrier.Token)
-						assetModule.UnloadAsset(BlurShaderPath);
-
-					// 必须置位完成源：OnWinOpeningAsync 可能已 await 它，不置位会永久挂起并卡死整条开窗链
-					loadTaskSource.TrySetCanceled();
+					FuLogger.LogWarning($"模糊着色器不可用，跳过背景模糊：{BlurShaderPath}");
 					return;
 				}
 
-				// 模块已销毁/生命周期变更（重启）：释放句柄并放弃写入，防止旧任务覆盖新任务状态导致泄漏
-				if (capturedToken.IsCancellationRequested || capturedToken != m_barrier.Token)
-				{
-					handle.Release();
-					// 跨生命周期中止：已成功加载的 shader 仅 Release 在 AutoUnloadBundleWhenUnused=false 下不卸载 bundle，配对卸载防残留
-					assetModule.UnloadAsset(BlurShaderPath);
-					handle = null;
-
-					// 必须置位完成源：OnWinOpeningAsync 可能已 await 它，不置位会永久挂起并卡死整条开窗链
-					loadTaskSource.TrySetCanceled();
-					return;
-				}
-
+				m_blurMat          = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
 				m_blurShaderHandle = handle;
 				handle             = null;
-				m_blurShader       = shader;
-				m_blurMat          = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-				loadTaskSource.TrySetResult(shader);
-				FuLogger.LogInfo("UI背景模糊 Shader 加载完成。");
 			}
+			catch (OperationCanceledException) when (token.IsCancellationRequested) { }
 			catch (Exception e)
 			{
-				FuLogger.LogError($"UI背景模糊 Shader 加载失败，模糊功能禁用：'{e.Message}'。");
-
-				// 释放可能残留的失败句柄（加载失败/类型不匹配），避免 provider 引用残留
-				handle?.Release();
-
-				// 模块已销毁/生命周期变更时不污染新任务状态，但仍须置位完成源，避免等待方永久挂起
-				if (capturedToken.IsCancellationRequested || capturedToken != m_barrier.Token)
+				FuLogger.LogWarning($"加载背景模糊材质失败：{e.Message}");
+			}
+			finally
+			{
+				ready.TrySetResult();
+				if (handle != null)
 				{
-					loadTaskSource.TrySetCanceled();
-					return;
+					handle.Release();
+					assets.UnloadAsset(BlurShaderPath);
 				}
-
-				loadTaskSource.TrySetException(e);
 			}
 		}
 
 		/// <summary>
-		/// 截屏冻结：捕获"UI界面出现前"的完整合成帧到半分辨率 RT。
-		/// 在 _OpenAsync 创建 Fui 前调用（仅 Blur=true 时）。
+		/// 仅在窗口入组成功后接管纹理，同层窗口后开者排在前面。
 		/// </summary>
-		private async UniTask OnWinOpeningAsync()
+		/// <param name="win">已打开的窗口。</param>
+		/// <param name="frame">本次开窗前捕获的画面。</param>
+		private void OnWinOpened(WinBase win, BlurFrame frame)
 		{
-			if (m_blurCaptureComp == null) return;
+			var index = m_blurFrames.Count;
+			while (index > 0 && m_blurFrames[index - 1].Layer > frame.Layer) index--;
 
-			// Shader 未就绪时等待在途加载（失败则本次模糊禁用）
-			if (m_blurShader == null && m_loadShaderTask != null)
+			m_blurFrames.Insert(index, frame);
+			frame.Attached = true;
+			if (TopBlur != frame) return;
+
+			var config   = win.UIConfig;
+			var duration = frame.IsWindow ? BLUR_WINDOW_DURATION : BLUR_NORMAL_DURATION;
+			ShowBlur(config.TweenType == EUITweenType.None || config.TweenDuration <= 0f ? 0f : duration);
+		}
+
+		/// <summary>
+		/// 以序号区分复用实例的每一轮开窗。
+		/// </summary>
+		/// <param name="win">正在关闭的窗口。</param>
+		private void OnWinClosed(WinBase win) => RemoveBlur(win.SerialId);
+
+		/// <summary>
+		/// 顺序关闭直接恢复下层缓存。乱序关闭时上层旧图可能含有已关闭的窗口。
+		/// </summary>
+		/// <param name="serialId">对应开窗操作的序号。</param>
+		private void RemoveBlur(int serialId)
+		{
+			for (var i = m_blurFrames.Count - 1; i >= 0; i--)
 			{
-				try
+				var frame = m_blurFrames[i];
+				if (frame.SerialId != serialId) continue;
+
+				m_blurFrames.RemoveAt(i);
+				if (i < m_blurFrames.Count)
 				{
-					await m_loadShaderTask.Task;
+					// 更新记录使重拍时的重入关窗也能阻止旧图回写。
+					for (var j = i; j < m_blurFrames.Count; j++)
+					{
+						var upper = m_blurFrames[j];
+						m_blurFrames[j] = new BlurFrame(upper.SerialId, upper.Layer) { Attached = true };
+						upper.Release();
+					}
 				}
-				catch
-				{
-					return;
-				}
+				ShowBlur(0f);
+				frame.Release();
+				return;
 			}
-
-			if (m_blurShader == null || m_blurMat == null) return;
-
-			// 叠加场景：先隐藏覆盖层，保证重截帧不含旧覆盖层
-			if (m_activeBlurLayers.Count > 0 && m_blurImg != null)
-				m_blurImg.visible = false;
-
-			// 确保半分辨率截屏 RT 存在且尺寸匹配当前屏幕。
-			EnsureBlurRT();
-			if (m_blurRT == null) return;
-
-			// 捕获一帧：OnRenderImage 把当前帧（对话框未上屏）合成画面截到 RT，随后冻结
-			m_blurCaptureComp.m_captureRT = m_blurRT;
-			m_blurCaptureComp.m_capture   = true;
-			m_blurCaptureComp.enabled     = true;
-
-			// 等待本帧渲染完成（LastPostLateUpdate 阶段），确保 OnRenderImage 已把画面截到 RT，不受调用阶段影响
-			await UniTask.NextFrame(cancellationToken: Token);
-
-			m_blurCaptureComp.enabled   = false;
-			m_blurCaptureComp.m_capture = false;
 		}
 
 		/// <summary>
-		/// 界面打开完成：显示模糊覆盖层并播放渐入动画。
-		/// 在 CreateFuiWin 中 win._OnOpen() 之后调用（win.UIConfig.Blur == true）。
+		/// 创建或恢复全屏背板，首张图就绪后才停止绘制被覆盖的场景。
 		/// </summary>
-		/// <param name="win">已打开的模糊界面。</param>
-		private void OnWinOpened(WinBase win)
+		/// <param name="duration">渐入秒数，零表示直接恢复。</param>
+		private void ShowBlur(float duration)
 		{
-			var layer = win.UIConfig?.Layer ?? EUILayer.Normal;
-			m_activeBlurLayers.Add(layer);
-
-			if (m_blurMat == null || m_blurRT == null) return;
-
-			EnsureBlurOverlay();
-			if (m_blurImg == null) return;
-
-			// 定位到最上层模糊界面层级下方
-			m_blurImg.sortingOrder = MaxActiveBlurLayer() - 1;
-
-			// 注入冻结帧与参数
-			m_blurMat.SetTexture(sr_blurBgTex, m_blurRT);
-			m_blurMat.SetFloat(sr_blurSize,  BLUR_SIZE);
-			m_blurMat.SetFloat(sr_maskPower, MASK_POWER);
-
-			m_blurImg.visible = true;
-
-			// 渐入动画：驱动 _BlurProgress 0→1，与界面开屏 Fade 同步。
-			AnimateBlurIn(win.UIConfig?.TweenDuration ?? 0.3f);
-		}
-
-		/// <summary>
-		/// 界面关闭：隐藏/重定位覆盖层。
-		/// 在 Close/CloseNow 中 win._OnClose() 之后调用（win.UIConfig.Blur == true）。
-		/// </summary>
-		/// <param name="win">已关闭的模糊界面。</param>
-		private void OnWinClosed(WinBase win)
-		{
-			var layer = win.UIConfig?.Layer ?? EUILayer.Normal;
-			m_activeBlurLayers.Remove(layer);
-
-			if (m_activeBlurLayers.Count == 0)
+			var frame = TopBlur;
+			if (frame == null || !frame.IsValid || !frame.MatchesAspect)
 			{
-				CancelBlurAnim();
-				if (m_blurImg != null)
-					m_blurImg.visible = false;
+				HideBlur();
+				if (frame != null && m_blurStageFrame == Time.frameCount) RestoreBlurIfNeeded();
 				return;
 			}
 
-			// 仍有模糊界面：覆盖层重定位到剩余最上层下方（复用冻结帧，不重截）
-			if (m_blurImg == null) return;
+			if (m_blurImg == null)
+			{
+				m_blurImg = new GImage
+				{
+					name           = BLUR_IMAGE_NAME,
+					gameObjectName = BLUR_IMAGE_NAME,
+					touchable      = false,
+					texture        = new NTexture(Texture2D.whiteTexture) { destroyMethod = DestroyMethod.None },
+					material       = m_blurMat
+				};
+				GRoot.inst.AddChild(m_blurImg);
+				m_blurImg.IgnoreSafeArea();
+			}
 
-			m_blurImg.sortingOrder = MaxActiveBlurLayer() - 1;
-
-			// 叠加打开时 OnWinOpeningAsync 可能隐藏了覆盖层，这里恢复显示，防止下层模糊界面背板丢失
+			m_blurImg.sortingOrder = (int)frame.Layer - 1;
+			m_blurMat.SetFloat(sr_maskPower, frame.IsWindow ? BLUR_WINDOW_MASK : BLUR_NORMAL_MASK);
+			m_blurMat.SetTexture(sr_blurRawTex, frame.Original);
+			m_blurMat.SetTexture(sr_blurBgTex, frame.Blurred);
+			m_blurStartFrame = Time.frameCount;
+			m_blurDuration   = duration;
+			m_blurProgress   = duration > 0f ? 0f : 1f;
+			SetBlurProgress(m_blurProgress);
 			m_blurImg.visible = true;
+			RenderService.SetSceneOccluded(true);
 		}
 
+		/// <summary>
+		/// 无可用背板时重新绘制场景，清空材质对缓存的引用。
+		/// </summary>
+		private void HideBlur()
+		{
+			RenderService.SetSceneOccluded(false);
+			if (m_blurImg != null) m_blurImg.visible = false;
+			if (!m_blurMat) return;
+
+			m_blurMat.SetTexture(sr_blurRawTex, null);
+			m_blurMat.SetTexture(sr_blurBgTex, null);
+			m_blurDuration = 0f;
+		}
 
 		/// <summary>
-		/// 释放模糊资源（UIModule.OnDispose 调用）。
+		/// 渐入结束后切换到只采样模糊图的变体。
+		/// </summary>
+		/// <param name="progress">零为原图，一为压暗后的模糊图。</param>
+		private void SetBlurProgress(float progress)
+		{
+			if (progress < 1f) m_blurMat.EnableKeyword(UICaptureConst.FADE_KEYWORD);
+			else m_blurMat.DisableKeyword(UICaptureConst.FADE_KEYWORD);
+
+			m_blurMat.SetFloat(sr_blurProgress, progress);
+		}
+
+		/// <summary>
+		/// 借用已有的 UI 更新循环推进动画，无需每次开窗创建异步任务。
+		/// </summary>
+		/// <param name="deltaTime">不受时间缩放影响的帧间隔。</param>
+		private void UpdateBlur(float deltaTime)
+		{
+			if (m_blurDuration <= 0f || m_capturingBlur || Time.frameCount == m_blurStartFrame) return;
+			m_blurProgress = Mathf.Min(1f, m_blurProgress + deltaTime / m_blurDuration);
+			m_blurMat.SetFloat(sr_blurProgress, m_blurProgress);
+			if (m_blurProgress < 1f) return;
+
+			m_blurMat.DisableKeyword(UICaptureConst.FADE_KEYWORD);
+			m_blurDuration = 0f;
+		}
+
+		/// <summary>
+		/// 退出时归还所有纹理，并释放离屏相机、背板、材质和资源句柄。
 		/// </summary>
 		private void ReleaseBlur()
 		{
-			// 随模块销毁取消在途 Shader 加载（完成后不写回状态，见 LoadBlurShaderAsync）
+			if (m_blurStage != null) m_blurStage.afterUpdate -= OnBlurStageUpdated;
+			m_blurStage = null;
 			m_barrier.Cancel();
-
-			CancelBlurAnim();
-
-			if (m_blurImg != null)
-			{
-				m_blurImg.Dispose();
-				m_blurImg = null;
-			}
-
-			if (m_blurRT != null)
-			{
-				m_blurRT.Release();
-				m_blurRT = null;
-			}
-
-			if (m_blurMat != null)
-			{
-				UnityEngine.Object.Destroy(m_blurMat);
-				m_blurMat = null;
-			}
-
-			if (m_blurShaderHandle != null)
-			{
-				m_blurShaderHandle.Release();
-				m_blurShaderHandle = null;
-				ModuleManager.GetModule<AssetModule>()?.UnloadAsset(BlurShaderPath);
-			}
-
-			// 销毁截屏组件，避免残留（否则第三方误启用会使 StageCamera 每帧多两次 Blit）
-			if (m_blurCaptureComp != null)
-			{
-				UnityEngine.Object.Destroy(m_blurCaptureComp);
-				m_blurCaptureComp = null;
-			}
-
-			m_blurShader = null;
-
-			// 先置位在途 Shader 加载的完成源再丢弃引用：OnWinOpeningAsync 可能已 await 它，不置位会永久挂起
-			m_loadShaderTask?.TrySetCanceled();
+			m_loadShaderTask?.TrySetResult();
 			m_loadShaderTask = null;
+			m_capturingBlur  = false;
+			HideBlur();
+			m_blurImg?.Dispose();
+			m_blurImg = null;
 
-			m_activeBlurLayers.Clear();
-		}
+			foreach (var frame in m_blurFrames) frame.Release();
+			m_blurFrames.Clear();
+			UICapture.Release();
 
-		/// <summary>
-		/// 确保半分辨率截屏 RT 存在且尺寸匹配当前屏幕。
-		/// </summary>
-		private void EnsureBlurRT()
-		{
-			var w = Screen.width  / 2;
-			var h = Screen.height / 2;
-			if (w <= 0 || h <= 0) return;
+			if (m_blurMat) UnityEngine.Object.Destroy(m_blurMat);
+			m_blurMat = null;
+			if (m_blurShaderHandle == null) return;
 
-			// IsCreated() 检测：app 切后台后 RenderTexture 可能设备丢失（width/height 保留原值但已释放），需重建
-			if (m_blurRT != null && m_blurRT.IsCreated() && m_blurRT.width == w && m_blurRT.height == h)
-				return;
-
-			if (m_blurRT != null)
-				m_blurRT.Release();
-
-			m_blurRT = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32)
-			{
-				filterMode = FilterMode.Bilinear,
-				hideFlags  = HideFlags.HideAndDontSave,
-			};
-
-			// 显式创建，使 IsCreated() 立即为 true，避免"未使用就重建"的边界分配
-			m_blurRT.Create();
-		}
-
-		/// <summary>
-		/// 确保全屏模糊覆盖层存在（懒创建，GRoot 级单例）。
-		/// </summary>
-		private void EnsureBlurOverlay()
-		{
-			if (m_blurImg != null) return;
-
-			m_blurImg      = new GImage();
-			m_blurImg.name = m_blurImg.gameObjectName = "__UIBlurBackground";
-
-			// 不拦截触摸，点击穿透到下层
-			m_blurImg.touchable = false;
-			m_blurImg.visible   = false;
-			m_blurImg.texture   = new NTexture(Texture2D.whiteTexture) { destroyMethod = DestroyMethod.None };
-			m_blurImg.material  = m_blurMat;
-			GRoot.inst.AddChild(m_blurImg);
-
-			// 全屏，忽略刘海
-			m_blurImg.IgnoreSafeArea();
-		}
-
-		/// <summary>
-		/// 播放模糊渐入动画（0→1，时长取界面 TweenDuration）。
-		/// </summary>
-		/// <param name="duration">渐入动画时长（秒），&lt;=0 时直接置满。</param>
-		private void AnimateBlurIn(float duration)
-		{
-			CancelBlurAnim();
-			m_blurAnimCts = new CancellationTokenSource();
-			RunBlurAnimAsync(duration, m_blurAnimCts.Token).Forget();
-		}
-
-		/// <summary>
-		/// 模糊渐入动画实现：逐帧驱动 _BlurProgress。
-		/// </summary>
-		/// <param name="duration">渐入动画时长（秒）。</param>
-		/// <param name="ct">取消令牌，动画被取消时终止。</param>
-		private async UniTask RunBlurAnimAsync(float duration, CancellationToken ct)
-		{
-			m_blurMat.SetFloat(sr_blurProgress, 0f);
-
-			// 确保 progress=0 先渲染一帧，避免首帧闪现
-			await UniTask.NextFrame();
-
-			if (duration <= 0f)
-			{
-				m_blurMat.SetFloat(sr_blurProgress, 1f);
-				return;
-			}
-
-			var elapsed = 0f;
-			while (elapsed < duration)
-			{
-				elapsed += Time.deltaTime;
-				m_blurMat.SetFloat(sr_blurProgress, Mathf.Clamp01(elapsed / duration));
-				await UniTask.NextFrame(PlayerLoopTiming.Update, ct);
-			}
-
-			m_blurMat.SetFloat(sr_blurProgress, 1f);
-		}
-
-		/// <summary>
-		/// 取消渐入动画。
-		/// </summary>
-		private void CancelBlurAnim()
-		{
-			m_blurAnimCts?.Cancel();
-			m_blurAnimCts?.Dispose();
-			m_blurAnimCts = null;
-		}
-
-		/// <summary>
-		/// 获取当前最上层模糊界面的层级数值。
-		/// </summary>
-		/// <returns>当前可见模糊界面中的最大层级数值；无模糊界面时返回 0。</returns>
-		private int MaxActiveBlurLayer()
-		{
-			if (m_activeBlurLayers.Count == 0) return 0;
-
-			var max = (int)m_activeBlurLayers[0];
-			for (var i = 1; i < m_activeBlurLayers.Count; i++)
-			{
-				var value = (int)m_activeBlurLayers[i];
-				if (value > max)
-					max = value;
-			}
-
-			return max;
+			m_blurShaderHandle.Release();
+			m_blurShaderHandle = null;
+			ModuleManager.GetModule<AssetModule>()?.UnloadAsset(BlurShaderPath);
 		}
 	}
 }

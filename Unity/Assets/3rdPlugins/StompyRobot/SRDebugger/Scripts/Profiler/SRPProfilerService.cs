@@ -49,13 +49,31 @@ namespace SRDebugger.Profiler
             CachedGameObject.hideFlags = HideFlags.NotEditable;
             CachedTransform.SetParent(Hierarchy.Get("SRDebugger"), true);
 
-#if UNITY_2019_3_OR_NEWER
+#if UNITY_2021_1_OR_NEWER
+            // 使用管线已有的相机列表，避免旧帧事件每帧复制一份相机数组。
+            RenderPipelineManager.beginContextRendering += RenderPipelineOnBeginFrameRendering;
+#elif UNITY_2019_3_OR_NEWER
             RenderPipelineManager.beginFrameRendering += RenderPipelineOnBeginFrameRendering;
 #else
             RenderPipeline.beginFrameRendering += RenderPipelineOnBeginFrameRendering;
 #endif
 
             StartCoroutine(EndOfFrameCoroutine());
+        }
+
+        /// <summary>
+        /// 服务退出时解除渲染事件订阅，避免静态事件保留旧实例。
+        /// </summary>
+        protected override void OnDestroy()
+        {
+#if UNITY_2021_1_OR_NEWER
+            RenderPipelineManager.beginContextRendering -= RenderPipelineOnBeginFrameRendering;
+#elif UNITY_2019_3_OR_NEWER
+            RenderPipelineManager.beginFrameRendering -= RenderPipelineOnBeginFrameRendering;
+#else
+            RenderPipeline.beginFrameRendering -= RenderPipelineOnBeginFrameRendering;
+#endif
+            base.OnDestroy();
         }
 
         protected override void Update()
@@ -113,7 +131,9 @@ namespace SRDebugger.Profiler
             _updateDuration = _stopwatch.Elapsed.TotalSeconds;
         }
 
-#if UNITY_2019_3_OR_NEWER
+#if UNITY_2021_1_OR_NEWER
+        private void RenderPipelineOnBeginFrameRendering(ScriptableRenderContext context, System.Collections.Generic.List<Camera> cameras)
+#elif UNITY_2019_3_OR_NEWER
         private void RenderPipelineOnBeginFrameRendering(ScriptableRenderContext context, Camera[] cameras)
 #else
         private void RenderPipelineOnBeginFrameRendering(Camera[] obj)

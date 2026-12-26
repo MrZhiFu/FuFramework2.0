@@ -9,7 +9,7 @@ paths:
 
 | 层 | 目录 | 内容 | 可热更 |
 |---|---|---|---|
-| AOT | `Unity/Assets/Scripts/AOT/` | 极简引导：`Launcher.cs`、`Launch/`（LaunchProcess/LaunchView/ILaunchView/LaunchAssetHelper/UpdateConfig/UI/Localization）、`Framework/`（Extension/Log/Utility）、`GameSetting.cs`、`EnvironmentConfig.cs`（启动期 CDN/当前分类/策略，构建期生成到 `Resources/EnvironmentConfig/`） | 否，随包 |
+| AOT | `Unity/Assets/Scripts/AOT/` | `Launcher.cs`、`Launch/`（LaunchProcess/LaunchView/ILaunchView/LaunchAssetHelper/UpdateConfig/UI/Localization）、`Framework/`（Extension/Log/Rendering/Utility）、`GameSetting.cs`、`EnvironmentConfig.cs`（启动期 CDN/当前分类/策略，构建期生成到 `Resources/EnvironmentConfig/`） | 否，随包 |
 | 热更 | `Unity/Assets/Scripts/Hotfix/` | 全部框架模块 + 全部游戏逻辑 | 是，加载 DLL |
 
 **铁律：AOT 绝不能引用 Hotfix**；热更可引用 AOT。AOT 不含任何框架模块注册代码。
@@ -18,18 +18,16 @@ paths:
 
 | 程序集 | asmdef | 目录/范围 |
 |---|---|---|
-| `HotFix.Framework` | `Hotfix/Framework/HotFix.Framework.asmdef` | `Hotfix/Framework/**`（20 个框架模块 + Core + DeviceProbe） |
+| `HotFix.Framework` | `Hotfix/Framework/HotFix.Framework.asmdef` | `Hotfix/Framework/**`（框架模块、Core、DeviceProbe 等） |
 | `HotFix.Game` | `Hotfix/HotFix.Game.asmdef`（根目录，覆盖 `HotfixLauncher.cs` 与 `Hotfix/Game/**`） | 游戏逻辑、`Game/AutoGen/**`、`Game/Config/`（配置 Provider 实现） |
 
 跨层边界：Framework 用到的配置表行/枚举通过 **Provider 接口**（`IUIConfigProvider`/`IGuideConfigProvider`/`IRedDotConfigProvider`/`ISoundConfigProvider`/`IEntityConfigProvider`/`ILocalizationTable`）由 Game 层 `Game/Config/` 适配器实现、`HotfixLauncher` 注入（模块 `SetConfigProvider`/`SetUIConfigProvider`/`SetLocalizationTable`）；协议注册表由 Game 侧生成的 `Game/AutoGen/Network/MessageRegistry.gen.cs` 实现 `IMessageRegistryProvider` 经 `NetworkModule.SetRegistryProvider` 注入。Framework 用到的配置枚举由 Luban `fw` 分组生成到 `Framework/Config/AutoGen/`（命名空间 `Hotfix.Framework.Config`），`cs-bin` 不再生成副本。
 
 构建产物：AOT 补充元数据按 `AOTGenericReferences.PatchedAOTAssemblyList` 清单从 `Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}/` 复制到 `Assets/Bundles/AOTCode/`；热更 DLL 为 `HotFix.Framework.dll` + `HotFix.Game.dll`（先 Framework 后 Game 加载），从 `Unity/HybridCLRData/HotUpdateDlls/{平台}/` 复制到 `Assets/Bundles/Code/`，均为 `.bytes` 供 YooAsset 分发。入口为构建窗口 `FuFramework/Build` 最底部的「热更工具（排障）」：更新热更代码产物 -> Bundle目录 / 仅复制HotfixDLL -> Bundle目录 / 仅复制补充元数据AotDLL -> Bundle目录（实现见 `BuildProductHelper.cs` / `BuildHotfixHelper.cs`）。
 
-## 热更框架模块（20 个）
+## 热更框架模块
 
-`Unity/Assets/Scripts/Hotfix/Framework/` 下，每个模块一个目录：
-
-ActionScheduler · Asset · Config · Download · Entity · Event · FSM · Guide · Localization · Model · Network · ObjectPool · Procedure · RedDot · Save · Scene · Sound · Timer · UI · Web
+`Unity/Assets/Scripts/Hotfix/Framework/` 下每个模块一个目录。模块清单与注册顺序以 `HotfixLauncher.cs` 的 `RegisterBaseModules()` 和 `RegisterFeatureModules()` 为准，见 [模块边界](module-boundary.md#注册位置与顺序)。场景渲染与画质切换由热更模块 `Framework/Rendering/` 管理，常驻相机与 URP 接口由 `AOT/Framework/Rendering/` 提供。
 
 `Core/` 存放模块基座（ModuleBase/ModuleManager/GameDriven），不是业务模块。
 
@@ -55,7 +53,7 @@ ActionScheduler · Asset · Config · Download · Entity · Event · FSM · Guid
 - 第三方：`Unity/Assets/3rdPlugins/`（FairyGUI、SRDebugger、NiceVibrations、GoogleProtocolBuffers、WebSocket、AkiBT）。
 - 配置表源：`Config/Excels/`；生成代码到 `Unity/Assets/Scripts/Hotfix/Game/AutoGen/Tables/`（框架共享枚举 `fw` 分组生成到 `Unity/Assets/Scripts/Hotfix/Framework/Config/AutoGen/`）。
 - 协议源：`Protobuf/Proto/Network/`（网络）、`Protobuf/Proto/LocalData/`（存档）；导出 `Proto2CsExport-All.bat`（必须带 `ci` 参数，另有 `Proto2CsExport-LocalData.bat`）。
-- Unity 版本 2022.3.33f1c1；关键依赖 YooAsset 3.0.5、HybridCLR、UniTask、FairyGUI、protobuf-net、PrimeTween、Newtonsoft.Json。
+- Unity 版本 2022.3.33f1c1，关键依赖包括 URP、YooAsset、HybridCLR、UniTask、FairyGUI、protobuf-net、PrimeTween、Newtonsoft.Json。包依赖版本以 `Unity/Packages/manifest.json` 为准。
 - 项目**无自动化测试套件**，验证走 Unity Editor 实机 + `bash .claude/fu-unity-compile.sh`。
 
 ## 平台与宏

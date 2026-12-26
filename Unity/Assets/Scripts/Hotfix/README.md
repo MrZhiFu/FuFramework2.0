@@ -13,7 +13,7 @@ Game Hotfix 模块是游戏的可热更新代码部分，通过 HybridCLR 技术
 **启动流程**（`HotfixLauncher.cs`）：
 1. `InitFGUI()` — 注册 FairyGUI 自定义加载器（`CustomLoader`）与自定义组件绑定（`CustomCompBind`）
 2. `HookGameDriven()` — 将 `ModuleManager` 生命周期挂接到 `GameDriven` 帧驱动委托
-3. `RegisterBaseModules()` — 注册基础模块（不依赖配置数据：Config/Fsm/Procedure/Event/ActionScheduler/ObjectPool/Timer/Asset/UI/Save/Localization；并注入 `LanguagePersistence`）
+3. `RegisterBaseModules()` — 依次注册 Config/Fsm/Procedure/Event/ActionScheduler/ObjectPool/Timer/Asset/Rendering/UI/Save/Localization，随后注入 `LanguagePersistence`。[Rendering 模块](Framework/Rendering/README.md) 接管场景切换与画质设置。
 4. `InitDependenciesAsync()` — 加载配置表与公共 UI 包，注入 UI 配置提供者（`UIConfigProvider`）、本地化表适配器（`LocalizationTableAdapter`）与多语言取词依赖（英语兜底表加载器 / FGUI 声明式解析委托 / 表重填回调）
 5. `RegisterFeatureModules()` — 注册功能模块（配置已加载：RedDot/Guide/Model/Scene/Sound/Entity/Download/Web/Network；各模块注册后经 `SetConfigProvider` 注入 Game 侧配置提供者，并注入各 `Persistence`；`NetworkModule.SetRegistryProvider` 注入生成的 `MessageRegistry`）
 6. 编辑器与 Development 构建下启动真机探针服务（`DeviceProbeServer`，正式包整段剔除）
@@ -71,7 +71,7 @@ proto 变更后请运行 Unity 菜单 **`FuFramework/网络/导出Proto—全部
 
 | 程序集 | asmdef | 内容 |
 |---|---|---|
-| `HotFix.Framework` | `Framework/HotFix.Framework.asmdef` | `Framework/**`（20 个框架模块 + `Core/` + `DeviceProbe/` + `Config/AutoGen/` 共享枚举） |
+| `HotFix.Framework` | `Framework/HotFix.Framework.asmdef` | `Framework/**`（21 个框架模块、`Core/`、`DeviceProbe/` 和 `Config/AutoGen/` 共享枚举等） |
 | `HotFix.Game` | 根目录 `HotFix.Game.asmdef` | `HotfixLauncher.cs`、`Game/**`（业务逻辑、`Game/AutoGen/**`、`Game/Config/` 配置 Provider 实现） |
 
 两者均引用（以 GUID 声明）：`AOT`、`FairyGUI`、`ProtoBuffer.Runtime`、`UnityWebSocket.Runtime`、`UniTask`、`YooAsset`、`Luban.Runtime`、`HybridCLR.Runtime`、`Kurisu.AkiBT`；`HotFix.Game.asmdef` 另以程序集名引用 `HotFix.Framework`。`HybridCLR/ProjectSettings/HybridCLRSettings.asset` 的 `hotUpdateAssemblyDefinitions` 同时登记两个 asmdef。

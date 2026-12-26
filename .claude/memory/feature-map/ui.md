@@ -6,7 +6,8 @@
 | 打开 / 关闭 / 获取界面 | `UIModule.Open.cs`、`UIModule.Close.cs`、`UIModule.Get.cs` |
 | 登录、创建角色与选角 | `Hotfix/Game/UI/Login/{WinLogin,WinPlayerCreate,WinPlayerList,LoginWindowTransition}.cs` |
 | 层级与分组 | `UIModule.UIGroup.cs`、`UI/UIGroup.cs`、`UIModule.Const.cs` |
-| 模糊背景 | `UIModule.Blur.cs` |
+| 模糊背景与分级参数 | `UIModule.Blur.cs`、`UIModule.BlurCapture.cs`、`UIModule.Const.cs`、`Unity/Assets/Bundles/Shader/UIBlurBackground.shader` |
+| 舞台抓屏与离屏相机 | `Unity/Assets/Scripts/AOT/Framework/Rendering/{UIBlurCaptureFeature,UICapture,UICaptureConst,UIOffscreenCamera}.cs` |
 | UI 包管理（引用计数） | `UI/Fui/` |
 | UI 事件 | `UI/Event/` |
 | UI 工具 | `UI/Utility/` |

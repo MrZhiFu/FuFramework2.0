@@ -301,6 +301,11 @@ namespace FuFramework.Core.Editor
 		public const int TOOL_DELETE_GAME_DATA = TOOL_BASE + 10;
 
 		/// <summary>
+		/// 收集启动阶段需要的界面着色器变体。
+		/// </summary>
+		public const int TOOL_UI_VARIANTS = TOOL_BASE + 20;
+
+		/// <summary>
 		/// HttpCDN 服务器段基准值。
 		/// </summary>
 		private const int HTTP_CDN_BASE = 1300;

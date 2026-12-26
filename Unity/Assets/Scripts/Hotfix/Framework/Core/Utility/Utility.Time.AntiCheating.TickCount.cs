@@ -16,8 +16,15 @@ namespace Hotfix.Framework.Core
 		#region 静态字段
 
 #if UNITY_ANDROID
-		private static IntPtr s_androidSystemClockClass;        // 缓存的 SystemClock 类引用（JNI 一次性查找）
-		private static IntPtr s_androidElapsedRealtimeMethodId; // 缓存的 elapsedRealtime 方法ID
+		/// <summary>
+		/// 可跨帧使用的 SystemClock 全局引用，退出落盘后释放。
+		/// </summary>
+		private static IntPtr s_androidSystemClockClass;
+
+		/// <summary>
+		/// 与 SystemClock 类一起缓存的 elapsedRealtime 方法标识。
+		/// </summary>
+		private static IntPtr s_androidElapsedRealtimeMethodId;
 #endif
 
 		#endregion
@@ -94,27 +101,52 @@ namespace Hotfix.Framework.Core
 
 #if UNITY_ANDROID
 		/// <summary>
-		/// 获取安卓端系统启动时间(毫秒)(必须在安卓真机上才有用) 无重置
+		/// FindClass 返回的局部引用在当前 JNI 调用结束时失效，跨帧读取前需要转为全局引用。
 		/// </summary>
-		/// <returns></returns>
+		/// <returns>系统时钟类和方法是否都已就绪。</returns>
+		private static bool TryInitAndroidClock()
+		{
+			var localClass = AndroidJNI.FindClass("android/os/SystemClock");
+			if (localClass == IntPtr.Zero) return false;
+
+			try
+			{
+				var methodId = AndroidJNI.GetStaticMethodID(localClass, "elapsedRealtime", "()J");
+				if (methodId == IntPtr.Zero) return false;
+
+				var globalClass = AndroidJNI.NewGlobalRef(localClass);
+				if (globalClass == IntPtr.Zero) return false;
+
+				s_androidElapsedRealtimeMethodId = methodId;
+				s_androidSystemClockClass        = globalClass;
+				return true;
+			}
+			finally
+			{
+				AndroidJNI.DeleteLocalRef(localClass);
+			}
+		}
+
+		/// <summary>
+		/// 退出时最后一次记录系统启动时间后再归还全局引用。
+		/// </summary>
+		private static void ReleaseAndroidClock()
+		{
+			if (s_androidSystemClockClass == IntPtr.Zero) return;
+			AndroidJNI.DeleteGlobalRef(s_androidSystemClockClass);
+			s_androidSystemClockClass        = IntPtr.Zero;
+			s_androidElapsedRealtimeMethodId = IntPtr.Zero;
+		}
+
+		/// <summary>
+		/// 获取安卓设备启动后经过的毫秒数，包含睡眠时间。
+		/// </summary>
+		/// <returns>单调时钟读数，获取失败时返回零。</returns>
 		private static long GetAndroidTickCount()
 		{
 			try
 			{
-				// jclass/jmethodID 仅首次查找（Unity 的 FindClass 返回全局引用，可跨调用缓存），
-				// 之后每次调用只剩一次 CallStaticLongMethod JNI 往返——TickCount 是 GetUtcNow 每次调用的必经之路
-				if (s_androidSystemClockClass == IntPtr.Zero)
-				{
-					var clazz = AndroidJNI.FindClass("android/os/SystemClock");
-					if (clazz == IntPtr.Zero) return 0;
-
-					var methodId = AndroidJNI.GetStaticMethodID(clazz, "elapsedRealtime", "()J");
-					if (methodId == IntPtr.Zero) return 0;
-
-					s_androidSystemClockClass        = clazz;
-					s_androidElapsedRealtimeMethodId = methodId;
-				}
-
+				if (s_androidSystemClockClass == IntPtr.Zero && !TryInitAndroidClock()) return 0;
 				return AndroidJNI.CallStaticLongMethod(s_androidSystemClockClass, s_androidElapsedRealtimeMethodId, Array.Empty<jvalue>());
 			}
 			catch (Exception e)

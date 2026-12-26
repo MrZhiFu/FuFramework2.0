@@ -20,7 +20,7 @@ OnInit → OnUpdate / OnLateUpdate / OnFixedUpdate / OnSecondUpdate → OnDispos
 
 全部注册在 `Unity/Assets/Scripts/Hotfix/HotfixLauncher.cs`，分两组：
 
-- `RegisterBaseModules()`——基础模块（Config/Fsm/Procedure/Event/ActionScheduler/ObjectPool/Timer/Asset/UI/Save/Localization）
+- `RegisterBaseModules()`——基础模块（Config/Fsm/Procedure/Event/ActionScheduler/ObjectPool/Timer/Asset/Rendering/UI/Save/Localization）
 - `RegisterFeatureModules()`——功能模块（RedDot/Guide/Model/Scene/Sound/Entity/Download/Web/Network）
 
 `HotfixLauncher` 在模块注册后注入 Game 层的持久化实现：`LanguagePersistence`（基础组，配置表加载前）、`RedDotPersistence`/`GuidePersistence`（`GuideModule.SetPersistence(new GuidePersistence(saveService))`）/`SoundPersistence`（功能组）。

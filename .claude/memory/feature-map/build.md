@@ -45,7 +45,8 @@
 |---|---|
 | 编辑器启动设置 | `Unity/Assets/Editor/FuFramework/Common/ProjectSettingEditor.cs` |
 | 选服配置与编辑器设置 | `Config/Excels/Tables/S-Server-c-服务器表.xlsx`、`Unity/Assets/Editor/FuFramework/ModuleSetting/GameSettingInspector.cs` |
-| 远端配置裁剪保护 | `Unity/Assets/link.xml` |
+| 远端配置与渲染接口裁剪保护 | `Unity/Assets/link.xml` |
+| 界面着色器变体收集与构建校验 | `Unity/Assets/Editor/FuFramework/Common/Rendering/UIShaderVariants*.cs`、`Unity/Assets/Rendering/UI.shadervariants` |
 | 热更 DLL 与裁剪后 AOT 池 | `Unity/HybridCLRData/HotUpdateDlls/{平台}`、`Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}` |
 | 进包产物 | `Unity/Assets/Bundles/Code/`、`Unity/Assets/Bundles/AOTCode/` |
 | CI 与发布冒烟 | `Jenkinsfile`、`Tools/BuildSmoke/verify-release.ps1` |

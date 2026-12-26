@@ -144,7 +144,7 @@ public static async UniTask CancelAllAsync();
 1. `InitFGUI()`——注册 FairyGUI 自定义加载器与自定义组件绑定。
 2. `HookGameDriven()`——把 `ModuleManager` 方法挂到 `GameDriven` 委托。
 3. `RegisterBaseModules()`——基础模块（不依赖配置数据）：
-   `Config → Fsm → Procedure → Event → ActionScheduler → ObjectPool → Timer → Asset → UI → Save → Localization`（随后注入 `LanguagePersistence`）。
+   `Config → Fsm → Procedure → Event → ActionScheduler → ObjectPool → Timer → Asset → Rendering → UI → Save → Localization`（随后注入 `LanguagePersistence`）。
 4. `InitDependenciesAsync(launchView)`——加载配置表与公共 UI 资源包，注入 UI/本地化配置提供者（`SetUIConfigProvider`/`SetLocalizationTable`）与多语言取词依赖。
 5. `RegisterFeatureModules()`——功能模块（可能依赖配置数据）：
    `RedDot → Guide → Model → Scene → Sound → Entity → Download → Web → Network`（各模块注册后经 `SetConfigProvider` 注入配置提供者、经 `SetPersistence` 注入持久化；`NetworkModule.SetRegistryProvider` 注入生成的 `MessageRegistry`）。

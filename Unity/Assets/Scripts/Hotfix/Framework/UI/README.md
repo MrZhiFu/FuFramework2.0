@@ -15,7 +15,7 @@ UI 模块是 FuFramework 中的用户界面管理系统，基于 FairyGUI 实现
 - **事件驱动架构**：完整的界面打开/关闭事件通知机制
 - **模块化设计**：界面组件化，自定义组件自持 Register 独立管理事件和计时器
 - **安全区适配**：自动适配刘海屏/打孔屏，GRoot 偏移到安全区内，普通 UI 自动避让，全屏 UI 可覆盖刘海
-- **背景模糊**：`UIConfig.Blur == true` 的界面自动获得全屏背景模糊（3D 场景 + 下方 UI 渐变为模糊，移动端友好的三级星型模糊）
+- **背景模糊**由 `UIConfig.Blur` 控制。URP 按需捕获场景与下层 UI，各窗口独立缓存原图和按层级、画质生成的 Dual Kawase 模糊图。
 
 ## 2. 系统架构
 
@@ -30,7 +30,7 @@ UIModule (UI管理模块)
     ├── m_waitRecycleQueue (待回收界面队列)
     ├── m_winObjPool (界面实例对象池)
     ├── PkgManager (FUI包管理器)
-    └── Blur (背景模糊: UIModule.Blur + BlurCaptureComp)
+    └── m_blurFrames (按界面层级排列的背景缓存，见 §3.12)
 
 GComponent (FairyGUI)
     ↑
@@ -106,10 +106,7 @@ WinInfo (界面信息)
 
 UI 管理模块，继承自 ModuleBase，实现 `ICancelAsync`（可取消异步对象），负责所有 UI 界面的统一管理。
 
-> **可取消异步**：`UIModule` 实现 `ICancelAsync`（实现位于 `UIModule.Blur.cs`，见 §3.12 背景模糊）。契约本体（接口语义、`CancellationBarrier` 实现方式、重启排水、与 `CancellationTokenIssuer` 的使用分界）见 `Framework/Core/README.md`「ICancelAsync 可取消异步对象」一节，此处只记模块级行为：
-> 模块销毁（`OnDispose`/`ReleaseBlur`）时触发 `Token` 取消，在途模糊 Shader 加载随之中止：完成回调识别
-> 捕获的旧生命周期 `Token`，释放句柄（配对 `UnloadAsset` 防 bundle 残留）并放弃写入，绝不覆盖新生命周期状态；
-> `OnInit`（`InitBlur`）重建 `CancellationBarrier`（新 Token = 新生命周期），重启后可正常使用。
+> **可取消异步**由 `UIModule.Blur.cs` 中的 `CancellationBarrier` 管理。`InitBlur` 为每次初始化创建新栅栏。Shader 加载和 `_OpenAsync` 都通过 `m_barrier.Register()` 登记在途操作，首层截屏沿用开窗时取得的模块令牌。重启时 `ModuleManager.CancelAllAsync()` 等待这些操作取消并清理完毕，销毁时 `ReleaseBlur` 也会触发取消。详见 [Core 模块说明](../Core/README.md) 和 §3.12。
 
 **核心字段：**
 
@@ -119,6 +116,7 @@ UI 管理模块，继承自 ModuleBase，实现 `ICancelAsync`（可取消异步
 | m_loadingDict | Dictionary<int, string> | 加载中界面字典 |
 | m_waitRecycleQueue | Queue<WinBase> | 待回收界面队列 |
 | m_winObjPool | ObjectPool<WinObject> | 界面实例对象池 |
+| m_blurFrames | `List<BlurFrame>` | 模糊窗口按层级从低到高排列，同层后打开的排在末尾 |
 | PkgManager | FuiPkgManager | FUI包管理器 |
 
 **核心属性：**
@@ -126,6 +124,8 @@ UI 管理模块，继承自 ModuleBase，实现 `ICancelAsync`（可取消异步
 | 属性 | 类型 | 说明 |
 |------|------|------|
 | GroupCount | int | 界面组数量 |
+| BlurCacheCount | int | 已登记的模糊窗口数，含被遮挡且等待重建背景的窗口 |
+| BlurLevels | int | 栈顶背景实际烘焙的降采样级数（2 或 3），无栈顶或尚未烘焙时为 0 |
 | CachePoolRoot | Transform | UI 对象池回收根节点（GRoot/CachePool，常驻失活）；各 UI 对象池的回收节点挂在其下 |
 
 > **池缓存根节点**：`CachePoolRoot` 由 `UIModule.OnInit` 在 `GRoot` 下创建并立即 `SetActive(false)`（`OnDispose` 销毁）。UI 对象池（如 `WinFlyItem` 的 `FlyItemPool`）把自家回收节点 `SetParent(CachePoolRoot, false)` 挂在其下，归还池的闲置对象随父节点保持失活、不渲染；租出挂回界面容器后恢复显示。
@@ -581,46 +581,48 @@ Debug.Log($"Layer={config.Layer}, TweenType={config.TweenType}, Blur={config.Blu
 
 ### 3.12 背景模糊（Background Blur）
 
-`UIConfig.Blur == true` 的界面打开时，其背后的**全屏画面**（3D 场景 + 下方所有 UI 层）从清晰渐变为模糊 + 压暗（"快速结冰"效果），关闭时自动恢复。由 `UIModule.Blur` 协调，无需任何业务代码。
+在 `UIConfig` 表中把窗口的 `Blur` 列设为 `true` 即可启用。中、高画质下，打开 `WinBag`，再叠加 `WinDialogMessageBox`，最后关闭对话框，`BlurLevels` 依次为 2 → 3 → 2，压暗强度为 0.30 → 0.35 → 0.30。背包缓存仍有效时，关框直接恢复原背景，无需重拍或再次渐入。
 
-**实现流程：**
+**层级与画质**
 
-```
-打开 Blur=true 界面：
-  1. OnWinOpeningAsync：StageCamera 捕获"界面出现前"的完整合成帧 → 半分辨率 RT → 冻结
-  2. OnWinOpened：全屏覆盖层（GImage）采样冻结帧，渲染在界面层级下方，_BlurProgress 0→1 渐入
-  3. 关闭界面：OnWinClosed 隐藏覆盖层（叠加时重定位复用冻结帧）
+| 窗口层级及实例 | Low | Medium / High | 压暗强度 `_MaskPower` | 背景渐入 |
+|---|---|---|---|---|
+| 低于 `EUILayer.Window`，如 `WinBag`（Normal） | 2 级 | 2 级 | 0.30 | 0.25 秒 |
+| `EUILayer.Window` 及以上，如 `WinDialogMessageBox`（Window）、`WinReconnecting`（Loading） | 2 级 | 3 级 | 0.35 | 0.20 秒 |
 
-关闭流程：UIModule.Close → OnWinClosed → 隐藏覆盖层 / 叠加时重定位
-```
+`BakeBlur` 在生成背景时按窗口层级和 `RenderService.Quality` 选级。切换画质会在下次新开或重建背景时生效，已有缓存保留原级数。低画质只限制级数，压暗强度和渐入时间仍按层级取值。参数集中在 `UIModule.Const.cs`。若 `UIConfig.TweenType` 为 `EUITweenType.None` 或 `TweenDuration` 不大于零，直接显示模糊图。
 
-**核心原理：**
+**URP 取景**
 
-- **截屏**：FairyGUI `StageCamera` 的 `clearFlags=Depth`（只清深度保留颜色），其 `OnRenderImage` 的 `source` 即"场景 + UI"完整合成帧；`BlurCaptureComp` 组件在捕获帧将其 Blit 到半分辨率 RT
-- **冻结帧**：采集于界面出现前，不含界面自身 → 无自反馈
-- **Shader**：`UIBlurBackground`（三级星型模糊 + 压暗 + 渐变，BRP 版）。半分辨率下 `_BlurSize=1.6`，`_MaskPower=0.35`，`_BlurProgress` 逐帧驱动
+`Launcher.unity` 中的 Main Camera 是 Base 相机（Renderer 0），FairyGUI 的 Stage Camera 是其 Overlay（Renderer 1）。`UIModule.BlurCapture.cs` 根据窗口层级和缓存状态选择取景方式。
 
-**关键组件：**
+| 时机 | 取景和恢复方式 |
+|---|---|
+| 首个模糊窗口打开前 | `OnWinOpeningAsync` 调用 `UICapture.CaptureAsync`。`UIBlurCaptureFeature` 只在 `StageCamera.main` 有请求时入队，在 `AfterRenderingTransparents` 用 `Blitter` 拷贝场景和已绘制的 UI。最多等待 3 帧，超时则跳过本次模糊。 |
+| 在有效背板之上再开窗口 | `CaptureStack` 临时将渐入进度设为零，露出未压暗的原图。`UICapture.CaptureUI` 使用独立的 `UIOffscreenCamera`（Renderer 2）同步绘制下层 UI，完成后在 `finally` 恢复显示进度。 |
+| 先开对话框，再开层级更低的背包 | 背包先登记序号，等成为栈顶时再取景，避免将对话框拍进背包背景。 |
+| 栈顶原图缺失或屏幕宽高比变化 | `RestoreBlurIfNeeded` 临时隐藏顶窗和背板，`UICapture.CaptureScreen` 通过 `RenderPipeline.StandardRequest` 同步重画整个相机栈。同帧还原相机目标、活动纹理和仍在组内的原窗口，再显示重建的背板。 |
+| 等比调整分辨率或仅模糊图丢失 | 若原图仍有效，缩放原图并重新计算模糊，省去相机重拍。 |
 
-| 组件 | 职责 |
-|------|------|
-| `BlurCaptureComp`（Utility/BlurCaptureComp.cs） | 截屏组件（MonoBehaviour），由 `UIModule.InitBlur` 动态挂载到 StageCamera；默认禁用，非捕获帧零开销 |
-| `UIModule.Blur`（UIModule.Blur.cs） | 协调器：管理半分辨率 RT、模糊材质、全屏覆盖层、模糊界面层级集合、渐入动画 |
+`Stage.afterUpdate` 在布局更新后检查栈顶缓存。若本帧舞台已更新，关窗时发现新栈顶缓存失效会立即处理。恢复后调用 `Stage.ForceUpdate()` 刷新排序。
 
-**生命周期：**
+**Dual Kawase 烘焙与显示**
 
-```
-UIModule.OnInit → InitBlur（挂载 BlurCaptureComp + 异步加载 Shader，重建 CancellationBarrier）
-_OpenAsync → OnWinOpeningAsync（捕获冻结）
-CreateFuiWin → OnWinOpened（显示覆盖层 + 渐入）
-Close/CloseNow → OnWinClosed（隐藏/重定位覆盖层）
-UIModule.OnDispose → ReleaseBlur（Cancel Token + 释放 RT/材质/覆盖层/Shader 句柄）
-```
+- `BlurFrame` 按开窗 `SerialId` 持有原图 `Original` 和模糊图 `Blurred`。两张纹理都从 Unity 临时纹理池租用，格式为 ARGB32，宽高各为屏幕的一半。相机重绘 UI 时原图额外申请带模板缓冲的 24 位深度附件。
+- `UIBlurDown` 从半分辨率原图逐级降采样，中心权重 4，四角各 1。2 级降到屏幕宽高的 1/8，3 级降到 1/16。`UIBlurUp` 反向逐级升采样，轴向四点权重各 1，对角四点各 2。仅最后写入 `Blurred` 时应用一次饱和度 `_BlurSaturation = 0.85`。
+- `m_blurPyramid` 只在烘焙时租用 1/4、1/8 及按需的 1/16 无深度纹理。升采样回填已读完的上一层，保留原图。`finally` 恢复 `RenderTexture.active`，归还全部中间纹理并清空引用。每个有效缓存只保留两张半分辨率纹理。
+- `UIBlurDisplay` 在渐入时混合原图与模糊图，压暗量为 `_MaskPower × _BlurProgress`。叠拍时进度为零，保留原色，避免重复压暗和降饱和度。渐入结束后关闭 `BLUR_FADE`，每像素只采样一次模糊图。
 
-> `UIModule` 的 `ICancelAsync` 实现位于 `UIModule.Blur.cs`：`m_barrier` 持有模块级取消栅栏，
-> `InitBlur` 重建（新生命周期 = 新 Token）、`ReleaseBlur` 触发取消；框架重启前经 `CancelAllAsync` 等待 Shader 在途加载取消清理完毕。
+**背板与场景遮挡**
 
-**使用：** 在 `UIConfig` 配置表中将界面 `Blur` 列设为 `true` 即可（具体哪些窗口开启以配置表为准，通常为全屏弹窗类界面）。
+- 栈顶共用一个不拦截点击的全屏 `GImage`（`__UIBlurBackground`），排序值为窗口层级减一。背板显示后，`RenderService.SetSceneOccluded(true)` 将主相机的 `cullingMask` 设为 0，关闭场景阴影和深度纹理请求。**主相机保持启用**，继续调度 Stage Camera。背板隐藏时按当前场景和画质恢复渲染。
+
+**缓存与释放**
+
+1. `InitBlur` 订阅舞台更新，通过 YooAsset 异步加载 `Assets/Bundles/Shader/UIBlurBackground.shader`。若加载完成时模块令牌已取消或已更换，则释放旧句柄，不写回材质。加载或截屏失败时，窗口仍可打开。
+2. 开窗任务先持有背景。`CreateFuiWin` 在 `_OnOpen` 和界面组刷新后核对序号及组内状态，再由 `OnWinOpened` 接管。取消、开窗失败或窗口在 `OnOpen` 内自关时，未移交的纹理由开窗任务归还。
+3. `Close` 和 `CloseNow` 都通过 `OnWinClosed` 按序号释放背景。关闭栈顶时立即显示下层的有效缓存。若先关闭下层窗口，所有可能拍入该窗口的上层缓存都会失效，按成为栈顶的顺序重建。
+4. `ReleaseBlur` 退订舞台回调、取消在途操作、解除场景遮挡并归还全部纹理，同时释放背板、离屏相机和材质。释放 Shader 句柄后调用 `AssetModule.UnloadAsset` 卸载资源。
 
 ## 4. 使用示例
 
@@ -1048,7 +1050,8 @@ Hotfix.Framework/UI/
 ├── UIModule.Close.cs              # 关闭界面功能
 ├── UIModule.Get.cs                # 获取界面功能
 ├── UIModule.UIGroup.cs            # 界面组管理
-├── UIModule.Blur.cs               # 背景模糊协调器
+├── UIModule.Blur.cs               # 背板显示、窗口层级、纹理所有权和模块取消
+├── UIModule.BlurCapture.cs        # BlurFrame、首拍、叠拍、Dual Kawase 烘焙和缓存恢复
 ├── UIGroup.cs                     # 界面组
 ├── View/
 │   ├── WinBase.cs                 # 界面基类
@@ -1061,8 +1064,7 @@ Hotfix.Framework/UI/
 │   └── WinObject.cs               # 界面对象池对象
 ├── Utility/
 │   ├── SafeAreaHelper.cs          # 安全区辅助工具
-│   ├── GObjectSafeAreaExt.cs      # GObject安全区扩展方法
-│   └── BlurCaptureComp.cs         # 背景模糊截屏组件
+│   └── GObjectSafeAreaExt.cs      # GObject安全区扩展方法
 ├── Fui/
 │   ├── FuiPkgManager.cs           # FUI包管理器
 │   ├── FuiPkgManager.Ref.cs       # FUI包管理器引用计数分部
@@ -1088,6 +1090,7 @@ Hotfix.Framework/UI/
 - **Asset**: 提供资源加载功能
 - **Localization**: 提供本地化支持
 - **FairyGUI**: UI 框架
+- **[AOT.Framework.Rendering](../../../AOT/Framework/Rendering/)** 提供 URP 截屏、离屏相机和场景遮挡控制。
 - **UniTask**: 异步任务支持
 
 ## 7. 设计特点
@@ -1178,11 +1181,10 @@ Hotfix.Framework/UI/
 4. **包引用计数**：注意包的引用计数管理，避免内存泄漏
 5. **动画回调**：自定义动画需要正确调用回调
 6. **事件清理**：界面关闭时清理所有事件监听
-7. **背景模糊 Shader 防剥离**：`UIBlurBackground` 仅运行时经 YooAsset 加载，构建时无材质/场景引用会被 Unity Shader Stripping 裁掉，**必须**加入 `ProjectSettings → Graphics → Always Included Shaders`
-8. **叠加模糊界面的已知限制**：顶层模糊界面关闭后，下层模糊界面背板可能出现"自身被再次模糊"的视觉瑕疵（单 Pass 冻结帧固有限制，叠加属低频场景）
-9. **模糊冻结帧特性**：模糊背景为界面打开前的静态画面，若背后有高频动画（如加载转圈），模糊后该动画静止属正常现象
-10. **模糊性能**：背景模糊有渲染开销（半分辨率 25 次采样/像素），仅弹窗等需要视觉聚焦的界面开启 `Blur`；非捕获帧 `BlurCaptureComp` 禁用，零额外开销
-11. **取消与重启**：见 §3.1「可取消异步」——销毁取消在途模糊加载（句柄释放、不写回状态）、重启排水，契约本体见 `Framework/Core/README.md` 的 ICancelAsync 节
+7. **模糊 Shader** 已加入 Always Included Shaders。`Assets/Rendering/UI.shadervariants` 由 `Launcher.WarmupAsync` 分帧预热。降、升采样通道同属 `PassType.ScriptableRenderPipeline`，均无额外关键字。显示通道用 `BLUR_FADE` 区分渐入和稳定显示。修改关键字或通道时同步检查 `UIShaderVariants.GetVariants`，再执行 `FuFramework/渲染/收集界面着色器变体`。
+8. **冻结画面**只保留取景时的内容。若背后有转圈动画，模糊图中的转圈会停在截取时的状态。
+9. **排查重复截屏**时观察 `UICapture.ScreenCaptures`（首拍及整栈补拍）和 `UICapture.OverlayCaptures`（叠层离屏拍摄）的增量。窗口稳定显示且未发生缓存失效时，两者都应保持不变。`BlurCacheCount` 统计已登记的窗口，不能据此推算已分配的纹理数。
+10. **取消与重启**遵循 §3.1 和 §3.12 的资源释放约定。
 
 ### 外部图片加载与复用
 
