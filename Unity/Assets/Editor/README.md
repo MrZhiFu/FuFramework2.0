@@ -27,6 +27,7 @@ Editor/
     │   ├── Symbol/                 # 脚本宏定义：日志级别、网络日志、网络类型、SRDebugger
     │   ├── Toolbar/                # 编辑器顶部工具栏扩展（快速切场景、打开 C# 工程）
     │   ├── Debug/                  # 调试面板基础设施：DebugWindowBase 基类（工具栏/Play 守卫/自动刷新骨架；`SupportsNonPlayMode` 默认 false，覆写 true 可非 Play 使用；反射调用走 InvokeOrLog，EnsureReflection 配 IsReflectionReady 判定）、HotfixReflection（Hotfix 类型全名按静态属性集中登记，含按约定解析存档 DTO 的 ResolveSaveDto）
+    │   ├── OpenAdminMenu.cs        # 调用研发服桌面启动器
     │   ├── FuMenuPriority.cs       # 所有菜单项 priority 集中定义（新增菜单必须在此登记）
     │   ├── ProjectSettingEditor.cs         # 编辑器启动时自动统一 PlayerSettings 关键项，并创建 Bundle 所需目录
     │   └── UITextureAssetPostprocessor.cs  # UI 纹理导入自动设置（平台压缩格式、关 Mipmap、关可读）
@@ -53,6 +54,7 @@ Editor/
 | 配置表 | 导出配置表（bin/.bytes 唯一数据变体） |
 | 多语言检查 | 报告生成 / 查看 / 清理 |
 | 网络 | 导出 Proto（客户端 / 服务端 / 全部）、重新生成推送注册表 / 校验推送注册表一致性、网络类型设置（WebSocket 强制开关） |
+| 服务器 | 打开管理后台。调用 `Tools/ServerOps/OpenAdmin.ps1`，在独立 Edge 窗口打开已绑定的研发后台，首次设置管理员密码，之后一键登录 |
 | 工具类（顶级菜单项） | 代码防裁剪工具、删除本地游戏数据、启动 HttpCDN 服务器 |
 | 渲染 | 收集界面着色器变体 |
 | 调试 | 配置 / 对象池 / 红点 / 引用池 / 事件 / 计时器 / Web / 网络 / 本地化 / 存档 调试面板（默认仅 Play 模式；存档调试面板支持非 Play 离线模式，直接读写磁盘存档） |

@@ -178,4 +178,4 @@ Save/
 
 ## 10. 学习资料
 
-- `Docs/Protobuf序列化学习笔记/README.md`：从 JSON 到 protobuf 存档的原理、并发正确性与测试经验（What/Why/How + 自测）
+- [Protobuf 序列化与存档](../../../../../../Docs/Client/技术教程/Protobuf序列化与存档/README.md)：从 JSON 到 protobuf 存档的原理、并发正确性与测试经验（What/Why/How + 自测）

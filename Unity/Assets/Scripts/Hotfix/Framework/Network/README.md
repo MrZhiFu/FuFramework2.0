@@ -59,28 +59,14 @@ IHeartBeatMessage → 心跳消息
 接收: 接收数据 → 解析包头 → 解压 → 反序列化包体 → 消息对象
 ```
 
-### 3.4 双通道分层：账号登录走 HTTP，游戏业务走 TCP
+### 3.4 登录与游戏长连接
 
-客户端与服务器之间有两条通道，各承载性质不同的工作：
+[网关与后台手册](../../../../../../Docs/Server/使用手册/部署与接入/独立网关与GM管理后台.md)说明了部署方式。客户端从当前构建环境读取网关入口，由 `GatewaySession` 通过 `WebModule` 的私密请求读取目录、登录、查角色和领票。网关与 Game 独立运行，单区账号与角色仍可由同一 Game 承载。
 
-| | 账号登录（`WinLogin`） | 游戏业务（`WinPlayerList` 之后） |
-|---|---|---|
-| 通道 | HTTP（`ModuleManager.GetModule<WebModule>().PostAsync<T>`） | TCP/WS 长连接（`NetworkModule`） |
-| 性质 | 一次性、无状态、低频 | 持续、有状态、高频 |
-| 产物 | token + 角色列表 | 数据基线 + 增量推送 |
+1. `WinLogin` 通过 HTTP 完成账号登录，将当前区的账号凭证保存在内存，并在查角色和建角时提交。
+2. `WinPlayerList` 选角时调用 `GatewaySession.GetEntryAsync` 取得连接地址与一次性票据，建连后在 `ReqPlayerLogin` 中携带票据。重连也要重新领票。
+3. `GameSessionFlow.LoginFlowAsync` 使用当前角色编号、票据和取消令牌。带票据的请求标为 `IsSensitive`，跳过调试记录与发送内容日志。
 
-服务器对应两个独立应用（故障域与扩缩容分离，见 `Server/FuFramework.Apps/`）：
-
-- `Account`（HTTP）：`ReqUserLoginHttpHandler.OnUserLogin(ReqUserLogin)` —— 处理器**无连接参数**，无状态，扩容 = 加机器；
-- `Player`（TCP）：`PlayerComponentAgent.OnPlayerLogin(INetworkChannel workChannel, ReqPlayerLogin reqLogin)` —— 处理器**携带频道**，连接即会话。
-
-```
-WinLogin（HTTP）:      账号+密码 → token → 角色列表 → WinPlayerList
-WinPlayerList（TCP）:  选角色 → CreateChannel → SuspendNotifyDispatch（挂阀门）
-                       → CallAsync(ReqPlayerLogin) → 校验 ErrorCode 和 PlayerInfo → 建立全量基线 → ResumeNotifyDispatch（回放缓冲）→ WinMain
-```
-
-为什么登录不用 TCP：登录洪峰不该挤占游戏服的会话内存（无状态服务加机器即可扩容）；HTTPS 传密码是行业标准；登录服重启不影响在线玩家。一句话：**HTTP 管"你是谁"，TCP 管"你在游戏里发生了什么"**。
 TCP 和 WebSocket 的普通推送由初登和重连共用的 `GameSessionFlow.LoginFlowAsync` 管理派发阀门（`SuspendNotifyDispatch`/`ResumeNotifyDispatch`/`ClearNotifyBuffer`）。终止通知单独处理，见 4.8。ErrorCode 非零或 PlayerInfo 为空时保留旧玩家，清空挂起缓冲后恢复派发。初登留在选角界面提示重试，重连沿用失败处理。Code 表示玩家状态。
 
 ## 4. 核心类说明
@@ -269,6 +255,8 @@ NetworkChannelHelper.RegisterExtPacketHandler(channel =>
 | 可等待拨号 | `ConnectAsync(address, cancellationToken)` | 创建频道 + 连接 + 等待结果；超时/失败以异常返回——替代"Connect 发完即忘 + 业务手写事件桥" |
 | 退避重拨 | `ReconnectAsync(options, cancellationToken)` | `ReconnectOptions` 定目标地址与退避序列（默认 `{2,3,5,8,13}s`）；每轮销毁重建 + 拨号，耗尽抛 `TimeoutException` |
 
+`ReconnectOptions.ResolveAddressAsync` 可在每次尝试前异步解析端点，未配置时使用 `Address`。网关接入每次重拨都重新领票，账号凭证失效时回登录页。禁止缓存并重发旧选角包。
+
 普通掉线时，`ReconnectManager` 检查频道引用和 `NetworkClosedEventArgs.IsCurrentConnection`。当前连接发生 Lost 且有有效玩家时，显示重连提示，执行 `ReconnectAsync` 和静默重登。重试耗尽后交由玩家选择。旧拨号失败或取消时只能销毁本次拨号的连接。
 
 注册表重置后，`ReconnectManager.Initialize` 通过 `SetTerminalFilter` 注册对 `NotifyPrompt(Type=5)` 的判定。TCP 和 WebSocket 将已解析的顶号通知放入生命周期队列，主线程在随后到达的 Lost 之前派发，即使普通推送仍被挂起。仅合并等待派发中的重复通知，换连接后旧通知失效。
@@ -423,7 +411,7 @@ Network/
 │   ├── INotifyMessage.cs                             # 推送消息接口
 │   └── IHeartBeatMessage.cs                          # 心跳消息接口
 ├── MessageBase/                                      # 消息基类与心跳提供者基类
-│   ├── MessageObject.cs                              # 消息基类（含 UniqueId）
+│   ├── MessageObject.cs                              # 消息基类（含 UniqueId、IsSensitive）
 │   ├── MessageHttpObject.cs                          # HTTP 消息包装基类
 │   └── IHeartBeatReqCreator.cs                      # 心跳请求构造器接口（游戏侧 HeartBeatReqCreatorImpl 经生成物注册）
 ├── Attribute/                                        # 声明用特性（供生成脚本扫描）

@@ -251,3 +251,7 @@ Config/
 2. 重复添加同名配置表返回 `false` 并 `FuLogger.LogWarning` 告警；string 版本接口（`GetConfig`/`HasConfig`/`RemoveConfig`）对空名称抛 `ArgumentNullException`
 3. 配置表在启动期一次性加载，加载后只读（无运行时重新加载路径）
 4. 使用 Luban 生成的配置表需实现 `IDataTable<T>` 接口并继承 `BaseDataTable<T>`
+
+## 研发服配置刷新
+
+`Hotfix/Game/Network/DevelopmentConfig.cs` 在编辑器与开发包登录前检查区服数据，在线按游戏会话生命周期每 10 秒查询版本。仅在摘要发生变化时请求同源客户端包。`TableManager.Development.cs` 在主线程一次性替换三张业务表，刷新翻译和已打开的背包。业务代码需要在新操作开始时重新从模块查询配置，长期缓存旧表或旧行不会自动更新。

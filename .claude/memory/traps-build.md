@@ -1,9 +1,11 @@
 # 构建系统诊断表
 
-规范见 `rules/`。本文件只做**症状 → 先查什么**。相关实现见 `Docs/构建打包工具链学习笔记/` 与 `Unity/Assets/Editor/FuFramework/Common/Build/README.md`。
+规范见 `rules/`。本文件只做**症状 → 先查什么**。相关实现见 `Docs/Client/技术教程/构建打包工具链/` 与 `Unity/Assets/Editor/FuFramework/Common/Build/README.md`。
 
 | 症状 | 先查 |
 |---|---|
+| 同一源码在不同暂存目录构建，宿主程序集摘要不同 | 对照生成器和编译器输入中的源目录绝对路径。用 PathMap 固定构建路径后在两个全新目录复算，保留对真实依赖变化的校验 |
+| 停机脚本显示成功，子进程却已报告保存失败 | 释放文件锁仅能证明持锁方退出。核对本次运行标识、每个子进程退出码与结束状态，分别验证正常、非零退出和父进程中断 |
 | Editor 正常，Android 热更调用新增 AOT 入口时出现 MethodNotFind | 检查 GenerateAll 期间首次 Player 脚本编译是否失败。后续编译成功仍可能留下按旧 DLL 生成的 link.xml。核对当前热更 DLL 的引用、保留名单与 ManagedStripped 中的方法签名，重新生成并构建后再装机 |
 | 条件构建的 NuGet 包列表未报问题，但还原出现 NU1903 | 对齐还原与列包使用的 MSBuild 属性和包源。每套开关分别执行 `dotnet restore --force -p:NuGetAudit=true -p:NuGetAuditMode=all`，检查还原日志中的 NU 告警，再核对发布目录的 `.deps.json` |
 | CI 参数含引号或反斜杠时，请求 JSON 解析失败或值改变 | 检查是否把输入直接插值到 JSON 文本。按接收端字段类型构造 Map，使用 `JsonOutput.toJson` 序列化，再用含引号、反斜杠和换行的输入验证解析后的内容与类型 |
@@ -40,7 +42,7 @@
 | 设置 Android 图标后没有生效或残留旧图标 | `BuildChannelIdentity` 用 `PlayerSettings.GetIconSizesForTargetGroup` 取槽位数再 `SetIconsForTargetGroup`；空路径写入全 null 清空。修改后需 `AssetDatabase.SaveAssets` 并重新出包 |
 | 上一个渠道的 CHANNEL_* 宏残留到下一个渠道 | `BuildProductHelper.Symbols.cs` 会先移除 `BuildBaseConfig.GetAllChannelDefines()` 中的全部渠道宏再追加当前渠道；新增渠道记得把宏填进 `m_defines` |
 | versionCode 与预期不符：菜单直出包后比上次大 / 请求构建后等于请求值或构建前值 / 构建在 player 前失败后变成请求值 | 菜单直出包路径经 `OnPostProcessBuild` 全局 +1、请求路径结束时抵消；请求路径默认锁定策略：`buildNumber > 0` 用锁定值、`= 0` 恢复构建前值不自增（发版/CI 必须显式给号），manifest 的 `buildNumber` 记录实际值；失败路径靠预写入的 `buildNumberApplied` 标记在 finally 还原，若复现查该分支 |
-| 编辑器 Play 的服务器分类/列表与预期不符 | `Resources/EnvironmentConfig/EnvironmentConfig.asset` 是构建期生成物（gitignore）；上次构建中断未删会覆盖编辑器分类。`BuildEnvironmentConfigWriter` 的 `[InitializeOnLoadMethod]` 会在非构建的域重载时自动清理，也可手动删目录；正常构建在 player 后删除。编辑器分类以 GameSetting 面板（EditorPrefs）为准 |
+| 编辑器 Play 的网关环境或区服与预期不符 | `Resources/EnvironmentConfig/EnvironmentConfig.asset` 是构建期生成物（gitignore）；上次构建中断未删会覆盖编辑器所选环境。`BuildEnvironmentConfigWriter` 的 `[InitializeOnLoadMethod]` 会在非构建的域重载时自动清理，也可手动删目录；正常构建在 player 后删除。检查 GameSetting 的编辑器环境（EditorPrefs）和开发进程的 `FU_DIRECTORY_URL` 覆盖。同一网关返回全部区服；仅有一个区且开放时，自动选中并隐藏列表 |
 | batchmode 构建立即退出 / 只跑了 prepare | batchmode 不能带 `-quit`：方法返回即被 Unity 杀掉，域重载续跑不会发生。入口检测到 `-quit` 会报错并 exit 2；正确做法是不带 `-quit`，由 Pending 续跑完成后写 0/1 |
 | ResOnly 构建后 `StreamingAssets/yoo` 无改动、`channelSdk`/`player` 步骤显示 `skipped` | 预期行为：ResOnly 用 `EBundledCopyOption.None` 不写内置资源，两步标 skipped；manifest 写在 `Bundles/{平台}/DefaultPackage/{版本}` 内，`artifactPath` 指向该目录；manifest 的 `appVersion/buildNumber` 为空属预期（无 player） |
 | PkgOnly 出包后 `Bundles/{平台}/DefaultPackage/{版本}` 目录消失，或 PkgAndRes/ResOnly 的 CDN 版本目录在下一次资源构建后消失 | PkgOnly 删 CDN 版本目录、保留 `OutputCache` 属预期（要留目录用 PkgAndRes）；请求路径需显式 `ClearBuildCacheFiles=false`（显式 copyOption 时）——YooAsset `TaskPrepare` 默认删整个 package 根目录；仍消失时查 `BuildProductHelper.Resource.cs` 的条件与 `OutputCache/buildInfo.log` 的 `Delete package root directory` |

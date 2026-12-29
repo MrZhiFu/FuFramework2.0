@@ -10,6 +10,8 @@
 |---|---|---|
 | `L10nKey.cs` | **生成** | 多语言 key 常量类（`is_code=true` 的 key），由 `cs-l10n-key` 目标产出 |
 | `TableManager.Localization.cs` | **手写** | `TableManager` 的本地化分部（partial）：订阅语言切换事件、准备候选表（`PrepareLocalizationAsync`）、同步更新原表（`TbLocalization.CommitFrom`）、翻译委托。依赖生成代码但本身不参与生成 |
+| `ClientSchema.cs` | `Config/client_schema.py` 随客户端生成脚本更新。摘要覆盖 `Generate` 目录内的 C# 读表代码 |
+| `TableManager.Development.cs` | 研发环境先解析双端业务表，全部成功后更新表管理器、模块注册和翻译。切回无配置的区服时恢复随包表 |
 | `ExternalTypeUtil.cs` | **手写** | 外部类型扩展工具 |
 
 ## 约定

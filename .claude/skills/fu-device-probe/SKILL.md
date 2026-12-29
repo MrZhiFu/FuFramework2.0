@@ -28,11 +28,11 @@ description: 在 Android 真机/模拟器里运行中的游戏进程内执行 C#
 ```bash
 bash .claude/fu-device-probe.sh check             # 先自检：adb + forward + 端到端一条最简探针
 bash .claude/fu-device-probe.sh run probe.cs     # 投递执行
-bash .claude/fu-device-probe.sh reverse          # 设备→PC 反向转发（连本机 HTTP 服务用）
+bash .claude/fu-device-probe.sh reverse          # 设备→PC 反向转发（本机网关 HTTP 28100 和 TCP 29150）
 bash .claude/fu-device-probe.sh doctor           # 出问题时看排查表
 ```
 
-设备上的 `127.0.0.1` 指设备自己。游戏里配成本机地址时，要么 `reverse` 映射回 PC，要么把 `GameSetting` 的 `Local` 地址填成 PC 局域网 IP。
+设备上的 `127.0.0.1` 指设备自己。使用本机网关时执行 `reverse`，自定义端口可设置 `GAME_HTTP_PORT` 和 `GAME_TCP_PORT`。跨机器联调需同时检查构建基础配置中的网关根地址、网关对外公布的 HTTP 和长连接地址。连接同一网关后，核对 `/directory` 中的目标区号及开放状态。
 
 `check` 不通过就别急着写探针，按 `doctor` 的编号排查。
 
@@ -62,4 +62,4 @@ public class Probe
 ## 详细文档
 
 - 协议、错误码、反射豁免说明：`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/README.md`
-- 原理自学教程（8 篇，What/Why/How + 自测）：`Docs/脚本探针学习笔记/`
+- 原理自学教程（8 篇，What/Why/How + 自测）：`Docs/Client/技术教程/真机脚本探针/`

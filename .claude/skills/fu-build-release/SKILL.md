@@ -25,7 +25,7 @@ Jenkinsfile → BuildEntry ─┘   prepare → channelSdk → aot → hotfix �
 |---|---|
 | 日常出包 / 发布 | 菜单 `FuFramework/Build` 窗口（`BuildWindow`）→ 「开始构建」 |
 | 脚本 / 自动化（编辑器在线或 batchmode） | `BuildEntry.BuildFromCommandLine -buildRequest <json>`；回滚 / 指定版本发布 `BuildEntry.PublishFromCommandLine` |
-| CI | `Jenkinsfile` 用 `JsonOutput.toJson` 生成请求并调用 `BuildEntry.BuildFromCommandLine`。参数、凭据与排障见 `Docs/Jenkins接入指南.md` |
+| CI | `Jenkinsfile` 用 `JsonOutput.toJson` 生成请求并调用 `BuildEntry.BuildFromCommandLine`。参数、凭据与排障见 `Docs/Client/使用手册/构建与发布/Jenkins接入指南.md` |
 
 ## 发起前必查
 
@@ -101,7 +101,7 @@ Unity.exe -batchmode \
 
 ## Jenkins
 
-- 模板：仓库根 `Jenkinsfile`；入口 `BuildEntry.BuildFromCommandLine`，参数映射见 `Docs/Jenkins接入指南.md` §4。
+- 模板：仓库根 `Jenkinsfile`；入口 `BuildEntry.BuildFromCommandLine`，参数映射见 `Docs/Client/使用手册/构建与发布/Jenkins接入指南.md` §4。
 - 资源加密密钥：Jenkins Secret text 凭据（默认 ID `fu-resource-encryption-key`）→ `withCredentials` 注入 `FU_RESOURCE_ENCRYPTION_KEY`（日志掩码）；未启用加密的 Job 把 `RESOURCE_ENCRYPTION_CREDENTIAL_ID` 留空。
 - 签名密码 `FU_KEYSTORE_PASS` / `FU_KEYALIAS_PASS`：Agent 服务账户环境变量，或按指南附录 A 用 `withCredentials`。
 - `Jenkinsfile` 内部把 `Windows` 映射为 `StandaloneWindows64` 传给 `-buildTarget`。
@@ -162,7 +162,7 @@ powershell -ExecutionPolicy Bypass -File Tools/BuildSmoke/verify-release.ps1 `
 ## 相关文档
 
 - `Unity/Assets/Editor/FuFramework/Common/Build/README.md`（构建工具与发布参数）
-- `Docs/Jenkins接入指南.md`（Jenkins 接入、凭据、排障、附录 A/B）
+- `Docs/Client/使用手册/构建与发布/Jenkins接入指南.md`（Jenkins 接入、凭据、排障、附录 A/B）
 - `.claude/memory/traps-build.md`（构建/渠道/上传排障）
 - `.claude/memory/feature-map/build.md`（功能 → 路径索引）
 - `.claude/skills/fu-build-debug/SKILL.md`（开发版包）、`.claude/skills/fu-device-verify/SKILL.md`（装机验证）

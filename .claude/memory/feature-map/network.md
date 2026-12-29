@@ -22,7 +22,13 @@
 | 网络菜单统一入口 | `Unity/Assets/Editor/FuFramework/Network/ProtoImporter.cs` |
 | Web 调试面板 | `Unity/Assets/Editor/FuFramework/Web/WebModuleWindow*.cs`（含 `WebModuleWindow.PropertyAccess.cs`） |
 | HTTP 接口地址拼接 | `Unity/Assets/Scripts/Hotfix/Game/Network/GameApiUrl.cs`（`Combine(nameof(ReqXxx))`） |
-| 服务器地址与环境切换 | 启动配置 `AOT/EnvironmentConfig.cs`（构建期生成 `Resources/EnvironmentConfig`，CDN/当前分类/策略）；服务器列表 `Config/Excels/Tables/S-Server-c-服务器表.xlsx` → `TbServer`；运行期 `Hotfix/Game/Network/ServerSelection.cs`（分类过滤/IsDefault/持久化） |
+| 网关地址与环境切换 | `AOT/EnvironmentConfig.cs`（构建期生成 `Resources/EnvironmentConfig`，CDN、环境、网关）→ `Hotfix/Game/Network/GatewaySession.cs`（目录、凭证与票据）→ `GatewayZone.cs`、`ServerSelection.cs`（网关区服、默认项、选区记录） |
+| 动态目录、选区与入场票据 | `Unity/Assets/Scripts/Hotfix/Game/Network/GatewaySession.cs`、`ServerSelection.cs`、`Protobuf/Proto/Network/User.proto` |
+| 私密请求 | `Unity/Assets/Scripts/Hotfix/Framework/Web/WebModule.Private.cs` |
+| 网关、账号绑定与转发 | `Server/FuFramework.Gateway/`、`Server/FuFramework.Gateway/Tests/gateway_contract.py` |
+| 后台登录与账号权限 | `Admin/Server/{AdminSetup,AccountApi,AdminSessions,IdentityStore,AdminCredentials,ProductionPasswords}.cs`、`Admin/Web/{login,security,verification}.js`、`Admin/Server/smoke_production.py`、`Tools/ServerOps/OpenAdmin.ps1`、`Unity/Assets/Editor/FuFramework/Common/OpenAdminMenu.cs` |
+| 服务器文档与后台手册 | `Docs/Server/README.md`、`Docs/Server/使用手册/GM管理后台/README.md` |
+| GM 与后台 | `Admin/Server/`、`Admin/Web/`、`Server/FuFramework.Hotfix/Logic/Http/Player/ReqAdminPlayerHttpHandler.cs`、`Server/FuFramework.Tests/DataTests.Admin.cs` |
 | 游戏层会话流 / 重连 | `Hotfix/Game/Network/GameSessionFlow.cs`、`ReconnectManager.cs` |
 | 服务端协议与处理器 | `Server/`（含 `FuFramework.Proto`） |
 | 服务端网络及回环集成测试 | `Server/FuFramework.Tests/NetworkTests.cs`、`Server/FuFramework.Tests/DataTests.Grants.cs`、`Server/FuFramework.Tests/DataTests.QueuedDisconnect.cs` |

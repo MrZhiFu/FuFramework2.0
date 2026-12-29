@@ -241,3 +241,7 @@ C-Achievement-c-成就表-AAA-BBB-CCC.xlsx => `Tb`Achievement, 当前导出目�
 ## License
 
 Luban 采用 [MIT](https://github.com/focus-creative-games/luban/blob/main/LICENSE) 许可。
+
+## 研发服配置热更
+
+客户端生成脚本调用 `client_schema.py`，规范化换行后按相对路径和内容生成 `ClientSchema.cs`。运行中的游戏和编辑器只接受读表代码兼容的快照。生成与复核步骤见[独立网关与 GM 管理后台](../Docs/Server/使用手册/部署与接入/独立网关与GM管理后台.md#发版如何选择)。

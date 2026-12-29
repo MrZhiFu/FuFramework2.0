@@ -52,7 +52,7 @@ FuFramework Web 模块是游戏框架的 HTTP 请求管理系统，基于 `Unity
 
 ### 4.1 WebModule
 
-Web 管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异步对象）。通过 `ModuleManager.GetModule<WebModule>()` 获取实例。采用 **partial class 拆分**：`WebModule.cs`（字段/请求入队/生命周期/共享骨架）、`WebModule.Const.cs`（常量分部，单一事实源）、`WebModule.API.cs`（公共 API）、`WebModule.Json.cs`（JSON 请求处理）、`WebModule.Pb.cs`（Pb 请求处理）。请求队列在 `OnUpdate` 中轮询处理（经 `UpdateJsonReq`/`UpdatePbReq` 填满并发槽位，完成回调统一经共享骨架 `SendRequest` 写回）。
+Web 管理模块，继承自 `ModuleBase`，实现 `ICancelAsync`（可取消异步对象）。通过 `ModuleManager.GetModule<WebModule>()` 获取实例。采用 **partial class 拆分**：`WebModule.cs`（字段/请求入队/生命周期/共享骨架）、`WebModule.Const.cs`（常量分部，单一事实源）、`WebModule.API.cs`（公共 API）、`WebModule.Json.cs`（JSON 请求处理）、`WebModule.Pb.cs`（Pb 请求处理）、`WebModule.Private.cs`（私密 HTTP 请求）。普通请求队列在 `OnUpdate` 中轮询处理（经 `UpdateJsonReq`/`UpdatePbReq` 填满并发槽位，完成回调统一经共享骨架 `SendRequest` 写回）。
 
 > **可取消异步**：`WebModule` 实现 `ICancelAsync`。契约本体（接口语义、`CancellationBarrier` 实现方式、重启排水、与 `CancellationTokenIssuer` 的使用分界）见 `Framework/Core/README.md`「ICancelAsync 可取消异步对象」一节，此处只记模块级行为：
 > 模块销毁（`OnDispose`）时触发 `Token` 取消，在途请求随之中止；此后发起的新请求被入口检查拒绝
@@ -107,14 +107,16 @@ UniTask<T> PostAsync<T>(string url, MessageObject msgObj, CancellationToken toke
 
 ```csharp
 // Hotfix/Game/Network/GameApiUrl.cs
-GameApiUrl.Combine(nameof(ReqUserLogin))   // → http://127.0.0.1:28080/game/api/req_user_login
+GameApiUrl.Combine(nameof(ReqUserLogin))   // → http://127.0.0.1:28100/zones/9001/game/api/req_user_login
 ```
 
-三段拼合：`ServerSelection.HttpApiUrl`（当前分类选中服的 HTTP 根地址）+ `/game/api/`（前缀）+ 请求类型名转蛇形。
+三段拼合：`ServerSelection.HttpApiUrl`（当前区服的网关 HTTP 根地址）+ `/game/api/`（前缀）+ 请求类型名转蛇形。
 
-**根地址按分类与选服切换**：`ServerSelection` 从 `TbServer` 表按当前分类过滤并解析选中服；编辑器分类由 GameSetting 面板选择，真机分类由构建订单烘焙。地址缺失时 HTTP 拼接为空串并记录错误。
+**入口解析**　`GameSetting.GatewayRoot` 提供网关入口，`GatewaySession` 请求目录，`ServerSelection` 从目录的开放区中恢复上次选择或选取默认区。区号 9001 对应 `http://127.0.0.1:28100/zones/9001`。目录请求失败时保留重试入口，禁止回退到本地直连。
 
-**禁止在业务代码里硬编码 IP/端口**——否则换环境、上真机时会出现"编辑器能连、设备连不上"。设备上的 `127.0.0.1` 指设备自己：本地调试用 `bash .claude/fu-device-probe.sh reverse`，或把本地地址改成 PC 局域网 IP。
+**私密请求**　`PostPrivateAsync<T>` 发送登录、建角和角色列表，`SendPrivateAsync` 也用于目录与领票。请求直接发送，绑定模块和调用者令牌，避免将口令、票据或响应正文交给普通调试队列。所有客户端直接查询当前网关的区服目录。
+
+**真机联调**　设备上的 `127.0.0.1` 指设备自己。在项目根执行 `python .claude/run-bash.py .claude/fu-device-probe.sh reverse` 可转发本机网关 HTTP 与 TCP 端口。跨机器联调请核对构建环境和网关公布的外部地址。
 
 ### 4.2 WebDataBase（基类）
 
@@ -393,6 +395,7 @@ Web/
 ├── WebModule.Const.cs              # Web 管理模块常量分部（请求协议运行时参数，单一事实源）
 ├── WebModule.API.cs                # Web 管理模块公共 API（GET/POST 字符串/字节/Pb）
 ├── WebModule.Json.cs               # JSON 请求处理（出队/构建/发送，partial）
+├── WebModule.Private.cs            # 私密请求和生命周期取消
 ├── WebModule.Pb.cs                 # Pb 请求处理（出队/构建/发送，partial）
 ├── WebModule.Debug.State.cs        # Editor 调试埋点与调试查询接口（整文件 #if UNITY_EDITOR）
 ├── WebModule.Debug.Manual.cs       # Editor 调试手动测试请求（整文件 #if UNITY_EDITOR）

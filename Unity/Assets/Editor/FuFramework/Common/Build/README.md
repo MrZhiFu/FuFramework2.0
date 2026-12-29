@@ -19,7 +19,7 @@
 - **资源加密**：可按平台开启 YooAsset 资源包与清单加密；密钥值放在构建机/CI 环境变量（默认 `FU_RESOURCE_ENCRYPTION_KEY`，Base64 32 字节），`BuildBaseConfig` 只存环境变量名。非 WebGL 用 AES-CBC，WebGL 自动回退纯托管异或流（混淆级，全平台可解密）。
 - **存档加密**：可按平台开启本地存档（`LocalData/*.data`）加密；密钥值放在构建机/CI 环境变量（默认 `FU_SAVE_ENCRYPTION_KEY`），`BuildBaseConfig` 只存环境变量名，构建时烘焙进临时 `EnvironmentConfig.SaveEncryptionKey`；`GameSetting`/场景不保存存档配置。密钥随客户端下发（混淆级）；启用后必须保持稳定，换密钥旧档无法解密。
 - **内容寻址命名**：bundle 文件名带内容哈希（`BundleName_HashName`），新版本不覆盖旧文件，回滚才能成立。
-- **环境与选服（B1）**：构建期烘焙 CDN / 当前分类 / 选服策略；服务器列表由 Luban 表维护。
+- **环境与选服**　安装包包含当前环境的 CDN 和网关根地址，登录时查询网关目录。
 
 ## 3. 先看一张图
 
@@ -53,7 +53,7 @@ BuildRunner 管线
 | `firstPackageTags` | `firstPackagePartial=true` 时必填：分号分隔的 YooAsset 收集组 tag（如 `core`）；空则构建失败 |
 | `variant` | 构建模式 ID：内置 `dev` / `release`，可在「构建模式配置」窗口添加自定义模式 |
 | `channelId` | 渠道编号（`0` 为 default） |
-| `environmentId` | 环境：`test` / `pre` / `production`；决定烘焙的服务器分类与 CDN |
+| `environmentId` | 环境 `test` / `pre` / `production`，决定 CDN 和网关根地址 |
 | `version` / `buildNumber` | 版本号 / versionCode；`buildNumber=0` 表示不自增、沿用构建前值 |
 | `outputKind` | `Apk` / `Aab` / `Exe` / `Directory`；为空时按平台定义默认（当前 Android 为 APK） |
 | `outputRoot` | 产物根目录（默认 `Builds`） |
@@ -92,7 +92,7 @@ BuildRunner 管线
 
 ### 4.2 构建数据（BuildBaseConfig / BuildModeConfig）
 
-- **BuildBaseConfig**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 选服策略 / 资源包上传方式与目标 `BundleUploadMode`、`BundleUploadTarget` / 发布时写入更新配置的 4 个策略字段：强制更新、显示更新提示、更新公告、App 下载地址）。
+- **BuildBaseConfig**：平台、渠道、签名档案、环境（环境 ID / 显示名 / CDN / 网关根地址 / 资源包上传方式与目标 `BundleUploadMode`、`BundleUploadTarget` / 发布时写入更新配置的 4 个策略字段：强制更新、显示更新提示、更新公告、App 下载地址）。
 - **BuildModeConfig**：Debug / Release 的宏、IL2CPP 编译配置、裁剪级别、Android APK/AAB 等。
 
 > 两者的 `.asset` 在 `Build/Data/`，路径写死在代码常量里；移动资产要同步改常量。
@@ -137,7 +137,7 @@ Unity.exe -batchmode \
 
   `-publishStatus` 可选 `release / gray / disabled`；灰度参数只在 `gray` 时生效，比例 0 表示停止灰度。
 
-- Jenkins 模板见仓库根 `Jenkinsfile`（参数化平台/范围/环境/上传/发布，归档 `state.json` 与 `manifest.json`）；完整接入步骤、凭据与排障见 `Docs/Jenkins接入指南.md`。
+- Jenkins 模板见仓库根 `Jenkinsfile`（参数化平台/范围/环境/上传/发布，归档 `state.json` 与 `manifest.json`）；完整接入步骤、凭据与排障见 [Jenkins 接入指南](../../../../../../Docs/Client/使用手册/构建与发布/Jenkins接入指南.md)。
 - **Jenkins 存档加密凭据（启用存档加密时）**：新增 Secret text 凭据 ID `fu-save-encryption-key`，Secret 为随机强密钥；Job 参数 `SAVE_ENCRYPTION_CREDENTIAL_ID` 填该 ID，`Jenkinsfile` 通过 `withCredentials` 注入 `FU_SAVE_ENCRYPTION_KEY`（不启用时留空）。
 - **Jenkins 资源加密凭据**：在 Jenkins → Manage Jenkins → Credentials → System → Global credentials 新增 **Secret text**：
   - ID：`fu-resource-encryption-key`（或改 Job 参数 `RESOURCE_ENCRYPTION_CREDENTIAL_ID`）；
@@ -145,18 +145,14 @@ Unity.exe -batchmode \
   `Jenkinsfile` 通过 `withCredentials` 把它注入 `FU_RESOURCE_ENCRYPTION_KEY`，构建日志会掩码；不要写进 Jenkinsfile 或仓库。未启用加密的 Job 可把该参数留空。**需要 Jenkins 安装 Credentials Binding 插件**（`withCredentials`）。
 - 发布后冒烟：`Tools/BuildSmoke/verify-release.ps1 -ConfigUrl <RemoteUpdateConfig URL> -AppVersion 1.0`。
 
-### 5.3 加一台服务器（B1）
+### 5.3 配置网关与加区
 
-1. 编辑 `Config/Excels/Tables/S-Server-c-服务器表.xlsx`，加一行，例如：
+1. 在 **FuFramework → Build → 打开构建基础配置 → 环境** 保存「网关根地址」。示例 `http://127.0.0.1:28100` 指向开发机上的本机网关。不要填写 `/directory`、后台地址或 Game 内部端口。
+2. 在构建窗口选择环境，核对摘要。窗口和 CLI 都按实际 Development 设置校验。`production` 及所有非开发包要求非回环 HTTPS。`pre` 和 `production` 默认留空，配置真实地址后才能出安装包。
+3. 使用 HTTP 网关的非正式开发包在构建 Player 时按需临时应用 [DevelopmentOnly](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/InsecureHttpOption.html)，构建结束恢复工程原值。设备必须能访问网关对外公布的 HTTP 和长连接地址。
+4. 加区时更新网关目录，或通过管理后台创建并授权研发环境。客户端下次打开登录窗时重新请求目录。示例区 9001 的接口根为 `http://127.0.0.1:28100/zones/9001`，长连接地址在领票时获取。
 
-   | Id | Category | Name | HttpApiUrl | TcpSocketUrl | IsDefault | Sort |
-   |---|---|---|---|---|---|---|
-   | 1003 | Test | 测试3服 | https://game3.test.fu | tcp://game3.test.fu:29100 | false | 3 |
-
-2. 跑 `Config/gen-client-bin.bat`；
-3. 重新出包，或发 Config 资源热更（取决于服务器列表是否随资源更新）。
-
-> 每个分类恰好一个 `IsDefault=true`；`Category` 使用 `EServerCategory` 枚举（Local/Test/Pre/Production）。
+本次 AOT 变更需整包更新。今后改包内网关入口也要重新出包，`ResOnly` 不写启动配置。详见[网关接入说明](../../../../../../Docs/Server/使用手册/部署与接入/独立网关与GM管理后台.md)。
 
 ### 5.4 改 CDN
 
@@ -194,7 +190,7 @@ Unity.exe -batchmode \
 |---|---|---|
 | 平台 | `platform` | Android / iOS / Windows / WebGL |
 | 变体 | `variant` | 内置开发版（Dev）/ 正式版（Release）；「构建模式配置」窗口可添加自定义模式 |
-| 环境 | `environmentId` | test / pre / production；决定 CDN 与选服策略 |
+| 环境 | `environmentId` | test / pre / production，决定 CDN 和网关 |
 | 渠道 | `channelId` | 只列出允许当前平台的渠道 |
 | 版本号 | `version` | 默认 `PlayerSettings.bundleVersion` |
 | 构建号 | `buildNumber` | 0 = 自动沿用当前值；大于 0 = 锁定 |
@@ -220,7 +216,7 @@ Unity.exe -batchmode \
 
 > 小游戏平台当前不在 `BuildBaseConfig` 中，窗口暂不提供微信/抖音入口；依赖检查与转换骨架保留在 `BuildProductHelper.MiniGame.cs`，SDK 接入后再补平台定义与窗口选项。
 >
-> `BuildPlatformDefinition.adapter` 是**预留字段**：用于区分同一 `BuildTarget` 下的不同打包方式（如 WebGL 对应普通网页 / 微信小游戏 / 抖音小游戏）。当前构建流程不读取它；接入小游戏转换后应让转换器按 `adapter` 选择实现。设计背景见 `Docs/构建打包工具链学习笔记/04-构建请求与数据模型.md` 的「平台定义与适配器」。
+> `BuildPlatformDefinition.adapter` 是**预留字段**：用于区分同一 `BuildTarget` 下的不同打包方式（如 WebGL 对应普通网页 / 微信小游戏 / 抖音小游戏）。当前构建流程不读取它；接入小游戏转换后应让转换器按 `adapter` 选择实现。设计背景见 [构建请求与数据模型](../../../../../../Docs/Client/技术教程/构建打包工具链/04-构建请求与数据模型.md) 的「平台定义与适配器」。
 
 ### 6.4 Debug/Release 完整链
 
@@ -229,7 +225,7 @@ Unity.exe -batchmode \
 1. **应用模式设置**：写入 `BuildModeConfig` 对应模式的宏、IL2CPP 编译配置、裁剪级别、Development / AllowDebugging。宏串变化会触发域重载，构建由 Pending 机制在重载后续跑；
 2. **热更链**：`CompileDll(当前平台)` → `Assets/Bundles/Code/HotFix.Framework.dll.bytes`、`HotFix.Game.dll.bytes` → `Assets/Bundles/AOTCode/*.bytes`；
 3. **资源包**（完整构建始终执行）：`Bundles/{当前平台}/DefaultPackage/{版本}`，按窗口设置同步 StreamingAssets；
-4. **Player**：写入 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`（Debug → `test`，Release → `production`；含 CDN 根与选服策略）→ `BuildPlayer` → 构建结束删除该临时配置；
+4. **Player**　按请求环境写入 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`（含 CDN、网关和环境编号），执行 `BuildPlayer` 后清理临时资产。
 5. **收尾**：`OnPostProcessBuild` 先自增 `versionCode` / `buildNumber`，随后由 `BuildRunner` 按 `buildNumber` 锁定或恢复构建前值；渠道身份按请求 `channelId` 应用并在构建结束恢复。
 
 当前 `BuildModeConfig.asset` 的实际值：
@@ -299,10 +295,10 @@ Build/
 | batchmode 只跑到 prepare 就退出 | 命令里带了 `-quit`，去掉 |
 | versionCode 比预期大 | 窗口/请求用 `buildNumber` 锁定或恢复；不再有旧的自动自增菜单 |
 | 渠道 SDK 目录残留 | 构建结束/编辑器退出/启动会自动清理；强杀后下次启动清理 |
-| 编辑器 Play 分类不对 | 多半是 `Resources/EnvironmentConfig` 构建残留；编辑器重载会自动清，也可手动删 |
-| 服务器列表没更新 | 改了 xlsx 但没跑 `gen-client-bin.bat` |
+| 编辑器 Play 连错网关 | 检查 GameSetting 的编辑器环境、进程变量 `FU_DIRECTORY_URL` 和构建临时资产，重新进入 Play |
+| 登录时没有可选区服 | 核对当前环境的 `/directory` 和区服状态。单区且开放时自动选中并隐藏列表 |
 | EmptyPkg 启动报 CDN 为空 | 检查 `BuildBaseConfig` 对应环境的 `CdnRoot` |
-| release 包里能看到 test/pre 地址 | B1 已知边界：客户端表包含全部分类；需要隐藏则构建期裁剪 |
+| 构建提示网关地址无效 | 检查环境、协议、主机和端口。正式环境或非开发包禁止 HTTP 与回环地址 |
 
 ## 9. 注意事项
 
@@ -339,7 +335,7 @@ bash .claude/fu-unity-compile.sh          # .cs 改动后 0 错误
 
 - `Unity/Assets/Editor/README.md`：Editor 目录总览；
 - `.claude/memory/feature-map/build.md`：功能 → 路径索引；
-- `Docs/打包与代码裁剪学习笔记/`：裁剪、清单、APK 结构；
+- [打包与代码裁剪](../../../../../../Docs/Client/技术教程/打包与代码裁剪/README.md)：裁剪、清单、APK 结构；
 - `.claude/skills/fu-build-debug/SKILL.md`：Debug/开发版出包；
 - `.claude/skills/fu-device-verify/SKILL.md`：真机/模拟器装机验证；
 - `.claude/skills/fu-build-release/SKILL.md`：正式包构建与发布（窗口/CLI/Jenkins）；

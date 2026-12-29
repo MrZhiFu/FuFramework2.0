@@ -357,6 +357,15 @@ public sealed class MyModule : ModuleBase
 | FGUI | `Utility.Fui` |
 | 其他 | `Utility.IdGenerator`、`Utility.BitConverter`、`Utility.Object` |
 
+在已加载对应包的界面中，可以直接给 `GLoader` 设置图标。以下示例使用 `Hotfix.Framework.Core` 命名空间。
+
+```csharp
+loader.url = Utility.Fui.GetIconUrl("item_10008");
+loader.url = Utility.Fui.GetIconUrl("Main|avatar");
+```
+
+只填资源名时默认使用 `Icon` 包。`item_10008` 和 `Icon|item_10008` 都会得到 `ui://Icon/item_10008`。需要同时取得包名和地址时，调用 `Utility.Fui.ParseIcon(value)`，读取结果的 `Package` 和 `Url`。两个方法只解析地址，空值或分隔格式错误时返回的地址为 `null`。
+
 ### 9.4 其他
 
 | 类 | 说明 |

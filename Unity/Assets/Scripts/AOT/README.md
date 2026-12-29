@@ -12,7 +12,7 @@ AOT（Ahead-of-Time）是游戏随包体预编译的代码，负责**极简启�
 AOT/
 ├── Launcher.cs              # AOT 入口 MonoBehaviour（挂载到首个场景 GameObject，启动流程）
 ├── GameSetting.cs           # 游戏全局配置（帧率、速度、资源模式、存储加密等），挂载到 Launcher 同一 GameObject
-├── EnvironmentConfig.cs     # 启动期环境配置（CDN、当前分类、策略），构建期生成，运行时经 Resources 加载
+├── EnvironmentConfig.cs     # 启动期环境配置（CDN、网关、环境编号），构建期生成，运行时经 Resources 加载
 ├── AOT.asmdef               # AOT 程序集定义
 ├── Launch/                  # 启动流程
 │   ├── LaunchView.cs         # AOT 加载界面（实现 ILaunchView）—— 自包含 FairyGUI 包
@@ -35,7 +35,7 @@ AOT/
 
 ## 3. GameSetting（游戏全局配置）
 
-`GameSetting` 是挂载在 Launcher 同一 GameObject 上的 MonoBehaviour 单例，在 Inspector 中统一编辑。**随环境变化**的配置（资源 CDN、当前服务器分类、选服策略）不放在这里，而是拆分到构建期生成的 `EnvironmentConfig` 资产中；服务器列表由 Luban 的 `TbServer` 表维护。
+`GameSetting` 是挂载在 Launcher 同一 GameObject 上的 MonoBehaviour 单例。常规游戏设置在 Inspector 编辑。CDN、网关根地址和环境编号从构建生成的 `EnvironmentConfig` 读取，区服列表由网关在登录时下发。
 
 | 配置分组 | 主要字段 |
 |----------|----------|
@@ -47,17 +47,15 @@ AOT/
 
 `EnvironmentConfig` 是启动期环境配置（`ScriptableObject`），由构建期按 `BuildBaseConfig` 的环境定义生成到 `Assets/Resources/EnvironmentConfig/EnvironmentConfig.asset`，BuildPlayer 完成后删除；AOT 在 `Awake` 中经 `Resources.Load` 读取，此时 YooAsset 尚未初始化。
 
-字段：
+与环境有关的主要字段包括
 
 - `CdnRoot`：资源 CDN 根地址
-- `ActiveCategory`：当前服务器分类（local / test / pre / production）
-- `SelectionPolicy`：选服策略（Fixed / RuntimeSelectable）
+- `GatewayRoot` 指向登录网关，如 `http://127.0.0.1:28100`
+- `ActiveCategory` 对应构建请求中的 `environmentId`
 
-服务器列表不在该资产中，由 Luban 配置表 `TbServer`（`Config/Excels/Tables/S-Server-c-服务器表.xlsx`）维护；`Category` 列为 `EServerCategory` 枚举（Local/Test/Pre/Production）。Hotfix 的 `ServerSelection` 在配置表加载后按当前分类过滤，并解析 `IsDefault` 默认服与上次选择。
+编辑器 Play 通常没有生成资产。`GameSetting → 网关配置 → 编辑器环境` 的选择保存在 EditorPrefs，下次 Play 读取本机工作台或已保存的构建环境。没有有效配置的安装包无法登录。
 
-编辑器 Play 不生成 EnvironmentConfig：`GameSetting` 面板的“服务器分类”下拉写入 EditorPrefs（仅编辑器生效），`ServerSelection` 按该分类过滤；真机分类由构建订单的 `environmentId` 烘焙。切换分类后需重新进入 Play 才会重建列表。
-
-`ServerSelection` 提供 `Servers`、`SelectedServerId`、`HttpApiUrl`、`TcpSocketUrl`、`TryGetTcpUri`、`TrySelectServer`；HTTP 请求经 `GameApiUrl`、TCP 登录/重连经 `ServerSelection.TryGetTcpUri`，不再硬编码地址。
+Hotfix 在打开登录窗时调用 `GatewaySession.LoadServersAsync`。`ServerSelection` 从网关目录中选择开放区，HTTP 请求由 `GameApiUrl` 拼接。初次选角和每次重连都通过 `GatewaySession.GetEntryAsync` 领取新的连接地址和一次性票据。
 
 ### 3.2 资源运行模式（PlayMode）
 

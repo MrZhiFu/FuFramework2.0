@@ -99,7 +99,7 @@ find Unity/Assets/StreamingAssets -name "*.bundle" -newermt "-30 minutes" | wc -
 
 构建窗口选择 `Android / 开发版(Dev) / 测试环境(test) / 渠道 default / 安装包+资源包(PkgAndRes) / APK`，点「开始构建」：
 应用 Debug 模式设置 → 编译热更 → 复制 → 资源包 → APK 一步到底；
-开发版默认使用 **test 环境**（`EnvironmentConfig` 烘焙；服务器列表来自 `TbServer`）。
+开发版默认使用 **test 环境**。`EnvironmentConfig` 写入所选环境的 CDN 和网关根地址，登录时向网关查询区服。默认本机入口为 `http://127.0.0.1:28100`，真机使用前先检查端口转发和区服开放状态。
 **必须是开发版（Development）构建**，否则设备侧探针等服务（`#if DEVELOPMENT_BUILD`）整段被剔除。
 
 > 两阶段构建（实测）：改脚本宏会触发域重载并**立即返回窗口**，构建在重载后自动续跑。

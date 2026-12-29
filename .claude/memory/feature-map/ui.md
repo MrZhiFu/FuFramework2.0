@@ -10,11 +10,12 @@
 | 舞台抓屏与离屏相机 | `Unity/Assets/Scripts/AOT/Framework/Rendering/{UIBlurCaptureFeature,UICapture,UICaptureConst,UIOffscreenCamera}.cs` |
 | UI 包管理（引用计数） | `UI/Fui/` |
 | UI 事件 | `UI/Event/` |
-| UI 工具 | `UI/Utility/` |
+| UI 工具与图标地址解析 | `UI/Utility/`、`Hotfix/Framework/Core/Utility/Utility.Fui.cs`（`GetIconUrl`、`ParseIcon`） |
 | 界面基类 | `Hotfix/Framework/UI/View/WinBase*.cs`（`WinBase.cs` / `.Life.cs` / `.EventRegister.cs` 等分部） |
 | 业务界面 | `Hotfix/Game/UI/{Bag,Common,Guide,Loading,Login,Main,Tips}/` |
 | 生成的界面代码 | `Hotfix/Game/AutoGen/UI/`（`*.Gen.cs`，勿手改） |
 | FairyGUI 工程 | `FairyGUIProject/` |
+| 道具图标与底图 | `FairyGUIProject/assets/Icon/Res/`、`Unity/Assets/Bundles/UI/Icon/`、`Config/Excels/Tables/D-Item-道具表.xlsx`、`Hotfix/Game/Config/Item.Icons.cs`、`Hotfix/HotfixLauncher.cs`、`Hotfix/Game/UI/Bag/Comp/CompGoodItem.cs`、`Hotfix/Game/UI/Common/Comp/CompFlyItem.cs` |
 | FGUI 编辑器插件 | `FairyGUIProject/plugins/`（含 `CSharpCodeGen`、`L10nKeyBind`） |
 | FGUI Lua/TS API 签名参考 | `Tools/FairyGUI-Editor-master/plugin/LuaAPI/`（Lua 签名）、`Tools/FairyGUI-Editor-master/plugin/TsAPI/editor.d.ts`（TS 全量） |
 | FGUI 运行时代码（内嵌） | `Unity/Assets/3rdPlugins/FairyGUI/Scripts/` |

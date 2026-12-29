@@ -35,7 +35,7 @@
 | 资源解密 | `AOT/Launch/Encryption/ResourceEncryption.cs`、`AOT/Launch/Encryption/ResourceDecryptors.cs`、`AOT/Launch/LaunchAssetHelper.cs` |
 | 存档加密 | `Hotfix/Framework/Save/SaveModule.cs`、`Hotfix/Framework/Save/Storage/SaveFileStore.cs` |
 | 启动与灰度分流 | `AOT/Launch/LaunchProcess.cs`、`AOT/Launch/UpdateConfig/GrayReleaseSelector.cs`、`AOT/Launch/UpdateConfig/LaunchStableId.cs`、`AOT/Launch/UpdateConfig/RemoteUpdateConfig.cs` |
-| 运行期选服与重连 | `Hotfix/Game/Network/ServerSelection.cs`、`Hotfix/Game/Network/GameApiUrl.cs`、`Hotfix/Game/Network/ReconnectManager.cs` |
+| 运行期选服与重连 | `Hotfix/Game/Network/GatewaySession.cs`、`Hotfix/Game/Network/ServerSelection.cs`、`Hotfix/Game/Network/GameApiUrl.cs`、`Hotfix/Game/Network/ReconnectManager.cs` |
 | 选服与角色列表 | `Hotfix/Game/UI/Login/WinLogin.cs`、`Hotfix/Game/UI/Login/WinPlayerList.cs` |
 | 设备探针 | `Hotfix/Framework/DeviceProbe/` |
 
@@ -44,14 +44,17 @@
 | 功能 | 路径 |
 |---|---|
 | 编辑器启动设置 | `Unity/Assets/Editor/FuFramework/Common/ProjectSettingEditor.cs` |
-| 选服配置与编辑器设置 | `Config/Excels/Tables/S-Server-c-服务器表.xlsx`、`Unity/Assets/Editor/FuFramework/ModuleSetting/GameSettingInspector.cs` |
+| 网关入口与编辑器环境 | `Data/BuildBaseConfig.asset`、`Config/BuildEnvironmentConfigWriter.cs`、`Unity/Assets/Editor/FuFramework/ModuleSetting/GameSettingInspector.cs` |
 | 远端配置与渲染接口裁剪保护 | `Unity/Assets/link.xml` |
 | 界面着色器变体收集与构建校验 | `Unity/Assets/Editor/FuFramework/Common/Rendering/UIShaderVariants*.cs`、`Unity/Assets/Rendering/UI.shadervariants` |
 | 热更 DLL 与裁剪后 AOT 池 | `Unity/HybridCLRData/HotUpdateDlls/{平台}`、`Unity/HybridCLRData/AssembliesPostIl2CppStrip/{平台}` |
 | 进包产物 | `Unity/Assets/Bundles/Code/`、`Unity/Assets/Bundles/AOTCode/` |
+| 研发服构建、导入、启动、打开后台、停服 | `Tools/ServerOps/README.md`、`Tools/ServerOps/{Build,Import,Start,OpenAdmin,Stop}.ps1` |
+| 游戏服和网关容器 | `Server/docker-compose.yml`、`Server/Dockerfile.gateway`、`Tools/ServerOps/compose-gateway.example.json` |
+| 研发后台部署与回归 | `Admin/Server/Deployment.cs`、`Admin/Server/smoke.py`、`Docs/Server/使用手册/部署与接入/独立网关与GM管理后台.md` |
 | CI 与发布冒烟 | `Jenkinsfile`、`Tools/BuildSmoke/verify-release.ps1` |
 | 空包冒烟与设备探针 | `.claude/fu-empty-pkg-smoke-test.sh`、`.claude/fu-device-probe.sh` |
 | 渠道 SDK 测试 | `Tools/ChannelSdk/README.md`、`Tools/ChannelSdk/TestSdk/` |
-| 出包与裁剪知识文档 | `Docs/打包与代码裁剪学习笔记/`、`Docs/构建打包工具链学习笔记/` |
+| 出包与裁剪知识文档 | `Docs/Client/技术教程/打包与代码裁剪/`、`Docs/Client/技术教程/构建打包工具链/` |
 | 开发包与装机验证 | `.claude/skills/fu-build-debug/SKILL.md`、`.claude/skills/fu-device-verify/SKILL.md` |
 | 正式构建与发布 | `.claude/skills/fu-build-release/SKILL.md` |

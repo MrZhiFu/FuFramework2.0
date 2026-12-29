@@ -10,7 +10,7 @@
 | 生成的语言 key | `Hotfix/Game/AutoGen/Tables/Extension/L10nKey.cs` |
 | 表管理扩展（多语言刷新接线） | `Hotfix/Game/AutoGen/Tables/Extension/TableManager.Localization.cs` |
 | 表源文件（业务表） | `Config/Excels/Tables/*.xlsx` |
-| 服务器列表/分类表 | `Config/Excels/Tables/S-Server-c-服务器表.xlsx`（`TbServer`，`Category` 为 `EServerCategory`）；运行期选服 `Unity/Assets/Scripts/Hotfix/Game/Network/ServerSelection.cs` |
+| 区服配置（网关动态下发） | 构建环境 `Unity/Assets/Editor/FuFramework/Common/Build/Data/BuildBaseConfig.asset` 提供网关入口。`Unity/Assets/Scripts/Hotfix/Game/Network/GatewaySession.cs` 加载目录，无需 Luban 生成 |
 | 表源文件（本地化） | `Config/Excels/Local/*.xlsx` |
 | 表 / 枚举 / Bean 清单 | `Config/Excels/__tables__.xlsx`、`__enums__.xlsx`、`__beans__.xlsx` |
 | 表定义（schema） | `Config/Defines/` |
@@ -24,3 +24,9 @@
 | 服务端配置产物 | `Server/` 下对应 Config 目录 |
 
 相关规则：`rules/framework/config-tables.md`、`rules/framework/localization.md`
+
+## 研发环境独立发布
+
+- 选择 Git 提交、生成、预览与确认入口见 `Admin/Web/source.js`、`Admin/Server/SourceBuild.cs`、`Tools/ServerOps/Source.py`、`Admin/Server/ConfigRelease.cs`。
+- 游戏读表与原子替换见 `Server/FuFramework.Hotfix/Logic/Http/ReloadHttpHandler.cs`、`Server/FuFramework.Config/ConfigComponent.cs`。研发客户端入口见 `Hotfix/Game/Network/DevelopmentConfig.cs` 和 `Hotfix/Game/AutoGen/Tables/Extension/TableManager.Development.cs`。
+- 运行手册和本机验收记录见 `Docs/Server/使用手册/部署与接入/独立网关与GM管理后台.md`、`Docs/Server/测试与验收/网关与后台验收记录.md`。

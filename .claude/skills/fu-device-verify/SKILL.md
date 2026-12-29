@@ -62,4 +62,4 @@ bash .claude/fu-device-probe.sh check
 - 出包流程：`.claude/skills/fu-build-debug/SKILL.md`
 - 真机探针：`.claude/skills/fu-device-probe/SKILL.md`
 - 协议、错误码、反射豁免说明：`Unity/Assets/Scripts/Hotfix/Framework/DeviceProbe/README.md`
-- 原理自学教程（8 篇，What/Why/How + 自测）：`Docs/脚本探针学习笔记/`
+- 原理自学教程（8 篇，What/Why/How + 自测）：`Docs/Client/技术教程/真机脚本探针/`
