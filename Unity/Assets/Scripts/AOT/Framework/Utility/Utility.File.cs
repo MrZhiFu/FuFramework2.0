@@ -9,8 +9,7 @@ namespace AOT.Framework.Core.Utility
 	public static partial class UtilityAOT
 	{
 		/// <summary>
-		/// 文件实用函数：字节大小格式化、目录枚举/清理/复制、文件增删改查/移动/读写、
-		/// Android 只读路径判定。
+		/// 仅操作本地文件系统。Android APK 内的 StreamingAssets 请通过 UnityWebRequest 或 YooAsset 读取。
 		/// </summary>
 		public static class File
 		{
@@ -168,19 +167,31 @@ namespace AOT.Framework.Core.Utility
 			}
 
 			/// <summary>
+			/// 判断路径是否指向归档内的文件。
+			/// </summary>
+			/// <param name="path">文件路径。</param>
+			/// <returns>是否为 JAR 地址。</returns>
+			private static bool IsArchivePath(string path) => path != null && path.StartsWith("jar:", StringComparison.OrdinalIgnoreCase);
+
+			/// <summary>
+			/// 避免把 APK 内的资源地址当作本地文件名。
+			/// </summary>
+			/// <param name="path">文件路径。</param>
+			/// <returns>原始文件路径。</returns>
+			private static string RequireLocalPath(string path)
+			{
+				if (IsArchivePath(path))
+					throw new NotSupportedException("无法同步读取 APK 内的 StreamingAssets，请使用 UnityWebRequest 或 YooAsset。");
+
+				return path;
+			}
+
+			/// <summary>
 			/// 判断文件是否存在
 			/// </summary>
 			/// <param name="path">文件路径</param>
-				public static bool IsExists(string path)
-			{
-				// 如果是Android的SteamingAssets路径，则使用插件BetterStreamingAssets读取
-				if (Application.IsAndroid && Path.IsStreamingAssetsPath(path))
-				{
-					return FileWithBSA.IsExists(path);
-				}
-
-				return System.IO.File.Exists(path);
-			}
+			/// <returns>文件是否存在。</returns>
+			public static bool IsExists(string path) => !IsArchivePath(path) && System.IO.File.Exists(path);
 
 			/// <summary>
 			/// 移动文件到目标目录
@@ -198,62 +209,30 @@ namespace AOT.Framework.Core.Utility
 			/// 读取指定路径的文件内容
 			/// </summary>
 			/// <param name="path">文件路径</param>
-				public static byte[] ReadAllBytes(string path)
-			{
-				// 如果是Android的SteamingAssets路径，则使用插件BetterStreamingAssets读取
-				if (Application.IsAndroid && Path.IsStreamingAssetsPath(path))
-				{
-					return FileWithBSA.ReadAllBytes(path);
-				}
-
-				return System.IO.File.ReadAllBytes(path);
-			}
+			/// <returns>文件字节数组。</returns>
+			public static byte[] ReadAllBytes(string path) => System.IO.File.ReadAllBytes(RequireLocalPath(path));
 
 			/// <summary>
 			/// 读取指定路径的文件内容
 			/// </summary>
 			/// <param name="path">文件路径</param>
-				public static string ReadAllText(string path)
-			{
-				// 如果是Android的SteamingAssets路径，则使用插件BetterStreamingAssets读取
-				if (Application.IsAndroid && Path.IsStreamingAssetsPath(path))
-				{
-					return FileWithBSA.ReadAllText(path);
-				}
-
-				return System.IO.File.ReadAllText(path, Encoding.UTF8);
-			}
+			/// <returns>文件文本。</returns>
+			public static string ReadAllText(string path) => System.IO.File.ReadAllText(RequireLocalPath(path), Encoding.UTF8);
 
 			/// <summary>
 			/// 读取指定路径的文件内容
 			/// </summary>
 			/// <param name="path">文件路径</param>
 			/// <param name="encoding">编码</param>
-				public static string[] ReadAllLines(string path, Encoding encoding)
-			{
-				// 如果是Android的SteamingAssets路径，则使用插件BetterStreamingAssets读取
-				if (Application.IsAndroid && Path.IsStreamingAssetsPath(path))
-				{
-					return FileWithBSA.ReadAllLines(path);
-				}
-
-				return System.IO.File.ReadAllLines(path, encoding);
-			}
+			/// <returns>文件各行。</returns>
+			public static string[] ReadAllLines(string path, Encoding encoding) => System.IO.File.ReadAllLines(RequireLocalPath(path), encoding);
 
 			/// <summary>
 			/// 读取指定路径的文件内容
 			/// </summary>
 			/// <param name="path">文件路径</param>
-				public static string[] ReadAllLines(string path)
-			{
-				// 如果是Android的SteamingAssets路径，则使用插件BetterStreamingAssets读取
-				if (Application.IsAndroid && Path.IsStreamingAssetsPath(path))
-				{
-					return FileWithBSA.ReadAllLines(path);
-				}
-
-				return System.IO.File.ReadAllLines(path, Encoding.UTF8);
-			}
+			/// <returns>文件各行。</returns>
+			public static string[] ReadAllLines(string path) => ReadAllLines(path, Encoding.UTF8);
 
 			/// <summary>
 			/// 写入指定路径的文件内容
