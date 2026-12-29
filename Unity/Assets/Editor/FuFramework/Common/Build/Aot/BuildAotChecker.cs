@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using AOT.Framework.Core.Log;
-using HybridCLR.Editor.Commands;
+using HybridCLR.Commands;
 using UnityEditor;
 
 // ReSharper disable once CheckNamespace
