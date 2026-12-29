@@ -42,17 +42,21 @@ public static partial class DataTests
 		await ComponentRegister.Init(typeof(PlayerState).Assembly);
 		var roleId = ActorIdGenerator.GetActorId(GlobalConst.ActorTypePlayer);
 		await GameDb.SaveOneAsync(new PlayerState { Id = roleId, AccountId = 1, Name = "发奖测试" });
+		var originalToken = Environment.GetEnvironmentVariable(ADMIN_TOKEN_VARIABLE);
 		try
 		{
+			Environment.SetEnvironmentVariable(ADMIN_TOKEN_VARIABLE, null);
 			Check(await HotfixManager.LoadHotfixModule(setting, dllPath: AppContext.BaseDirectory), "D03 热更入口启动失败");
 			setting.AppRunning          = true;
 			GlobalSettings.IsAppRunning = true;
 			using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
 			await CheckLoginGuardAsync(setting, timeout.Token);
 			await CheckGrantSessionsAsync(setting, roleId, timeout.Token);
+			await CheckAdminAsync(setting, roleId, timeout.Token);
 		}
 		finally
 		{
+			Environment.SetEnvironmentVariable(ADMIN_TOKEN_VARIABLE, originalToken);
 			await HotfixManager.Stop();
 		}
 
@@ -79,6 +83,21 @@ public static partial class DataTests
 	}
 
 	/// <summary>
+	/// 在回环连接上登录目标角色，确保后续通知传给当前连接。
+	/// </summary>
+	/// <param name="stream">连接到游戏服的网络流。</param>
+	/// <param name="roleId">待验证的角色编号。</param>
+	/// <param name="token">本轮测试的超时令牌。</param>
+	/// <returns>收到并核对角色登录响应。</returns>
+	private static async ValueTask LoginRoleAsync(NetworkStream stream, long roleId, CancellationToken token)
+	{
+		var login = new ReqPlayerLogin { Id = roleId, UniqueId = 1 };
+		await stream.WriteAsync(MessageHelper.EncoderHandler.Handler(login), token);
+		var reply = await ReadGameFrameAsync(stream, token) as RspPlayerLogin;
+		Check(reply?.PlayerInfo?.Id == roleId && reply.ErrorCode == 0 && reply.UniqueId == login.UniqueId, "D03 角色登录失败");
+	}
+
+	/// <summary>
 	/// 依次覆盖全离线、在线、会话仍在但角色已移除、连接关闭但角色仍在四种情况。
 	/// </summary>
 	/// <param name="setting">回环服务器的监听配置。</param>
@@ -95,10 +114,7 @@ public static partial class DataTests
 		using var client = new TcpClient();
 		await client.ConnectAsync(IPAddress.Loopback, setting.InnerPort, token);
 		using var stream = client.GetStream();
-		var login = new ReqPlayerLogin { Id = roleId, UniqueId = 1 };
-		await stream.WriteAsync(MessageHelper.EncoderHandler.Handler(login), token);
-		var reply = await ReadGameFrameAsync(stream, token) as RspPlayerLogin;
-		Check(reply?.PlayerInfo?.Id == roleId && reply.ErrorCode == 0 && reply.UniqueId == login.UniqueId, "D03 角色登录失败");
+		await LoginRoleAsync(stream, roleId, token);
 		var session = SessionManager.GetByRoleId(roleId);
 		Check(session != null && ActorManager.HasActor(roleId), "D03 会话或角色未登记");
 		await GrantAsync(http, roleId, 2, 3, token);

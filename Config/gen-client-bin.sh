@@ -85,4 +85,5 @@ dotnet ../Tools/Luban/bin/Luban.dll \
     -x l10n.textFile.path=./Excels/Local/ \
     --conf ./luban.conf
 
+python client_schema.py
 python sync_localization_yooasset_collectors.py

@@ -25,6 +25,20 @@ public sealed class ConfigComponent
 	private ConfigComponent() { }
 
 	/// <summary>
+	/// 配置发布只接受宿主分配的快照编号，不接受远端路径。
+	/// </summary>
+	/// <param name="version">空值或 base 使用当前发行包。</param>
+	/// <returns>配置二进制目录。</returns>
+	public static string DataDirectory(string version)
+	{
+		if (string.IsNullOrEmpty(version) || version == "base") return Path.Combine(AppContext.BaseDirectory, "Data");
+		var home = Environment.GetEnvironmentVariable("FU_CONFIG_HOME");
+		if (!Guid.TryParseExact(version, "N", out _) || string.IsNullOrEmpty(home) || !Path.IsPathFullyQualified(home))
+			throw new InvalidDataException("配置版本无效。");
+		return Path.Combine(home, version, "Data");
+	}
+
+	/// <summary>
 	/// 游戏逻辑查询配置的统一入口。
 	/// </summary>
 	public static ConfigComponent Instance { get; } = new();

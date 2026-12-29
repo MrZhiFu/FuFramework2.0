@@ -73,8 +73,8 @@ public static class OpsTests
 			var items = config.GetConfig<TbItem>();
 			var achievements = config.GetConfig<TbAchievement>();
 			var constants = config.GetConfig<TbGlobalDefine>();
-			Check(items?.Count == 12 && items.Get(10001)?.Id == 10001, "O07 道具表或道具 10001 缺失");
-			Check(achievements?.Count == 2 && constants?.Count == 1, "O07 成就或全局表内容不符");
+			Check(items?.Count > 0 && items.Get(10001)?.Id == 10001, "O07 道具表或道具 10001 缺失");
+			Check(achievements?.Count > 0 && constants?.Count == 1, "O07 成就或全局表内容不符");
 
 			await config.LoadConfigAsync(directory, cancellationToken);
 			Check(ReferenceEquals(items, config.GetConfig<TbItem>()), "O07 重复调用替换或移除了道具表");

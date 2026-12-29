@@ -39,10 +39,16 @@ internal static class AppEnter
 		appStartUp.CheckNotNull("appStartUp");
 		s_appStartUp = appStartUp;
 		Interlocked.Exchange(ref s_exitCalled, 0);
+		var supervised = Environment.GetEnvironmentVariable("FU_GAME_SUPERVISED") == "1" && Console.IsInputRedirected;
+		// 管理进程崩溃重启时，旧实例可能仍在回存，不能仅凭端口空闲判断可接管。
+		using var lease = supervised && Environment.GetEnvironmentVariable("FU_GAME_LEASE") is { Length: > 0 } path
+			? System.IO.File.Open(path, System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None)
+			: null;
 		AppExitHandler.Init(HandleExit, appStartUp.Setting);
 		try
 		{
 			s_gameLoopTask = appStartUp.StartAsync();
+			if (supervised) new Thread(WaitForSupervisor) { IsBackground = true }.Start();
 			await s_gameLoopTask;
 		}
 		finally
@@ -50,6 +56,23 @@ internal static class AppEnter
 			Interlocked.Exchange(ref s_exitCalled, 1);
 			AppExitHandler.Kill();
 		}
+	}
+
+	/// <summary>
+	/// 仅托管子进程使用专属输入管道，收到停服指令或管理进程退出时走正常回存流程。
+	/// </summary>
+	private static void WaitForSupervisor()
+	{
+		try
+		{
+			while (Console.ReadLine() is { } input && input != "stop") { }
+		}
+		catch (System.IO.IOException)
+		{
+			// 管道中断也表示管理进程已离开。
+		}
+		Thread.CurrentThread.IsBackground = false;
+		HandleExit("管理进程停止");
 	}
 
 	/// <summary>

@@ -1,0 +1,469 @@
+@import url('./workspace.css');
+@import url('./data.css');
+@layer base {
+  :root {
+    --bg: #f6f7fb;
+    --panel: #fff;
+    --text: #1a2035;
+    --muted: #686f84;
+    --hair: #e5e7f0;
+    --accent: #6253db;
+    --ink: #fff;
+    --ok: #087f63;
+    --gold: #a76506;
+    --bad: #dc4946;
+    --rail: 224px;
+    --gap: 18px;
+    --pad: 28px;
+    font:
+      14px/1.55 'Segoe UI',
+      'Noto Sans SC',
+      'Microsoft YaHei',
+      sans-serif;
+  }
+  body {
+    margin: 0;
+    color: var(--text);
+    background: var(--bg);
+    --tint: color-mix(in srgb, var(--accent) 12%, var(--panel));
+    accent-color: var(--accent);
+  }
+  body.night {
+    color-scheme: dark;
+    --bg: #10121c;
+    --panel: #191d2b;
+    --text: #ecedf8;
+    --muted: #a0a7bf;
+    --hair: #2a3042;
+    --accent: #b5a7ff;
+    --ink: #191d2b;
+    --ok: #50dfba;
+    --gold: #f9c267;
+    --bad: #ff8a86;
+  }
+  [data-color='blue'] {
+    --accent: #2369d8;
+  }
+  [data-color='teal'] {
+    --accent: #087e75;
+  }
+  body.night[data-color='blue'] {
+    --accent: #77baff;
+  }
+  body.night[data-color='teal'] {
+    --accent: #52daba;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h1,
+  h2,
+  h3,
+  strong,
+  b {
+    font-weight: 620;
+  }
+  h1 {
+    font-size: 27px;
+    line-height: 1.32;
+  }
+  h2 {
+    font-size: 16px;
+  }
+  h3 {
+    font-size: 14px;
+    margin: 18px 0 10px;
+  }
+  small,
+  .muted,
+  .foot,
+  .empty {
+    color: var(--muted);
+  }
+  small {
+    display: block;
+    font-size: 12px;
+  }
+  p {
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  small,
+  strong,
+  h1,
+  h2,
+  h3,
+  p,
+  code {
+    overflow-wrap: anywhere;
+  }
+  code,
+  kbd,
+  pre {
+    font-family: Consolas, monospace;
+    font-size: 13px;
+  }
+  pre {
+    background: var(--bg);
+    padding: 16px;
+    border-radius: 9px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    max-height: 65vh;
+    overflow: auto;
+  }
+  kbd {
+    background: var(--panel);
+    border: 1px solid var(--hair);
+    padding: 0 4px;
+    border-radius: 4px;
+    font:
+      11px/1.7 'Segoe UI',
+      sans-serif;
+  }
+  .ic {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    stroke-width: 1.72;
+    vertical-align: middle;
+  }
+  .brand,
+  .row,
+  .search,
+  .tile,
+  .stats span,
+  .avatar,
+  .crumb,
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+  .row.nowrap {
+    flex-wrap: nowrap;
+  }
+  .split {
+    justify-content: space-between;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .end {
+    justify-content: flex-end;
+  }
+  .card,
+  .hero {
+    min-width: 0;
+    background: var(--panel);
+    padding: 20px 22px;
+    border: 1px solid var(--hair);
+    border-radius: 13px;
+    box-shadow: 0 2px 5px #10173703;
+  }
+  .pair,
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  .pair > *,
+  .columns > * {
+    min-width: 0;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  #snapshot .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    line-height: 1.45;
+    color: inherit;
+  }
+  button {
+    font-weight: 500;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    justify-content: center;
+    gap: 7px;
+    padding: 0;
+    overflow-wrap: anywhere;
+    transition:
+      color 0.15s,
+      background 0.15s,
+      border-color 0.15s;
+  }
+  button:hover,
+  .link,
+  .nav:hover,
+  .icon-only:hover {
+    color: var(--accent);
+  }
+  .btn,
+  input:not([type='checkbox']),
+  select,
+  textarea,
+  .search {
+    height: 36px;
+    border: 1px solid var(--hair);
+    border-radius: 7px;
+    padding: 0 13px;
+    background: var(--panel);
+    font-size: 13px;
+    box-shadow: 0 1px 2px #10173706;
+  }
+  .btn .ic,
+  .search .ic {
+    width: 16px;
+    height: 16px;
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: var(--ink);
+    border-color: var(--accent);
+    box-shadow: 0 3px 6px #5246c61c;
+  }
+  .primary:hover,
+  .link:hover {
+    filter: brightness(0.91);
+  }
+  .btn:hover,
+  select:hover,
+  input:hover,
+  textarea:hover {
+    border-color: var(--accent);
+  }
+  .danger {
+    color: var(--bad);
+  }
+  .btn.danger:hover {
+    border-color: var(--bad);
+    color: var(--bad);
+  }
+  .link {
+    text-align: left;
+  }
+  .link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .icon-only {
+    color: var(--muted);
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+  }
+  .icon-only:hover,
+  .nav:hover {
+    background: var(--bg);
+  }
+  .selected,
+  .nav.selected,
+  .avatar {
+    background: var(--tint);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .avatar {
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .avatar.large {
+    width: 50px;
+    height: 50px;
+  }
+  .avatar.large svg {
+    width: 25px;
+    height: 25px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    margin: 14px 0;
+  }
+  input:not([type='checkbox']),
+  select,
+  textarea {
+    max-width: 100%;
+  }
+  input[type='checkbox'] {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+  label > input:not([type='checkbox']),
+  label > select,
+  label > textarea {
+    display: block;
+    width: 100%;
+    margin-top: 7px;
+  }
+  textarea {
+    height: auto;
+    padding: 9px 12px;
+    resize: vertical;
+  }
+  select {
+    cursor: pointer;
+  }
+  label.search {
+    margin: 0;
+    color: var(--muted);
+    gap: 7px;
+    min-width: 190px;
+  }
+  label.search input:not([type='checkbox']) {
+    border: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    outline: none;
+    box-shadow: none;
+    color: var(--text);
+  }
+  :focus-visible,
+  .search:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .empty {
+    text-align: center;
+    margin: 0;
+    padding: 48px 12px;
+  }
+  dialog {
+    width: min(460px, 96vw);
+    padding: 24px;
+    border: none;
+    color: var(--text);
+    border-radius: 15px;
+    box-shadow: 0 12px 60px #0c114331;
+    background: var(--panel);
+    max-height: 90dvh;
+  }
+  dialog.drawer {
+    margin: 0 0 0 auto;
+    border-radius: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: 100vw;
+    width: min(580px, 100vw);
+  }
+  dialog::backdrop {
+    background: #14193461;
+    backdrop-filter: blur(2px);
+  }
+  .bar {
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .end {
+    margin-top: 25px;
+  }
+  .warn,
+  #error:not(:empty),
+  #dialogError:not(:empty) {
+    color: var(--gold);
+    background: color-mix(in srgb, var(--gold) 10%, var(--panel));
+    padding: 12px;
+    border-radius: 9px;
+    margin-top: 18px;
+  }
+  #error:not(:empty),
+  #dialogError:not(:empty) {
+    color: var(--bad);
+    background: color-mix(in srgb, var(--bad) 8%, var(--panel));
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  #toast,
+  #error:not(:empty) {
+    position: fixed;
+    z-index: 10;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 18px;
+    box-shadow: 0 4px 24px #11194e26;
+    max-width: 90vw;
+    width: max-content;
+    pointer-events: none;
+  }
+  #toast {
+    bottom: 30px;
+    color: var(--ink);
+    background: var(--accent);
+    border-radius: 10px;
+  }
+  #error:not(:empty) {
+    top: 55px;
+  }
+  .waiting,
+  .waiting button {
+    cursor: progress;
+  }
+  .waiting::after,
+  .waiting dialog[open]::after {
+    content: '';
+    position: fixed;
+    z-index: 20;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--tint), var(--accent));
+    background-size: 200% 100%;
+    animation: busy 1.2s linear infinite;
+  }
+  @keyframes busy {
+    to {
+      background-position: 200% 0;
+    }
+  }
+  @media (max-width: 1050px) {
+    .columns,
+    #snapshot .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 760px) {
+    :root {
+      --gap: 12px;
+      --pad: 14px;
+    }
+    .card,
+    dialog {
+      padding: 16px;
+    }
+    .pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    h1 {
+      font-size: 23px;
+    }
+    .row {
+      gap: 8px;
+    }
+  }
+}

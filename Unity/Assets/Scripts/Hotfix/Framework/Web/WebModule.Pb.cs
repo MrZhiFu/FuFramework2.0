@@ -92,6 +92,23 @@ namespace Hotfix.Framework.Web
 		}
 
 		/// <summary>
+		/// 普通请求与凭证请求共用同一份消息信封格式。
+		/// </summary>
+		/// <param name="msgObj">请求消息。</param>
+		/// <returns>编码后的请求字节。</returns>
+		private static byte[] EncodePb(MessageObject msgObj)
+		{
+			var id = MessageIdRegistry.GetIdByType(msgObj.GetType());
+			var messageHttpObject = new MessageHttpObject
+			{
+				Id       = id,
+				UniqueId = msgObj.UniqueId,
+				Body     = SerializerHelper.Serialize(msgObj),
+			};
+			return SerializerHelper.Serialize(messageHttpObject);
+		}
+
+		/// <summary>
 		/// Pb POST 请求入队（公共 API 核心）。
 		/// </summary>
 		/// <param name="url">请求 URL。</param>
@@ -105,14 +122,7 @@ namespace Hotfix.Framework.Web
 			token.ThrowIfCancellationRequested();         // 调用方已取消则拒绝新请求
 			var uniTaskCompletionSource = new UniTaskCompletionSource<WebBufferResult>();
 			url = NormalizeURL(url, null);
-			var id = MessageIdRegistry.GetIdByType(msgObj.GetType());
-			var messageHttpObject = new MessageHttpObject
-			{
-				Id       = id,
-				UniqueId = msgObj.UniqueId,
-				Body     = SerializerHelper.Serialize(msgObj),
-			};
-			var sendData = SerializerHelper.Serialize(messageHttpObject);
+			var sendData = EncodePb(msgObj);
 			var webData  = new WebPbData(url, sendData, uniTaskCompletionSource, token, userData);
 
 			// 记录 Pb 请求消息的类 JSON 预览（仅编辑器且调试开启时生成；存紧凑文本，面板端缩进美化），序列化异常则留空

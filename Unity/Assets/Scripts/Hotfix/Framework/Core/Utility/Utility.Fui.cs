@@ -9,15 +9,34 @@ namespace Hotfix.Framework.Core
 	public static partial class Utility
 	{
 		/// <summary>
-		/// FUI相关的实用函数。
-		/// 功能：
-		///     1. 根据UI对象获取UI路径。
-		///     2. 搜索目标UI对象的所有父节点。
-		///     3. 根据路径获取目标UI对象。
-		///     4. 路径是否包含指定目标UI对象。
+		/// FairyGUI 图标地址解析和界面节点路径查询。
 		/// </summary>
-		public static class Fui
+		public static partial class Fui
 		{
+			/// <summary>
+			/// 将图标简写转换为可赋给 GLoader.url 的地址。调用方负责加载对应的包。
+			/// </summary>
+			/// <param name="value">资源名或“包名|资源名”，例如 item_10008 或 Main|avatar。</param>
+			/// <returns>FairyGUI 地址。空值或格式错误时返回 null。</returns>
+			public static string GetIconUrl(string value) => ParseIcon(value).Url;
+
+			/// <summary>
+			/// 解析图标所属包和地址，省略包名时使用 Icon 包。
+			/// </summary>
+			/// <param name="value">资源名或“包名|资源名”，允许分隔符两边带空格。</param>
+			/// <returns>包名和 FairyGUI 地址。空值或格式错误时两者均为 null。</returns>
+			public static (string Package, string Url) ParseIcon(string value)
+			{
+				if (string.IsNullOrWhiteSpace(value)) return default;
+
+				var separator = value.IndexOf(ICON_SEPARATOR);
+				var package   = separator < 0 ? DEFAULT_ICON_PACKAGE : value.Substring(0, separator).Trim();
+				var resource  = value.Substring(separator + 1).Trim();
+				if (package.Length == 0 || resource.Length == 0 || resource.IndexOf(ICON_SEPARATOR) >= 0) return default;
+
+				return (package, $"{UIPackage.URL_PREFIX}{package}/{resource}");
+			}
+
 			/// <summary>
 			/// 根据UI对象获取UI路径。
 			/// </summary>

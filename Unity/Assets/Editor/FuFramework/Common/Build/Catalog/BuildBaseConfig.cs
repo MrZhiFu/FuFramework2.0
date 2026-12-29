@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using AOT.Framework.Core.Log;
-using AOT.Framework.ModuleSetting.Runtime;
 using AOT.Launch.Encryption;
 using UnityEditor;
 using UnityEngine;
@@ -11,10 +10,15 @@ using UnityEngine;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建数据总表：平台、渠道、环境（服务器列表由 Luban 的 TbServer 表维护）。里程碑 1 只读，后续再提供编辑窗口。
+	/// 构建平台、渠道和环境配置，每个环境独立指定 CDN 和网关。
 	/// </summary>
 	public sealed class BuildBaseConfig : ScriptableObject
 	{
+		/// <summary>
+		/// 本机工作台的默认网关，仅供编辑器本地环境和初始测试环境使用。
+		/// </summary>
+		internal const string LOCAL_GATEWAY_ROOT = "http://127.0.0.1:28100";
+
 		/// <summary>
 		/// 数据资产路径（相对 Unity 工程根）。
 		/// </summary>
@@ -233,12 +237,9 @@ namespace FuFramework.Core.Editor
 				new[] { "Tools/ChannelSdk/TestSdk/huawei-test.zip" }, new[] { "Android" }, new[] { "CHANNEL_HUAWEI" },
 				new[] { HUAWEI_TEST_SDK_SHA256 }));
 
-			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "http://127.0.0.1:8080/CDN/",
-				EBuildSelectionPolicy.RuntimeSelectable));
-			catalog.m_environments.Add(new BuildEnvironmentDefinition("pre", "预发布环境", "https://cdn.pre.fu/",
-				EBuildSelectionPolicy.Fixed));
-			catalog.m_environments.Add(new BuildEnvironmentDefinition("production", "正式环境", "https://cdn.production.fu/",
-				EBuildSelectionPolicy.Fixed));
+			catalog.m_environments.Add(new BuildEnvironmentDefinition("test", "测试环境", "http://127.0.0.1:8080/CDN/", LOCAL_GATEWAY_ROOT));
+			catalog.m_environments.Add(new BuildEnvironmentDefinition("pre", "预发布环境", "https://cdn.pre.fu/", string.Empty));
+			catalog.m_environments.Add(new BuildEnvironmentDefinition("production", "正式环境", "https://cdn.production.fu/", string.Empty));
 			return catalog;
 		}
 

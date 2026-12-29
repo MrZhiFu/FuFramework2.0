@@ -5,7 +5,7 @@
 #   bash .claude/fu-device-probe.sh check                  # 环境自检（adb / forward / 端到端一条最简探针）
 #   bash .claude/fu-device-probe.sh forward                # 建立/重建 adb forward（幂等）
 #   bash .claude/fu-device-probe.sh run <探针.cs> [选项]    # 编译投递执行
-#   bash .claude/fu-device-probe.sh reverse                # 建立 adb reverse（设备 → PC 的游戏 HTTP 服务）
+#   bash .claude/fu-device-probe.sh reverse                # 建立 adb reverse（设备 → PC 的网关 HTTP、TCP 入口）
 #   bash .claude/fu-device-probe.sh doctor                 # 故障排查指引
 #
 # run 的选项：--timeout N  --class C  --method M  --host H  --port P
@@ -17,7 +17,8 @@
 #   DEVICE_PROBE_HOST         连接地址（默认 127.0.0.1，经 adb forward）
 #   DEVICE_PROBE_TIMEOUT_MS   探针超时（默认 30000）
 #   ANDROID_SERIAL            多设备时指定设备
-#   GAME_HTTP_PORT            游戏 HTTP 服务端口，供 reverse 子命令使用（默认 28080）
+#   GAME_HTTP_PORT            网关 HTTP 端口，供 reverse 子命令使用（默认 28100）
+#   GAME_TCP_PORT             网关 TCP 端口，供 reverse 子命令使用（默认 29150）
 #   UNITY_CLI_PORT            bridge 实际端口（可选）。不设时脚本自动从 `unity-cli instances list`
 #                             解析本项目实际端口（bridge 回退后会变，不能假设 6400）
 #
@@ -40,7 +41,8 @@ CLI_PORT="${UNITY_CLI_PORT:-}"
 cli() { if [ -n "$CLI_PORT" ]; then "$UNITY_CLI" --port "$CLI_PORT" "$@"; else "$UNITY_CLI" "$@"; fi; }
 PORT="${DEVICE_PROBE_PORT:-6500}"
 DEVICE_PORT="${DEVICE_PROBE_DEVICE_PORT:-6500}"
-GAME_HTTP_PORT="${GAME_HTTP_PORT:-28080}"
+GAME_HTTP_PORT="${GAME_HTTP_PORT:-28100}"
+GAME_TCP_PORT="${GAME_TCP_PORT:-29150}"
 HOST="${DEVICE_PROBE_HOST:-127.0.0.1}"
 TIMEOUT_MS="${DEVICE_PROBE_TIMEOUT_MS:-30000}"
 
@@ -122,18 +124,19 @@ cmd_forward() {
 	info "adb forward tcp:$PORT -> 设备 tcp:$DEVICE_PORT 就绪"
 }
 
-# 设备 → PC 的反向转发：游戏里配的是 http://127.0.0.1:28080，
-# 设备上的 127.0.0.1 指设备自己，必须把该端口反向映射回 PC 才能连到本机服务器。
+# 设备上的回环地址指向设备自己。原生开发包需要从同一台 PC 查区、领票并建立长连接。
 cmd_reverse() {
 	require_adb
-	local serial_arg=() out
+	local serial_arg=() out port
 	[ -n "${ANDROID_SERIAL:-}" ] && serial_arg=(-s "$ANDROID_SERIAL")
 
-	if ! out="$("$ADB" "${serial_arg[@]}" reverse "tcp:$GAME_HTTP_PORT" "tcp:$GAME_HTTP_PORT" 2>&1)"; then
-		die "adb reverse 失败：$out"
-	fi
-	info "adb reverse tcp:$GAME_HTTP_PORT -> PC tcp:$GAME_HTTP_PORT 就绪"
-	info "（设备访问 localhost:$GAME_HTTP_PORT 会转发到本机；设备重连/模拟器重启后需重新执行）"
+	for port in "$GAME_HTTP_PORT" "$GAME_TCP_PORT"; do
+		if ! out="$("$ADB" "${serial_arg[@]}" reverse "tcp:$port" "tcp:$port" 2>&1)"; then
+			die "adb reverse tcp:$port 失败：$out"
+		fi
+		info "adb reverse tcp:$port -> PC tcp:$port 就绪"
+	done
+	info "设备重连或模拟器重启后需重新执行"
 }
 
 # 端到端自检：直接投一条最简探针，能拿到 success 才算通
@@ -231,10 +234,10 @@ cmd_doctor() {
 2. adb 无设备                 → 模拟器：启动后 adb connect <IP>:<PORT>；真机：检查 USB/无线调试
 3. forward 失败               → adb devices 确认状态是 device（非 unauthorized/offline），重跑 forward
 4. DEVICE_CONNECT_FAILED      → 设备前台没跑游戏 / 包不是 Development 构建 / 设备侧服务未启动
-4b. 游戏内 HTTP 连不上（Curl error 7 / Cannot connect to destination host）
+4b. 区服目录或游戏长连接不可用
                               → 设备上的 127.0.0.1 是设备自己，不是 PC：
                                 bash .claude/fu-device-probe.sh reverse
-                                （或把 S-Server-c-服务器表.xlsx 的 Local 行 HttpApiUrl/TcpSocketUrl 改成 PC 局域网 IP）
+                                （跨机器时，构建环境的网关根地址和网关公布的连接地址都要能从设备访问）
 5. DEVICE_TIMEOUT             → 探针死循环或超时过短：--timeout 调大
 6. PROBE_ASYNC_UNSUPPORTED    → 设备侧只支持同步入口，把 async Run(ctx) 改成同步 Main()
 7. PROBE_ENTRY_NOT_FOUND      → 探针里没有公开静态无参方法；用 --class/--method 指定

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using AOT.Framework.ModuleSetting.Runtime;
 using UnityEditor;
 using UnityEngine;
 
@@ -55,7 +54,7 @@ namespace FuFramework.Core.Editor
 	}
 
 	/// <summary>
-	/// 环境定义：资源 CDN、选服策略等构建期环境信息。服务器列表由 Luban 的 TbServer 表维护。
+	/// 构建环境定义。客户端使用环境对应的网关获取区服。
 	/// </summary>
 	[Serializable]
 	public sealed class BuildEnvironmentDefinition
@@ -79,10 +78,10 @@ namespace FuFramework.Core.Editor
 		[SerializeField] private string m_cdnRoot = string.Empty;
 
 		/// <summary>
-		/// 选服策略。
+		/// 网关根地址，区服列表和入场票据均从此入口获取。
 		/// </summary>
-		[Tooltip("选服策略，下拉选择：固定服务器，或运行期让玩家选")]
-		[SerializeField] private EBuildSelectionPolicy m_selectionPolicy;
+		[Tooltip("填写网关根地址，不含 /directory、查询参数或密钥。正式环境和非开发包必须使用 HTTPS。")]
+		[SerializeField] private string m_gatewayRoot = string.Empty;
 
 		/// <summary>
 		/// 上传方式：None 不上传 / LocalDirectory 复制到本地目录 / ExternalCommand 执行外部命令。
@@ -143,15 +142,14 @@ namespace FuFramework.Core.Editor
 		/// <param name="environmentId">环境编号。</param>
 		/// <param name="displayName">显示名。</param>
 		/// <param name="cdnRoot">CDN 根地址。</param>
-		/// <param name="selectionPolicy">选服策略。</param>
+		/// <param name="gatewayRoot">网关根地址。</param>
 		/// <param name="bundleUploadMode">上传方式（默认不上传）。</param>
 		/// <param name="bundleUploadTarget">上传目标（本地目录或外部命令模板，默认空）。</param>
 		/// <param name="forceUpdate">发布时写入更新配置的强制更新开关。</param>
 		/// <param name="showUpdateTips">发布时写入更新配置的是否显示更新提示。</param>
 		/// <param name="updateAnnouncement">发布时写入更新配置的更新公告。</param>
 		/// <param name="appDownloadUrl">发布时写入更新配置的 App 下载地址。</param>
-		public BuildEnvironmentDefinition(string environmentId, string displayName, string cdnRoot,
-		                                  EBuildSelectionPolicy selectionPolicy,
+		public BuildEnvironmentDefinition(string environmentId, string displayName, string cdnRoot, string gatewayRoot,
 		                                  EBundleUploadMode bundleUploadMode = EBundleUploadMode.None,
 		                                  string bundleUploadTarget = "",
 		                                  bool forceUpdate = false,
@@ -162,7 +160,7 @@ namespace FuFramework.Core.Editor
 			m_environmentId   = environmentId;
 			m_displayName     = displayName;
 			m_cdnRoot         = cdnRoot;
-			m_selectionPolicy = selectionPolicy;
+			m_gatewayRoot     = gatewayRoot ?? string.Empty;
 			m_bundleUploadMode      = bundleUploadMode;
 			m_bundleUploadTarget    = bundleUploadTarget ?? string.Empty;
 			m_forceUpdate           = forceUpdate;
@@ -187,9 +185,9 @@ namespace FuFramework.Core.Editor
 		public string CdnRoot => m_cdnRoot;
 
 		/// <summary>
-		/// 选服策略。
+		/// 当前环境的网关根地址。
 		/// </summary>
-		public EBuildSelectionPolicy SelectionPolicy => m_selectionPolicy;
+		public string GatewayRoot => m_gatewayRoot;
 
 		/// <summary>
 		/// 上传方式。

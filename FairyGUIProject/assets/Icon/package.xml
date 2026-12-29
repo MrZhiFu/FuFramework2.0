@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<packageDescription id="f5kfego6">
+  <resources>
+    <image id="rh3b0" name="item_10001.png" path="/Res/" exported="true"/>
+    <image id="rh3b1" name="goods_bg1.png" path="/Res/" exported="true"/>
+    <image id="rh3b2" name="item_10002.png" path="/Res/" exported="true"/>
+    <image id="rh3b3" name="item_10003.png" path="/Res/" exported="true"/>
+    <image id="rh3b4" name="item_10004.png" path="/Res/" exported="true"/>
+    <image id="rh3b5" name="item_10005.png" path="/Res/" exported="true"/>
+    <image id="rh3b6" name="item_10006.png" path="/Res/" exported="true"/>
+    <image id="rh3b7" name="item_10007.png" path="/Res/" exported="true"/>
+    <image id="rh3b8" name="item_10008.png" path="/Res/" exported="true"/>
+    <image id="rh3b9" name="item_10009.png" path="/Res/" exported="true"/>
+    <image id="rh3ba" name="item_10010.png" path="/Res/" exported="true"/>
+    <image id="rh3bb" name="item_10011.png" path="/Res/" exported="true"/>
+    <image id="rh3bc" name="item_10012.png" path="/Res/" exported="true"/>
+  </resources>
+  <publish name=""/>
+</packageDescription>

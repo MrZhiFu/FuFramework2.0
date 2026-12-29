@@ -8,7 +8,7 @@ using UnityEngine;
 namespace FuFramework.Core.Editor
 {
 	/// <summary>
-	/// 构建期生成启动期环境配置：资源 CDN 根地址、当前服务器分类、选服策略。
+	/// 构建期生成启动期环境配置：资源 CDN 根地址、网关入口与环境编号。
 	/// 生成到 Resources/EnvironmentConfig/EnvironmentConfig.asset；
 	/// player 构建完成后删除，避免一次构建的环境配置污染后续编辑器 Play。
 	/// </summary>
@@ -25,7 +25,25 @@ namespace FuFramework.Core.Editor
 		private const string GENERATED_FOLDER = "Assets/Resources/EnvironmentConfig";
 
 		/// <summary>
-		/// 写入启动期环境配置；已存在则覆盖。
+		/// 窗口、命令行和实际写包共用入口校验，错误信息不输出用户误填的凭证。
+		/// </summary>
+		/// <param name="environment">构建环境。</param>
+		/// <param name="development">本次是否启用开发构建。</param>
+		/// <param name="root">规范化后的网关根地址。</param>
+		/// <param name="error">面向构建人员的配置提示。</param>
+		/// <returns>网关地址是否可用于当前构建。</returns>
+		internal static bool TryGetGatewayRoot(BuildEnvironmentDefinition environment, bool development, out string root, out string error)
+		{
+			error = null;
+			if (EnvironmentConfig.TryNormalizeGatewayRoot(environment.GatewayRoot, environment.EnvironmentId, development, out root))
+				return true;
+
+			error = $"请在构建基础配置中填写环境 {environment.EnvironmentId} 的网关根地址。仅填写协议、主机和可选端口，正式环境和非开发包须使用非回环 HTTPS 地址。";
+			return false;
+		}
+
+		/// <summary>
+		/// 写入启动期环境配置，已存在则覆盖。
 		/// </summary>
 		/// <param name="environment">本次构建的环境定义。</param>
 		/// <param name="platform">本次构建的平台定义（按平台烘焙资源下载参数）。</param>
@@ -51,6 +69,9 @@ namespace FuFramework.Core.Editor
 				error = $"环境 {environment.EnvironmentId} 没有资源 CDN 根地址，无法生成启动期环境配置。";
 				return false;
 			}
+
+			if (!TryGetGatewayRoot(environment, EditorUserBuildSettings.development, out var gatewayRoot, out error))
+				return false;
 
 			// 夹紧到合法范围：YooAsset 最小时间切片为 10ms，并发/重试不允许负数
 			var downloadingMaxNum = Mathf.Max(1, platform.DownloadingMaxNum);
@@ -95,11 +116,11 @@ namespace FuFramework.Core.Editor
 				AssetDatabase.CreateAsset(config, CONFIG_ASSET_PATH);
 			}
 
-			config.Configure(environment.CdnRoot, environment.EnvironmentId, environment.SelectionPolicy,
+			config.Configure(environment.CdnRoot, gatewayRoot, environment.EnvironmentId,
 				downloadingMaxNum, failedTryAgainNum, maxTimeSlice, encryptionAlgorithm, encryptionKey, saveEncryptionKey);
 			EditorUtility.SetDirty(config);
 			AssetDatabase.SaveAssets();
-			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，平台={platform.PlatformId}，CDN={environment.CdnRoot}，策略={environment.SelectionPolicy}，并发={downloadingMaxNum}，重试={failedTryAgainNum}，切片={maxTimeSlice}ms，加密={encryptionAlgorithm}，存档加密={(!string.IsNullOrEmpty(saveEncryptionKey) ? "启用" : "未启用")}");
+			FuLogger.LogInfo($"已生成启动环境配置：环境={environment.EnvironmentId}，平台={platform.PlatformId}，CDN={environment.CdnRoot}，网关={gatewayRoot}，并发={downloadingMaxNum}，重试={failedTryAgainNum}，切片={maxTimeSlice}ms，加密={encryptionAlgorithm}，存档加密={(!string.IsNullOrEmpty(saveEncryptionKey) ? "启用" : "未启用")}");
 			return true;
 		}
 

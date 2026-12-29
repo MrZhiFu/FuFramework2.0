@@ -13,6 +13,11 @@ namespace FuFramework.Apps.Player.Player.Entity;
 public sealed class PlayerState : CacheState
 {
 	/// <summary>
+	/// 资料变更与对应管理工单在一个文档内确认，避免重试再次生效。
+	/// </summary>
+	public Dictionary<string, AdminReceipt> AdminReceipts { get; set; } = new();
+
+	/// <summary>
 	/// 账号ID
 	/// </summary>
 	public long AccountId { get; set; }

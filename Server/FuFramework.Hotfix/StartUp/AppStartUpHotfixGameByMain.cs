@@ -27,7 +27,7 @@ internal partial class AppStartUpHotfixGame
 	/// <returns>配置及本次启动所需的服务准备完成时返回。</returns>
 	public async Task RunServer(bool reload = false)
 	{
-		var dataDirectory = Path.Combine(AppContext.BaseDirectory, "Data");
+		var dataDirectory = ConfigComponent.DataDirectory(Environment.GetEnvironmentVariable("FU_CONFIG_VERSION"));
 		await ConfigComponent.Instance.LoadConfigAsync(dataDirectory, Setting.ShutdownToken, reload);
 		if (reload)
 		{

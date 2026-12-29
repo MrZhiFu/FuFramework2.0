@@ -16,7 +16,7 @@ namespace FuFramework.Hotfix.Logic.Http;
 public sealed class ReloadHttpHandler : BaseHttpHandler
 {
 	/// <summary>
-	/// 只接受当前目录下的版本名，返回实际生效的版本。
+	/// 配置快照只换表，代码热更只换模块。返回实际生效的版本。
 	/// </summary>
 	/// <param name="ip">请求来源地址。</param>
 	/// <param name="url">热更请求路径。</param>
@@ -24,6 +24,14 @@ public sealed class ReloadHttpHandler : BaseHttpHandler
 	/// <returns>包含实际生效版本或失败原因的响应。</returns>
 	public override async Task<string> Action(string ip, string url, Dictionary<string, object> parameters)
 	{
+		if (parameters.TryGetValue("config", out var snapshot))
+		{
+			var id = snapshot?.ToString();
+			if (parameters.ContainsKey("version") || string.IsNullOrEmpty(id)) return HttpJsonResult.ParamErrorString();
+			await ConfigComponent.Instance.LoadConfigAsync(ConfigComponent.DataDirectory(id),
+				GlobalSettings.CurrentSetting.ShutdownToken, reload: true);
+			return HttpJsonResult.SuccessString(id);
+		}
 		if (!parameters.TryGetValue("version", out var version) || version == null)
 		{
 			return HttpJsonResult.ParamErrorString();

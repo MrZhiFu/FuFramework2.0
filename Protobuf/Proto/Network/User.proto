@@ -37,19 +37,21 @@ message ReqUserLogin
 message RspUserLogin
 {
   option opcode = 11;
-  int32 Code = 1;       // 返回码
-  string RoleName = 2;  // 账号名
-  int64 Id = 3;         // 账号ID
-  uint32 Level = 4;     // 账号等级
-  int64 CreateTime = 5; // 创建时间
+  int32 Code = 1;          // 返回码
+  string RoleName = 2;     // 账号名
+  int64 Id = 3;            // 账号ID
+  uint32 Level = 4;        // 账号等级
+  int64 CreateTime = 5;    // 创建时间
+  string AccessToken = 20; // 网关签发的账号凭证，直连单服时为空
 }
 
 // 请求角色创建
 message ReqPlayerCreate
 {
   option opcode = 12;
-  int64 Id = 1;    // 账号ID
-  string Name = 2; // 角色名
+  int64 Id = 1;            // 账号ID
+  string Name = 2;         // 角色名
+  string AccessToken = 20; // 区服和账号绑定的网关凭证
 }
 
 // 角色创建响应
@@ -63,7 +65,8 @@ message RspPlayerCreate
 message ReqPlayerList
 {
   option opcode = 14;
-  int64 Id = 1; // 账号ID
+  int64 Id = 1;            // 账号ID
+  string AccessToken = 20; // 区服和账号绑定的网关凭证
 }
 
 // 角色列表响应
@@ -77,7 +80,8 @@ message RspPlayerList
 message ReqPlayerLogin
 {
   option opcode = 16;
-  int64 Id = 1; // 角色ID
+  int64 Id = 1;       // 角色ID
+  string Ticket = 20; // 绑定当前角色的一次性入场凭证
 }
 
 // 玩家登录响应
@@ -107,4 +111,13 @@ message NotifyPrompt
   option opcode = 19;
   int32 Type = 1;     // 提示信息类型（1Tip提示，2跑马灯，3插队跑马灯，4弹窗，5弹窗回到登陆，6弹窗退出游戏）
   string Content = 2; // 提示内容
+}
+
+// 角色资料保存后的最终值，客户端只更新当前登录的角色
+message NotifyPlayerProfileChanged
+{
+  option opcode = 20;
+  int64 Id = 1;      // 角色ID
+  uint32 Level = 2;  // 角色等级
+  uint32 Avatar = 3; // 角色头像
 }

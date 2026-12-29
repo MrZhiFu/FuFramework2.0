@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using FuFramework.Foundation.Http.Normalization;
@@ -34,6 +37,16 @@ public static class HttpHandler
 	internal const string PROTOBUF_CONTENT_TYPE = "application/x-protobuf";
 
 	/// <summary>
+	/// 宿主进程提供游戏服管理令牌的环境变量名。
+	/// </summary>
+	private const string ADMIN_TOKEN_VARIABLE = "FU_GAME_ADMIN_TOKEN";
+
+	/// <summary>
+	/// 内部管理服务调用游戏服时传递令牌的请求头名。
+	/// </summary>
+	private const string ADMIN_TOKEN_HEADER = "X-Fu-Admin";
+
+	/// <summary>
 	/// 处理HTTP请求
 	/// </summary>
 	/// <param name="context">HTTP上下文</param>
@@ -50,6 +63,9 @@ public static class HttpHandler
 		var token = context.RequestAborted;
 		try
 		{
+			var candidate = baseHandler(command);
+			if (!await CheckAccessAsync(context, candidate, token)) return;
+
 			var parameters = new Dictionary<string, object>();
 			foreach (var item in context.Request.Query)
 				parameters.Add(item.Key, item.Value.ToString());
@@ -61,7 +77,7 @@ public static class HttpHandler
 			else if (!await ReadJsonAsync(context, parameters, token))
 				return;
 
-			var handler = ResolveHandler(context, command, baseHandler, aopHandlerTypes, parameters, out var error);
+			var handler = ResolveHandler(context, command, candidate, aopHandlerTypes, parameters, out var error);
 			if (handler == null)
 			{
 				if (error != null) await context.Response.WriteAsync(error, token);
@@ -92,16 +108,52 @@ public static class HttpHandler
 	}
 
 	/// <summary>
-	/// 先检查服务状态与请求拦截器，再按命令匹配并校验业务处理器。
+	/// 读取请求体前按实际路由检查管理权限。未知命令保留原有的未找到响应。
+	/// </summary>
+	/// <param name="context">处理本次请求的上下文。</param>
+	/// <param name="handler">按命令匹配的处理器，未找到时为空。</param>
+	/// <param name="token">连接断开后停止写入拒绝响应。</param>
+	/// <returns>允许继续派发时返回真，否则已写入禁止访问响应。</returns>
+	private static async ValueTask<bool> CheckAccessAsync(HttpContext context, BaseHttpHandler handler, CancellationToken token)
+	{
+		if (handler == null || handler is ProtoBufHttpHandler || CanManage(context, handler)) return true;
+		context.Response.StatusCode = StatusCodes.Status403Forbidden;
+		await context.Response.WriteAsync(HttpJsonResult.ErrorString(StatusCodes.Status403Forbidden, "禁止管理访问"), token);
+		return false;
+	}
+
+	/// <summary>
+	/// 旧单服开发只允许本机非浏览器调用，配置令牌后连回环请求也必须验证。
+	/// </summary>
+	/// <param name="context">Kestrel 的实际连接与请求头。</param>
+	/// <param name="handler">已解析的管理处理器。</param>
+	/// <returns>是否允许执行管理操作。</returns>
+	private static bool CanManage(HttpContext context, BaseHttpHandler handler)
+	{
+		var secret = Environment.GetEnvironmentVariable(ADMIN_TOKEN_VARIABLE);
+		if (secret == null)
+		{
+			var address = context.Connection.RemoteIpAddress;
+			return address != null && IPAddress.IsLoopback(address) && !context.Request.Headers.ContainsKey("Origin");
+		}
+		if (string.IsNullOrWhiteSpace(secret) || handler.IsLocalOnly ||
+		    !context.Request.Headers.TryGetValue(ADMIN_TOKEN_HEADER, out var value) || value.Count != 1)
+			return false;
+
+		return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(value[0]));
+	}
+
+	/// <summary>
+	/// 先检查服务状态与请求拦截器，再校验本次经过访问检查的同一处理器。
 	/// </summary>
 	/// <param name="context">当前 HTTP 请求。</param>
 	/// <param name="command">移除公共路径后的命令。</param>
-	/// <param name="factory">已注册的处理器查询入口。</param>
+	/// <param name="handler">已检查的处理器实例。</param>
 	/// <param name="interceptors">在业务处理之前运行的可选拦截器。</param>
 	/// <param name="parameters">已合并的业务参数。</param>
 	/// <param name="error">需要返回的错误信息，拦截器已处理时为空。</param>
 	/// <returns>匹配且通过校验的处理器，不能继续时返回空。</returns>
-	private static BaseHttpHandler ResolveHandler(HttpContext context, string command, Func<string, BaseHttpHandler> factory,
+	private static BaseHttpHandler ResolveHandler(HttpContext context, string command, BaseHttpHandler handler,
 		List<IHttpAopHandler> interceptors, Dictionary<string, object> parameters, out string error)
 	{
 		error = null;
@@ -124,7 +176,6 @@ public static class HttpHandler
 				if (!interceptor.Run(context, ip, url, parameters)) return null;
 			}
 		}
-		var handler = factory(command);
 		if (handler == null)
 		{
 			error = HttpJsonResult.NotFoundString();
@@ -223,6 +274,6 @@ public static class HttpHandler
 		if (!Validator.TryValidateObject(request, new ValidationContext(request), errors, validateAllProperties: true))
 			return HttpJsonResult.ErrorString(400, errors.Count == 0 ? "参数校验失败" : errors[0].ErrorMessage);
 
-		return await handler.Action(ip, url, request);
+		return await handler.HandleJsonAsync(ip, url, request, token);
 	}
 }

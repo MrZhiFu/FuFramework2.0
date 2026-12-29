@@ -1,11 +1,4 @@
-﻿using Hotfix.Framework.Core;
-using AOT.Framework.Core.Utility;
-using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
-using Hotfix.Game.UI;
-using Hotfix.Game.Config;
-using Hotfix.Game.Proto;
-using Hotfix.Framework.Config;
-using Utility = Hotfix.Framework.Core.Utility;
+﻿using Hotfix.Game.Config;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 namespace Hotfix.Game.UI
@@ -13,54 +6,30 @@ namespace Hotfix.Game.UI
 	public partial class CompGoodItem
 	{
 		/// <summary>
-		/// 初始化
+		/// 初始化组件。
 		/// </summary>
-		private void OnInit()
-		{
-			InitEvent();
-		}
+		private void OnInit() { }
 
 		/// <summary>
-		/// UI组件事件初始化
+		/// 注册界面事件。
 		/// </summary>
 		private void InitUIEvent() { }
 
 		/// <summary>
-		/// 注册相关逻辑事件
-		/// </summary>
-		private void InitEvent()
-		{
-			// Example:Subscribe(XxxEventArgs.EventId, XxxEventArgs.Create(xxx));
-		}
-
-
-		/// <summary>
-		/// 销毁。
-		/// 注意：UI事件，业务逻辑事件，计时器会自动从所属的View中移除，无需在这里手动移除。
+		/// 销毁组件。
 		/// </summary>
 		private void OnDispose() { }
 
 		/// <summary>
-		/// 设置物品的图标
+		/// 刷新图标、底图和数量，复用时不保留上一个道具的内容。
 		/// </summary>
-		/// <param name="itemId"></param>
-		/// <returns></returns>
-		public void SetIcon(int itemId)
+		/// <param name="item">道具配置，空格传空。</param>
+		/// <param name="count">当前库存。</param>
+		public void SetData(Item item, long count)
 		{
-			var itemConfig = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>().Get(itemId);
-			if (!itemConfig.IsNotNull()) return;
-			loaderGift.icon = UtilityAOT.AssetPath.GetImagePath(itemConfig.Icon);
-			loaderBg.icon   = UtilityAOT.AssetPath.GetImagePath(itemConfig.Bg);
-		}
-
-		/// <summary>
-		/// 设置物品的数量
-		/// </summary>
-		/// <param name="count"></param>
-		/// <returns></returns>
-		public void SetCount(long count)
-		{
-			txtNum.text = count.ToString();
+			loaderGift.icon = item?.IconResource.Url;
+			loaderBg.icon   = item?.BgResource.Url;
+			txtNum.text     = item == null ? string.Empty : count.ToString();
 		}
 	}
 }

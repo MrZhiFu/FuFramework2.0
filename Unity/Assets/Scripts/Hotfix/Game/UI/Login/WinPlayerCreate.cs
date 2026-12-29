@@ -10,11 +10,13 @@ using FairyGUI;
 using Hotfix.Framework.Core;
 using AOT.Framework.Core.Log;
 using Hotfix.Framework.UI;
-using Hotfix.Framework.Web;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 namespace Hotfix.Game.UI
 {
+	/// <summary>
+	/// 在已登录账号下创建角色，确认角色列表后进入选角界面。
+	/// </summary>
 	public partial class WinPlayerCreate : WinBase
 	{
 		/// <summary>
@@ -228,13 +230,19 @@ namespace Hotfix.Game.UI
 		{
 			var req = new ReqPlayerCreate
 			{
-				Id   = accountId,
-				Name = inputUserName.text
+				Id          = accountId,
+				Name        = inputUserName.text,
+				AccessToken = GatewaySession.AccessToken
 			};
 
 			try
 			{
-				return await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerCreate>(GameApiUrl.Combine(nameof(ReqPlayerCreate)), req, token);
+				return await GatewaySession.PostAsync<RspPlayerCreate>(nameof(ReqPlayerCreate), req, token);
+			}
+			catch (UnauthorizedAccessException)
+			{
+				if (!token.IsCancellationRequested) await GameSessionFlow.LogoutFlowAsync("登录凭证已失效，请重新登录。");
+				return null;
 			}
 			catch (Exception e)
 			{
@@ -257,8 +265,13 @@ namespace Hotfix.Game.UI
 			RspPlayerList response;
 			try
 			{
-				var req = new ReqPlayerList { Id = accountId };
-				response = await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)), req, token);
+				var req = new ReqPlayerList { Id = accountId, AccessToken = GatewaySession.AccessToken };
+				response = await GatewaySession.PostAsync<RspPlayerList>(nameof(ReqPlayerList), req, token);
+			}
+			catch (UnauthorizedAccessException)
+			{
+				if (!token.IsCancellationRequested) await GameSessionFlow.LogoutFlowAsync("登录凭证已失效，请重新登录。");
+				return;
 			}
 			catch (Exception e)
 			{

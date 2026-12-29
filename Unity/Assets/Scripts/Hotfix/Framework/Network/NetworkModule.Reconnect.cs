@@ -18,6 +18,11 @@ namespace Hotfix.Framework.Network
 		public Uri Address { get; set; }
 
 		/// <summary>
+		/// 需要动态入口时，在每次退避结束后解析地址。未设置时复用固定地址。
+		/// </summary>
+		public Func<CancellationToken, UniTask<Uri>> ResolveAddressAsync { get; set; }
+
+		/// <summary>
 		/// 逐次退避间隔（秒），数组长度即最大重试次数。默认 {2,3,5,8,13}s × 5 次。
 		/// 实例化后请勿修改（ReconnectAsync 按索引读取）。
 		/// </summary>
@@ -41,7 +46,7 @@ namespace Hotfix.Framework.Network
 		public async UniTask<INetworkChannel> ReconnectAsync(ReconnectOptions options, CancellationToken cancellationToken)
 		{
 			options.NotNull(nameof(options));
-			options.Address.NotNull(nameof(options.Address));
+			if (options.ResolveAddressAsync == null) options.Address.NotNull(nameof(options.Address));
 			cancellationToken.ThrowIfCancellationRequested();
 
 			for (var attempt = 0; attempt < options.BackoffScheduleSeconds.Length; attempt++)
@@ -52,11 +57,20 @@ namespace Hotfix.Framework.Network
 
 				// 旧频道整个销毁（Dispose 走 Close(Active)，不触发重连），装配状态干净
 				DestroyChannel();
-				FuLogger.LogInfo($"重连第 {attempt + 1}/{options.BackoffScheduleSeconds.Length} 次（退避 {backoffSeconds}s）→ {options.Address}");
+				FuLogger.LogInfo($"重连第 {attempt + 1}/{options.BackoffScheduleSeconds.Length} 次（退避 {backoffSeconds}s）");
 
 				try
 				{
-					return await ConnectAsync(options.Address, cancellationToken);
+					var address = options.ResolveAddressAsync == null
+						? options.Address
+						: await options.ResolveAddressAsync(cancellationToken);
+					cancellationToken.ThrowIfCancellationRequested();
+					return await ConnectAsync(address, cancellationToken);
+				}
+				catch (UnauthorizedAccessException)
+				{
+					// 入口拒绝当前凭证时继续拨号无法恢复会话。
+					throw;
 				}
 				catch (OperationCanceledException)
 				{

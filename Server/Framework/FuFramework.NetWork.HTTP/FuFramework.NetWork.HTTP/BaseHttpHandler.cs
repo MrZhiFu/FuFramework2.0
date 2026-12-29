@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using FuFramework.Foundation.Hash;
 using FuFramework.Foundation.Http.Normalization;
@@ -47,6 +48,25 @@ public abstract class BaseHttpHandler : IHttpHandler
 	/// 是否需要校验签名，默认为不需要校验。
 	/// </summary>
 	public virtual bool IsCheckSign => false;
+
+	/// <summary>
+	/// 仅供本机调试的旧接口，在启用管理令牌后停用。
+	/// </summary>
+	public virtual bool IsLocalOnly => false;
+
+	/// <summary>
+	/// 传递请求取消信号，已有类型化处理器继续使用原入口。
+	/// </summary>
+	/// <param name="ip">来源地址。</param>
+	/// <param name="url">已匹配路径。</param>
+	/// <param name="request">通过字段校验的请求。</param>
+	/// <param name="token">请求断开时取消。</param>
+	/// <returns>序列化后的业务回执。</returns>
+	public virtual ValueTask<string> HandleJsonAsync(string ip, string url, HttpMessageRequestBase request, CancellationToken token)
+	{
+		token.ThrowIfCancellationRequested();
+		return new ValueTask<string>(Action(ip, url, request));
+	}
 
 	/// <summary>
 	/// 处理HTTP请求的异步操作，返回字符串结果。

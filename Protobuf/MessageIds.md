@@ -49,5 +49,6 @@
 | RspPlayerLogin | 17 | 19660817 |
 | NotifyErrorCode | 18 | 19660818 |
 | NotifyPrompt | 19 | 19660819 |
+| NotifyPlayerProfileChanged | 20 | 19660820 |
 
 > 盲区：module 32766（short.MaxValue-1）段为服务器内置协议 DiscoveryCenter，手写维护，不在本表生成范围。

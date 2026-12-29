@@ -132,6 +132,12 @@ namespace Hotfix.Game.Proto
 		public long CreateTime { get; set; }
 
 		/// <summary>
+		/// 网关签发的账号凭证，直连单服时为空
+		/// </summary>
+		[ProtoMember(20)]
+		public string AccessToken { get; set; }
+
+		/// <summary>
 		/// 返回的错误码
 		/// </summary>
 		[ProtoMember(2047)]
@@ -157,6 +163,12 @@ namespace Hotfix.Game.Proto
 		/// </summary>
 		[ProtoMember(2)]
 		public string Name { get; set; }
+
+		/// <summary>
+		/// 区服和账号绑定的网关凭证
+		/// </summary>
+		[ProtoMember(20)]
+		public string AccessToken { get; set; }
 
 	}
 
@@ -194,6 +206,12 @@ namespace Hotfix.Game.Proto
 		[ProtoMember(1)]
 		public long Id { get; set; }
 
+		/// <summary>
+		/// 区服和账号绑定的网关凭证
+		/// </summary>
+		[ProtoMember(20)]
+		public string AccessToken { get; set; }
+
 	}
 
 	/// <summary>
@@ -229,6 +247,12 @@ namespace Hotfix.Game.Proto
 		/// </summary>
 		[ProtoMember(1)]
 		public long Id { get; set; }
+
+		/// <summary>
+		/// 绑定当前角色的一次性入场凭证
+		/// </summary>
+		[ProtoMember(20)]
+		public string Ticket { get; set; }
 
 	}
 
@@ -304,6 +328,33 @@ namespace Hotfix.Game.Proto
 		/// </summary>
 		[ProtoMember(2)]
 		public string Content { get; set; }
+
+	}
+
+	/// <summary>
+	/// 角色资料保存后的最终值，客户端只更新当前登录的角色
+	/// </summary>
+	[ProtoContract]
+	[MessageId(MessageIds.User.NotifyPlayerProfileChanged)]
+	public sealed class NotifyPlayerProfileChanged : MessageObject, INotifyMessage
+	{
+		/// <summary>
+		/// 角色ID
+		/// </summary>
+		[ProtoMember(1)]
+		public long Id { get; set; }
+
+		/// <summary>
+		/// 角色等级
+		/// </summary>
+		[ProtoMember(2)]
+		public uint Level { get; set; }
+
+		/// <summary>
+		/// 角色头像
+		/// </summary>
+		[ProtoMember(3)]
+		public uint Avatar { get; set; }
 
 	}
 

@@ -57,7 +57,7 @@ namespace Hotfix.Game.UI
 		/// <summary>
 		/// 刷新界面
 		/// </summary>
-		private void Refresh()
+		internal void Refresh()
 		{
 			compContent.Refresh();
 		}

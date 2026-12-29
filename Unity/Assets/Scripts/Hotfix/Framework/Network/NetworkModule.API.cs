@@ -10,7 +10,7 @@ namespace Hotfix.Framework.Network
 	/// <summary>
 	/// 网络管理模块的公共 API。
 	/// 功能：
-	///     1. 单频道模型：模块直接持有唯一网络频道，传输实现由编译宏在创建时决定（TCP/WS）。
+	///     1. 单频道模型：模块直接持有唯一网络频道，按平台和目标协议选择 TCP 或 WebSocket。
 	///     2. 业务侧通过 CallAsync/Send 门面收发消息，不感知频道对象与频道名。
 	/// </summary>
 	public sealed partial class NetworkModule : ModuleBase
@@ -29,7 +29,14 @@ namespace Hotfix.Framework.Network
 		/// 频道辅助器（信封读写）由频道构造内化创建，调用方无需也不应传入。
 		/// </summary>
 		/// <returns>要创建的网络频道。</returns>
-		public INetworkChannel CreateChannel()
+		public INetworkChannel CreateChannel() => CreateChannel(null);
+
+		/// <summary>
+		/// 浏览器只能使用 WebSocket，原生端也允许安全网关下发显式 WSS 地址。
+		/// </summary>
+		/// <param name="address">异步拨号地址，空时使用平台默认频道。</param>
+		/// <returns>新建频道。</returns>
+		private NetworkChannelBase CreateChannel(Uri address)
 		{
 			if (m_networkChannel != null)
 			{
@@ -39,7 +46,9 @@ namespace Hotfix.Framework.Network
 #if UNITY_WEBGL || FORCE_ENABLE_WEB_SOCKET
 			NetworkChannelBase networkChannel = new WebSocketNetworkChannel();
 #else
-			NetworkChannelBase networkChannel = new SystemTcpNetworkChannel();
+			NetworkChannelBase networkChannel = address?.Scheme is "ws" or "wss"
+				? new WebSocketNetworkChannel()
+				: new SystemTcpNetworkChannel();
 #endif
 			networkChannel.m_NetworkChannelConnected     += OnNetworkChannelConnected;
 			networkChannel.m_NetworkChannelClosed        += OnNetworkChannelClosed;
@@ -108,7 +117,7 @@ namespace Hotfix.Framework.Network
 			address.NotNull(nameof(address));
 			cancellationToken.ThrowIfCancellationRequested();
 
-			var channel           = (NetworkChannelBase)CreateChannel();
+			var channel           = CreateChannel(address);
 			var connectionVersion = channel.ConnectionVersion;
 			var tcs               = new UniTaskCompletionSource<bool>();
 			var timeoutSource     = new CancellationTokenSource();

@@ -374,6 +374,11 @@ namespace FuFramework.Core.Editor
 		/// </summary>
 		public const int DEBUG_PANEL_SAVE = DEBUG_PANEL_BASE + 9;
 
+		/// <summary>
+		/// 服务器管理后台独立入口。
+		/// </summary>
+		public const int SERVER_OPEN_ADMIN = 1500;
+
 		#endregion
 	}
 }

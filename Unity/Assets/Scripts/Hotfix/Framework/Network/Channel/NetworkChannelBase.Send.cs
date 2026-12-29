@@ -163,7 +163,7 @@ namespace Hotfix.Framework.Network
 		protected void DebugSendLog(MessageObject msgObj, int messageId)
 		{
 #if ENABLE_NETWORK_REQ_LOG
-			if (!m_IgnoreSendIds.Contains(messageId))
+			if (!msgObj.IsSensitive && !m_IgnoreSendIds.Contains(messageId))
 			{
 				FuLogger.LogInfo($"发送消息:[{msgObj.GetType().Name}({messageId}),{msgObj.UniqueId}] 消息内容:{UtilityAOT.Json.ToJson(msgObj)}");
 			}

@@ -6,6 +6,7 @@
 
 using FuFramework.Apps.Player.Bag.Component;
 using FuFramework.Apps.Player.Bag.Entity;
+using FuFramework.Apps.Player.Player.Entity;
 using FuFramework.Core.Abstractions.Attribute;
 
 // ReSharper disable once CheckNamespace
@@ -81,8 +82,10 @@ public class BagComponentAgent : StateComponentAgent<BagComponent, BagState>
 	/// <param name="items">各道具的正数变更量。</param>
 	/// <param name="add">增加时为真，扣减时为假。</param>
 	/// <param name="counts">用于返回最终数量，发放接口无需填写。</param>
+	/// <param name="receipt">仅管理操作携带，所有物品校验成功后与库存一起保存。</param>
 	/// <returns>整批操作结果。</returns>
-	internal async ValueTask<OperationStatusCode> ChangeAsync(INetWorkChannel channel, Dictionary<int, long> items, bool add, Dictionary<int, long> counts)
+	internal async ValueTask<OperationStatusCode> ChangeAsync(INetWorkChannel channel, Dictionary<int, long> items, bool add,
+		Dictionary<int, long> counts, KeyValuePair<string, AdminReceipt> receipt = default)
 	{
 		if (items == null || items.Count == 0) return OperationStatusCode.ParamErr;
 
@@ -95,6 +98,7 @@ public class BagComponentAgent : StateComponentAgent<BagComponent, BagState>
 			notification.ItemDic.Add(item.Key, change);
 		}
 
+		if (receipt.Value != null) State.AdminReceipts.Add(receipt.Key, receipt.Value);
 		await CommitAsync(channel, notification);
 		if (counts != null)
 		{

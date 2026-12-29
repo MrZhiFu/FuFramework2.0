@@ -78,6 +78,7 @@ namespace Hotfix.Game.Network
             MessageIdRegistry.Register<RspPlayerLogin>(MessageIds.User.RspPlayerLogin);
             MessageIdRegistry.Register<NotifyErrorCode>(MessageIds.User.NotifyErrorCode);
             MessageIdRegistry.Register<NotifyPrompt>(MessageIds.User.NotifyPrompt);
+            MessageIdRegistry.Register<NotifyPlayerProfileChanged>(MessageIds.User.NotifyPlayerProfileChanged);
         }
 
         /// <summary>
@@ -88,6 +89,10 @@ namespace Hotfix.Game.Network
         {
             NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyBagInfoChanged),
                 static msgObj => Hotfix.Game.Manager_ToDelete.BagManager.Instance.OnNotifyBagInfoChanged((NotifyBagInfoChanged)msgObj),
+                priority: 0);
+
+            NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyPlayerProfileChanged),
+                static msgObj => Hotfix.Game.Manager_ToDelete.PlayerManager.Instance.OnNotifyPlayerProfileChanged((NotifyPlayerProfileChanged)msgObj),
                 priority: 0);
 
             NotifyMessageHandlerRegistry.BindNotify(typeof(NotifyPrompt),

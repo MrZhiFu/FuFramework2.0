@@ -1,5 +1,6 @@
 ﻿using FairyGUI;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using UnityEngine;
 using Cysharp.Threading.Tasks;
@@ -46,6 +47,11 @@ namespace Hotfix
 		/// 表管理器实例（语言切换刷新用，每次启动/热重启由 LoadConfigAsync 覆盖）
 		/// </summary>
 		private static TableManager s_tableManager;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+		/// <summary>与语言切换共享当前表管理器，避免刷新旧实例。</summary>
+		internal static TableManager GameTables => s_tableManager;
+#endif
 
 		/// <summary>
 		/// 本地化表名（loader 路由拦截键：该表按当前语言加载拆分文件，其余表走整表原路径）
@@ -198,12 +204,12 @@ namespace Hotfix
 			ModuleManager.GetModule<UIModule>().SetUIConfigProvider(new UIConfigProvider(configModule.GetConfig<TbUIConfig>()));
 			ModuleManager.GetModule<LocalizationModule>().SetLocalizationTable(new LocalizationTableAdapter(configModule.GetConfig<TbLocalization>()));
 
-			// 配置表就绪后解析当前分类的服务器列表（默认服/上次选择）
+			// 初始化网关环境，登录窗口打开后再请求区服目录。
 			ServerSelection.Initialize();
 
 			// 加载初始必要的公共UI资源包
 			launchView.SetTip(LaunchLocalization.GetL10nText(LaunchL10nKey.aot_res_loading_init_res));
-			await LoadCommonUIAsync();
+			await LoadCommonUIAsync(configModule.GetConfig<TbItem>());
 
 			// 注入英语兜底表加载器：目标语种取词缺失时二段查英语表（懒加载，表加载完成后才能注入）
 			ModuleManager.GetModule<LocalizationModule>().EnglishTableLoader = LoadEnglishTableAsync;
@@ -341,11 +347,40 @@ namespace Hotfix
 		}
 
 		/// <summary>
-		/// 加载初始必要的公共UI资源包
+		/// 加载公共组件和道具表引用的图片包，表中引用不会自动建立包依赖。
 		/// </summary>
-		private static UniTask LoadCommonUIAsync()
+		/// <param name="items">已加载的道具表。</param>
+		/// <returns>所有公共包加载完成的任务。</returns>
+		private static async UniTask LoadCommonUIAsync(TbItem items)
 		{
-			return ModuleManager.GetModule<UIModule>().PkgManager.LoadPkgAsync("Common");
+			var packages = new HashSet<string>();
+			for (var i = 0; i < items.Count; i++)
+			{
+				var item = items[i];
+				if (item.IconResource.Package != null) packages.Add(item.IconResource.Package);
+				if (item.BgResource.Package != null) packages.Add(item.BgResource.Package);
+			}
+
+			var pkgManager = ModuleManager.GetModule<UIModule>().PkgManager;
+			var tasks      = new List<UniTask>(packages.Count + 1) { pkgManager.LoadPkgAsync("Common") };
+			foreach (var package in packages)
+			{
+				if (!pkgManager.HasPkg(package))
+				{
+					FuLogger.LogWarning($"道具表引用的图片包“{package}”不存在，请检查包名和发布结果。");
+					continue;
+				}
+
+				tasks.Add(pkgManager.LoadPkgAsync(package));
+			}
+
+			await UniTask.WhenAll(tasks);
+
+			// 图标可能在所属窗口销毁后继续使用，公共引用随 UI 模块统一释放。
+			foreach (var package in packages)
+			{
+				if (pkgManager.IsLoadedPkg(package)) pkgManager.AddPkgRef(package);
+			}
 		}
 
 		/// <summary>

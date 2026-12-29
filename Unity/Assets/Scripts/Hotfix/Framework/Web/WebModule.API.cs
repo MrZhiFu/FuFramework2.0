@@ -190,21 +190,33 @@ namespace Hotfix.Framework.Web
 			if (webBufferResult.IsNull())
 				throw new InvalidOperationException($"Web 请求未返回结果: {url}");
 
+			return DecodePb<T>(url, webBufferResult.Result);
+		}
+
+		/// <summary>
+		/// 校验响应信封并解析对应的消息体。
+		/// </summary>
+		/// <param name="url">请求地址。</param>
+		/// <param name="data">响应字节。</param>
+		/// <typeparam name="T">预期响应类型。</typeparam>
+		/// <returns>解码后的消息。</returns>
+		private static T DecodePb<T>(string url, byte[] data) where T : MessageObject, IResponseMessage
+		{
 			// 服务端协议层错误以 HTTP 200 + JSON 错误信封返回，不识别则 JSON 字节会被误当 protobuf 反序列化。
 			// 信封判别仅凭正文首字节 '{'（Content-Type 头实测在成功响应上也可能误标 json，不作为依据）；
 			// 再以正文能否解析出 code/message 信封结构为准，解析失败即按 protobuf 继续正常流程
-			if (LooksLikeJson(webBufferResult.Result) && TryDescribeJsonEnvelope(Encoding.UTF8.GetString(webBufferResult.Result), out var envelopeDescription))
+			if (LooksLikeJson(data) && TryDescribeJsonEnvelope(Encoding.UTF8.GetString(data), out var envelopeDescription))
 				throw new InvalidOperationException($"响应为 JSON 错误信封而非 protobuf: {url} ({envelopeDescription})");
 
 			MessageHttpObject messageObjectHttp;
 			try
 			{
-				messageObjectHttp = SerializerHelper.Deserialize<MessageHttpObject>(webBufferResult.Result);
+				messageObjectHttp = SerializerHelper.Deserialize<MessageHttpObject>(data);
 			}
 			catch (Exception e)
 			{
 				// 附正文片段：垃圾响应（如误发的 JSON/HTML）一眼可辨，不再只报 wire-type
-				throw new InvalidOperationException($"响应消息头反序列化失败: {url} ({e.Message}) 正文片段: {PreviewBody(DecodeUtf8Prefix(webBufferResult.Result))}", e);
+				throw new InvalidOperationException($"响应消息头反序列化失败: {url} ({e.Message}) 正文片段: {PreviewBody(DecodeUtf8Prefix(data))}", e);
 			}
 
 			if (messageObjectHttp.IsNull() || messageObjectHttp.Id == default)

@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
 using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 using Hotfix.Framework.Asset;
+using Hotfix.Framework.Core;
 using System.Collections.Generic;
 
 // ReSharper disable once CheckNamespace
@@ -91,6 +92,16 @@ namespace Hotfix.Framework.UI
 		/// <param name="pkgName">包名。</param>
 		/// <returns>包已加载返回 true，否则返回 false。</returns>
 		public bool IsLoadedPkg(string pkgName) => m_loadedPkgDict.ContainsKey(pkgName);
+
+		/// <summary>
+		/// 检查当前资源清单是否包含指定包的描述文件。
+		/// </summary>
+		/// <param name="pkgName">包名。</param>
+		/// <returns>包已加载或描述文件在清单中时返回 true。</returns>
+		public bool HasPkg(string pkgName)
+		{
+			return IsLoadedPkg(pkgName) || ModuleManager.GetModule<AssetModule>().HasAssetPath(GetDescPath(pkgName));
+		}
 
 		/// <summary>
 		/// 异步加载指定包（含依赖包）。
@@ -266,6 +277,13 @@ namespace Hotfix.Framework.UI
 		}
 
 		/// <summary>
+		/// 获取检查清单和加载时共用的包描述文件路径。
+		/// </summary>
+		/// <param name="pkgName">包名。</param>
+		/// <returns>包描述文件的资源路径。</returns>
+		private static string GetDescPath(string pkgName) => UtilityAOT.AssetPath.GetUIPath($"{pkgName}/{pkgName}_fui.bytes");
+
+		/// <summary>
 		/// 加载包的描述文件（_fui.bytes）。
 		/// </summary>
 		/// <param name="pkgName">包名。</param>
@@ -275,9 +293,7 @@ namespace Hotfix.Framework.UI
 		{
 			if (string.IsNullOrEmpty(pkgName)) throw new InvalidOperationException("[FuiPkgManager] 包名不能为空.");
 
-			//"Assets/Bundles/UI/";
-			var rootPath = UtilityAOT.AssetPath.GetUIRootPath();
-			var descPath = $"{rootPath}{pkgName}/{pkgName}_fui.bytes";
+			var descPath = GetDescPath(pkgName);
 
 			m_pkgAssetLoaderDict.TryGetValue(pkgName, out var descLoader);
 			if (descLoader != null)

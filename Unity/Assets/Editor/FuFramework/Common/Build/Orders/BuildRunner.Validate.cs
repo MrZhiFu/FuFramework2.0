@@ -40,7 +40,8 @@ namespace FuFramework.Core.Editor
 				return false;
 			}
 
-			if (BuildModeConfig.EnsureModeConfig().FindMode(request.Variant) == null)
+			var mode = BuildModeConfig.EnsureModeConfig().FindMode(request.Variant);
+			if (mode == null)
 			{
 				error = $"构建配置中不存在模式：{request.Variant}（内置 dev / release，或构建模式配置窗口的自定义模式）。";
 				return false;
@@ -97,6 +98,10 @@ namespace FuFramework.Core.Editor
 				error = $"环境 {environment.EnvironmentId} 缺少资源 CDN 根地址。";
 				return false;
 			}
+
+			if (!IsScope(request.Scope, BuildRequest.SCOPE_RES_ONLY) &&
+			    !BuildEnvironmentConfigWriter.TryGetGatewayRoot(environment, mode.Development, out _, out error))
+				return false;
 
 			// 资源加密：平台开启后必须能从环境变量读到合法密钥，避免构建到一半才失败。
 			if (platform.EncryptResources &&

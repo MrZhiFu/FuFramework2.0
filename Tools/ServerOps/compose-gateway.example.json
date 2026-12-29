@@ -1,0 +1,16 @@
+{
+  "httpUrl": "http://127.0.0.1:28100",
+  "socketUrl": "tcp://127.0.0.1:29150",
+  "wsUrl": "ws://127.0.0.1:28100/ws",
+  "zones": [
+    {
+      "id": 1000,
+      "name": "Compose 1000",
+      "status": "open",
+      "httpUrl": "http://fuframework:28080",
+      "socketUrl": "tcp://fuframework:29100",
+      "isDefault": true,
+      "sort": 1
+    }
+  ]
+}

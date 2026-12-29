@@ -1,11 +1,8 @@
 services:
   mongodb:
     image: mongo
-    container_name: mongodb
-    ports:
-      - "127.0.0.1:27017:27017"
     volumes:
-      - ./running/database:/data/db
+      - "${FU_RUNTIME_DIR:-./running}/database:/data/db"
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?需注入数据库管理员用户名}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?需注入数据库管理员密码}
@@ -22,20 +19,18 @@ services:
       args:
         EnableGameAnalytics: "${EnableGameAnalytics:-false}"
         EnableOpenTelemetry: "${EnableOpenTelemetry:-false}"
-    image: fuframework/server.launcher:1.0.0
-    container_name: fuframework
     depends_on:
       mongodb:
         condition: service_healthy
     ports:
       # 监控端口
-      - "29090:29090"
+      - "127.0.0.1:${FU_APM_PORT:-29090}:29090"
       # 游戏连接端口
-      - "29100:29100"
+      - "127.0.0.1:${FU_GAME_TCP_PORT:-29100}:29100"
       # 网页客户端端口
-      - "29110:29110"
+      - "127.0.0.1:${FU_GAME_WS_PORT:-29110}:29110"
       # 接口端口
-      - "28080:28080"
+      - "127.0.0.1:${FU_GAME_HTTP_PORT:-28080}:28080"
     environment:
       ServerType: Game
       ServerId: "1000"
@@ -59,14 +54,35 @@ services:
       - backend
     volumes:
       # 留空使用镜像版本。提供外部热更文件时须同时指定该文件的摘要。
-      - "./running/hotfix:/app/external-hotfix:ro"
-      - "./running/json:/app/json"
-      - "./running/logs:/app/logs"
-      - "./running/GameAnalytics:/GameAnalytics"
+      - "${FU_RUNTIME_DIR:-./running}/hotfix:/app/external-hotfix:ro"
+      - "${FU_RUNTIME_DIR:-./running}/json:/app/json"
+      - "${FU_RUNTIME_DIR:-./running}/logs:/app/logs"
+      - "${FU_RUNTIME_DIR:-./running}/GameAnalytics:/GameAnalytics"
+  gateway:
+    profiles: [gateway]
+    build:
+      context: .
+      dockerfile: Dockerfile.gateway
+    depends_on:
+      - fuframework
+    ports:
+      - "127.0.0.1:${FU_GATEWAY_HTTP_PORT:-28100}:28100"
+      - "127.0.0.1:${FU_GATEWAY_TCP_PORT:-29150}:29150"
+    environment:
+      ASPNETCORE_URLS: "http://0.0.0.0:28100"
+      FU_GATEWAY_TCP: "0.0.0.0:29150"
+      FU_GATEWAY_CONFIG: "/config/gateway.json"
+    volumes:
+      - type: bind
+        source: "${FU_RUNTIME_DIR:-./running}/gateway"
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - frontend
 networks:
   frontend:
-    name: fuframework-frontend
     driver: bridge
   backend:
-    name: fuframework-backend
     driver: bridge

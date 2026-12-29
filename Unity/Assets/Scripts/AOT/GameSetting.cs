@@ -10,8 +10,8 @@ namespace AOT.Framework.ModuleSetting.Runtime
 	/// <summary>
 	/// 游戏全局配置（单例，挂载首个初始化场景并 DontDestroyOnLoad）：游戏基本设置（帧率/速度/后台运行/
 	/// 禁止休眠）、资源系统配置（YooAsset 运行模式/下载参数）；
-	/// 启动期环境配置（CDN/当前分类/策略/下载调参/资源与存档加密）从 Resources 下的 <see cref="EnvironmentConfig"/> 读取，
-	/// 服务器列表由 Hotfix 的 TbServer 表按分类提供；
+	/// 启动期环境配置（CDN/网关/环境编号/下载调参/资源与存档加密）从 Resources 下的 <see cref="EnvironmentConfig"/> 读取，
+	/// 区服列表由当前环境的网关下发。
 	/// 并提供游戏暂停/恢复/速度重置。
 	/// </summary>
 	public partial class GameSetting : MonoBehaviour
@@ -29,7 +29,7 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		#region 运行时配置
 
 		/// <summary>
-		/// 启动期环境配置（CDN + 当前分类 + 策略），构建期生成；编辑器 Play 缺失时由面板分类代替。
+		/// 构建期生成的启动环境配置。
 		/// </summary>
 		private EnvironmentConfig m_environmentConfig;
 
@@ -228,29 +228,21 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		public EnvironmentConfig EnvironmentConfig => m_environmentConfig;
 
 		/// <summary>
-		/// 当前服务器分类：优先构建期烘焙值；编辑器未烘焙时读 GameSetting 面板选择的分类。
+		/// 本次启动的环境编号，用于隔离上次选区记录。
 		/// </summary>
-		public string ActiveServerCategory
-		{
-			get
-			{
-#if UNITY_EDITOR
-				if (m_environmentConfig == null)
-				{
-					var editorCategory = UnityEditor.EditorPrefs.GetString(EDITOR_CATEGORY_PREF_KEY, string.Empty);
-					if (!string.IsNullOrEmpty(editorCategory)) return editorCategory;
-				}
-#endif
-				return m_environmentConfig != null ? m_environmentConfig.ActiveCategory : string.Empty;
-			}
-		}
+		public string ActiveServerCategory { get; private set; }
 
 		/// <summary>
-		/// 构建期烘焙的选服策略；未生成启动期环境配置时为固定服。
+		/// 构建配置或编辑器当前环境提供的网关入口。
 		/// </summary>
-		public EBuildSelectionPolicy BakedSelectionPolicy => m_environmentConfig != null
-			? m_environmentConfig.SelectionPolicy
-			: EBuildSelectionPolicy.Fixed;
+		public string GatewayRoot { get; private set; }
+
+#if UNITY_EDITOR
+		/// <summary>
+		/// 由编辑器程序集提供环境查询，避免运行时程序集依赖构建工具。
+		/// </summary>
+		public static Func<string, string> EditorGatewayResolver { private get; set; }
+#endif
 
 		#endregion
 
@@ -276,20 +268,24 @@ namespace AOT.Framework.ModuleSetting.Runtime
 		}
 
 		/// <summary>
-		/// 加载启动期环境配置（构建期生成）：CDN、当前分类、选服策略。
-		/// YooAsset 尚未初始化，只能用 Resources.Load；编辑器 Play 缺失时由 GameSetting 面板分类代替。
+		/// 在资源系统启动前读取构建配置，编辑器未打包时使用面板选择的环境。
 		/// </summary>
 		private void LoadConfig()
 		{
 			m_environmentConfig = Resources.Load<EnvironmentConfig>("EnvironmentConfig/" + nameof(EnvironmentConfig));
 			if (m_environmentConfig != null)
 			{
-				FuLogger.LogInfo($"GameSetting 环境配置：分类={m_environmentConfig.ActiveCategory}，CDN={m_environmentConfig.CdnRoot}，策略={m_environmentConfig.SelectionPolicy}");
+				ActiveServerCategory = m_environmentConfig.ActiveCategory;
+				GatewayRoot          = m_environmentConfig.GatewayRoot;
+				return;
 			}
-			else
-			{
-				FuLogger.LogInfo("GameSetting 环境配置缺失：Resources/EnvironmentConfig/EnvironmentConfig（编辑器 Play 使用 GameSetting 面板分类；真机应由构建期烘焙配置提供）。");
-			}
+
+#if UNITY_EDITOR
+			ActiveServerCategory = UnityEditor.EditorPrefs.GetString(EDITOR_CATEGORY_PREF_KEY, "local");
+			GatewayRoot = EditorGatewayResolver?.Invoke(ActiveServerCategory);
+#else
+			FuLogger.LogError("缺少启动环境配置，无法获取网关区服。请使用项目构建工具重新出包。");
+#endif
 		}
 
 		#endregion

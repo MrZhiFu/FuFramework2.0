@@ -198,7 +198,14 @@ namespace FuFramework.Core.Editor
 					if (EditorGUI.EndChangeCheck()) ResetCommandVisibility();
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_displayName"));
 					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_cdnRoot"));
-					EditorGUILayout.PropertyField(element.FindPropertyRelative("m_selectionPolicy"));
+					var gateway = element.FindPropertyRelative("m_gatewayRoot");
+					EditorGUILayout.PropertyField(gateway, new GUIContent("网关根地址", "仅填写协议、域名或 IP 和端口。不要填写 /directory、路径或密钥。"));
+					if (string.IsNullOrWhiteSpace(gateway.stringValue))
+						EditorGUILayout.HelpBox("出客户端包前请配置该环境的网关入口。", MessageType.Warning);
+					else if (!EnvironmentConfig.TryNormalizeGatewayRoot(gateway.stringValue, id, true, out var root))
+						EditorGUILayout.HelpBox("网关地址无效。请填写根地址，例如 https://game.example.com。", MessageType.Error);
+					else if (new Uri(root).IsLoopback)
+						EditorGUILayout.HelpBox("回环地址指向运行游戏的设备。真机联调请填写设备可达的网关地址。", MessageType.Warning);
 					var modeProperty = element.FindPropertyRelative("m_bundleUploadMode");
 					var previousMode = (EBundleUploadMode)modeProperty.intValue;
 					EditorGUI.BeginChangeCheck();
@@ -277,7 +284,7 @@ namespace FuFramework.Core.Editor
 			element.FindPropertyRelative("m_environmentId").stringValue   = NextEnvironmentId(environments);
 			element.FindPropertyRelative("m_displayName").stringValue     = "新环境";
 			element.FindPropertyRelative("m_cdnRoot").stringValue         = string.Empty;
-			element.FindPropertyRelative("m_selectionPolicy").intValue    = (int)EBuildSelectionPolicy.Fixed;
+			element.FindPropertyRelative("m_gatewayRoot").stringValue     = string.Empty;
 			element.FindPropertyRelative("m_bundleUploadMode").intValue   = (int)EBundleUploadMode.None;
 			element.FindPropertyRelative("m_bundleUploadTarget").stringValue = string.Empty;
 			element.FindPropertyRelative("m_forceUpdate").boolValue       = false;

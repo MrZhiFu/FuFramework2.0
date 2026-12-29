@@ -92,5 +92,6 @@ dotnet ../Tools/Luban/bin/Luban.dll ^
     -x l10n.textFile.path=./Excels/Local/ ^
     --conf ./luban.conf || exit /b 1
 
+python client_schema.py || exit /b 1
 python sync_localization_yooasset_collectors.py || exit /b 1
 exit /b 0

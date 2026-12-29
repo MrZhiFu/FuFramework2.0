@@ -13,13 +13,14 @@ using AOT.Framework.Core.Log;
 using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 using Hotfix.Framework.UI;
 using Hotfix.Framework.Sound;
-using Hotfix.Framework.Web;
-using AOT.Framework.ModuleSetting.Runtime;
 using UnityEngine;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 namespace Hotfix.Game.UI
 {
+	/// <summary>
+	/// 展示可用区服，验证账号后进入角色选择或创建界面。
+	/// </summary>
 	public partial class WinLogin : WinBase
 	{
 		/// <summary>
@@ -67,6 +68,7 @@ namespace Hotfix.Game.UI
 			Refresh();
 			RefreshServerList();
 			SetLoggingIn(m_isLoggingIn);
+			if (!m_isLoggingIn) ReloadDirectoryAsync(Token).Forget();
 			// 登录界面负责确保飞道具常驻层存在（登出后 CloseAll 会关闭该层，重新打开登录界面时补回）
 			UIHelper.EnsureFlyItemLayer();
 		}
@@ -103,17 +105,54 @@ namespace Hotfix.Game.UI
 			listServer.enabled = !isLoggingIn;
 		}
 
+		/// <summary>
+		/// 目录加载期间禁用登录按钮。入口不可用时，下一次点击登录仅重试目录。
+		/// </summary>
+		/// <param name="token">本次开窗的生命周期令牌。</param>
+		/// <returns>刷新服务器列表的任务。</returns>
+		private async UniTask ReloadDirectoryAsync(CancellationToken token)
+		{
+			SetLoggingIn(true);
+			txtError.text = "正在获取区服列表";
+			try
+			{
+				await ServerSelection.RefreshDirectoryAsync(token);
+				if (token.IsCancellationRequested) return;
+				if (ServerSelection.Servers.Count == 0) txtError.text = "当前环境暂无区服，请点击登录重试";
+				else if (ServerSelection.SelectedServer != null) txtError.text = string.Empty;
+				else txtError.text = "区服暂未开放，请点击登录重试";
+			}
+			catch (Exception)
+			{
+				if (token.IsCancellationRequested) return;
+				if (GatewaySession.Root == null) txtError.text = "网关入口未配置或地址无效，请检查环境配置";
+				else txtError.text = "区服目录不可用，请点击登录重试";
+			}
+			finally
+			{
+				if (!token.IsCancellationRequested)
+				{
+					RefreshServerList();
+					SetLoggingIn(false);
+				}
+			}
+		}
+
 		#region 交互事件与ListItem渲染回调处理
 
 		/// <summary>
-		/// 登录按钮点击：账号登录（HTTP）：验证凭证 → 获取角色列表 → 跳转角色界面。
-		/// 异步签名直接挂 AddUIListener：生命周期取消（窗口关闭时在途请求自动取消）与异常
-		/// 由 UI 事件适配层统一处理，业务内无需 try/catch、无需 .Forget() 包装方法。
-		/// 与 WinPlayerList.PlayerLoginAsync（角色登录进游戏，TCP）分工：账号层管"你是谁"，进游戏层管"建立会话与数据基线"。
+		/// 提交当前选服的账号登录。未取得目录时只恢复选服，防止把密码送至错误区服。
 		/// </summary>
+		/// <param name="ctx">登录按钮点击事件。</param>
+		/// <returns>刷新区服或提交账号登录的任务。</returns>
 		private async UniTask OnBtnLoginClickAsync(EventContext ctx)
 		{
 			if (m_isLoggingIn) return;
+			if (ServerSelection.SelectedServer == null)
+			{
+				await ReloadDirectoryAsync(Token);
+				return;
+			}
 
 			var userName = inputUserName.text;
 			var password = inputPassword.text;
@@ -126,8 +165,47 @@ namespace Hotfix.Game.UI
 
 			txtError.text = string.Empty;
 
-			// 请求登录
-			var req = new ReqUserLogin
+			var token = Token;
+			SetLoggingIn(true);
+			try
+			{
+				GatewaySession.ClearCredentials();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				await DevelopmentConfig.SyncAsync(token);
+#endif
+				await LoginAsync(BuildLoginRequest(userName, password), token);
+			}
+			catch (System.IO.InvalidDataException error)
+			{
+				if (!token.IsCancellationRequested) txtError.text = error.Message;
+			}
+			catch (UnauthorizedAccessException)
+			{
+				if (!token.IsCancellationRequested) txtError.text = "登录凭证无效，请重新登录";
+			}
+			catch (Exception)
+			{
+				if (token.IsCancellationRequested) return;
+				await ReloadDirectoryAsync(token);
+				if (!token.IsCancellationRequested && ServerSelection.SelectedServer != null)
+					txtError.text = "登录服务不可用，请确认区服后重试";
+			}
+			finally
+			{
+				// 窗口复用后，旧请求不能解锁新一轮登录。
+				if (!token.IsCancellationRequested) SetLoggingIn(false);
+			}
+		}
+
+		/// <summary>
+		/// 将当前输入与设备信息组装为账号登录请求。
+		/// </summary>
+		/// <param name="userName">输入的账号名。</param>
+		/// <param name="password">输入的密码。</param>
+		/// <returns>待提交的登录请求。</returns>
+		private static ReqUserLogin BuildLoginRequest(string userName, string password)
+		{
+			return new ReqUserLogin
 			{
 				SdkType  = 0,
 				SdkToken = "",
@@ -136,18 +214,6 @@ namespace Hotfix.Game.UI
 				Device   = SystemInfo.deviceUniqueIdentifier,
 				Platform = UtilityAOT.Application.PlatformName
 			};
-
-			var token = Token;
-			SetLoggingIn(true);
-			try
-			{
-				await LoginAsync(req, token);
-			}
-			finally
-			{
-				// 窗口复用后，旧请求不能解锁新一轮登录。
-				if (!token.IsCancellationRequested) SetLoggingIn(false);
-			}
 		}
 
 		/// <summary>
@@ -158,10 +224,11 @@ namespace Hotfix.Game.UI
 		/// <returns>登录及角色列表请求任务。</returns>
 		private async UniTask LoginAsync(ReqUserLogin req, CancellationToken token)
 		{
-			var rspLogin = await ModuleManager.GetModule<WebModule>().PostAsync<RspUserLogin>(GameApiUrl.Combine(nameof(ReqUserLogin)), req, token);
+			var rspLogin = await GatewaySession.PostAsync<RspUserLogin>(nameof(ReqUserLogin), req, token);
 			if (token.IsCancellationRequested) return;
 			if (rspLogin.ErrorCode > 0)
 			{
+				txtError.text = "账号登录失败，请确认账号和密码";
 				FuLogger.LogError("登录失败，错误信息:" + rspLogin.ErrorCode);
 				return;
 			}
@@ -173,13 +240,25 @@ namespace Hotfix.Game.UI
 				return;
 			}
 
-			// 获取角色列表
-			var reqPlayerList  = new ReqPlayerList { Id = accountId };
-			var rspPlayerList = await ModuleManager.GetModule<WebModule>().PostAsync<RspPlayerList>(GameApiUrl.Combine(nameof(ReqPlayerList)), reqPlayerList, token);
+			GatewaySession.AcceptLogin(rspLogin.AccessToken);
+			await OpenRoleWindowAsync(accountId, token);
+		}
+
+		/// <summary>
+		/// 用当前账号的角色列表决定打开选角还是创建窗口。
+		/// </summary>
+		/// <param name="accountId">已通过登录验证的账号编号。</param>
+		/// <param name="token">本次登录窗口的生命周期令牌。</param>
+		/// <returns>角色列表查询及窗口交接任务。</returns>
+		private async UniTask OpenRoleWindowAsync(long accountId, CancellationToken token)
+		{
+			var reqPlayerList = new ReqPlayerList { Id = accountId, AccessToken = GatewaySession.AccessToken };
+			var rspPlayerList = await GatewaySession.PostAsync<RspPlayerList>(nameof(ReqPlayerList), reqPlayerList, token);
 			if (token.IsCancellationRequested) return;
 
 			if (rspPlayerList.ErrorCode > 0)
 			{
+				txtError.text = "角色列表获取失败，请重新登录";
 				FuLogger.LogError("登录失败，错误信息:" + rspPlayerList.ErrorCode);
 				return;
 			}
@@ -206,16 +285,13 @@ namespace Hotfix.Game.UI
 		}
 
 		/// <summary>
-		/// 刷新服务器选择列表：仅在运行期可选且服务器多于 1 台时显示。
+		/// 单个开放区服自动选中，维护或离线时保留列表中的状态提示。
 		/// </summary>
 		private void RefreshServerList()
 		{
-			var selectable = ServerSelection.SelectionPolicy == EBuildSelectionPolicy.RuntimeSelectable
-				&& ServerSelection.Servers.Count > 1;
-			listServer.visible = selectable;
-			if (!selectable) return;
-
-			listServer.numItems = ServerSelection.Servers.Count;
+			var count = ServerSelection.Servers.Count;
+			listServer.visible = count > 1 || count == 1 && ServerSelection.SelectedServer == null;
+			listServer.numItems = listServer.visible ? count : 0;
 			UpdateServerItemTitles();
 		}
 
@@ -224,14 +300,10 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void UpdateServerItemTitles()
 		{
-			var servers = ServerSelection.Servers;
-			var selectedId = ServerSelection.SelectedServerId;
-			var count = listServer.numChildren;
-			for (var i = 0; i < count && i < servers.Count; i++)
+			for (var i = 0; i < listServer.numChildren; i++)
 			{
-				if (listServer.GetChildAt(i) is not GButton button) continue;
-				var entry = servers[i];
-				button.title = entry.Id == selectedId ? $"● {entry.Name}" : entry.Name;
+				OnRenderServerItem(i, listServer.GetChildAt(i));
+				if (ServerSelection.Servers[i].Id == ServerSelection.SelectedServerId) listServer.ScrollToView(i);
 			}
 		}
 
@@ -247,6 +319,7 @@ namespace Hotfix.Game.UI
 			if (item is not GButton button) return;
 
 			var entry = servers[index];
+			button.enabled = ServerSelection.CanLogin(entry);
 			button.title = entry.Id == ServerSelection.SelectedServerId ? $"● {entry.Name}" : entry.Name;
 		}
 

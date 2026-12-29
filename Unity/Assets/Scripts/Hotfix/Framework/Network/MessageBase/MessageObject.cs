@@ -19,6 +19,12 @@ namespace Hotfix.Framework.Network
 		public int UniqueId { get; private set; }
 
 		/// <summary>
+		/// 含登录凭证的消息禁止写入日志和调试面板，此标志不进入协议。
+		/// </summary>
+		[JsonIgnore]
+		public bool IsSensitive { get; set; }
+
+		/// <summary>
 		/// 创建消息对象并生成唯一编号
 		/// </summary>
 		protected MessageObject() => UpdateUniqueId();
@@ -37,6 +43,6 @@ namespace Hotfix.Framework.Network
 		/// 序列化为 JSON 字符串
 		/// </summary>
 		/// <returns>消息的 JSON 表示</returns>
-		public override string ToString() => UtilityAOT.Json.ToJson(this);
+		public override string ToString() => IsSensitive ? "[已隐藏]" : UtilityAOT.Json.ToJson(this);
 	}
 }

@@ -3,13 +3,12 @@ using Hotfix.Game.Config;
 using Hotfix.Game.Proto;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using FairyGUI;
 using Hotfix.Framework.UI;
-using Hotfix.Framework.Event;
 using Hotfix.Framework.Network;
 using Hotfix.Framework.Core;
-using AOT.Framework.Core.Log;
 using Hotfix.Framework.Scene;
 using Hotfix.Framework.Guide;
 using Hotfix.Game.Manager_ToDelete;
@@ -39,8 +38,7 @@ namespace Hotfix.Game.UI
 		private int m_selectedIndex;
 
 		/// <summary>
-		/// 是否已由用户点击登录、正在等待网络连上后发起角色登录。
-		/// 仅该标记为真时，网络连上事件才触发角色登录；断线重连触发的 Connected 不会自动登录。
+		/// 从获取票据到角色登录完成期间，禁止重复点击和切换角色。
 		/// </summary>
 		private bool m_pendingLogin;
 
@@ -51,7 +49,6 @@ namespace Hotfix.Game.UI
 		{
 			InitUIComp();
 			InitUIEvent();
-			InitEvent();
 		}
 
 		/// <summary>
@@ -60,18 +57,8 @@ namespace Hotfix.Game.UI
 		private void InitUIEvent()
 		{
 			AddUIListener(listPlayer.onClickItem, OnClickListPlayerItem);
-			AddUIListener(btnLogin.onClick, OnBtnLoginClick);
+			AddUIListener(btnLogin.onClick, OnBtnLoginClickAsync);
 			listPlayer.itemRenderer = OnRenderListPlayerItem;
-		}
-
-		/// <summary>
-		/// 注册网络事件订阅。订阅放 OnInit（每实例一次）：框架在关窗时自动挂起、开窗时自动重放，
-		/// 业务不再手动配对退订（历史幽灵触发与 UnSubscribeAll 误杀问题见设计稿 2026-11-08 §1.2）。
-		/// </summary>
-		private void InitEvent()
-		{
-			Subscribe<NetworkConnectedEventArgs>(OnNetworkConnected);
-			Subscribe<NetworkClosedEventArgs>(OnNetworkClosed);
 		}
 
 		/// <summary>
@@ -116,7 +103,7 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void ClearSelection()
 		{
-			m_pendingLogin          = false;
+			SetPendingLogin(false);
 			m_selectedPlayerInfo    = null;
 			m_selectedIndex         = default;
 			loaderSelectedIcon.icon = null;
@@ -127,39 +114,92 @@ namespace Hotfix.Game.UI
 		}
 
 		/// <summary>
-		/// 经平台长连接登录角色：事务已抽入 <see cref="GameSessionFlow.LoginFlowAsync"/>
-		/// （挂阀门 → CallAsync 建立基线 → 恢复派发，失败收尾在其中）。Token 随界面关闭自动取消。
-		/// 与 WinLogin.UserLoginAsync（账号登录，HTTP）分工：账号层管"你是谁"，进游戏层管"建立会话与数据基线"。
+		/// 取票、拨号和登录共用一次点击的生命周期，防止在途角色发生变化。
 		/// </summary>
-		/// <returns>从选角发起的登录流程，由窗口令牌和登录事务控制。</returns>
-		private async UniTaskVoid PlayerLoginAsync()
+		/// <param name="pending">是否等待角色登录结果。</param>
+		private void SetPendingLogin(bool pending)
 		{
-			// 未选中角色（或数据不完整）不得发起登录，避免空引用与非法 Id 请求
+			m_pendingLogin = pending;
+			btnLogin.enabled = !pending;
+			listPlayer.enabled = !pending;
+		}
+
+		/// <summary>
+		/// 选角后先取得入场地址及票据，只在本次拨号成功后发起一次角色登录。
+		/// </summary>
+		/// <param name="ctx">登录按钮点击事件。</param>
+		/// <returns>连接、登录及进入主场景的任务。</returns>
+		private async UniTask OnBtnLoginClickAsync(EventContext ctx)
+		{
+			if (m_pendingLogin) return;
 			if (!HasValidSelection())
 			{
 				ClearSelection();
-				FuLogger.LogWarning("[角色登录] 未选中角色，已取消登录");
+				await ShowSelectPlayerTipAsync("请先选择角色");
 				return;
 			}
 
 			var windowToken = Token;
+			var playerId = m_selectedPlayerInfo.Id;
+			var network = ModuleManager.GetModule<NetworkModule>();
+			SetPendingLogin(true);
 			try
 			{
-				await GameSessionFlow.LoginFlowAsync(m_selectedPlayerInfo.Id, windowToken);
+				await ConnectPlayerAsync(network, playerId, windowToken);
 			}
 			catch (OperationCanceledException)
 			{
 				return;
 			}
-			catch (System.IO.InvalidDataException)
+			catch (UnauthorizedAccessException)
 			{
-				if (!windowToken.IsCancellationRequested) await ShowSelectPlayerTipAsync("角色登录失败，请重试");
+				if (!windowToken.IsCancellationRequested) await GameSessionFlow.LogoutFlowAsync("登录凭证已失效，请重新登录。");
 				return;
 			}
+			catch (Exception)
+			{
+				if (windowToken.IsCancellationRequested) return;
+				network.DestroyChannel();
+				await ShowSelectPlayerTipAsync("角色登录失败，请重试");
+				return;
+			}
+			finally
+			{
+				if (!windowToken.IsCancellationRequested) SetPendingLogin(false);
+			}
 
-			// 关窗会取消窗口令牌，后续只使用本轮登录事务的令牌。
-			var transactionToken = GameSessionFlow.TransactionToken;
-			if (windowToken.IsCancellationRequested || transactionToken.IsCancellationRequested) return;
+			if (!windowToken.IsCancellationRequested)
+				await EnterMainSceneAsync(GameSessionFlow.TransactionToken);
+		}
+
+		/// <summary>
+		/// 为选定角色换票和拨号，再次确认当前选择后才发送角色登录消息。
+		/// </summary>
+		/// <param name="network">当前网络模块。</param>
+		/// <param name="playerId">点击登录时选中的角色编号。</param>
+		/// <param name="windowToken">选角窗口的生命周期令牌。</param>
+		/// <returns>长连接建立与角色登录任务。</returns>
+		private async UniTask ConnectPlayerAsync(NetworkModule network, long playerId, CancellationToken windowToken)
+		{
+			var entry = await GatewaySession.GetEntryAsync(playerId, windowToken);
+			windowToken.ThrowIfCancellationRequested();
+			// 网关每条连接只认领一个角色，重试不能复用已消费票据的频道。
+			network.DestroyChannel();
+			await network.ConnectAsync(entry.Address, windowToken);
+
+			windowToken.ThrowIfCancellationRequested();
+			if (!HasValidSelection() || m_selectedPlayerInfo.Id != playerId) throw new OperationCanceledException();
+			await GameSessionFlow.LoginFlowAsync(playerId, entry.Ticket, windowToken);
+		}
+
+		/// <summary>
+		/// 登录事务接管后续场景切换，避免关窗取消自身的加载任务。
+		/// </summary>
+		/// <param name="transactionToken">当前登录事务的生命周期令牌。</param>
+		/// <returns>主场景和主界面加载任务。</returns>
+		private async UniTask EnterMainSceneAsync(CancellationToken transactionToken)
+		{
+			if (transactionToken.IsCancellationRequested) return;
 
 			// 关闭当前界面
 			ModuleManager.GetModule<UIModule>().Close(this);
@@ -176,34 +216,6 @@ namespace Hotfix.Game.UI
 			ModuleManager.GetModule<GuideModule>().NotifyLoginComplete();
 		}
 
-		/// <summary>
-		/// 网络连接成功事件
-		/// </summary>
-		/// <param name="e">频道派发的连接状态事件。</param>
-		private void OnNetworkConnected(GameEventArgs e)
-		{
-			FuLogger.LogInfo(nameof(OnNetworkConnected));
-
-			// 只有用户主动点击登录后置位的待登录标记，才在连上后发起角色登录；
-			// 断线重连同样会触发 Connected，此时标记为假，不得自动登录。
-			if (!m_pendingLogin) return;
-
-			// 消费掉待登录标记，保证一次点击只登录一次
-			m_pendingLogin = false;
-			PlayerLoginAsync().Forget();
-		}
-
-		/// <summary>
-		/// 网络连接关闭事件
-		/// </summary>
-		/// <param name="e">频道派发的连接状态事件。</param>
-		private void OnNetworkClosed(GameEventArgs e)
-		{
-			// 连接已断开，未完成的待登录作废，避免后续重连成功时误触发角色登录
-			m_pendingLogin = false;
-			FuLogger.LogInfo(nameof(OnNetworkClosed));
-		}
-
 		#region 交互事件与ListItem渲染回调处理
 
 		/// <summary>
@@ -212,12 +224,12 @@ namespace Hotfix.Game.UI
 		/// <param name="ctx">点击事件上下文。</param>
 		private void OnClickListPlayerItem(EventContext ctx)
 		{
+			if (m_pendingLogin) return;
 			var idx = listPlayer.GetChildIndex((GObject)ctx.data);
 			if (idx < 0) return;
 			if (listPlayer.isVirtual) idx = listPlayer.ChildIndexToItemIndex(idx);
 			if (playerList == null || idx < 0 || idx >= playerList.Count) return;
 
-			if (!ReferenceEquals(m_selectedPlayerInfo, playerList[idx])) m_pendingLogin = false;
 			m_selectedIndex      = idx;
 			m_selectedPlayerInfo = playerList[idx];
 			if (!HasValidSelection())
@@ -242,44 +254,6 @@ namespace Hotfix.Game.UI
 			if (playerList == null || idx < 0 || idx >= playerList.Count) return;
 			if (item is not CompPlayerListItem compItem) return;
 			compItem.SetData(playerList[idx]);
-		}
-
-		/// <summary>
-		/// 玩家确认角色后复用现有连接，或按当前平台创建新连接。
-		/// </summary>
-		/// <param name="ctx">登录按钮的点击事件。</param>
-		private void OnBtnLoginClick(EventContext ctx)
-		{
-			// 未选中角色不得建连，先提示玩家选择角色
-			if (!HasValidSelection())
-			{
-				ClearSelection();
-				ShowSelectPlayerTipAsync("请先选择角色").Forget();
-				return;
-			}
-
-			var channel = ModuleManager.GetModule<NetworkModule>().Channel;
-			if (channel is { Connected: true })
-			{
-				PlayerLoginAsync().Forget();
-				return;
-			}
-
-			// 服务器地址来自当前选中的服务器；缺失/非法时不建连（原因由 TryGetSocketUri 记录）。
-			if (!ServerSelection.TryGetSocketUri(out var serverUri)) return;
-
-			if (channel != null)
-			{
-				// 未连接的旧频道直接销毁重建，保证装配状态干净
-				ModuleManager.GetModule<NetworkModule>().DestroyChannel();
-			}
-
-			channel = ModuleManager.GetModule<NetworkModule>().CreateChannel();
-
-			// 标记"待登录"：仅本次用户主动点击造成的 Connected 才触发角色登录，断线重连的 Connected 不触发
-			m_pendingLogin = true;
-
-			channel.Connect(serverUri);
 		}
 
 		/// <summary>

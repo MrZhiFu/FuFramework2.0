@@ -51,10 +51,13 @@ namespace Hotfix.Game.Network
 		/// 进游戏：执行登录事务。
 		/// </summary>
 		/// <param name="playerId">角色 ID</param>
+		/// <param name="ticket">本次拨号取得的网关一次性入场票据。</param>
 		/// <param name="cancellationToken">取消令牌（铁律 5：调用方生命周期持有者传入）</param>
 		/// <returns>登录响应（含 PlayerInfo）</returns>
-		public static async UniTask<RspPlayerLogin> LoginFlowAsync(long playerId, CancellationToken cancellationToken)
+		public static async UniTask<RspPlayerLogin> LoginFlowAsync(long playerId, string ticket, CancellationToken cancellationToken)
 		{
+			cancellationToken.ThrowIfCancellationRequested();
+			if (string.IsNullOrWhiteSpace(ticket)) throw new UnauthorizedAccessException();
 			if (s_enteringToken.HasValue) throw new InvalidOperationException("已有登录事务进行中，请勿重入。");
 			s_enteringToken = cancellationToken;
 			sr_transactionIssuer.Recreate(); // 新事务开启新生命周期：旧事务未完成的后续链路随之取消
@@ -65,12 +68,12 @@ namespace Hotfix.Game.Network
 
 			try
 			{
-				var reqPlayerLogin  = new ReqPlayerLogin { Id = playerId };
+				var reqPlayerLogin = new ReqPlayerLogin { Id = playerId, Ticket = ticket, IsSensitive = true };
 				var rspPlayerLogin = await ModuleManager.GetModule<NetworkModule>().CallAsync(reqPlayerLogin, cancellationToken);
 
 				cancellationToken.ThrowIfCancellationRequested();
 				transactionToken.ThrowIfCancellationRequested();
-				if (rspPlayerLogin.ErrorCode != 0 || rspPlayerLogin.PlayerInfo == null)
+				if (rspPlayerLogin.ErrorCode != 0 || rspPlayerLogin.PlayerInfo?.Id != playerId)
 				{
 					throw new System.IO.InvalidDataException($"[GameSessionFlow] 角色登录失败，错误码：{rspPlayerLogin.ErrorCode}，角色信息为空：{rspPlayerLogin.PlayerInfo == null}。");
 				}
@@ -79,6 +82,9 @@ namespace Hotfix.Game.Network
 
 				// 基线就绪：恢复派发，缓冲推送按到达顺序回放
 				ModuleManager.GetModule<NetworkModule>().ResumeNotifyDispatch();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+				DevelopmentConfig.WatchAsync(transactionToken).Forget();
+#endif
 				return rspPlayerLogin;
 			}
 			catch
@@ -113,31 +119,7 @@ namespace Hotfix.Game.Network
 
 			try
 			{
-				// 作废进游戏事务：取消「登录成功→加载场景→打开主界面」的后续链。
-				// 场景加载中触发登出时，链上以 TransactionToken 取消的加载 await 点随即中止，不再继续开主界面。
-				sr_transactionIssuer.Cancel();
-				BagManager.Instance.Clear();
-
-				// 终止可能进行中的重连事务（否则断线判定可能抢先新建频道）
-				ReconnectManager.Instance.CancelReconnect();
-
-				// 清玩家本地状态（断线重连认领的玩家身份随之废弃）
-				PlayerManager.Instance.PlayerInfo = null;
-
-				// 清推送缓冲：旧会话脏数据不带到下一会话
-				ModuleManager.GetModule<NetworkModule>().ClearNotifyBuffer();
-
-				// 关闭频道（Dispose → Close(Active)，不会触发自动重连）
-				ModuleManager.GetModule<NetworkModule>().DestroyChannel();
-
-				// 卸载主场景：登出回到"未进游戏"状态。不卸载则再登录时 LoadScene 因"已加载"直接抛异常；
-				// 幂等防御：场景未加载（异常时序）时跳过，UnloadScene 对未加载场景同样抛异常。
-				var mainScenePath = UtilityAOT.AssetPath.GetScenePath("Main");
-				if (ModuleManager.GetModule<SceneModule>().IsLoaded(mainScenePath))
-					ModuleManager.GetModule<SceneModule>().UnloadScene(mainScenePath);
-
-				// 中止当前引导并关闭引导窗口（先于 CloseAll，避免引导悬挂）
-				ModuleManager.GetModule<GuideModule>()?.OnLogout();
+				ClearGameSession();
 
 				// 关闭全部窗口（含主界面），回账号登录界面
 				ui = ModuleManager.GetModule<UIModule>();
@@ -165,6 +147,40 @@ namespace Hotfix.Game.Network
 			{
 				ui.CloseNow(dialog);
 			}
+		}
+
+		/// <summary>
+		/// 回到登录窗口前取消未完成的登录和重连，清除账号凭证、角色数据及当前频道。
+		/// </summary>
+		private static void ClearGameSession()
+		{
+			// 作废进游戏事务：取消「登录成功→加载场景→打开主界面」的后续链。
+			// 场景加载中触发登出时，链上以 TransactionToken 取消的加载 await 点随即中止，不再继续开主界面。
+			sr_transactionIssuer.Cancel();
+			GatewaySession.ClearCredentials();
+			AccountManager.Instance.PlayerList = null;
+			BagManager.Instance.Clear();
+
+			// 终止可能进行中的重连事务（否则断线判定可能抢先新建频道）
+			ReconnectManager.Instance.CancelReconnect();
+
+			// 清玩家本地状态（断线重连认领的玩家身份随之废弃）
+			PlayerManager.Instance.PlayerInfo = null;
+
+			// 清推送缓冲：旧会话脏数据不带到下一会话
+			ModuleManager.GetModule<NetworkModule>().ClearNotifyBuffer();
+
+			// 关闭频道（Dispose → Close(Active)，不会触发自动重连）
+			ModuleManager.GetModule<NetworkModule>().DestroyChannel();
+
+			// 卸载主场景：登出回到"未进游戏"状态。不卸载则再登录时 LoadScene 因"已加载"直接抛异常；
+			// 幂等防御：场景未加载（异常时序）时跳过，UnloadScene 对未加载场景同样抛异常。
+			var mainScenePath = UtilityAOT.AssetPath.GetScenePath("Main");
+			if (ModuleManager.GetModule<SceneModule>().IsLoaded(mainScenePath))
+				ModuleManager.GetModule<SceneModule>().UnloadScene(mainScenePath);
+
+			// 中止当前引导并关闭引导窗口（先于 CloseAll，避免引导悬挂）
+			ModuleManager.GetModule<GuideModule>()?.OnLogout();
 		}
 	}
 }

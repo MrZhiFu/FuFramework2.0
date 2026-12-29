@@ -1,0 +1,16 @@
+{
+  "httpUrl": "http://127.0.0.1:28100",
+  "socketUrl": "tcp://127.0.0.1:29150",
+  "wsUrl": "ws://127.0.0.1:28100/ws",
+  "zones": [
+    {
+      "id": 1001,
+      "name": "本地验证服",
+      "status": "open",
+      "httpUrl": "http://127.0.0.1:28081",
+      "socketUrl": "tcp://127.0.0.1:29101",
+      "isDefault": true,
+      "sort": 1
+    }
+  ]
+}

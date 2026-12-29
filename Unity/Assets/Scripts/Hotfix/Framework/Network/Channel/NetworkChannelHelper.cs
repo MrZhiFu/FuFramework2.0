@@ -112,7 +112,7 @@ namespace Hotfix.Framework.Network
 
 #if UNITY_EDITOR
 			// 网络调试面板发送埋点：抓压缩前的原始包体字节（与接收侧解压后字节对称，Hex 视图可与 JSON 对照）
-			NetworkDebug.RecordRequest(msgObj, messageId, msgBodyBuffer);
+			if (!msgObj.IsSensitive) NetworkDebug.RecordRequest(msgObj, messageId, msgBodyBuffer);
 #endif
 
 			byte isZip;

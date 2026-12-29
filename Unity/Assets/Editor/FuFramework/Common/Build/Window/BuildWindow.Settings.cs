@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using AOT.Framework.Core.Log;
-using AOT.Framework.ModuleSetting.Runtime;
 using UnityEditor;
 using UnityEngine;
 
@@ -387,16 +386,6 @@ namespace FuFramework.Core.Editor
 				EditorGUILayout.HelpBox("当前是正式版，但环境是 test，请确认。", MessageType.Warning);
 			else if (!IsDev(m_request.Variant) && !IsRelease(m_request.Variant) && isProduction)
 				EditorGUILayout.HelpBox($"当前是自定义模式（{m_request.Variant}），但环境是 production，请确认。", MessageType.Warning);
-		}
-
-		/// <summary>
-		/// 把环境选服策略翻成中文说明。
-		/// </summary>
-		/// <param name="policy">选服策略。</param>
-		/// <returns>中文说明。</returns>
-		private static string SelectionPolicyText(EBuildSelectionPolicy policy)
-		{
-			return policy == EBuildSelectionPolicy.Fixed ? "固定一台服务器" : "包内服务器列表，运行期可选";
 		}
 
 		/// <summary>

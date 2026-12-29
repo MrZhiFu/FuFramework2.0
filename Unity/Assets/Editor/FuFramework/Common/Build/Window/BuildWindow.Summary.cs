@@ -59,7 +59,11 @@ namespace FuFramework.Core.Editor
 			{
 				EditorGUI.indentLevel++;
 				DrawWrappedField("CDN 根", string.IsNullOrEmpty(environment.CdnRoot) ? "(空)" : environment.CdnRoot);
-				DrawWrappedField("选服策略",  SelectionPolicyText(environment.SelectionPolicy));
+				if (mode != null && !string.Equals(m_request.Scope, BuildRequest.SCOPE_RES_ONLY, System.StringComparison.OrdinalIgnoreCase))
+				{
+					var valid = BuildEnvironmentConfigWriter.TryGetGatewayRoot(environment, mode.Development, out var gatewayRoot, out _);
+					DrawWrappedField("网关入口", valid ? gatewayRoot : "未配置或地址无效");
+				}
 				DrawWrappedField("上传方式",  UploadModeText(environment.BundleUploadMode));
 				DrawUploadTarget(environment);
 				EditorGUI.indentLevel--;

@@ -1,7 +1,7 @@
 ﻿using System.Threading;
 using Hotfix.Game.Network;
-using Hotfix.Game.Config;
-using Hotfix.Game.Proto;
+using Hotfix.Game.Events;
+using Hotfix.Framework.Event;
 using Cysharp.Threading.Tasks;
 using FairyGUI;
 using Hotfix.Framework.Core;
@@ -41,9 +41,14 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void InitEvent()
 		{
-			// Example:Subscribe(XxxEventArgs.EventId, OnXxxEventHandler);
+			Subscribe<PlayerProfileChangedEventArgs>(OnPlayerProfileChanged);
 		}
 
+		/// <summary>
+		/// 角色在线时同步主界面上的资料。
+		/// </summary>
+		/// <param name="args">当前角色的资料变更通知。</param>
+		private void OnPlayerProfileChanged(GameEventArgs args) => Refresh();
 
 		/// <summary>
 		/// 界面打开
@@ -70,9 +75,10 @@ namespace Hotfix.Game.UI
 		/// </summary>
 		private void Refresh()
 		{
-			// loaderPlayerIcon.icon = UIPackage.GetItemURL("Common", "wrap_1"); //PlayerManager.Instance.PlayerInfo.Avatar.ToString());
-			txtPlayerName.text    = PlayerManager.Instance.PlayerInfo.Name;
-			txtPlayerLevel.text   = "当前等级:" + PlayerManager.Instance.PlayerInfo.Level;
+			var player = PlayerManager.Instance.PlayerInfo;
+			if (player == null) return;
+			txtPlayerName.text  = player.Name;
+			txtPlayerLevel.text = "当前等级:" + player.Level;
 		}
 
 		#region 交互事件与ListItem渲染回调处理

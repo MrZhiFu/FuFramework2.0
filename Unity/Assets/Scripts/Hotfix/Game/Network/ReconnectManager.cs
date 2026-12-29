@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using AOT.Framework.Core.Log;
 using AOT.Framework.ModuleSetting.Runtime;
@@ -125,22 +126,16 @@ namespace Hotfix.Game.Network
 			if (!HasActivePlayer()) return;
 			if (m_isReconnecting) return; // 重入防护：已有重连事务在跑
 
-			// 服务器地址来自当前选中的服务器；缺失/非法时放弃本轮自动重连（原因由 TryGetSocketUri 记录）。
-			if (!ServerSelection.TryGetSocketUri(out var serverUri)) return;
-			StartReconnectFlowAsync(serverUri).Forget();
+			StartReconnectFlowAsync().Forget();
 		}
 
 		#endregion
 
 		/// <summary>
-		/// 启动重连事务：重建签发器 → 弹"重连中"转圈框 → ReconnectAsync 退避重拨 →
-		/// 拨通后静默重登（GameSessionFlow）→ 关全部窗口回主界面原地复活；
-		/// 失败 → "重连失败"框（再试一次=从拨号重头 / 返回登录）；取消 → 走登出。
-		/// 重入防护：m_isReconnecting 在分流处检查；本方法负责置位/复位。
+		/// 断线后静默重登。凭证失效或玩家取消时返回登录，其余失败允许重试。
 		/// </summary>
-		/// <param name="address">当前选服对应的平台长连接地址。</param>
-		/// <returns>重连、登录以及界面恢复结束时完成。</returns>
-		private async UniTask StartReconnectFlowAsync(Uri address)
+		/// <returns>重连、登录和界面恢复任务。</returns>
+		private async UniTask StartReconnectFlowAsync()
 		{
 			m_isReconnecting = true;
 			m_reconnectIssuer.Recreate(); // 每轮新 Token：CancelReconnect 只取消本轮
@@ -152,22 +147,12 @@ namespace Hotfix.Game.Network
 
 				try
 				{
-					await ModuleManager.GetModule<NetworkModule>().ReconnectAsync(new ReconnectOptions { Address = address }, m_reconnectIssuer.Token);
-					await GameSessionFlow.LoginFlowAsync(playerId, m_reconnectIssuer.Token);
-
-					var transactionToken = GameSessionFlow.TransactionToken;
-					if (transactionToken.IsCancellationRequested) return;
-
-					// 原地复活：关全部窗口（含转圈框）重建主界面——不弹回选角界面
-					// 中止当前引导，避免 CloseAll 关窗触发节点回调把未完成步骤误记为完成
-					ModuleManager.GetModule<GuideModule>()?.OnLogout();
-					ModuleManager.GetModule<UIModule>().CloseAll();
-					if (transactionToken.IsCancellationRequested) return;
-
-					var main = await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
-					if (main == null || transactionToken.IsCancellationRequested) return;
-
-					ModuleManager.GetModule<GuideModule>()?.NotifyLoginComplete();
+					await ReconnectPlayerAsync(playerId, m_reconnectIssuer.Token);
+					await RestoreMainWindowAsync(GameSessionFlow.TransactionToken);
+				}
+				catch (UnauthorizedAccessException)
+				{
+					await GameSessionFlow.LogoutFlowAsync("登录凭证已失效，请重新登录。");
 				}
 				catch (OperationCanceledException)
 				{
@@ -179,7 +164,7 @@ namespace Hotfix.Game.Network
 					// 重连失败（退避耗尽或重登失败）：交玩家手选
 					ModuleManager.GetModule<UIModule>().CloseAll();
 					var dialogData = new WinDialogMessageBox.DialogMessageBoxData("重连失败，请重试或返回登录。",
-					                                                              () => StartReconnectFlowAsync(address).Forget(),        // 再试一次：重头再来，计数天然重置
+					                                                              () => StartReconnectFlowAsync().Forget(),        // 再试一次：重头再来，计数天然重置
 					                                                              () => GameSessionFlow.LogoutFlowAsync().Forget()); // 返回登录
 					await ModuleManager.GetModule<UIModule>().OpenAsync<WinDialogMessageBox>(dialogData);
 				}
@@ -188,6 +173,47 @@ namespace Hotfix.Game.Network
 			{
 				m_isReconnecting = false;
 			}
+		}
+
+		/// <summary>
+		/// 退避结束后才获取票据，重登只使用成功拨号时取得的那一张。
+		/// </summary>
+		/// <param name="playerId">断线前登录的角色编号。</param>
+		/// <param name="cancellationToken">本轮重连事务的生命周期令牌。</param>
+		/// <returns>重新建立连接并恢复角色数据的任务。</returns>
+		private static async UniTask ReconnectPlayerAsync(long playerId, CancellationToken cancellationToken)
+		{
+			string ticket = null;
+			async UniTask<Uri> ResolveAddressAsync(CancellationToken token)
+			{
+				var entry = await GatewaySession.GetEntryAsync(playerId, token);
+				ticket = entry.Ticket;
+				return entry.Address;
+			}
+
+			var options = new ReconnectOptions { ResolveAddressAsync = ResolveAddressAsync };
+			await ModuleManager.GetModule<NetworkModule>().ReconnectAsync(options, cancellationToken);
+			await GameSessionFlow.LoginFlowAsync(playerId, ticket, cancellationToken);
+		}
+
+		/// <summary>
+		/// 重登成功后关闭等待界面，重新建立主界面与引导状态。
+		/// </summary>
+		/// <param name="transactionToken">恢复后登录事务的生命周期令牌。</param>
+		/// <returns>主界面重建任务。</returns>
+		private static async UniTask RestoreMainWindowAsync(CancellationToken transactionToken)
+		{
+			if (transactionToken.IsCancellationRequested) return;
+
+			// 中止当前引导，避免 CloseAll 关窗触发节点回调把未完成步骤误记为完成
+			ModuleManager.GetModule<GuideModule>()?.OnLogout();
+			ModuleManager.GetModule<UIModule>().CloseAll();
+			if (transactionToken.IsCancellationRequested) return;
+
+			var main = await ModuleManager.GetModule<UIModule>().OpenAsync<WinMain>();
+			if (main == null || transactionToken.IsCancellationRequested) return;
+
+			ModuleManager.GetModule<GuideModule>()?.NotifyLoginComplete();
 		}
 	}
 }

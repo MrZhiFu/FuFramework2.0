@@ -89,7 +89,7 @@ MonoBehaviour:
   - m_environmentId: test
     m_displayName: "\u6D4B\u8BD5\u73AF\u5883"
     m_cdnRoot: http://127.0.0.1:8080/CDN/
-    m_selectionPolicy: 1
+    m_gatewayRoot: http://127.0.0.1:28100
     m_bundleUploadMode: 0
     m_bundleUploadTarget: 
     m_forceUpdate: 0
@@ -101,7 +101,7 @@ MonoBehaviour:
   - m_environmentId: pre
     m_displayName: "\u9884\u53D1\u5E03\u73AF\u5883"
     m_cdnRoot: https://cdn.pre.fu/
-    m_selectionPolicy: 0
+    m_gatewayRoot: ''
     m_bundleUploadMode: 0
     m_bundleUploadTarget: 
     m_forceUpdate: 0
@@ -113,7 +113,7 @@ MonoBehaviour:
   - m_environmentId: production
     m_displayName: "\u6B63\u5F0F\u73AF\u5883"
     m_cdnRoot: https://cdn.production.fu/
-    m_selectionPolicy: 0
+    m_gatewayRoot: ''
     m_bundleUploadMode: 0
     m_bundleUploadTarget: 
     m_forceUpdate: 0

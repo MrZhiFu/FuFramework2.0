@@ -1,8 +1,6 @@
-using FairyGUI;
 using Hotfix.Framework.Config;
 using Hotfix.Framework.Core;
 using Hotfix.Game.Config;
-using UtilityAOT = AOT.Framework.Core.Utility.UtilityAOT;
 
 // ReSharper disable once CheckNamespace 禁用命名空间检查
 namespace Hotfix.Game.UI
@@ -39,14 +37,13 @@ namespace Hotfix.Game.UI
 		private void OnDispose() { }
 
 		/// <summary>
-		/// 按道具 id 渲染图标：查道具表取图标路径
+		/// 按道具 ID 渲染图标，缺少配置时清空旧图标。
 		/// </summary>
-		/// <param name="itemId">道具 id</param>
+		/// <param name="itemId">道具 ID</param>
 		public void Render(int itemId)
 		{
 			var itemConfig = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>().Get(itemId);
-			if (itemConfig == null || string.IsNullOrEmpty(itemConfig.Icon)) return;
-			RenderByUrl(UtilityAOT.AssetPath.GetImagePath(itemConfig.Icon));
+			RenderByUrl(itemConfig?.IconResource.Url);
 		}
 
 		/// <summary>

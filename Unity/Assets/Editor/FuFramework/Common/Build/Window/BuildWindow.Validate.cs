@@ -34,8 +34,14 @@ namespace FuFramework.Core.Editor
 				m_errors.Add($"环境 {environment.EnvironmentId} 缺少资源 CDN 根地址。");
 
 			if (!IsValidScope(m_request.Scope)) m_errors.Add($"构建范围不合法：{m_request.Scope}。");
-			if (m_modeConfig == null || m_modeConfig.FindMode(m_request.Variant) == null)
+			var mode = m_modeConfig?.FindMode(m_request.Variant);
+			if (mode == null)
 				m_errors.Add($"构建模式不存在：{m_request.Variant}（请在构建模式配置中检查）。");
+
+			if (environment != null && mode != null &&
+			    !string.Equals(m_request.Scope, BuildRequest.SCOPE_RES_ONLY, StringComparison.OrdinalIgnoreCase) &&
+			    !BuildEnvironmentConfigWriter.TryGetGatewayRoot(environment, mode.Development, out _, out var gatewayError))
+				m_errors.Add(gatewayError);
 
 			// 环境编号重复时按编号查找只会命中第一个，构建请求指向不确定。
 			if (environment != null && CountEnvironments(environment.EnvironmentId) > 1)

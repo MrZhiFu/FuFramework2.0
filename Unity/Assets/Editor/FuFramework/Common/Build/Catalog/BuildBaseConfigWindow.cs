@@ -298,6 +298,14 @@ namespace FuFramework.Core.Editor
 			}
 
 			m_serializedBaseConfig.ApplyModifiedProperties();
+			foreach (var env in m_baseConfig.Environments)
+			{
+				if (string.IsNullOrWhiteSpace(env.GatewayRoot)) continue;
+				if (EnvironmentConfig.TryNormalizeGatewayRoot(env.GatewayRoot, env.EnvironmentId, true, out _)) continue;
+				EditorUtility.DisplayDialog("保存失败", $"请检查环境 {env.EnvironmentId} 的网关根地址，不能包含路径、参数或凭证。", "确定");
+				return;
+			}
+
 			EditorUtility.CopySerialized(m_baseConfig, m_asset);
 			EditorUtility.SetDirty(m_asset);
 			AssetDatabase.SaveAssets();

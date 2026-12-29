@@ -1,4 +1,5 @@
 ﻿using System;
+using FuFramework.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 
@@ -12,14 +13,33 @@ namespace AOT.Framework.ModuleSetting.Editor
 	internal sealed class GameSettingInspector : UnityEditor.Editor
 	{
 		/// <summary>
-		/// 服务器分类编号（与 TbServer.Category、构建环境 ID 对齐）。
+		/// 编辑器使用本机网关时的环境编号。
 		/// </summary>
-		private static readonly string[] sr_categoryIds = { "local", "test", "pre", "production" };
+		private const string LOCAL_ENVIRONMENT = "local";
 
 		/// <summary>
-		/// 服务器分类显示名。
+		/// Play 启动前注册查询入口，即使没有打开 Inspector 也能读取构建环境。
 		/// </summary>
-		private static readonly string[] sr_categoryLabels = { "本地服", "测试服", "预发布服", "正式服" };
+		[InitializeOnLoadMethod]
+		private static void RegisterEditorGateway()
+		{
+			Runtime.GameSetting.EditorGatewayResolver = ResolveGateway;
+		}
+
+		/// <summary>
+		/// 编辑器与打包共用已保存的网关配置，未知环境保持未配置。
+		/// </summary>
+		/// <param name="category">环境编号。</param>
+		/// <returns>当前环境的网关根地址，环境不存在时返回空值。</returns>
+		private static string ResolveGateway(string category)
+		{
+			if (category == LOCAL_ENVIRONMENT)
+				return BuildBaseConfig.LOCAL_GATEWAY_ROOT;
+
+			var catalog = AssetDatabase.LoadAssetAtPath<BuildBaseConfig>(BuildBaseConfig.ASSET_PATH);
+			var env = catalog != null ? catalog.FindEnvironment(category) : null;
+			return env?.GatewayRoot;
+		}
 
 		private SerializedProperty m_frameRate;       // 帧率
 		private SerializedProperty m_gameSpeed;       // 游戏速度
@@ -69,52 +89,45 @@ namespace AOT.Framework.ModuleSetting.Editor
 			EditorGUILayout.LabelField("资源系统配置", EditorStyles.boldLabel);
 			EditorGUILayout.PropertyField(m_playModeOverride,            new GUIContent("资源运行模式覆盖", "None（默认）表示自动选择：编辑器 EditorSimulate、WebGL WebPlayMode、PkgAndRes / EmptyPkg HostPlay、PkgOnly OfflinePlay。"));
 
-			// 服务器配置：分类选择只影响编辑器 Play；真机分类由构建请求烘焙
 			EditorGUILayout.Space(20);
-			EditorGUILayout.LabelField("服务器配置", EditorStyles.boldLabel);
-
-			var currentCategory = EditorPrefs.GetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, sr_categoryIds[0]);
-			var currentIndex = -1;
-			for (var i = 0; i < sr_categoryIds.Length; i++)
-			{
-				if (sr_categoryIds[i] != currentCategory) continue;
-				currentIndex = i;
-				break;
-			}
-
-			// 非法 EditorPrefs（如手改/旧值）回落到本地服，并回写，避免下拉显示与实际值长期不一致。
-			if (currentIndex < 0)
-			{
-				currentIndex = 0;
-				EditorPrefs.SetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, sr_categoryIds[0]);
-			}
-
-			var selectedIndex = EditorGUILayout.Popup("服务器分类", currentIndex, sr_categoryLabels);
-			if (selectedIndex != currentIndex)
-			{
-				EditorPrefs.SetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, sr_categoryIds[selectedIndex]);
-			}
-
-			EditorGUILayout.HelpBox("服务器列表来自 Luban 的 TbServer 表，按分类过滤。编辑器选择只影响 Play；真机分类由构建请求的 environmentId 烘焙。", MessageType.Info);
-			if (EditorApplication.isPlaying)
-			{
-				EditorGUILayout.HelpBox("Play 中切换分类需重新进入 Play 才会重建服务器列表。", MessageType.Warning);
-			}
-
-			if (gameSetting.EnvironmentConfig != null)
-			{
-				EditorGUILayout.HelpBox("检测到构建期生成的 EnvironmentConfig，当前分类/策略以烘焙值为准；删除 Assets/Resources/EnvironmentConfig 后恢复面板选择。", MessageType.Warning);
-			}
-
-			// 当前生效信息：有烘焙配置时以烘焙值为准；编辑器无烘焙时显示面板分类
-			var activeCategoryText = gameSetting.EnvironmentConfig != null ? gameSetting.ActiveServerCategory : currentCategory;
-			var policyText = gameSetting.EnvironmentConfig != null
-				? gameSetting.BakedSelectionPolicy.ToString()
-				: "编辑器默认（RuntimeSelectable）";
-			EditorGUILayout.Space(4);
-			EditorGUILayout.HelpBox($"当前分类：{activeCategoryText}\nCDN：{(string.IsNullOrEmpty(gameSetting.ResCdnRootRootURL) ? "<未配置>" : gameSetting.ResCdnRootRootURL)}\n策略：{policyText}", MessageType.None);
+			DrawGateway(gameSetting);
 
 			serializedObject.ApplyModifiedProperties();
+		}
+
+		/// <summary>
+		/// 选择下次 Play 使用的网关环境，不修改客户端打包参数。
+		/// </summary>
+		/// <param name="setting">当前游戏设置。</param>
+		private static void DrawGateway(Runtime.GameSetting setting)
+		{
+			EditorGUILayout.LabelField("网关配置", EditorStyles.boldLabel);
+			var catalog = AssetDatabase.LoadAssetAtPath<BuildBaseConfig>(BuildBaseConfig.ASSET_PATH);
+			var environments = catalog != null ? catalog.Environments : null;
+			var category = EditorPrefs.GetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, LOCAL_ENVIRONMENT);
+			var labels = new string[(environments?.Count ?? 0) + 1];
+			labels[0] = "本机工作台";
+			var index = category == LOCAL_ENVIRONMENT ? 0 : -1;
+			for (var i = 1; i < labels.Length; i++)
+			{
+				var env = environments[i - 1];
+				labels[i] = $"{env.DisplayName} ({env.EnvironmentId})";
+				if (env.EnvironmentId == category) index = i;
+			}
+
+			var selected = EditorGUILayout.Popup("编辑器环境", index, labels);
+			if (selected >= 0 && selected != index)
+			{
+				category = selected == 0 ? LOCAL_ENVIRONMENT : environments[selected - 1].EnvironmentId;
+				EditorPrefs.SetString(Runtime.GameSetting.EDITOR_CATEGORY_PREF_KEY, category);
+			}
+
+			var configured = Runtime.EnvironmentConfig.TryNormalizeGatewayRoot(ResolveGateway(category), category, true, out var root);
+			EditorGUILayout.HelpBox(configured ? $"网关入口  {root}" : "所选环境缺少有效网关，请检查构建基础配置。",
+				configured ? MessageType.Info : MessageType.Warning);
+			EditorGUILayout.HelpBox("选择在下次 Play 生效。FU_DIRECTORY_URL 可临时覆盖入口。打包时使用构建窗口所选环境。", MessageType.None);
+			if (setting.EnvironmentConfig != null)
+				EditorGUILayout.HelpBox("当前已加载构建生成的环境配置，优先使用包内网关入口。", MessageType.Warning);
 		}
 
 		#region 字段修改写入

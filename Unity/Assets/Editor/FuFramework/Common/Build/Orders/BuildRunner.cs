@@ -258,20 +258,27 @@ namespace FuFramework.Core.Editor
 					    state.Artifacts["defines"]          = JoinDefines(channel.Defines);
 					    BuildStateStore.Save(state);
 
-					    // 生成启动期环境配置（CDN + 当前分类 + 策略）；player 构建完成后删除，避免污染后续编辑器 Play。
+					    // 生成启动期环境配置（CDN、网关和环境编号）；player 构建完成后删除，避免污染后续编辑器 Play。
 					    var environment = catalog.FindEnvironment(state.Request.EnvironmentId);
 					    if (environment == null) return $"构建数据中不存在环境：{state.Request.EnvironmentId}";
-					    if (!BuildEnvironmentConfigWriter.TryWrite(environment, platform, out var environmentError)) return environmentError;
 
 					    var buildPath = BuildPlayerPath(state.Request, platform, applicationId, outputKind);
-					    var succeeded = false;
-					    string error = null;
+					    var originalHttp = PlayerSettings.insecureHttpOption;
+					    bool succeeded;
+					    string error;
 					    try
 					    {
+						    if (!BuildEnvironmentConfigWriter.TryWrite(environment, platform, out var environmentError)) return environmentError;
+						    // 仅本次使用 HTTP 网关的开发包需要明文请求，避免真机在拉取目录时被 Unity 拦截。
+						    if (EditorUserBuildSettings.development && originalHttp == InsecureHttpOption.NotAllowed &&
+						        new Uri(environment.GatewayRoot.Trim()).Scheme == Uri.UriSchemeHttp)
+						        PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;
+
 						    succeeded = BuildProductHelper.BuildPlayerForRequest(target, outputKind, buildPath, out error);
 					    }
 					    finally
 					    {
+						    if (PlayerSettings.insecureHttpOption != originalHttp) PlayerSettings.insecureHttpOption = originalHttp;
 						    BuildEnvironmentConfigWriter.Delete();
 					    }
 

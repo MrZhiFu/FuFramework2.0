@@ -7,6 +7,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuFramework.Launcher", "FuF
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuFramework.Hotfix", "FuFramework.Hotfix\FuFramework.Hotfix.csproj", "{E47F7B43-E435-4B9E-AD10-1FE0D19F45CF}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuFramework.Gateway", "FuFramework.Gateway\FuFramework.Gateway.csproj", "{1A00410F-84C3-486D-A3EB-780D1F132641}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FuFramework.Tests", "FuFramework.Tests\FuFramework.Tests.csproj", "{E082999B-C038-48AC-A06A-FE912E3F8ACC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FuFramework.Config", "FuFramework.Config\FuFramework.Config.csproj", "{08B73D90-AB00-4B9D-AE3C-AB19E6D594F9}"
@@ -92,6 +94,10 @@ Global
 		{E47F7B43-E435-4B9E-AD10-1FE0D19F45CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E47F7B43-E435-4B9E-AD10-1FE0D19F45CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E47F7B43-E435-4B9E-AD10-1FE0D19F45CF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1A00410F-84C3-486D-A3EB-780D1F132641}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A00410F-84C3-486D-A3EB-780D1F132641}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1A00410F-84C3-486D-A3EB-780D1F132641}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1A00410F-84C3-486D-A3EB-780D1F132641}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E082999B-C038-48AC-A06A-FE912E3F8ACC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E082999B-C038-48AC-A06A-FE912E3F8ACC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E082999B-C038-48AC-A06A-FE912E3F8ACC}.Release|Any CPU.ActiveCfg = Release|Any CPU

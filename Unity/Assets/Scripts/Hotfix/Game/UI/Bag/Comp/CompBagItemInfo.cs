@@ -14,6 +14,9 @@ namespace Hotfix.Game.UI
 {
 	public partial class CompBagItemInfo
 	{
+		/// <summary>
+		/// 按下使用按钮时要提交的道具。
+		/// </summary>
 		private BagItem m_selectBagItem;
 
 		/// <summary>
@@ -54,24 +57,17 @@ namespace Hotfix.Game.UI
 		private void OnDispose() { }
 
 		/// <summary>
-		/// 设置数据
+		/// 同步详情和使用按钮，切换到空页签时清空详情。
 		/// </summary>
 		/// <param name="selectBagItem">当前道具，无选择时传空。</param>
 		public void SetData(BagItem selectBagItem)
 		{
-			m_selectBagItem = selectBagItem;
-
-			if (selectBagItem.IsNull())
-			{
-				SetIsCanUseCtrl(EIsCanUse.No);
-				return;
-			}
-
-			var itemConfig = ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>().Get(selectBagItem.ItemId);
-			txtName.text = itemConfig.Name;
-			txtDesc.text = itemConfig.Desc;
-			var eIsCanUse = itemConfig.CanUse == EItemUseType.CanNot ? EIsCanUse.No : EIsCanUse.Yes;
-			SetIsCanUseCtrl(eIsCanUse);
+			var item = selectBagItem == null ? null : ModuleManager.GetModule<ConfigModule>().GetConfig<TbItem>().Get(selectBagItem.ItemId);
+			m_selectBagItem = item == null ? null : selectBagItem;
+			txtName.text    = item?.Name ?? string.Empty;
+			txtDesc.text    = item?.Desc ?? string.Empty;
+			compBagItem.SetData(item, selectBagItem?.Count ?? 0);
+			SetIsCanUseCtrl(item == null || item.CanUse == EItemUseType.CanNot ? EIsCanUse.No : EIsCanUse.Yes);
 		}
 
 		#region 交互事件以及ListItem渲染回调处理
@@ -101,6 +97,10 @@ namespace Hotfix.Game.UI
 			}
 		}
 
+		/// <summary>
+		/// 记录获取来源按钮的点击，当前尚未接入跳转。
+		/// </summary>
+		/// <param name="ctx">按钮点击事件。</param>
 		private void OnBtnGetClick(EventContext ctx)
 		{
 			// todo

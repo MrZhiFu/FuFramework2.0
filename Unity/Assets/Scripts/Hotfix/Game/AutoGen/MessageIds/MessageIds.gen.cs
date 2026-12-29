@@ -51,6 +51,7 @@ namespace Hotfix.Game.Proto
 			public const int RspPlayerLogin = ((int)MessageModule.User << 16) + 17; // 19660817
 			public const int NotifyErrorCode = ((int)MessageModule.User << 16) + 18; // 19660818
 			public const int NotifyPrompt = ((int)MessageModule.User << 16) + 19; // 19660819
+			public const int NotifyPlayerProfileChanged = ((int)MessageModule.User << 16) + 20; // 19660820
 		}
 	}
 }

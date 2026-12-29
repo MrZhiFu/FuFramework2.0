@@ -21,6 +21,11 @@ namespace FuFramework.Hotfix.Logic.Http.Bag;
 public sealed class ReqPlayerSendItemHttpHandler : BaseHttpHandler
 {
 	/// <summary>
+	/// 此旧入口没有工单号，接入独立管理服务后改由 req_admin_player 发放。
+	/// </summary>
+	public override bool IsLocalOnly => true;
+
+	/// <summary>
 	/// 角色存在且整批发放已保存后才返回成功列表。
 	/// </summary>
 	/// <param name="ip">请求来源。</param>
